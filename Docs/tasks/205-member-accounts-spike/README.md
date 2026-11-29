@@ -6,11 +6,13 @@
 
 Check the assumptions of [ADR 0011](../../adr/0011-member-smart-accounts.md) (section 9) on the Intuition testnet, with a throwaway passkey, before the ADR moves to Accepted: a member signs a deposit with their passkey, and All-Aboard pays.
 
-## Status (2026-11-26)
+## Status (2026-11-29)
 
 **On-chain part done; exit criterion met.** A member account owned by a P-256 passkey (simulated in Node, real WebAuthn assertion format) sent a paymaster-sponsored `deposit` and `redeem` on testnet. Both show in the explorer and the hosted indexer under the account address.
 
-Still open: the browser prompt test (Chrome, Safari, phone, synced passkeys), the profile-to-account predicate, and the mainnet deployment path for Kernel.
+**Browser test done on 2026-11-29** with a real Windows Hello passkey in Opera (Chromium): the vote and the withdrawal were signed in the browser and succeeded on-chain. See [Browser test](#browser-test-2026-11-29).
+
+Still open: a phone (cross-device QR) and Safari or a synced passkey (iCloud, Google), the profile-to-account predicate, and the mainnet deployment path for Kernel.
 
 **Main finding:** the account implementation changes. Coinbase Smart Wallet needs EntryPoint v0.6, which is absent on Intuition. **ZeroDev Kernel v3.3 with the passkey validator 0.0.3 (EntryPoint v0.7) is already deployed on testnet** and works. See [Results](#results-2026-11-26).
 
@@ -102,6 +104,29 @@ MultiVault economics (from `getGeneralConfig` and the runs):
 - **The indexer attributes the positions to the member.** `deposits` and `redemptions` in `testnet.intuition.sh` show the smart account as `sender_id` and `receiver_id`, not the bundler. Positions return to `0` shares after redeem.
 - **A self-hosted Alto is enough**: no change needed for an Orbit chain beyond `--chain-type arbitrum`.
 
+### Browser test (2026-11-29)
+
+A local test page and a small Node server reproduce the flow of [ADR 0011](../../adr/0011-member-smart-accounts.md) §3: the server builds the Kernel user operation (with paymaster data), the browser signs its hash with `navigator.credentials.get`, the server encodes the assertion for the validator and sends the operation to Alto.
+
+| Item | Value |
+| --- | --- |
+| Origin, RP id | `http://localhost:8787`, `localhost` |
+| Registration | `navigator.credentials.create`, `pubKeyCredParams: [{ alg: -7 }]`, platform authenticator, resident key, user verification required. Public key read with `getPublicKey()` (SPKI) |
+| Assertion | `allowCredentials` = the credential, challenge = user operation hash, `userVerification: "required"`. The DER signature is converted to low-s `r`, `s` on the server (`parseAndNormalizeSig`) |
+| Paymaster, bundler | Redeployed after the first spike's throwaway keys were lost: `VerifyingPaymaster` `0xdb9af07546a2428c341076be222183b1eb50ea5d`, same Alto setup |
+
+| Browser, authenticator | Operation | Result | Gas | Flags | Send → receipt, prompt included | Tx |
+| --- | --- | --- | --- | --- | --- | --- |
+| Opera 140 (Chromium 157) on Windows, Windows Hello | Deposit 0.01, deploys the account | Success | 622,760 | `0x05` (UP, UV) | 12.6 s | [0x463c…0a38](https://testnet.explorer.intuition.systems/tx/0x463c68e9dd1e2e7277d5d39fb6706ff29949b73842648fe76450c49c9c4d0a38) |
+| Same | Redeem | Success | 367,714 | `0x05` | 10.6 s | [0x5e2c…cb07](https://testnet.explorer.intuition.systems/tx/0x5e2cb85667ab7750f9fb41ad0bdbcc53235b5d8231bf36d78b9e64d3a3eecb07) |
+
+Findings:
+
+- A real browser assertion verifies on-chain through the RIP-7212 precompile with no change to the validator: same gas as the simulated passkey.
+- The browser returns `clientDataJSON` with `origin` and `crossOrigin` and nothing else the validator rejects; the server only needs the position of `"type":"webauthn.get"`.
+- One biometric prompt per operation, as planned. Most of the 10 to 13 seconds is the user at the prompt; the chain part was 3 to 4 seconds in the first run.
+- The account address is known right after registration (counterfactual) and the first vote deploys it.
+
 ### Not tested
 
 - A forged passkey signature and a user operation without a paymaster signature being rejected. Expected from the contracts, not run.
@@ -116,7 +141,7 @@ MultiVault economics (from `getGeneralConfig` and the runs):
 - [x] Deploy a verifying paymaster and run a bundler (Alto) against the testnet RPC
 - [x] Send a sponsored `deposit` on an existing triple, signed by the passkey, then a `redeem`; measure gas and the minimum deposit
 - [x] Check that the hosted indexer shows the deposit under the account address
-- [ ] Test the WebAuthn prompt in Chrome, Safari and on a phone, with a synced passkey (iCloud, Google)
+- [ ] Test the WebAuthn prompt in Chrome, Safari and on a phone, with a synced passkey (iCloud, Google). **Partly done (2026-11-29):** Chromium (Opera) on Windows with Windows Hello works. Phone, Safari and synced passkeys still to test
 - [ ] Choose the predicate for the profile-to-account link in `@0xintuition/predicates`
 
 **Exit criterion:** a passkey-signed, paymaster-sponsored deposit visible in the explorer and the indexer, with a known cost per attestation.

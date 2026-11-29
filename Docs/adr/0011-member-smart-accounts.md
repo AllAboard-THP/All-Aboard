@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). The browser prompt test and the profile-link predicate remain before acceptance (section 9).
+Proposed — 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello done on 2026-11-29. Phone and Safari tests and the profile-link predicate remain before acceptance (section 9).
 
 Revises the signer decision of [ADR 0009](0009-certifications-intuition.md) §1 ("Users sign nothing"). The rest of ADR 0009 (graph shape, comment off-chain, Postgres as product source of truth, outbox) stays. Applies to skill +1s ([certifications.md](../product/certifications.md)), mission validations ([ADR 0010](0010-experience-certifications-missions.md)) and resource votes ([resource-votes.md](../product/resource-votes.md)).
 
@@ -121,7 +121,7 @@ On testnet, with a throwaway passkey:
 3. Done: eth-infinitism `VerifyingPaymaster` (0.7.0) deployed; Alto runs against the testnet RPC with `--chain-type arbitrum`.
 4. Done: sponsored `deposit` then `redeem` on an existing triple. Minimum deposit 0.001 tTRUST; about 1% fee on entry and 1% on exit.
 5. Done: the hosted indexer shows deposits and redemptions with the account as sender and receiver.
-6. **Open:** the WebAuthn prompt flow in Chrome, Safari and on a phone, including a passkey synced through iCloud or Google.
+6. **Partly done (2026-11-29):** a real Windows Hello passkey in a Chromium browser signed a sponsored vote and withdrawal through the flow of section 3. **Open:** a phone, Safari, and a passkey synced through iCloud or Google.
 7. **Open:** the predicate for the profile-to-account link.
 
 Exit criterion: a passkey-signed, paymaster-sponsored deposit visible in the explorer and the indexer, with a cost per attestation known. **Met** on testnet:
