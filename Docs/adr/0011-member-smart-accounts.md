@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello done on 2026-11-29. Phone and Safari tests and the profile-link predicate remain before acceptance (section 9).
+Proposed — 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29. Phone and Safari tests and the profile-link predicate remain before acceptance (section 9).
 
 Revises the signer decision of [ADR 0009](0009-certifications-intuition.md) §1 ("Users sign nothing"). The rest of ADR 0009 (graph shape, comment off-chain, Postgres as product source of truth, outbox) stays. Applies to skill +1s ([certifications.md](../product/certifications.md)), mission validations ([ADR 0010](0010-experience-certifications-missions.md)) and resource votes ([resource-votes.md](../product/resource-votes.md)).
 
@@ -73,13 +73,34 @@ The proof becomes "this address, controlled by this member's passkey, deposited 
 
 1. The member acts (+1, vote, validation). The API writes the Postgres row and an outbox event in one transaction, as today. The app count updates.
 2. The API builds the user operation: call to the MultiVault (`deposit` or `redeem`), paymaster data, gas limits. It returns the operation hash.
-3. The browser asks for a **WebAuthn assertion** with the operation hash as challenge, through the existing passkey code (`@simplewebauthn/browser`). This is the biometric prompt: one per attestation, and it is the member's consent.
-4. The BFF sends the assertion to the API, which encodes the signature for the account and sends the operation to the bundler.
+3. The browser signs the operation hash with the member's **device session key** (section 3a), with no prompt. Without a valid session key, it asks for a **WebAuthn assertion** with the passkey instead (biometric prompt).
+4. The BFF sends the signature to the API, which encodes it for the account and sends the operation to the bundler.
 5. The outbox poller watches the receipt and writes `user_op_hash`, `tx_hash` and `published_at` on the row.
 
 The web app holds no chain code beyond the WebAuthn call. The bundler and paymaster keys stay in the API.
 
-If the member cancels the prompt, the row stays with "not signed yet": it counts in the app (Postgres is the source of truth), shows no proof, and offers "Sign on Intuition" later.
+If the member cancels a prompt, the row stays with "not signed yet": it counts in the app (Postgres is the source of truth), shows no proof, and offers "Sign on Intuition" later. Pending rows are signed together in one batched operation, behind one prompt.
+
+### 3a. Device session keys: one prompt per device, not per vote (decided 2026-11-29)
+
+A biometric prompt for every +1 is too much friction. Instead:
+
+- **One passkey prompt per device and per period** (30 days) enables a **session key** on the member's account. The key is generated **in the browser** and stays there (IndexedDB). The API never sees the private key; All-Aboard still cannot sign for the member.
+- The key is a **permission** of the Kernel account, limited **on-chain** by policies the account enforces itself:
+
+  | Policy | Rule |
+  | --- | --- |
+  | Call policy | Only the MultiVault, only `deposit` and `redeem`, **receiver = the member's own account**, value at most the fixed deposit |
+  | Timestamp policy | Expires after 30 days |
+  | Rate limit policy | A maximum number of operations over the key's life (quota per device) |
+
+- **Without a prompt** (session key): skill +1s, resource votes, and withdrawing them.
+- **With a prompt** (passkey): mission validations by a mentor, enabling or revoking a session key, adding a passkey to the account.
+- **Expired or missing key** (new device, cleared storage): the vote counts in Postgres as "not signed yet". The next prompt enables a new key and signs the pending rows in the same batched operation.
+- **Revocation**: a key expires on its own. Logging out deletes it from the browser; removing a device uninstalls the permission (passkey prompt).
+- **What the proof means**: "signed by a key this member authorized on this device", no longer "confirmed with a biometric for this exact vote". Enough for votes and +1s; mission validations keep the prompt.
+- **Key type**: ECDSA (secp256k1), because ZeroDev's ECDSA signer and policy contracts are deployed on testnet and its WebAuthn (P-256) signer is not. Script in the page (XSS) could read and use this key, but only within the policies: MultiVault only, small amounts, own account, until expiry. Later option: a non-extractable WebCrypto P-256 key with the WebAuthn signer, once deployed.
+- Measured in the spike: enabling the key costs about 1.1 million extra gas once, then each vote costs about 30,000 more gas than with the passkey (policy checks).
 
 ### 4. Who pays
 
@@ -124,6 +145,8 @@ On testnet, with a throwaway passkey:
 6. **Partly done (2026-11-29):** a real Windows Hello passkey in a Chromium browser signed a sponsored vote and withdrawal through the flow of section 3. **Open:** a phone, Safari, and a passkey synced through iCloud or Google.
 7. **Open:** the predicate for the profile-to-account link.
 
+8. Done (2026-11-29): a session key enabled by one passkey prompt signed four operations without prompt; the account refused out-of-policy calls.
+
 Exit criterion: a passkey-signed, paymaster-sponsored deposit visible in the explorer and the indexer, with a cost per attestation known. **Met** on testnet:
 
 | Operation (testnet, 0.1 gwei) | Gas | Cost |
@@ -138,10 +161,11 @@ Exit criterion: a passkey-signed, paymaster-sponsored deposit visible in the exp
   - Attestations are signed by the members who give them. Other apps can weigh them by signer.
   - The CV survives All-Aboard: the claims and their signers stay on-chain.
   - A leaked operator key can no longer forge an attestation, only create empty terms.
-  - The biometric prompt makes each attestation an explicit act.
+  - Votes and +1s need no prompt once a device is enabled (section 3a); mission validations keep an explicit biometric act.
 - **Negative:**
   - New infrastructure to run: factory, paymaster, bundler, account top-ups. Two hot keys in the API (operator, paymaster signer).
-  - One biometric prompt per attestation.
+  - One biometric prompt per device every 30 days, plus one per mission validation.
+  - A session key lives in the browser: XSS can use it within its policies until it expires.
   - Members without a P-256 passkey get an extra step before their first attestation.
   - Costs grow with usage and are paid by All-Aboard ([monetization-ideas.md](../vision/monetization-ideas.md)).
   - The proof page has two cases to explain (operator-recorded, member-signed).
