@@ -127,11 +127,50 @@ Findings:
 - One biometric prompt per operation, as planned. Most of the 10 to 13 seconds is the user at the prompt; the chain part was 3 to 4 seconds in the first run.
 - The account address is known right after registration (counterfactual) and the first vote deploys it.
 
+### Session keys (2026-11-29)
+
+Goal: no biometric prompt per vote (decision in [ADR 0011](../../adr/0011-member-smart-accounts.md) §3a). One passkey prompt enables a session key on the account; the key then signs alone, within on-chain policies.
+
+ZeroDev permission contracts, read on 2026-11-29:
+
+| Contract | Testnet | Mainnet |
+| --- | --- | --- |
+| ECDSA signer `0x6A6F069E2a08c2468e7724Ab3250CdBFBA14D4FF` | Deployed | Absent |
+| Call policy 0.0.5 `0x85770b902D1e503D5f5141d9eaC16d0d08eEaDd2` | Deployed | Absent |
+| Timestamp policy `0xB9f8f524bE6EcD8C945b1b87f9ae5C192FdCE20F` | Deployed | Absent |
+| Rate limit policy `0xf63d4139B25c836334edD76641356c6b74C86873` | Deployed | Absent |
+| Gas policy, sudo policy | Deployed | Absent |
+| WebAuthn signer (0.0.1 to 0.0.4) | Absent | Absent |
+
+Setup (`@zerodev/permissions` 5.6): account with the passkey as sudo validator and a permission validator as regular plugin. Session key: secp256k1 (`toECDSASigner`). Policies: call policy (MultiVault `deposit` with `receiver == account` and value ≤ 0.01; `redeem` with `receiver == account`), timestamp (30 days), rate limit (4 operations). Passkey simulated in Node, as in the first run.
+
+| # | Operation | Expected | Result | Gas | Passkey prompts | Tx |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Deposit 0.01, first op: deploys the account and enables the session key | Accepted | Accepted | 1,531,957 | **1** | [0x3c4b…540b](https://testnet.explorer.intuition.systems/tx/0x3c4b75652278b1ace9cd5839f48a4ef80a7f06fa52c044180bed408598af540b) |
+| 2 | Redeem, session key | Accepted | Accepted | 398,815 | 0 | [0xff51…e210](https://testnet.explorer.intuition.systems/tx/0xff51c7fc368262111ceccf5799e7e05eb1f09df487e107b354a8e2c77e69e210) |
+| 3 | Deposit 0.01, session key | Accepted | Accepted | 426,366 | 0 | [0x716d…31e3](https://testnet.explorer.intuition.systems/tx/0x716de39d000f53960397bdc3b0561c1e61325ffe910c5867312213c7b19e31e3) |
+| 4 | Redeem, session key | Accepted | Accepted | 398,815 | 0 | [0x8784…1795](https://testnet.explorer.intuition.systems/tx/0x878408057f7ad925abedd0d5b8da8b648e2e334ccb738dcb4643e0e002f61795) |
+| x | Send 0.01 TRUST to another address | Refused | Refused at validation (`AA23`, call policy) | – | 0 | – |
+| x | Deposit 0.02 (above the value limit) | Refused | Refused (`AA23`) | – | 0 | – |
+| x | Deposit with another receiver | Refused | Refused (`AA23`) | – | 0 | – |
+| x | Redeem to another receiver | Refused | Refused (`AA23`) | – | 0 | – |
+| x | 5th operation (rate limit of 4) | Refused | Refused (`AA23`, rate limit) | – | 0 | – |
+
+Findings:
+
+- **One prompt, then none**: operations 2 to 4 were signed by the session key alone. Refused operations fail at simulation, so they cost nothing and never reach the chain.
+- **Cost**: enabling the key adds about 1.1 million gas once per device (compare 623k for a first passkey deposit). Each vote then costs about 426k gas instead of 396k (+8%, the policy checks).
+- **Receiver check matters**: without `receiver == account`, a stolen key could redeem the member's positions to another address. The policy blocks it.
+- The rate limit policy deployed on testnet counts operations over the key's life (no reset). A per-day limit stays in Postgres, as for skill +1s.
+
+**Bundler incident**: during the first run, Alto accepted user operations, took them out of its mempool and never sent the bundle, with no error in the logs; the client waited until its timeout. A restart of the container fixed it and the full run then took about 4 seconds per operation. Production needs a health check that restarts Alto when accepted operations stay unbundled (for example, no receipt after 60 seconds).
+
 ### Not tested
 
 - A forged passkey signature and a user operation without a paymaster signature being rejected. Expected from the contracts, not run.
 - Adding a second passkey to an account (Kernel: install another validator, or ZeroDev's weighted validator).
 - The paymaster policy (only MultiVault `deposit`/`redeem` matching a Postgres row): the spike signed every operation.
+- Session key in a real browser (IndexedDB storage, expiry, revocation by uninstalling the permission).
 - Deploying Kernel v3.3 and the passkey validator on mainnet at the same addresses through the Arachnid deployer.
 
 ## Checklist (from the issue)
@@ -142,6 +181,7 @@ Findings:
 - [x] Send a sponsored `deposit` on an existing triple, signed by the passkey, then a `redeem`; measure gas and the minimum deposit
 - [x] Check that the hosted indexer shows the deposit under the account address
 - [ ] Test the WebAuthn prompt in Chrome, Safari and on a phone, with a synced passkey (iCloud, Google). **Partly done (2026-11-29):** Chromium (Opera) on Windows with Windows Hello works. Phone, Safari and synced passkeys still to test
+- [x] Session keys: one prompt per device, on-chain policies enforced (added 2026-11-29, ADR 0011 §3a)
 - [ ] Choose the predicate for the profile-to-account link in `@0xintuition/predicates`
 
 **Exit criterion:** a passkey-signed, paymaster-sponsored deposit visible in the explorer and the indexer, with a known cost per attestation.
