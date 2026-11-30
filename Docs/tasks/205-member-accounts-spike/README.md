@@ -14,7 +14,7 @@ Check the assumptions of [ADR 0011](../../adr/0011-member-smart-accounts.md) (se
 
 **Phone test done on 2026-11-30** with Samsung Internet on Android and a synced passkey (backup flags set): same result, same gas. See [Phone test](#phone-test-2026-11-30).
 
-Still open: Safari and iCloud Keychain (iPhone or Mac), the profile-to-account predicate, and the mainnet deployment path for Kernel.
+Still open: the profile-to-account predicate, and the mainnet deployment path for Kernel.
 
 **Main finding:** the account implementation changes. Coinbase Smart Wallet needs EntryPoint v0.6, which is absent on Intuition. **ZeroDev Kernel v3.3 with the passkey validator 0.0.3 (EntryPoint v0.7) is already deployed on testnet** and works. See [Results](#results-2026-11-26).
 
@@ -184,6 +184,7 @@ Findings:
 
 ### Not tested
 
+- **Safari and iCloud Keychain (iPhone, Mac): deferred to the beta (decided 2026-11-30)**, as no Apple device was available. Low risk on the signature side: Safari uses the same WebAuthn API and ES256 keys, and an iCloud passkey is a synced passkey like the Android one, which the validator accepted. Risk to check before opening the beta to Apple users: Safari requires the `navigator.credentials.get` call to come from a user gesture (transient activation). The test page fetches the operation from the server after the click and only then asks for the passkey, which Safari may refuse (`NotAllowedError`). The app should prepare the operation before the click, or keep the round trip short, and test it on a real iPhone.
 - A forged passkey signature and a user operation without a paymaster signature being rejected. Expected from the contracts, not run.
 - Adding a second passkey to an account (Kernel: install another validator, or ZeroDev's weighted validator).
 - The paymaster policy (only MultiVault `deposit`/`redeem` matching a Postgres row): the spike signed every operation.
@@ -197,7 +198,7 @@ Findings:
 - [x] Deploy a verifying paymaster and run a bundler (Alto) against the testnet RPC
 - [x] Send a sponsored `deposit` on an existing triple, signed by the passkey, then a `redeem`; measure gas and the minimum deposit
 - [x] Check that the hosted indexer shows the deposit under the account address
-- [ ] Test the WebAuthn prompt in Chrome, Safari and on a phone, with a synced passkey (iCloud, Google). **Mostly done:** Chromium (Opera) on Windows with Windows Hello (2026-11-29), Samsung Internet on Android with a synced passkey (2026-11-30). Safari and iCloud Keychain still to test
+- [ ] Test the WebAuthn prompt in Chrome, Safari and on a phone, with a synced passkey (iCloud, Google). **Mostly done:** Chromium (Opera) on Windows with Windows Hello (2026-11-29), Samsung Internet on Android with a synced passkey (2026-11-30). Safari and iCloud Keychain deferred to the beta (see [Not tested](#not-tested))
 - [x] Session keys: one prompt per device, on-chain policies enforced (added 2026-11-29, ADR 0011 §3a)
 - [ ] Choose the predicate for the profile-to-account link in `@0xintuition/predicates`
 

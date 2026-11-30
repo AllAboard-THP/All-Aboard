@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29; Android phone with a synced passkey done on 2026-11-30. Safari (iCloud Keychain) and the profile-link predicate remain before acceptance (section 9).
+Proposed — 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29; Android phone with a synced passkey done on 2026-11-30. The profile-link predicate remains before acceptance; the Safari (iCloud Keychain) test is deferred to the beta (section 9).
 
 Revises the signer decision of [ADR 0009](0009-certifications-intuition.md) §1 ("Users sign nothing"). The rest of ADR 0009 (graph shape, comment off-chain, Postgres as product source of truth, outbox) stays. Applies to skill +1s ([certifications.md](../product/certifications.md)), mission validations ([ADR 0010](0010-experience-certifications-missions.md)) and resource votes ([resource-votes.md](../product/resource-votes.md)).
 
@@ -142,7 +142,7 @@ On testnet, with a throwaway passkey:
 3. Done: eth-infinitism `VerifyingPaymaster` (0.7.0) deployed; Alto runs against the testnet RPC with `--chain-type arbitrum`.
 4. Done: sponsored `deposit` then `redeem` on an existing triple. Minimum deposit 0.001 tTRUST; about 1% fee on entry and 1% on exit.
 5. Done: the hosted indexer shows deposits and redemptions with the account as sender and receiver.
-6. **Partly done (2026-11-29):** a real Windows Hello passkey in a Chromium browser signed a sponsored vote and withdrawal through the flow of section 3. **Done (2026-11-30):** an Android phone (Samsung Internet) with a synced passkey (BE and BS flags set), same gas. **Open:** Safari and iCloud Keychain.
+6. **Partly done (2026-11-29):** a real Windows Hello passkey in a Chromium browser signed a sponsored vote and withdrawal through the flow of section 3. **Done (2026-11-30):** an Android phone (Samsung Internet) with a synced passkey (BE and BS flags set), same gas. **Deferred to the beta (2026-11-30):** Safari and iCloud Keychain, no Apple device available. Must pass on a real iPhone before the beta opens to Apple users. Watch point: Safari only shows the passkey prompt from a user gesture, so the app should build the user operation before the click (or keep the server round trip short) rather than after it.
 7. **Open:** the predicate for the profile-to-account link.
 
 8. Done (2026-11-29): a session key enabled by one passkey prompt signed four operations without prompt; the account refused out-of-policy calls.
