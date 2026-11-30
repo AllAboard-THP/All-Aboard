@@ -12,7 +12,9 @@ Check the assumptions of [ADR 0011](../../adr/0011-member-smart-accounts.md) (se
 
 **Browser test done on 2026-11-29** with a real Windows Hello passkey in Opera (Chromium): the vote and the withdrawal were signed in the browser and succeeded on-chain. See [Browser test](#browser-test-2026-11-29).
 
-Still open: a phone (cross-device QR) and Safari or a synced passkey (iCloud, Google), the profile-to-account predicate, and the mainnet deployment path for Kernel.
+**Phone test done on 2026-11-30** with Samsung Internet on Android and a synced passkey (backup flags set): same result, same gas. See [Phone test](#phone-test-2026-11-30).
+
+Still open: the profile-to-account predicate, and the mainnet deployment path for Kernel.
 
 **Main finding:** the account implementation changes. Coinbase Smart Wallet needs EntryPoint v0.6, which is absent on Intuition. **ZeroDev Kernel v3.3 with the passkey validator 0.0.3 (EntryPoint v0.7) is already deployed on testnet** and works. See [Results](#results-2026-11-26).
 
@@ -127,6 +129,21 @@ Findings:
 - One biometric prompt per operation, as planned. Most of the 10 to 13 seconds is the user at the prompt; the chain part was 3 to 4 seconds in the first run.
 - The account address is known right after registration (counterfactual) and the first vote deploys it.
 
+### Phone test (2026-11-30)
+
+The same page and server, opened on an Android phone. WebAuthn needs a secure origin, so the local server was reached through a temporary Cloudflare quick tunnel (HTTPS); the RP id was the tunnel's hostname. The tunnel was stopped after the test.
+
+| Browser, authenticator | Operation | Result | Gas | Flags | Send → receipt, prompt included | Tx |
+| --- | --- | --- | --- | --- | --- | --- |
+| Samsung Internet 31 (Chromium 148) on Android 10, phone screen lock | Deposit 0.01, deploys a new account | Success | 623,201 | `0x1d` (UP, UV, BE, BS) | 8.4 s | [0x19be…544f](https://testnet.explorer.intuition.systems/tx/0x19bee4047bc47b772bf5d08042ea15f690dbc640e1c3c697ba947aab887f544f) |
+| Same | Redeem | Success | 368,466 | `0x1d` | 6.2 s | [0x0689…efda1](https://testnet.explorer.intuition.systems/tx/0x0689cbbff86d1eb74c49d2bad801a53b741cf8a35cf39092e5aa8af9d88efda1) |
+
+Findings:
+
+- The phone's passkey has the backup-eligible (BE) and backed-up (BS) flags: it is a **synced passkey** held by the phone's password manager (Google Password Manager or Samsung Pass; the page does not tell which). The validator accepts it with no change; the flags are not checked on-chain.
+- Gas matches the desktop test within 0.1%, so the authenticator does not change the cost.
+- A passkey is tied to its RP id: the Windows Hello passkey made on `localhost` cannot be used on another domain. In production the RP id is the All-Aboard domain, so it stays stable. A passkey synced to a new device signs for the same account; a passkey created on a new device is a new owner and needs the "add a passkey" flow (not tested).
+
 ### Session keys (2026-11-29)
 
 Goal: no biometric prompt per vote (decision in [ADR 0011](../../adr/0011-member-smart-accounts.md) §3a). One passkey prompt enables a session key on the account; the key then signs alone, within on-chain policies.
@@ -167,6 +184,7 @@ Findings:
 
 ### Not tested
 
+- **Safari and iCloud Keychain (iPhone, Mac): deferred to the beta (decided 2026-11-30)**, as no Apple device was available. Low risk on the signature side: Safari uses the same WebAuthn API and ES256 keys, and an iCloud passkey is a synced passkey like the Android one, which the validator accepted. Risk to check before opening the beta to Apple users: Safari requires the `navigator.credentials.get` call to come from a user gesture (transient activation). The test page fetches the operation from the server after the click and only then asks for the passkey, which Safari may refuse (`NotAllowedError`). The app should prepare the operation before the click, or keep the round trip short, and test it on a real iPhone.
 - A forged passkey signature and a user operation without a paymaster signature being rejected. Expected from the contracts, not run.
 - Adding a second passkey to an account (Kernel: install another validator, or ZeroDev's weighted validator).
 - The paymaster policy (only MultiVault `deposit`/`redeem` matching a Postgres row): the spike signed every operation.
@@ -180,7 +198,7 @@ Findings:
 - [x] Deploy a verifying paymaster and run a bundler (Alto) against the testnet RPC
 - [x] Send a sponsored `deposit` on an existing triple, signed by the passkey, then a `redeem`; measure gas and the minimum deposit
 - [x] Check that the hosted indexer shows the deposit under the account address
-- [ ] Test the WebAuthn prompt in Chrome, Safari and on a phone, with a synced passkey (iCloud, Google). **Partly done (2026-11-29):** Chromium (Opera) on Windows with Windows Hello works. Phone, Safari and synced passkeys still to test
+- [ ] Test the WebAuthn prompt in Chrome, Safari and on a phone, with a synced passkey (iCloud, Google). **Mostly done:** Chromium (Opera) on Windows with Windows Hello (2026-11-29), Samsung Internet on Android with a synced passkey (2026-11-30). Safari and iCloud Keychain deferred to the beta (see [Not tested](#not-tested))
 - [x] Session keys: one prompt per device, on-chain policies enforced (added 2026-11-29, ADR 0011 §3a)
 - [ ] Choose the predicate for the profile-to-account link in `@0xintuition/predicates`
 
