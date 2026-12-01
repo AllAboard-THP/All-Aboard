@@ -40,7 +40,9 @@ import type {
   SubjectSummary,
   SubjectsResponse,
   SubjectDetailResponse,
+  ResourceVotesResponse,
   UserCertificationsResponse,
+  UserResourceScoreResponse,
   UserExperiencesResponse,
   UserRole,
 } from "@allaboard/types";
@@ -1494,6 +1496,32 @@ export function fetchUserCertifications(
     `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/certifications`,
     { cache: "no-store" },
     "Certifications",
+  );
+}
+
+/** Vote counts of a published resource and the viewer's own vote. */
+export function fetchResourceVotes(
+  resourceId: string,
+  accessToken?: string,
+): Promise<FetchJsonResult<ResourceVotesResponse>> {
+  return fetchTypedJson<ResourceVotesResponse>(
+    `${getApiBaseUrl()}/resources/${encodeURIComponent(resourceId)}/votes`,
+    {
+      ...(accessToken ? { headers: { authorization: `Bearer ${accessToken}` } } : {}),
+      cache: "no-store",
+    },
+    "Resource votes",
+  );
+}
+
+/** Votes on a user's published resources (`GET /users/:id/resource-score`). */
+export function fetchUserResourceScore(
+  userId: string,
+): Promise<FetchJsonResult<UserResourceScoreResponse>> {
+  return fetchTypedJson<UserResourceScoreResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/resource-score`,
+    { cache: "no-store" },
+    "Resource score",
   );
 }
 

@@ -9,6 +9,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -566,6 +567,60 @@ export const certifications = pgTable(
     check(
       "certifications_not_self",
       sql`${table.recipientId} <> ${table.attesterId}`,
+    ),
+  ],
+);
+
+export const resourceVoteReasonEnum = pgEnum("resource_vote_reason", [
+  "outdated",
+  "incorrect",
+  "off_topic",
+  "low_quality",
+]);
+
+/**
+ * One row per member and resource (resource-votes.md, slice 1). Switching the
+ * vote updates the row; withdrawing sets `revoked_at`. Postgres only for now.
+ */
+export const resourceVotes = pgTable(
+  "resource_votes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    resourceId: uuid("resource_id")
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** +1 or -1. */
+    value: smallint("value").notNull(),
+    reason: resourceVoteReasonEnum("reason"),
+    comment: text("comment"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("resource_votes_resource_voter_unique").on(
+      table.resourceId,
+      table.voterId,
+    ),
+    index("resource_votes_resource_revoked_idx").on(
+      table.resourceId,
+      table.revokedAt,
+    ),
+    index("resource_votes_voter_updated_idx").on(
+      table.voterId,
+      table.updatedAt,
+    ),
+    check("resource_votes_value", sql`${table.value} in (1, -1)`),
+    check(
+      "resource_votes_reason_on_down_only",
+      sql`(${table.value} = -1) = (${table.reason} is not null)`,
     ),
   ],
 );

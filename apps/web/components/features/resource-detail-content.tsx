@@ -1,4 +1,7 @@
-import type { ResourceDetailResponse } from "@allaboard/types";
+import type {
+  ResourceDetailResponse,
+  ResourceVotesResponse,
+} from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import {
@@ -17,6 +20,7 @@ import {
 } from "@allaboard/ui/components/card";
 
 import { ResourceOwnerActions } from "@/components/features/resource-owner-actions";
+import { ResourceVotePanel } from "@/components/features/resource-vote-panel";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -26,6 +30,8 @@ type Props = {
   detail: ResourceDetailResponse | null;
   detailError: string | null;
   notFound: boolean;
+  /** Community votes; null hides the panel (not published, or failed to load). */
+  votes?: ResourceVotesResponse | null;
 };
 
 export async function ResourceDetailContent({
@@ -33,6 +39,7 @@ export async function ResourceDetailContent({
   detail,
   detailError,
   notFound,
+  votes,
 }: Props) {
   const t = await getTranslations("resources");
   const tCommon = await getTranslations("common");
@@ -144,6 +151,8 @@ export async function ResourceDetailContent({
           </div>
         </CardContent>
       </Card>
+
+      {votes ? <ResourceVotePanel resourceId={item.id} initial={votes} /> : null}
     </div>
   );
 }

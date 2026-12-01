@@ -52,7 +52,8 @@
     "missionNotFound": "Mission not found.",
     "missionNotOpen": "This mission no longer accepts applications.",
     "ownMission": "You cannot apply to your own mission.",
-    "placesBelowAccepted": "Places cannot go below the number of accepted applicants."
+    "placesBelowAccepted": "Places cannot go below the number of accepted applicants.",
+    "selfVote": "You cannot vote on your own resource."
   },
   "auth": {
     "loginEyebrow": "Sign in",
@@ -181,7 +182,39 @@
     "formSubmitSave": "Save changes",
     "formLoginRequiredTitle": "Sign-in required",
     "formLoginRequiredDescription": "Sign in with a passkey via <link></link> to publish a resource.",
-    "formLoginRequiredLink": "the sign-in page"
+    "formLoginRequiredLink": "the sign-in page",
+    "votes": {
+      "title": "Community votes",
+      "description": "Members active on this subject say whether the resource helped them.",
+      "upCount": "{count, plural, =0 {No +1} one {# +1 · useful} other {# +1 · useful}}",
+      "downCount": "{count, plural, =0 {No -1} one {# -1 · needs work} other {# -1 · needs work}}",
+      "reasons": {
+        "outdated": "Outdated",
+        "incorrect": "Incorrect",
+        "off_topic": "Off topic",
+        "low_quality": "Unclear or incomplete"
+      },
+      "blocker": {
+        "anonymous": "Sign in to vote.",
+        "self_vote": "You cannot vote on your own resource.",
+        "not_eligible": "Post or answer a help request on this subject to vote."
+      },
+      "up": "+1 Useful",
+      "down": "-1 Needs work",
+      "switchUp": "Switch to +1",
+      "switchDown": "Switch to -1",
+      "withdraw": "Withdraw my vote",
+      "ownUp": "You gave a +1.",
+      "ownDown": "You gave a -1: {reason}.",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "Pick a reason",
+      "commentLabel": "Comment (optional)",
+      "commentPlaceholder": "What is wrong, in one sentence",
+      "commentHint": "{max} characters at most. The comment is moderated.",
+      "submitDown": "Send the -1",
+      "submitPending": "Sending…",
+      "cancel": "Cancel"
+    }
   },
   "subjectRequests": {
     "modalTitle": "Suggest a new subject",
@@ -620,6 +653,11 @@
         "proofLink": "Proof on Intuition",
         "proofPublished": "Published on Intuition",
         "proofNote": "All-Aboard records each validation on Intuition on the mentor's behalf. A withdrawn validation stays on the chain as history."
+      },
+      "resourceScore": {
+        "title": "Resources",
+        "description": "{count, plural, one {Community votes on # published resource.} other {Community votes on # published resources.}}",
+        "value": "+{up} / -{down}"
       }
     }
   },

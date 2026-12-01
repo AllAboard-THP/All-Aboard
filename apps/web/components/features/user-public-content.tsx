@@ -3,6 +3,7 @@ import type {
   HelpRequest,
   PublicUserResponse,
   Response,
+  UserResourceScoreResponse,
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -24,6 +25,7 @@ import {
 } from "@/components/features/user-certifications-card";
 import { UserExperiencesCard } from "@/components/features/user-experiences-card";
 import { UserProfilePagination } from "@/components/features/user-profile-pagination";
+import { UserResourceScoreCard } from "@/components/features/user-resource-score-card";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -41,6 +43,8 @@ type Props = {
   certifications?: UserCertificationsData | null;
   /** Mission experiences; the card is hidden when they could not be loaded. */
   experiences?: ExperienceCertification[] | null;
+  /** Votes on their published resources; hidden when unavailable or empty. */
+  resourceScore?: UserResourceScoreResponse | null;
 };
 
 function profileAvatarSrc(
@@ -105,6 +109,7 @@ export async function UserPublicContent({
   viewerId,
   certifications,
   experiences,
+  resourceScore,
 }: Props) {
   const t = await getTranslations("profile.public");
   const tPostCard = await getTranslations("postCard");
@@ -237,6 +242,10 @@ export async function UserPublicContent({
           viewerId={viewerId}
           data={certifications}
         />
+      : null}
+
+      {resourceScore && resourceScore.resources > 0 ?
+        <UserResourceScoreCard score={resourceScore} />
       : null}
 
       {experiences ?
