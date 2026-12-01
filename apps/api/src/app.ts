@@ -33,6 +33,7 @@ import { registerOpenApiDocs } from "./openapi.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerCertificationRoutes } from "./routes/certifications.js";
+import { registerResourceVoteRoutes } from "./routes/resource-votes.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerFeedRoutes } from "./routes/feed.js";
 import { registerHelpRequestRoutes } from "./routes/help-requests.js";
@@ -133,6 +134,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerPasskeyRoutes(app, db);
   registerUserRoutes(app, db);
   registerCertificationRoutes(app, db, evaluateModeration);
+  registerResourceVoteRoutes(app, db, evaluateModeration);
   registerMissionRoutes(app, db, evaluateModeration);
   await ensureAvatarStorageDir();
   assertMessageMediaStorageReady();

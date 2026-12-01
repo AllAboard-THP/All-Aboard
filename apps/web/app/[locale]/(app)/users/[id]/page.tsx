@@ -18,6 +18,7 @@ import {
   fetchSkills,
   fetchUserCertifications,
   fetchUserExperiences,
+  fetchUserResourceScore,
 } from "@/lib/api-server";
 import { parsePublicUserSearchParams } from "@/lib/user-search-params";
 
@@ -68,10 +69,12 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
   const result = await fetchPublicUser(id, pageParams);
 
   if (result.ok) {
-    const [certifications, experiencesResult] = await Promise.all([
-      loadCertifications(id, token, viewerId),
-      fetchUserExperiences(id),
-    ]);
+    const [certifications, experiencesResult, resourceScoreResult] =
+      await Promise.all([
+        loadCertifications(id, token, viewerId),
+        fetchUserExperiences(id),
+        fetchUserResourceScore(id),
+      ]);
     return (
       <UserPublicContent
         userId={id}
@@ -80,6 +83,7 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
         viewerId={viewerId}
         certifications={certifications}
         experiences={experiencesResult.ok ? experiencesResult.data.items : null}
+        resourceScore={resourceScoreResult.ok ? resourceScoreResult.data : null}
       />
     );
   }

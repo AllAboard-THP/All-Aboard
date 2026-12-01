@@ -240,6 +240,21 @@ export const createCertificationBodySchema = z.object({
   comment: z.string().max(CERTIFICATION_COMMENT_MAX).optional(),
 });
 
+/** Same limit and moderation as skill +1 comments (resource-votes.md, Rules). */
+export const RESOURCE_VOTE_COMMENT_MAX = 280;
+
+export const castResourceVoteBodySchema = z
+  .object({
+    value: z.union([z.literal(1), z.literal(-1)]),
+    reason: z
+      .enum(["outdated", "incorrect", "off_topic", "low_quality"])
+      .optional(),
+    comment: z.string().max(RESOURCE_VOTE_COMMENT_MAX).optional(),
+  })
+  .refine((body) => (body.value === -1) === (body.reason !== undefined), {
+    message: "reason is required on -1 and rejected on +1",
+  });
+
 export const createSkillBodySchema = z.object({
   slug: z
     .string()

@@ -422,6 +422,58 @@ export type ResourceDetailResponse = {
   item: Resource;
 };
 
+/** Why a member gives a -1 (resource-votes.md, decision 4). */
+export type ResourceVoteReason =
+  | "outdated"
+  | "incorrect"
+  | "off_topic"
+  | "low_quality";
+
+export type ResourceVoteValue = 1 | -1;
+
+/** Why the viewer cannot vote. Absent when they can. */
+export type ResourceVoteBlocker =
+  | "anonymous"
+  | "self_vote"
+  | "not_eligible";
+
+/** The viewer's own active vote. */
+export type ResourceViewerVote = {
+  value: ResourceVoteValue;
+  reason?: ResourceVoteReason;
+  comment?: string;
+  updatedAt: string;
+};
+
+/** `GET /resources/:id/votes`: counts are voters with an active vote. */
+export type ResourceVotesResponse = {
+  up: number;
+  down: number;
+  /** -1 counts per reason. */
+  downReasons: Record<ResourceVoteReason, number>;
+  viewer: {
+    canVote: boolean;
+    blocker?: ResourceVoteBlocker;
+    vote?: ResourceViewerVote;
+  };
+};
+
+/** `PUT /resources/:id/vote`: casts or switches the viewer's vote. */
+export type CastResourceVoteBody = {
+  value: ResourceVoteValue;
+  /** Required on -1, rejected on +1. */
+  reason?: ResourceVoteReason;
+  comment?: string;
+};
+
+/** `GET /users/:id/resource-score`: votes on the user's published resources. */
+export type UserResourceScoreResponse = {
+  up: number;
+  down: number;
+  /** Published resources by this user. */
+  resources: number;
+};
+
 export type CreateResourceBody = {
   title: string;
   body: string;

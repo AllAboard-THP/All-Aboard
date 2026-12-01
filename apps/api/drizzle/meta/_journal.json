@@ -141,6 +141,13 @@
       "when": 1748880000000,
       "tag": "0019_message_annotations",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1748966400000,
+      "tag": "0020_resource_votes",
+      "breakpoints": true
     }
   ]
 }

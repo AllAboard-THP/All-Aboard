@@ -52,7 +52,8 @@
     "missionNotFound": "Mission introuvable.",
     "missionNotOpen": "Cette mission n'accepte plus de candidatures.",
     "ownMission": "Tu ne peux pas candidater à ta propre mission.",
-    "placesBelowAccepted": "Le nombre de places ne peut pas être inférieur aux candidats acceptés."
+    "placesBelowAccepted": "Le nombre de places ne peut pas être inférieur aux candidats acceptés.",
+    "selfVote": "Vous ne pouvez pas voter sur votre propre ressource."
   },
   "auth": {
     "loginEyebrow": "Connexion",
@@ -181,7 +182,39 @@
     "formSubmitSave": "Enregistrer",
     "formLoginRequiredTitle": "Connexion requise",
     "formLoginRequiredDescription": "Connectez-vous avec une passkey via <link></link> pour publier une ressource.",
-    "formLoginRequiredLink": "la page de connexion"
+    "formLoginRequiredLink": "la page de connexion",
+    "votes": {
+      "title": "Avis de la communauté",
+      "description": "Les membres actifs sur ce sujet disent si la ressource les a aidés.",
+      "upCount": "{count, plural, =0 {Aucun +1} one {# +1 · utile} other {# +1 · utile}}",
+      "downCount": "{count, plural, =0 {Aucun -1} one {# -1 · à revoir} other {# -1 · à revoir}}",
+      "reasons": {
+        "outdated": "Obsolète",
+        "incorrect": "Incorrecte",
+        "off_topic": "Hors sujet",
+        "low_quality": "Peu claire ou incomplète"
+      },
+      "blocker": {
+        "anonymous": "Connectez-vous pour voter.",
+        "self_vote": "Vous ne pouvez pas voter sur votre propre ressource.",
+        "not_eligible": "Postez ou répondez à une demande d'aide sur ce sujet pour voter."
+      },
+      "up": "+1 Utile",
+      "down": "-1 À revoir",
+      "switchUp": "Passer à +1",
+      "switchDown": "Passer à -1",
+      "withdraw": "Retirer mon vote",
+      "ownUp": "Vous avez donné un +1.",
+      "ownDown": "Vous avez donné un -1 : {reason}.",
+      "reasonLabel": "Raison",
+      "reasonPlaceholder": "Choisir une raison",
+      "commentLabel": "Commentaire (facultatif)",
+      "commentPlaceholder": "Ce qui pose problème, en une phrase",
+      "commentHint": "{max} caractères maximum. Le commentaire est modéré.",
+      "submitDown": "Envoyer le -1",
+      "submitPending": "Envoi…",
+      "cancel": "Annuler"
+    }
   },
   "subjectRequests": {
     "modalTitle": "Proposer une nouvelle matière",
@@ -620,6 +653,11 @@
         "proofLink": "Preuve sur Intuition",
         "proofPublished": "Publiée sur Intuition",
         "proofNote": "All-Aboard enregistre chaque validation sur Intuition au nom du mentor. Une validation retirée reste sur la chaîne comme historique."
+      },
+      "resourceScore": {
+        "title": "Ressources",
+        "description": "{count, plural, one {Votes de la communauté sur # ressource publiée.} other {Votes de la communauté sur # ressources publiées.}}",
+        "value": "+{up} / -{down}"
       }
     }
   },

@@ -649,6 +649,29 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /users/{id}/resource-score:
+    get:
+      operationId: getUserResourceScore
+      tags: [resources]
+      summary: Score des ressources publiées d'un membre (+X / -Y)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Votes non retirés sur ses ressources publiées
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResourceScoreResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /users/{id}/certifications:
     get:
       operationId: listUserCertifications
@@ -1728,6 +1751,117 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /resources/{id}/votes:
+    get:
+      operationId: getResourceVotes
+      tags: [resources]
+      summary: Votes +1 / -1 d'une ressource publiée et droit de vote du lecteur
+      description: |
+        Public. Les compteurs sont des votants (votes non retirés). Avec un jeton, `viewer`
+        indique si le lecteur peut voter et son vote actuel. Ressource non publiée : 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Compteurs et état du lecteur
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceVotesResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /resources/{id}/vote:
+    put:
+      operationId: castResourceVote
+      tags: [resources]
+      summary: Voter +1 ou -1, ou changer son vote
+      description: |
+        Réservé aux membres qui ont posté ou répondu à une demande d'aide sur le sujet de la
+        ressource ; pas sur sa propre ressource. Raison obligatoire sur -1, refusée sur +1.
+        Commentaire modéré (280 caractères). Au plus 20 actions de vote par 24 heures.
+        Écrit ou met à jour l'événement outbox `resource_vote.changed` du vote.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CastResourceVoteBody"
+      responses:
+        "200":
+          description: Compteurs à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceVotesResponse"
+        "400":
+          description: "`invalid_body` ou `self_vote`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`not_eligible`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: "`comment_rejected` — commentaire refusé par la modération"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: withdrawResourceVote
+      tags: [resources]
+      summary: Retirer son vote
+      description: Pose `revoked_at` et met à jour l'événement outbox (`value` nul).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Vote retiré
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /subject-requests:
     post:
       operationId: createSubjectRequest
@@ -5348,6 +5482,74 @@ components:
           items:
             type: string
             format: uuid
+
+    ResourceVoteReason:
+      type: string
+      enum: [outdated, incorrect, off_topic, low_quality]
+
+    ResourceVotesResponse:
+      type: object
+      required: [up, down, downReasons, viewer]
+      properties:
+        up:
+          type: integer
+        down:
+          type: integer
+        downReasons:
+          type: object
+          required: [outdated, incorrect, off_topic, low_quality]
+          properties:
+            outdated: { type: integer }
+            incorrect: { type: integer }
+            off_topic: { type: integer }
+            low_quality: { type: integer }
+        viewer:
+          type: object
+          required: [canVote]
+          properties:
+            canVote:
+              type: boolean
+            blocker:
+              type: string
+              enum: [anonymous, self_vote, not_eligible]
+            vote:
+              type: object
+              required: [value, updatedAt]
+              properties:
+                value:
+                  type: integer
+                  enum: [1, -1]
+                reason:
+                  $ref: "#/components/schemas/ResourceVoteReason"
+                comment:
+                  type: string
+                updatedAt:
+                  type: string
+                  format: date-time
+
+    CastResourceVoteBody:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: integer
+          enum: [1, -1]
+        reason:
+          $ref: "#/components/schemas/ResourceVoteReason"
+        comment:
+          type: string
+          maxLength: 280
+
+    UserResourceScoreResponse:
+      type: object
+      required: [up, down, resources]
+      properties:
+        up:
+          type: integer
+        down:
+          type: integer
+        resources:
+          type: integer
 
     CreateCertificationBody:
       type: object
