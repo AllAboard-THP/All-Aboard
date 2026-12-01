@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29; Android phone with a synced passkey done on 2026-11-30. The profile-link predicate remains before acceptance; the Safari (iCloud Keychain) test is deferred to the beta (section 9).
+Accepted — 2026-12-01. Proposed 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29; Android phone with a synced passkey done on 2026-11-30. Profile-link predicate and mainnet deployment path settled on 2026-12-01 (sections 2a and 9). The Safari (iCloud Keychain) test is deferred to the beta. Nothing on-chain blocks acceptance any more.
 
 Revises the signer decision of [ADR 0009](0009-certifications-intuition.md) §1 ("Users sign nothing"). The rest of ADR 0009 (graph shape, comment off-chain, Postgres as product source of truth, outbox) stays. Applies to skill +1s ([certifications.md](../product/certifications.md)), mission validations ([ADR 0010](0010-experience-certifications-missions.md)) and resource votes ([resource-votes.md](../product/resource-votes.md)).
 
@@ -63,9 +63,26 @@ Creating an atom or triple costs the protocol fee; depositing on it is what says
 | Create shared atoms and triples (person, skill, resource, mission, claims, nested `attestedBy` triples) | Operator, as in ADR 0009 | All-Aboard |
 | **Attest**: fixed deposit on the claim or nested triple | **Member's smart account** | All-Aboard (gas by paymaster, deposit by sponsored balance) |
 | Withdraw: redeem the position | Member's smart account | All-Aboard (gas) |
-| Link the profile to the account: `(person atom) <predicate> (account address atom)` | Operator creates it, the member deposits on it | All-Aboard |
+| Link the profile to the account: `(person atom) linkedAccount (account atom)` (section 2a) | Operator creates it, the member deposits on it | All-Aboard |
 
-The proof becomes "this address, controlled by this member's passkey, deposited on this claim", and the profile-to-account link says which member owns the address. The operator keeps a role, but no longer as the author of the attestation. Predicate for the account link: chosen in the spike from `@0xintuition/predicates`.
+The proof becomes "this address, controlled by this member's passkey, deposited on this claim", and the profile-to-account link says which member owns the address. The operator keeps a role, but no longer as the author of the attestation.
+
+### 2a. Profile-to-account link (decided 2026-12-01)
+
+**Triple:** `(person atom) linkedAccount (account atom)`.
+
+- **Predicate:** `linkedAccount` from `@0xintuition/predicates` (`@0xintuition/predicates/linkedAccount`), id `0xd8a32acc…2c6c`. Registry definition: "Connects the subject identity to one of its platform account atoms". Status `enshrined` and part of the launch set, unlike the `proposed` predicates of ADR 0009 and 0010. Category Metadata/Linking, not transitive, not symmetric.
+- **Subject:** the person atom of ADR 0009 (`<origin>/u/<user uuid>`).
+- **Object:** the account atom in the form the hosted indexer already recognises: the **EIP-55 checksummed address as a UTF-8 string**, for example `0xa1C45198aa0BcA7bd41904d33Cfba1d4dB91B3A9`. The indexer types such an atom `Account` and joins it to its `accounts` table, so a reader goes from the person to the address and from there to every position the account holds.
+- **Atom id pitfall:** the bytes are the UTF-8 of the string. `calculateAtomId("0x…")` from `@0xintuition/ids` reads a hex-looking string as raw bytes and returns another id; pass `stringToHex(getAddress(address))`. A lowercase address is another atom too. Golden tests in `packages/blockchain` pin the id (checked against `MultiVault.calculateAtomId` on testnet).
+- **Existence:** the `linkedAccount` atom exists on testnet and not on mainnet (checked 2026-12-01 with `isTermCreated`). The publisher creates it once per network if missing, as for `expertIn`.
+- **Lost passkeys (section 6):** the new address gets its own `linkedAccount` triple; the old one stays on-chain. The profile lists every linked address.
+
+Rejected:
+
+- `sameAs`: symmetric and transitive, and says both atoms are the same entity. A person is not an address.
+- An `EthereumAccount` JSON atom from `buildEthereumAccount` (`@0xintuition/primitives`): valid, but the indexer does not type it `Account` or join it to the account's positions, and it would be a second atom for the same address next to the one other apps use.
+- `delegatedTo`: governance power, wrong meaning.
 
 `(person) authored (resource)` is created by the operator when a mentor approves the resource, and the author's account deposits on it. The approval is the mentor's statement; the deposit is the author's.
 
@@ -137,13 +154,13 @@ A biometric prompt for every +1 is too much friction. Instead:
 
 On testnet, with a throwaway passkey:
 
-1. ~~Deploy the Coinbase Smart Wallet factory on chain 13579~~. Replaced: Kernel v3.3 is already there. **Open:** confirm the mainnet deployment path for Kernel and the validator.
+1. ~~Deploy the Coinbase Smart Wallet factory on chain 13579~~. Replaced: Kernel v3.3 is already there. **Done (2026-12-01): mainnet path.** All eight testnet contracts (Kernel implementation and factory, meta factory, passkey validator, ECDSA signer, call, timestamp and rate limit policies) were deployed through the Arachnid deterministic deployer, which is on mainnet. Replaying each deployment transaction as an `eth_call` on chain 1155 returns the same address; the factory needs the implementation first. Permissionless: the operator can send them. About 11.4 million gas in total, 0.00011 TRUST at the mainnet gas price of the day. EntryPoint v0.7 is already on mainnet. The meta factory is not needed: the SDK deploys accounts through the factory directly. Details in the [spike](../tasks/205-member-accounts-spike/README.md#mainnet-path-2026-12-01).
 2. Done (2026-11-26): an account owned by a passkey (simulated in Node, WebAuthn assertion format), counterfactual address equal to the deployed one.
 3. Done: eth-infinitism `VerifyingPaymaster` (0.7.0) deployed; Alto runs against the testnet RPC with `--chain-type arbitrum`.
 4. Done: sponsored `deposit` then `redeem` on an existing triple. Minimum deposit 0.001 tTRUST; about 1% fee on entry and 1% on exit.
 5. Done: the hosted indexer shows deposits and redemptions with the account as sender and receiver.
 6. **Partly done (2026-11-29):** a real Windows Hello passkey in a Chromium browser signed a sponsored vote and withdrawal through the flow of section 3. **Done (2026-11-30):** an Android phone (Samsung Internet) with a synced passkey (BE and BS flags set), same gas. **Deferred to the beta (2026-11-30):** Safari and iCloud Keychain, no Apple device available. Must pass on a real iPhone before the beta opens to Apple users. Watch point: Safari only shows the passkey prompt from a user gesture, so the app should build the user operation before the click (or keep the server round trip short) rather than after it.
-7. **Open:** the predicate for the profile-to-account link.
+7. **Done (2026-12-01):** `linkedAccount`, object = checksummed address atom (section 2a).
 
 8. Done (2026-11-29): a session key enabled by one passkey prompt signed four operations without prompt; the account refused out-of-policy calls.
 
