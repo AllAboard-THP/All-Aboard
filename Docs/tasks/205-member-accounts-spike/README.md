@@ -14,7 +14,7 @@ Check the assumptions of [ADR 0011](../../adr/0011-member-smart-accounts.md) (se
 
 **Phone test done on 2026-11-30** with Samsung Internet on Android and a synced passkey (backup flags set): same result, same gas. See [Phone test](#phone-test-2026-11-30).
 
-Still open: the profile-to-account predicate, and the mainnet deployment path for Kernel.
+**Profile link and mainnet path settled on 2026-12-01:** `(person) linkedAccount (checksummed address atom)`, and every account contract can be replayed on mainnet at the same address. See [Profile link predicate](#profile-link-predicate-2026-12-01) and [Mainnet path](#mainnet-path-2026-12-01). Nothing on-chain remains open; Safari is deferred to the beta.
 
 **Main finding:** the account implementation changes. Coinbase Smart Wallet needs EntryPoint v0.6, which is absent on Intuition. **ZeroDev Kernel v3.3 with the passkey validator 0.0.3 (EntryPoint v0.7) is already deployed on testnet** and works. See [Results](#results-2026-11-26).
 
@@ -182,6 +182,40 @@ Findings:
 
 **Bundler incident**: during the first run, Alto accepted user operations, took them out of its mempool and never sent the bundle, with no error in the logs; the client waited until its timeout. A restart of the container fixed it and the full run then took about 4 seconds per operation. Production needs a health check that restarts Alto when accepted operations stay unbundled (for example, no receipt after 60 seconds).
 
+### Profile link predicate (2026-12-01)
+
+Decision in [ADR 0011](../../adr/0011-member-smart-accounts.md) §2a: `(person atom) linkedAccount (account atom)`. Checks behind it:
+
+| Check | Result |
+| --- | --- |
+| `linkedAccount` in `@0xintuition/predicates` 0.1.0-alpha.1 | `enshrined`, launch set, id `0xd8a32acc6237ab21be285953b01508c7a22f523bf122aa3ab044b21d266c2c6c`, "Connects the subject identity to one of its platform account atoms" |
+| Predicate atom on-chain (`isTermCreated`) | Testnet: yes. Mainnet: no, the publisher creates it once |
+| `linkedAccount` triples already on the indexer | None on testnet or mainnet |
+| How the hosted indexer stores accounts | Atoms whose data is the checksummed address string are typed `Account` and joined to `accounts.atom_id` (e.g. `0xFf6fEACA…d839` → atom `0x000a3943…fbef`) |
+| Atom id of an address | `MultiVault.calculateAtomId(utf8("0xFf6fEACA…d839"))` = `0x000a3943…fbef`, the indexer's id. The lowercase string gives `0x84f64770…427d`. `@0xintuition/ids` `calculateAtomId("0xFf6f…")` treats the string as raw bytes and gives `0xdf0d7559…e789`: wrong for this use |
+| `buildEthereumAccount` (`@0xintuition/primitives`) | JSON-LD `EthereumAccount` atom, another id; not typed `Account` by the indexer. Rejected |
+
+### Mainnet path (2026-12-01)
+
+For each contract, the testnet deployment block was found by bisecting `eth_getCode`; every deployment was a transaction from `0x91e56c9d…a00d` to the Arachnid deployer `0x4e59b448…956C`. The same calldata was then sent as an `eth_call` (and `eth_estimateGas`) to Arachnid on mainnet (chain 1155). Read-only, nothing was sent.
+
+| Contract | Mainnet now | Replay result | Gas |
+| --- | --- | --- | --- |
+| Kernel v3.3 implementation `0xd6CEDDe8…5b28` | Absent | Same address | 5,590,090 |
+| Kernel v3.3 factory `0x2577507b…F2E9` | Absent | Reverts alone; same address once the implementation exists (state override) | 275,421 |
+| Meta factory `0xd703aaE7…42d5` | Absent | Same address; not needed (see below) | 508,345 |
+| Passkey validator 0.0.3 `0x7ab16Ff3…9e69` | Absent | Same address | 1,109,754 |
+| ECDSA signer `0x6A6F069E…D4FF` | Absent | Same address | 421,933 |
+| Call policy 0.0.5 `0x85770b90…EaDd2` | Absent | Same address | 2,636,859 |
+| Timestamp policy `0xB9f8f524…E20F` | Absent | Same address | 383,897 |
+| Rate limit policy `0xf63d4139…6873` | Absent | Same address | 450,897 |
+| EntryPoint v0.7 | **Present** | — | — |
+
+- Total about 11.4 million gas: **0.00011 TRUST** at the mainnet gas price of 2026-12-01 (0.01 gwei).
+- Order: the implementation before the factory. Anyone can send these transactions, so the operator wallet does it; no help from ZeroDev or Intuition needed. The SDK's default addresses then work on mainnet unchanged.
+- The meta factory's owner is ZeroDev (`0x97751373…aE8A`) and our factory is not approved on it, even on testnet. The test accounts were deployed by the factory directly (`initCode` of the browser-test operation starts with `0x2577507b…`), so the meta factory can be skipped.
+- Still needed on mainnet, deployed by us: the `VerifyingPaymaster`, Alto's simulation contract (`--deploy-simulations-contract`), the `linkedAccount` predicate atom.
+
 ### Not tested
 
 - **Safari and iCloud Keychain (iPhone, Mac): deferred to the beta (decided 2026-11-30)**, as no Apple device was available. Low risk on the signature side: Safari uses the same WebAuthn API and ES256 keys, and an iCloud passkey is a synced passkey like the Android one, which the validator accepted. Risk to check before opening the beta to Apple users: Safari requires the `navigator.credentials.get` call to come from a user gesture (transient activation). The test page fetches the operation from the server after the click and only then asks for the passkey, which Safari may refuse (`NotAllowedError`). The app should prepare the operation before the click, or keep the round trip short, and test it on a real iPhone.
@@ -189,18 +223,18 @@ Findings:
 - Adding a second passkey to an account (Kernel: install another validator, or ZeroDev's weighted validator).
 - The paymaster policy (only MultiVault `deposit`/`redeem` matching a Postgres row): the spike signed every operation.
 - Session key in a real browser (IndexedDB storage, expiry, revocation by uninstalling the permission).
-- Deploying Kernel v3.3 and the passkey validator on mainnet at the same addresses through the Arachnid deployer.
+- Actually sending the mainnet deployments: simulated only (see [Mainnet path](#mainnet-path-2026-12-01)).
 
 ## Checklist (from the issue)
 
-- [x] ~~Deploy the Coinbase Smart Wallet factory~~ → replaced: Kernel v3.3 and the passkey validator are already on 13579. Mainnet deployment path still to check
+- [x] ~~Deploy the Coinbase Smart Wallet factory~~ → replaced: Kernel v3.3 and the passkey validator are already on 13579. Mainnet path checked on 2026-12-01: replayable at the same addresses
 - [x] Create an account owned by a passkey; the counterfactual address is the one deployed (simulated passkey; browser in the WebAuthn item below)
 - [x] Deploy a verifying paymaster and run a bundler (Alto) against the testnet RPC
 - [x] Send a sponsored `deposit` on an existing triple, signed by the passkey, then a `redeem`; measure gas and the minimum deposit
 - [x] Check that the hosted indexer shows the deposit under the account address
 - [ ] Test the WebAuthn prompt in Chrome, Safari and on a phone, with a synced passkey (iCloud, Google). **Mostly done:** Chromium (Opera) on Windows with Windows Hello (2026-11-29), Samsung Internet on Android with a synced passkey (2026-11-30). Safari and iCloud Keychain deferred to the beta (see [Not tested](#not-tested))
 - [x] Session keys: one prompt per device, on-chain policies enforced (added 2026-11-29, ADR 0011 §3a)
-- [ ] Choose the predicate for the profile-to-account link in `@0xintuition/predicates`
+- [x] Choose the predicate for the profile-to-account link in `@0xintuition/predicates`: `linkedAccount` (2026-12-01)
 
 **Exit criterion:** a passkey-signed, paymaster-sponsored deposit visible in the explorer and the indexer, with a known cost per attestation.
 
