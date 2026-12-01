@@ -6,7 +6,9 @@
 
 Check the assumptions of [ADR 0011](../../adr/0011-member-smart-accounts.md) (section 9) on the Intuition testnet, with a throwaway passkey, before the ADR moves to Accepted: a member signs a deposit with their passkey, and All-Aboard pays.
 
-## Status (2026-11-29)
+## Status (2026-12-01)
+
+**Spike closed: ADR 0011 accepted on 2026-12-01.** Safari and iCloud Keychain are deferred to the beta.
 
 **On-chain part done; exit criterion met.** A member account owned by a P-256 passkey (simulated in Node, real WebAuthn assertion format) sent a paymaster-sponsored `deposit` and `redeem` on testnet. Both show in the explorer and the hosted indexer under the account address.
 

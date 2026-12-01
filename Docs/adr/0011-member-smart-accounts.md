@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29; Android phone with a synced passkey done on 2026-11-30. Profile-link predicate and mainnet deployment path settled on 2026-12-01 (sections 2a and 9). The Safari (iCloud Keychain) test is deferred to the beta. Nothing on-chain blocks acceptance any more.
+Accepted — 2026-12-01. Proposed 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29; Android phone with a synced passkey done on 2026-11-30. Profile-link predicate and mainnet deployment path settled on 2026-12-01 (sections 2a and 9). The Safari (iCloud Keychain) test is deferred to the beta. Nothing on-chain blocks acceptance any more.
 
 Revises the signer decision of [ADR 0009](0009-certifications-intuition.md) §1 ("Users sign nothing"). The rest of ADR 0009 (graph shape, comment off-chain, Postgres as product source of truth, outbox) stays. Applies to skill +1s ([certifications.md](../product/certifications.md)), mission validations ([ADR 0010](0010-experience-certifications-missions.md)) and resource votes ([resource-votes.md](../product/resource-votes.md)).
 
