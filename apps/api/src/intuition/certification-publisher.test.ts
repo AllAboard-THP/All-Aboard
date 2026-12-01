@@ -383,6 +383,7 @@ describe("operator balance status", () => {
       status: "ok",
       certificationPublisher: "on",
       lowBalance: true,
+      memberAccounts: "off",
     });
     await app.close();
 

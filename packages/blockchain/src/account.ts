@@ -13,6 +13,7 @@ import {
   encodePacked,
   getAddress,
   getContractAddress,
+  hashMessage,
   keccak256,
   pad,
   parseAbi,
@@ -30,7 +31,7 @@ import {
   linkedAccountId,
 } from "@0xintuition/predicates/linkedAccount";
 
-import type { AtomTerm, Hex, TripleTerm } from "./index";
+import type { AtomTerm, Hex, TripleTerm } from "./index.js";
 
 /** Same address on testnet and, once replayed, on mainnet (spike #205). */
 export const ENTRY_POINT_V07: Address =
@@ -451,4 +452,105 @@ export function linkedAccountTriple(
       accountAtomId,
     ) as Hex,
   };
+}
+
+/** Sponsorship window and signature appended after the paymaster gas limits. */
+export type VerifyingPaymasterData = {
+  validUntil: number;
+  validAfter: number;
+  signature: Hex;
+};
+
+export type SponsoredUserOperation = Omit<UserOperation<"0.7">, "signature"> & {
+  paymaster: Address;
+  paymasterVerificationGasLimit: bigint;
+  paymasterPostOpGasLimit: bigint;
+};
+
+/**
+ * `VerifyingPaymaster.getHash` (eth-infinitism 0.7.0), computed offline. The
+ * paymaster accepts the operation when its verifying signer signed this hash
+ * as an EIP-191 message (`toEthSignedMessageHash`).
+ */
+export function verifyingPaymasterHash(
+  userOperation: SponsoredUserOperation,
+  chainId: number,
+  validUntil: number,
+  validAfter: number,
+): Hex {
+  const initCode =
+    userOperation.factory && userOperation.factoryData ?
+      concat([userOperation.factory, userOperation.factoryData])
+    : "0x";
+  const accountGasLimits = concat([
+    toHex(userOperation.verificationGasLimit, { size: 16 }),
+    toHex(userOperation.callGasLimit, { size: 16 }),
+  ]);
+  const paymasterGasLimits = BigInt(
+    concat([
+      toHex(userOperation.paymasterVerificationGasLimit, { size: 16 }),
+      toHex(userOperation.paymasterPostOpGasLimit, { size: 16 }),
+    ]),
+  );
+  const gasFees = concat([
+    toHex(userOperation.maxPriorityFeePerGas, { size: 16 }),
+    toHex(userOperation.maxFeePerGas, { size: 16 }),
+  ]);
+  return keccak256(
+    encodeAbiParameters(
+      [
+        { type: "address" },
+        { type: "uint256" },
+        { type: "bytes32" },
+        { type: "bytes32" },
+        { type: "bytes32" },
+        { type: "uint256" },
+        { type: "uint256" },
+        { type: "bytes32" },
+        { type: "uint256" },
+        { type: "address" },
+        { type: "uint48" },
+        { type: "uint48" },
+      ],
+      [
+        userOperation.sender,
+        userOperation.nonce,
+        keccak256(initCode),
+        keccak256(userOperation.callData),
+        accountGasLimits,
+        paymasterGasLimits,
+        userOperation.preVerificationGas,
+        gasFees,
+        BigInt(chainId),
+        userOperation.paymaster,
+        validUntil,
+        validAfter,
+      ],
+    ),
+  );
+}
+
+/** The digest the verifying signer signs (EIP-191 over the paymaster hash). */
+export function verifyingPaymasterDigest(paymasterHash: Hex): Hex {
+  return hashMessage({ raw: paymasterHash });
+}
+
+/** `paymasterData`: `abi.encode(validUntil, validAfter)` then the 65-byte signature. */
+export function encodeVerifyingPaymasterData(data: VerifyingPaymasterData): Hex {
+  return concat([
+    encodeAbiParameters(
+      [{ type: "uint48" }, { type: "uint48" }],
+      [data.validUntil, data.validAfter],
+    ),
+    data.signature,
+  ]);
+}
+
+/** Placeholder `paymasterData` for gas estimation (same length as the real one). */
+export function stubVerifyingPaymasterData(validUntil: number, validAfter = 0): Hex {
+  return encodeVerifyingPaymasterData({
+    validUntil,
+    validAfter,
+    signature: `0x${"ff".repeat(64)}1b`,
+  });
 }
