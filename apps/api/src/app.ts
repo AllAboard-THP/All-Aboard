@@ -34,7 +34,10 @@ import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerCertificationRoutes } from "./routes/certifications.js";
 import { registerResourceVoteRoutes } from "./routes/resource-votes.js";
-import { registerMemberAccountRoutes } from "./routes/member-accounts.js";
+import {
+  registerMemberAccountRoutes,
+  type MemberSigningDepsFactory,
+} from "./routes/member-accounts.js";
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerFeedRoutes } from "./routes/feed.js";
@@ -62,6 +65,8 @@ export type BuildAppOptions = {
   /** Injecté en tests ; défaut : proxy `POST /moderation/evaluate` + fallback conservateur. */
   evaluateModeration?: EvaluateModerationFn;
   suggestTags?: SuggestTagsFn;
+  /** Injected in tests: chain, bundler and paymaster of the signing flow (#213). */
+  memberSigning?: MemberSigningDepsFactory;
 };
 
 export async function buildApp(options?: BuildAppOptions) {
@@ -150,7 +155,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerUserRoutes(app, db);
   registerCertificationRoutes(app, db, evaluateModeration);
   registerResourceVoteRoutes(app, db, evaluateModeration);
-  registerMemberAccountRoutes(app, db);
+  registerMemberAccountRoutes(app, db, options?.memberSigning);
   registerMissionRoutes(app, db, evaluateModeration);
   await ensureAvatarStorageDir();
   assertMessageMediaStorageReady();

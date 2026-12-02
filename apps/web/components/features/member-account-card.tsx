@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@allaboard/ui/components/card";
 
+import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
 import { accountExplorerUrl, txExplorerUrl } from "@/lib/intuition-proof";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import {
@@ -129,6 +130,8 @@ export function MemberAccountCard() {
             </p>
           </div>
         : null}
+
+        {data?.status === "ready" ? <MemberSigningPrompt /> : null}
 
         {data && data.previousAccounts.length > 0 ?
           <div className="grid gap-1 text-sm text-muted-foreground" data-testid="member-account-previous">

@@ -549,6 +549,112 @@ export const memberAccountTopUps = pgTable(
   (table) => [index("member_account_top_ups_account_id_idx").on(table.accountId)],
 );
 
+/**
+ * One user operation built for a member account (ADR 0011 §3): the API
+ * prepares it, the member's passkey signs its hash, the API sends it to the
+ * bundler and the outbox poller writes the receipt.
+ *
+ * `prepared` → `submitting` → `submitted` → `confirmed` | `failed`.
+ * A prepared operation that is replaced or never signed ends `superseded`.
+ */
+export const memberUserOperations = pgTable(
+  "member_user_operations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => memberAccounts.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("prepared"),
+    /** The unsigned operation, bigints as decimal strings. */
+    userOp: jsonb("user_op").notNull(),
+    userOpHash: text("user_op_hash").notNull().unique(),
+    /** `member_attestations` ids the operation carries, in call order. */
+    attestationIds: uuid("attestation_ids").array().notNull(),
+    /** End of the paymaster sponsorship window. */
+    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
+    /** The account that signed (sender), and the passkey that signed for it. */
+    signerAddress: text("signer_address"),
+    signerCredentialId: uuid("signer_credential_id").references(
+      () => webauthnCredentials.id,
+      { onDelete: "set null" },
+    ),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    txHash: text("tx_hash"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("member_user_operations_account_status_idx").on(table.accountId, table.status),
+    index("member_user_operations_status_idx").on(table.status),
+    check(
+      "member_user_operations_status",
+      sql`${table.status} in ('prepared', 'submitting', 'submitted', 'confirmed', 'failed', 'superseded')`,
+    ),
+  ],
+);
+
+/**
+ * One MultiVault action a member must sign (ADR 0011 §2, §3): a deposit when
+ * they attest, a redeem when they withdraw. The product row (a +1, a vote)
+ * already counts in the app; this row says whether it is signed on-chain.
+ *
+ * `pending` ("not signed yet") → `submitted` → `confirmed` | `failed`.
+ * `cancelled` when the product action is undone before it was signed.
+ */
+export const memberAttestations = pgTable(
+  "member_attestations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * Account that holds the position. Null for a deposit until it is signed
+     * (the member's current account signs it); set on a redeem from the start.
+     */
+    accountId: uuid("account_id").references(() => memberAccounts.id, {
+      onDelete: "cascade",
+    }),
+    action: text("action").notNull(),
+    sourceType: text("source_type").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    termId: text("term_id").notNull(),
+    curveId: integer("curve_id").notNull().default(1),
+    /** Deposit value, fixed when the row is created. Null for a redeem. */
+    assetsWei: numeric("assets_wei", { precision: 78, scale: 0 }),
+    status: text("status").notNull().default("pending"),
+    operationId: uuid("operation_id").references(() => memberUserOperations.id, {
+      onDelete: "set null",
+    }),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("member_attestations_user_status_idx").on(table.userId, table.status),
+    index("member_attestations_source_idx").on(table.sourceType, table.sourceId),
+    check("member_attestations_action", sql`${table.action} in ('deposit', 'redeem')`),
+    check(
+      "member_attestations_status",
+      sql`${table.status} in ('pending', 'submitted', 'confirmed', 'failed', 'cancelled')`,
+    ),
+    check(
+      "member_attestations_assets",
+      sql`(${table.action} = 'deposit') = (${table.assetsWei} is not null)`,
+    ),
+  ],
+);
+
 export const webauthnChallenges = pgTable("webauthn_challenges", {
   id: uuid("id").primaryKey().defaultRandom(),
   challenge: text("challenge").notNull().unique(),

@@ -690,6 +690,91 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /me/member-signing:
+    get:
+      operationId: getMemberSigningSummary
+      tags: [auth]
+      summary: What the member still has to sign on Intuition (ADR 0011 §3)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Counts per status; `pending` rows count in the app but carry no proof yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSigningSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /me/member-signing/prepare:
+    post:
+      operationId: prepareMemberOperation
+      tags: [auth]
+      summary: Builds (or reuses) the user operation that signs the pending rows
+      description: |
+        Call it before the member clicks "Sign": the click then only calls
+        `navigator.credentials.get` with `operation.challenge` (Safari keeps the
+        user gesture). Batches up to 10 pending rows. The paymaster signs only
+        calls that match these rows (ADR 0011 §4). The browser never gets the
+        operation, only its hash.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "`ready`, `nothing_to_sign` (terms not on-chain yet, balance waiting for a top-up) or `needs_passkey`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrepareMemberOperationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          description: "`member_signing_failed`: chain or bundler unreachable"
+        "503":
+          description: "`member_signing_unavailable`: bundler and paymaster not configured"
+  /me/member-signing/operations/{id}/submit:
+    post:
+      operationId: submitMemberOperation
+      tags: [auth]
+      summary: Sends a prepared operation signed by the account's owner passkey
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberSigningAssertion"
+      responses:
+        "200":
+          description: Sent to the bundler; the outbox poller writes the receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmitMemberOperationResponse"
+        "400":
+          description: "`invalid_body`, `wrong_passkey` (not the account owner) or `verification_failed`"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`operation_not_found`"
+        "409":
+          description: "`operation_not_pending` or `operation_stale` (a row changed since prepare): prepare again"
+        "410":
+          description: "`operation_expired`: sponsorship window too short, prepare again"
+        "502":
+          description: "`bundler_rejected`: rows stay pending"
+        "503":
+          description: "`member_signing_unavailable`"
   /users/{id}/certifications:
     get:
       operationId: listUserCertifications
@@ -4509,6 +4594,114 @@ components:
           description: Accounts of deleted or lost passkeys; their links stay on-chain
           items:
             $ref: "#/components/schemas/MemberAccountSummary"
+
+    MemberSigningSummary:
+      type: object
+      required: [enabled, pending, submitted, confirmed, failed]
+      properties:
+        enabled:
+          type: boolean
+          description: False while the bundler and paymaster are not configured
+        pending:
+          type: integer
+          description: Not signed yet
+        submitted:
+          type: integer
+        confirmed:
+          type: integer
+        failed:
+          type: integer
+
+    PrepareMemberOperationResponse:
+      type: object
+      required: [status, pending]
+      properties:
+        status:
+          type: string
+          enum: [ready, nothing_to_sign, needs_passkey]
+        pending:
+          type: integer
+        operation:
+          type: object
+          required: [id, userOpHash, challenge, validUntil, count]
+          properties:
+            id:
+              type: string
+              format: uuid
+            userOpHash:
+              type: string
+            challenge:
+              type: string
+              description: base64url of `userOpHash`, the WebAuthn challenge
+            validUntil:
+              type: string
+              format: date-time
+              description: End of the sponsorship window; prepare again before
+            count:
+              type: integer
+        webauthn:
+          type: object
+          required: [rpId, allowCredentials, userVerification]
+          properties:
+            rpId:
+              type: string
+            allowCredentials:
+              type: array
+              description: The account's owner passkey only
+              items:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+                  transports:
+                    type: array
+                    items:
+                      type: string
+            userVerification:
+              type: string
+              enum: [required]
+
+    MemberSigningAssertion:
+      type: object
+      description: "`AuthenticationResponseJSON` from `navigator.credentials.get` (base64url fields)"
+      required: [id, rawId, type, response]
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        type:
+          type: string
+          enum: [public-key]
+        response:
+          type: object
+          required: [authenticatorData, clientDataJSON, signature]
+          properties:
+            authenticatorData:
+              type: string
+            clientDataJSON:
+              type: string
+            signature:
+              type: string
+            userHandle:
+              type: string
+        clientExtensionResults:
+          type: object
+        authenticatorAttachment:
+          type: string
+
+    SubmitMemberOperationResponse:
+      type: object
+      required: [status, userOpHash, count]
+      properties:
+        status:
+          type: string
+          enum: [submitted]
+        userOpHash:
+          type: string
+        count:
+          type: integer
 
     PasskeyCredentialListResponse:
       type: object

@@ -8,6 +8,8 @@
  */
 import {
   concat,
+  decodeAbiParameters,
+  decodeFunctionData,
   encodeAbiParameters,
   encodeFunctionData,
   encodePacked,
@@ -17,6 +19,9 @@ import {
   keccak256,
   pad,
   parseAbi,
+  sha256,
+  size,
+  slice,
   stringToHex,
   toHex,
   type Address,
@@ -318,6 +323,110 @@ export function memberUserOperationHash(
     entryPointVersion: "0.7",
     chainId,
   });
+}
+
+/**
+ * Placeholder signature for gas estimation: the shape of a real assertion
+ * (37-byte authenticator data with UP and UV, a browser-like client data JSON
+ * of typical length, low-s `r` and `s`). It fails validation without
+ * reverting, which is what `eth_estimateUserOperationGas` expects.
+ */
+export function stubPasskeySignature(rpId = "allaboard.fr"): Hex {
+  const authenticatorData = concat([sha256(stringToHex(rpId)), "0x05", "0x00000000"]);
+  const challenge = bytesToBase64Url(new Uint8Array(32).fill(0xaa));
+  const clientDataJSON = JSON.stringify({
+    type: "webauthn.get",
+    challenge,
+    origin: `https://${rpId}`,
+    crossOrigin: false,
+  });
+  const half = P256_N / 2n;
+  const der = (value: bigint) => {
+    const hex = value.toString(16).padStart(64, "0");
+    return `0220${hex}`;
+  };
+  return encodePasskeySignature({
+    authenticatorData,
+    clientDataJSON,
+    signature: `0x3044${der(half - 1n)}${der(half - 2n)}` as Hex,
+  });
+}
+
+/** Calls of a `Kernel.execute` (single or batch mode). Throws on anything else. */
+export function decodeKernelExecute(callData: Hex): AccountCall[] {
+  const { functionName, args } = decodeFunctionData({ abi: kernelAbi, data: callData });
+  if (functionName !== "execute") throw new Error(`Not Kernel.execute: ${functionName}`);
+  const [mode, executionCalldata] = args as readonly [Hex, Hex];
+  const callType = slice(mode, 0, 1);
+  if (BigInt(slice(mode, 1, 32)) !== 0n) {
+    throw new Error("Unsupported Kernel execution mode");
+  }
+  if (callType === "0x00") {
+    if (size(executionCalldata) < 52) throw new Error("Truncated single call");
+    return [
+      {
+        to: getAddress(slice(executionCalldata, 0, 20)),
+        value: BigInt(slice(executionCalldata, 20, 52)),
+        data: size(executionCalldata) > 52 ? slice(executionCalldata, 52) : "0x",
+      },
+    ];
+  }
+  if (callType === "0x01") {
+    const [calls] = decodeAbiParameters(
+      [
+        {
+          type: "tuple[]",
+          components: [
+            { name: "target", type: "address" },
+            { name: "value", type: "uint256" },
+            { name: "callData", type: "bytes" },
+          ],
+        },
+      ],
+      executionCalldata,
+    );
+    return calls.map((call) => ({
+      to: getAddress(call.target),
+      value: call.value,
+      data: call.callData,
+    }));
+  }
+  throw new Error(`Unsupported Kernel call type ${callType}`);
+}
+
+export type DecodedMultiVaultCall =
+  | {
+      functionName: "deposit";
+      receiver: Address;
+      termId: Hex;
+      curveId: bigint;
+      minShares: bigint;
+    }
+  | {
+      functionName: "redeem";
+      receiver: Address;
+      termId: Hex;
+      curveId: bigint;
+      shares: bigint;
+      minAssets: bigint;
+    };
+
+/** MultiVault `deposit` or `redeem` arguments; throws on any other function. */
+export function decodeMultiVaultCall(data: Hex): DecodedMultiVaultCall {
+  const decoded = decodeFunctionData({ abi: multiVaultAbi, data });
+  if (decoded.functionName === "deposit") {
+    const [receiver, termId, curveId, minShares] = decoded.args;
+    return { functionName: "deposit", receiver: getAddress(receiver), termId, curveId, minShares };
+  }
+  const [receiver, termId, curveId, shares, minAssets] = decoded.args;
+  return {
+    functionName: "redeem",
+    receiver: getAddress(receiver),
+    termId,
+    curveId,
+    shares,
+    minAssets,
+  };
 }
 
 /** The `challenge` to pass to `navigator.credentials.get` for a user operation. */

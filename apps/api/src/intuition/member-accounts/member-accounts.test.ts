@@ -116,6 +116,12 @@ describe("bundler client", () => {
 describe("bundler monitor", () => {
   function fakeBundler(state: { up: boolean; mined: Set<Hex> }): BundlerClient {
     return {
+      estimateUserOperationGas: async () => ({
+        preVerificationGas: 1n,
+        verificationGasLimit: 1n,
+        callGasLimit: 1n,
+      }),
+      getUserOperationGasPrice: async () => ({ maxFeePerGas: 1n, maxPriorityFeePerGas: 1n }),
       sendUserOperation: async () => "0x00",
       chainId: async () => {
         if (!state.up) throw new Error("down");

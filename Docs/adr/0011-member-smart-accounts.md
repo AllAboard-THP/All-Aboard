@@ -148,7 +148,7 @@ A biometric prompt for every +1 is too much friction. Instead:
 - **`packages/blockchain`**: counterfactual address computation, user operation encoding helpers, WebAuthn signature encoding for the validator, golden tests. No secrets, no network.
 - **`apps/api/src/intuition/`**: account service (address, deployment, top-ups), user operation builder, paymaster signer, bundler client, receipt tracking in the outbox poller.
 - **`apps/web`**: a "sign" step that calls WebAuthn with a challenge from the API and posts the assertion to the BFF. No viem, no bundler, no keys.
-- **Postgres**: `member_accounts` (`user_id`, `address`, `deployed_at`, `factory_version`), per-environment; attestation rows gain `user_op_hash`, `signed_at`, `signer_address`.
+- **Postgres**: `member_accounts` (`user_id`, `address`, `deployed_at`, `factory_version`), per-environment; attestation rows gain `user_op_hash`, `signed_at`, `signer_address`. *Implemented in #213 (2026-12-02) as two tables rather than columns on each product table: `member_attestations` (one deposit or redeem to sign per product row, with its status) and `member_user_operations` (`user_op_hash`, `signed_at`, `signer_address`, `tx_hash`, `published_at`). One product row can need a deposit then a redeem, and one operation batches rows of several features.*
 
 ### 9. Spike before acceptance
 

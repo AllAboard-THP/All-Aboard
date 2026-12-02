@@ -15,6 +15,7 @@ import {
 } from "@allaboard/ui/components/card";
 
 import { CertificationWithdrawButton } from "@/components/features/certification-withdraw-button";
+import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
 import { SkillCertificationForm } from "@/components/features/skill-certification-form";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -135,6 +136,11 @@ export async function UserCertificationsCard({
           >
             {t("proofDisclosure")}
           </p>
+        : null}
+
+        {viewerId && !isOwnProfile ?
+          // The viewer's own +1s, still to sign on Intuition (ADR 0011 §3).
+          <MemberSigningPrompt />
         : null}
 
         {eligibility ?

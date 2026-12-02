@@ -981,5 +981,16 @@
       "proofLink": "Preuve sur Intuition",
       "proofPublished": "Publiée sur Intuition"
     }
+  },
+  "memberSigning": {
+    "pending": "{count, plural, one {# validation n'est pas encore signée sur Intuition.} other {# validations ne sont pas encore signées sur Intuition.}} Elles comptent déjà ici.",
+    "submitted": "{count, plural, one {# signature est en cours d'enregistrement sur Intuition.} other {# signatures sont en cours d'enregistrement sur Intuition.}}",
+    "done": "Signé sur Intuition.",
+    "waiting": "Intuition n'est pas encore prêt. Vous pourrez signer dans un instant.",
+    "needsPasskey": "Ajoutez une passkey sur cet appareil pour signer sur Intuition.",
+    "preparing": "Préparation…",
+    "sign": "{count, plural, one {Signer sur Intuition} other {Signer les # sur Intuition}}",
+    "signing": "Signature…",
+    "error": "Impossible de signer sur Intuition. Réessayez dans un instant."
   }
 }

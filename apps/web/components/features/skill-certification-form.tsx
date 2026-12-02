@@ -1,7 +1,7 @@
 "use client";
 
 import type { Skill } from "@allaboard/types";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
@@ -12,6 +12,7 @@ import { Textarea } from "@allaboard/ui/components/textarea";
 import { useRouter } from "@/i18n/navigation";
 import { giveCertification } from "@/lib/certification-client";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import { MEMBER_SIGNING_QUERY_KEY } from "@/lib/member-signing-client";
 
 /** Same limit as the API (`CERTIFICATION_COMMENT_MAX`). */
 export const CERTIFICATION_COMMENT_MAX = 280;
@@ -31,6 +32,7 @@ export function SkillCertificationForm({
   const t = useTranslations("profile.public.certifications");
   const tErrors = useTranslations("errors");
   const router = useRouter();
+  const queryClient = useQueryClient();
   const selectId = useId();
   const commentId = useId();
   const [open, setOpen] = useState(false);
@@ -48,6 +50,8 @@ export function SkillCertificationForm({
       setSkillId("");
       setComment("");
       router.refresh();
+      // A +1 queues a deposit to sign, a withdrawal a redeem (ADR 0011 §2).
+      void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
     },
   });
 
