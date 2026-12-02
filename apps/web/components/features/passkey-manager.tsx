@@ -23,6 +23,7 @@ import {
   revokePasskeyCredential,
 } from "@/lib/passkey-auth";
 import { formatDateTime } from "@/lib/format-datetime";
+import { MEMBER_ACCOUNT_QUERY_KEY } from "@/lib/member-account-client";
 import type { AppLocale } from "@/i18n/routing";
 
 type Props = {
@@ -43,14 +44,21 @@ export function PasskeyManager({ locale }: Props) {
   const addMutation = useMutation({
     mutationFn: addPasskeyToAccount,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["passkey-credentials"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["passkey-credentials"] }),
+        queryClient.invalidateQueries({ queryKey: MEMBER_ACCOUNT_QUERY_KEY }),
+      ]);
     },
   });
 
   const revokeMutation = useMutation({
     mutationFn: revokePasskeyCredential,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["passkey-credentials"] });
+      // Revoking the owner passkey moves the member to a new account (ADR 0011 §6).
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["passkey-credentials"] }),
+        queryClient.invalidateQueries({ queryKey: MEMBER_ACCOUNT_QUERY_KEY }),
+      ]);
     },
   });
 
@@ -175,6 +183,11 @@ function PasskeyCredentialRow({
               })}`
             : null}
           {item.backedUp ? ` · ${t("backedUp")}` : null}
+          {item.ownsAccount ?
+            ` · ${t("ownsAccount")}`
+          : item.signsOnIntuition === false ?
+            ` · ${t("cannotSign")}`
+          : null}
         </p>
       </div>
       <Button

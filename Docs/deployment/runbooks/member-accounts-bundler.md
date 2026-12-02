@@ -68,3 +68,10 @@ In the spike, Alto once accepted operations and never bundled them, with no erro
 Tested locally on 2026-12-01: healthy at start, unhealthy two checks after a reported stuck operation, healthy again after restart.
 
 **Low balances**: `lowExecutorBalance` or `lowPaymasterDeposit` true (under 0.1 tTRUST) → top up with `fund-executor` or `deposit <amount> --yes`.
+
+## 5. Member accounts, profile links and top-ups (#212)
+
+- **Address**: computed in Postgres (`member_accounts`) from the member's newest P-256 passkey, after a passkey registration or login, or when the profile page reads `GET /me/member-account`. Deployed by the member's first operation, not before. Members with only an RS256/EdDSA passkey, or Google sign-in only, see "add a passkey" on their profile. New passkeys are ES256 only.
+- **Profile link**: the certification publisher (operator key) creates the account atom and `(person) linkedAccount (account)`, and the `linkedAccount` predicate atom if the network lacks it. Event `member_account.created` in the outbox; retries with the same backoff as certifications. Logs: `member_account_linked`, `member_account_link_error`.
+- **Top-ups**: every 10 minutes, the operator sends TRUST to each current, linked account under `AA_ACCOUNT_TOP_UP_BELOW` (0.05) to bring it back to `AA_ACCOUNT_TOP_UP_TARGET` (0.2), at most 20 accounts per run. Only when member accounts are on (bundler and paymaster set). Each transfer is a row in `member_account_top_ups`. Logs: `member_account_topped_up`, `member_account_top_up_error`, `member_account_top_up_capped`. The operator balance alert (`lowBalance` in `/health`) covers these transfers too.
+- **Lost or deleted owner passkey**: the account keeps its row with `owner_credential_id` null and gets no more top-ups. The member's next P-256 passkey gives a new account and a new link; the old link stays on-chain and the profile lists it.

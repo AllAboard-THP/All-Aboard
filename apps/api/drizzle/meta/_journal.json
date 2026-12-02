@@ -148,6 +148,13 @@
       "when": 1748966400000,
       "tag": "0020_resource_votes",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1749052800000,
+      "tag": "0021_member_accounts",
+      "breakpoints": true
     }
   ]
 }

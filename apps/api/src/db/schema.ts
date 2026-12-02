@@ -7,6 +7,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   smallint,
@@ -491,8 +492,61 @@ export const webauthnCredentials = pgTable(
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("webauthn_credentials_user_id_idx").on(table.userId),
+    // Several passkeys per member (ADR 0011 §6).
+    index("webauthn_credentials_user_id_idx").on(table.userId),
   ],
+);
+
+/**
+ * One ERC-4337 account per member and per environment (ADR 0011 §1). The
+ * address is counterfactual: computed from the owner passkey, deployed by the
+ * member's first operation. When the owner passkey is deleted the account is
+ * orphaned (`owner_credential_id` null) and the next P-256 passkey gets a new
+ * account; the old link stays on-chain (§6).
+ */
+export const memberAccounts = pgTable(
+  "member_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    address: text("address").notNull().unique(),
+    ownerCredentialId: uuid("owner_credential_id").references(
+      () => webauthnCredentials.id,
+      { onDelete: "set null" },
+    ),
+    factoryVersion: text("factory_version").notNull(),
+    deployedAt: timestamp("deployed_at", { withTimezone: true }),
+    /** `(person) linkedAccount (account)` (ADR 0011 §2a). */
+    linkTripleId: text("link_triple_id"),
+    linkTxHash: text("link_tx_hash"),
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
+    publishAttempts: integer("publish_attempts").notNull().default(0),
+    publishError: text("publish_error"),
+    nextPublishAt: timestamp("next_publish_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("member_accounts_user_id_idx").on(table.userId)],
+);
+
+/** TRUST sent by the operator to a member account (ADR 0011 §4). */
+export const memberAccountTopUps = pgTable(
+  "member_account_top_ups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => memberAccounts.id, { onDelete: "cascade" }),
+    amountWei: numeric("amount_wei", { precision: 78, scale: 0 }).notNull(),
+    txHash: text("tx_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("member_account_top_ups_account_id_idx").on(table.accountId)],
 );
 
 export const webauthnChallenges = pgTable("webauthn_challenges", {

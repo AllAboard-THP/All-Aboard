@@ -114,6 +114,8 @@ These variables concern **Phase 2** (API auth); see [ADR 0001](../adr/0001-authe
 | `AA_BUNDLER_EXECUTOR_ADDRESS` |  | x |  |  | Alto executor wallet, read for the low-balance flag in `/health` |
 | `AA_BUNDLER_STUCK_AFTER_MS` |  | x |  |  | Default `60000`: an operation without receipt after this marks the bundler stuck |
 | `AA_BUNDLER_POLL_MS` |  | x |  |  | Default `10000` |
+| `AA_ACCOUNT_TOP_UP_TARGET` |  | x |  |  | tTRUST the operator puts back in each linked member account. Default `0.2` (20 attestations of 0.01). Top-ups run only when member accounts are on, every 10 min, at most 20 per run |
+| `AA_ACCOUNT_TOP_UP_BELOW` |  | x |  |  | Refill when the account holds less than this. Default `0.05`; capped at the target |
 | `AA_DEPLOYER_PRIVATE_KEY` |  |  |  |  | **Secret, ops only.** Pays the paymaster deploy and deposits from a workstation. Never in Dokploy |
 | `INDEXER_START_BLOCK` |  |  |  | x | **Legacy** — do not reactivate |
 | `INDEXER_CONFIRMATIONS` |  |  |  | x | **Legacy** |

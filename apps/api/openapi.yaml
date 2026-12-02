@@ -672,6 +672,24 @@ paths:
           $ref: "#/components/responses/NotFound"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /me/member-account:
+    get:
+      operationId: getMemberAccount
+      tags: [auth]
+      summary: Compte Intuition du membre (ADR 0011), créé à la lecture s'il a une passkey P-256
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Compte courant, ou `needs_passkey`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberAccountResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /users/{id}/certifications:
     get:
       operationId: listUserCertifications
@@ -4425,7 +4443,7 @@ components:
 
     PasskeyCredentialSummary:
       type: object
-      required: [id, credentialId, backedUp, createdAt]
+      required: [id, credentialId, backedUp, createdAt, signsOnIntuition, ownsAccount]
       properties:
         id:
           type: string
@@ -4446,6 +4464,51 @@ components:
         lastUsedAt:
           type: string
           format: date-time
+        signsOnIntuition:
+          type: boolean
+          description: P-256 (ES256) passkey, can own the member account (ADR 0011 §6)
+        ownsAccount:
+          type: boolean
+          description: Owner passkey of the member's current account
+
+    MemberAccountSummary:
+      type: object
+      description: Member smart account (ADR 0011). No balance, never shown as money.
+      required: [address, createdAt]
+      properties:
+        address:
+          type: string
+          description: EIP-55 address on Intuition
+        deployedAt:
+          type: string
+          format: date-time
+        linkTripleId:
+          type: string
+          description: "`(person) linkedAccount (account)` triple id"
+        linkTxHash:
+          type: string
+        linkedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    MemberAccountResponse:
+      type: object
+      required: [status, previousAccounts]
+      properties:
+        status:
+          type: string
+          enum: [needs_passkey, ready]
+          description: "`needs_passkey`: no P-256 passkey yet, one must be added before the first attestation"
+        account:
+          $ref: "#/components/schemas/MemberAccountSummary"
+        previousAccounts:
+          type: array
+          description: Accounts of deleted or lost passkeys; their links stay on-chain
+          items:
+            $ref: "#/components/schemas/MemberAccountSummary"
 
     PasskeyCredentialListResponse:
       type: object

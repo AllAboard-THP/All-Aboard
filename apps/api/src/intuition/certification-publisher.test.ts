@@ -75,6 +75,12 @@ function fakeChain() {
     async balance() {
       return "10";
     },
+    async balanceOf() {
+      return 0n;
+    },
+    async transfer() {
+      throw new Error("not used");
+    },
   };
   return {
     chain,

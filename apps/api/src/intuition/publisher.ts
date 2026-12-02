@@ -5,6 +5,9 @@ import { helpRequests, outboxEvents } from "../db/schema.js";
 import { createIntuitionChain, type IntuitionChain } from "./chain.js";
 import { processCertificationEvents } from "./certification-publisher.js";
 import { processExperienceEvents } from "./experience-publisher.js";
+import { processMemberAccountEvents } from "./member-account-publisher.js";
+import { loadMemberAccountsConfig } from "./member-accounts/config.js";
+import { loadTopUpConfig, topUpMemberAccounts } from "./member-accounts/top-ups.js";
 import { loadIntuitionConfig, type IntuitionConfig } from "./config.js";
 import { HELP_REQUEST_CREATED } from "./outbox.js";
 import {
@@ -164,6 +167,9 @@ export async function processPendingOutboxEvents(
   return { processed, skippedAlreadyPublished, publishErrors };
 }
 
+/** How often the operator checks member account balances (ADR 0011 §4). */
+export const TOP_UP_INTERVAL_MS = 10 * 60 * 1000;
+
 export type IntuitionPublisherHandle = {
   stop: () => void;
 };
@@ -283,6 +289,10 @@ export function startIntuitionPublisher(
     setCertificationPublisherStatus({ state: "off", reason: "no chain" });
   }
 
+  // Top-ups only matter once members can send operations (bundler and paymaster set).
+  const topUps = loadMemberAccountsConfig().enabled ? loadTopUpConfig() : null;
+  let toppedUpAt = 0;
+
   let running = false;
   const tick = async () => {
     if (running) return;
@@ -298,6 +308,14 @@ export function startIntuitionPublisher(
           profileOrigin: config.profileOrigin,
           log,
         });
+        await processMemberAccountEvents(db, chain, {
+          profileOrigin: config.profileOrigin,
+          log,
+        });
+        if (topUps && Date.now() - toppedUpAt >= TOP_UP_INTERVAL_MS) {
+          toppedUpAt = Date.now();
+          await topUpMemberAccounts(db, chain, { config: topUps, log });
+        }
         if (Date.now() - balanceCheckedAt >= BALANCE_REFRESH_MS) {
           balanceCheckedAt = Date.now();
           await refreshOperatorBalance(chain, log);
