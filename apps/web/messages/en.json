@@ -599,7 +599,23 @@
       "createdAt": "Created {date}",
       "lastUsedAt": "Last used {date}",
       "backedUp": "backed up",
-      "webauthnFailed": "Unable to register a passkey on this device."
+      "webauthnFailed": "Unable to register a passkey on this device.",
+      "ownsAccount": "signs on Intuition",
+      "cannotSign": "cannot sign on Intuition"
+    },
+    "memberAccount": {
+      "title": "Intuition account",
+      "description": "The account your passkeys use to sign your votes and validations on Intuition. All-Aboard pays its fees and has no access to it.",
+      "loadError": "Could not load your Intuition account.",
+      "needsPasskey": "To sign on Intuition, add a passkey on this device. Your current passkeys, or Google sign-in, cannot sign.",
+      "addPasskey": "Add a passkey",
+      "webauthnFailed": "Could not save the passkey on this device.",
+      "address": "Address:",
+      "linked": "Linked to your profile",
+      "linkPending": "Linking to your profile",
+      "deployed": "active",
+      "notDeployed": "active from your first signature",
+      "previous": "{count, plural, one {Previous account (link kept):} other {Previous accounts (links kept):}}"
     },
     "public": {
       "aboutTitle": "About",

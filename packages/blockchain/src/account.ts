@@ -48,6 +48,12 @@ export const KERNEL_V3_3 = {
 export const PASSKEY_VALIDATOR_V0_0_3: Address =
   "0x7ab16Ff354AcB328452F1D445b3Ddee9a91e9e69";
 
+/**
+ * Stored with each member account (`member_accounts.factory_version`): the
+ * address depends on the factory, the implementation and the validator.
+ */
+export const MEMBER_ACCOUNT_FACTORY_VERSION = "kernel-3.3+passkey-0.0.3";
+
 /** Kernel module type of a validator, first byte of a validator id. */
 const VALIDATOR_TYPE_SECONDARY = "0x01";
 

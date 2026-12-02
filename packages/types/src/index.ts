@@ -303,12 +303,42 @@ export type PasskeyCredentialSummary = {
   transports?: string[];
   createdAt: string;
   lastUsedAt?: string;
+  /** P-256 (ES256) passkey: can own the member's Intuition account (ADR 0011 §6). */
+  signsOnIntuition: boolean;
+  /** Owner passkey of the member's current account. */
+  ownsAccount: boolean;
 };
 
 /** Réponse `GET /auth/passkey/credentials`. */
 export type PasskeyCredentialListResponse = {
   items: PasskeyCredentialSummary[];
 };
+
+/** One member smart account (ADR 0011). No balance: it is never shown as money. */
+export type MemberAccountSummary = {
+  /** EIP-55 address on Intuition. */
+  address: string;
+  /** Set once the member's first operation has deployed it. */
+  deployedAt?: string;
+  /** `(person) linkedAccount (account)` triple, once published. */
+  linkTripleId?: string;
+  linkTxHash?: string;
+  linkedAt?: string;
+  createdAt: string;
+};
+
+/**
+ * Réponse `GET /me/member-account`. `needs_passkey`: the member has no P-256
+ * passkey yet and must add one before their first attestation.
+ */
+export type MemberAccountResponse =
+  | { status: "needs_passkey"; previousAccounts: MemberAccountSummary[] }
+  | {
+      status: "ready";
+      account: MemberAccountSummary;
+      /** Accounts of deleted or lost passkeys: their links stay on-chain. */
+      previousAccounts: MemberAccountSummary[];
+    };
 
 /** Réponse `POST /auth/logout`. */
 export type LogoutResponse = {

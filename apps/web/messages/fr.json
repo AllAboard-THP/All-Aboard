@@ -599,7 +599,23 @@
       "createdAt": "Créée le {date}",
       "lastUsedAt": "Dernière utilisation {date}",
       "backedUp": "sauvegardée",
-      "webauthnFailed": "Impossible d'enregistrer la passkey sur cet appareil."
+      "webauthnFailed": "Impossible d'enregistrer la passkey sur cet appareil.",
+      "ownsAccount": "signe sur Intuition",
+      "cannotSign": "ne peut pas signer sur Intuition"
+    },
+    "memberAccount": {
+      "title": "Compte Intuition",
+      "description": "Le compte avec lequel vos passkeys signent vos votes et validations sur Intuition. All-Aboard en paie les frais ; il n'a pas accès à ce compte.",
+      "loadError": "Impossible de charger votre compte Intuition.",
+      "needsPasskey": "Pour signer sur Intuition, ajoutez une passkey de cet appareil. Vos passkeys actuelles, ou la connexion Google, ne permettent pas de signer.",
+      "addPasskey": "Ajouter une passkey",
+      "webauthnFailed": "Impossible d'enregistrer la passkey sur cet appareil.",
+      "address": "Adresse :",
+      "linked": "Relié à votre profil",
+      "linkPending": "Liaison à votre profil en cours",
+      "deployed": "activé",
+      "notDeployed": "activé à votre première signature",
+      "previous": "{count, plural, one {Ancien compte (lien conservé) :} other {Anciens comptes (liens conservés) :}}"
     },
     "public": {
       "aboutTitle": "À propos",

@@ -25,6 +25,8 @@ export * from "./bundler-client.js";
 export * from "./bundler-monitor.js";
 export * from "./config.js";
 export * from "./paymaster-signer.js";
+export * from "./accounts.js";
+export * from "./top-ups.js";
 
 /** Under these amounts (tTRUST), refill the wallet or the paymaster deposit. */
 export const LOW_EXECUTOR_BALANCE = parseEther("0.1");

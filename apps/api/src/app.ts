@@ -34,6 +34,7 @@ import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerCertificationRoutes } from "./routes/certifications.js";
 import { registerResourceVoteRoutes } from "./routes/resource-votes.js";
+import { registerMemberAccountRoutes } from "./routes/member-accounts.js";
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerFeedRoutes } from "./routes/feed.js";
@@ -149,6 +150,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerUserRoutes(app, db);
   registerCertificationRoutes(app, db, evaluateModeration);
   registerResourceVoteRoutes(app, db, evaluateModeration);
+  registerMemberAccountRoutes(app, db);
   registerMissionRoutes(app, db, evaluateModeration);
   await ensureAvatarStorageDir();
   assertMessageMediaStorageReady();

@@ -25,9 +25,33 @@ import {
 } from "../auth/passkey/credentials.js";
 import type { AppDatabase } from "../db/client.js";
 import {
+  currentMemberAccount,
+  ensureMemberAccount,
+  p256PasskeyKey,
+} from "../intuition/member-accounts/accounts.js";
+import {
   getJwtUser,
   resolveAuthenticatedUser,
 } from "../lib/auth-helpers.js";
+
+/**
+ * Creates the member account when the member has a P-256 passkey and no
+ * current account (ADR 0011 §1). Never blocks sign-in or registration.
+ */
+async function ensureAccountQuietly(
+  db: AppDatabase,
+  userId: string,
+  log: { warn: (obj: object, msg: string) => void },
+) {
+  try {
+    await ensureMemberAccount(db, userId);
+  } catch (err) {
+    log.warn(
+      { err: err instanceof Error ? err.message : String(err) },
+      "member-accounts: could not create the account",
+    );
+  }
+}
 
 export function registerPasskeyRoutes(
   app: FastifyInstance,
@@ -114,6 +138,7 @@ export function registerPasskeyRoutes(
       return reply.code(503).send({ error: "database_unavailable" });
     }
 
+    await ensureAccountQuietly(db, result.userId, request.log);
     await issueAuthToken(reply, result.userId, result.role);
     return {
       ok: true as const,
@@ -157,6 +182,7 @@ export function registerPasskeyRoutes(
       return reply.code(401).send({ error: "invalid_credentials" });
     }
 
+    await ensureAccountQuietly(db, result.userId, request.log);
     await issueAuthToken(reply, result.userId, result.role);
     return {
       ok: true as const,
@@ -184,6 +210,7 @@ export function registerPasskeyRoutes(
       }
 
       const passkeys = await listPasskeysForUser(db, authUser.id);
+      const account = await currentMemberAccount(db, authUser.id);
       return {
         items: passkeys.map((pk) => ({
           id: pk.id,
@@ -193,6 +220,8 @@ export function registerPasskeyRoutes(
           transports: pk.transports,
           createdAt: pk.createdAt.toISOString(),
           lastUsedAt: pk.lastUsedAt?.toISOString(),
+          signsOnIntuition: p256PasskeyKey(pk) !== null,
+          ownsAccount: account?.ownerCredentialId === pk.id,
         })),
       };
     },
@@ -223,6 +252,8 @@ export function registerPasskeyRoutes(
       if (result === "forbidden") {
         return reply.code(403).send({ error: "forbidden" });
       }
+      // Deleting the owner passkey orphans the account (ADR 0011 §6).
+      await ensureAccountQuietly(db, authUser.id, request.log);
       return reply.code(204).send();
     },
   );

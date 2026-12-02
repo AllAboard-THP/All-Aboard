@@ -10,3 +10,15 @@ export function certificationProofUrl(proof: CertificationProof): string | null 
   if (!proof.txHash || !/^0x[0-9a-f]{64}$/i.test(proof.txHash)) return null;
   return `${EXPLORER_BY_NETWORK[proof.network]}/tx/${proof.txHash}`;
 }
+
+/** Explorer page of a member account (ADR 0011): every deposit it made. */
+export function accountExplorerUrl(address: string): string | null {
+  if (!/^0x[0-9a-f]{40}$/i.test(address)) return null;
+  return `${EXPLORER_BY_NETWORK["intuition-testnet"]}/address/${address}`;
+}
+
+/** Explorer link to a transaction (the profile link of a member account). */
+export function txExplorerUrl(txHash: string | undefined): string | null {
+  if (!txHash || !/^0x[0-9a-f]{64}$/i.test(txHash)) return null;
+  return `${EXPLORER_BY_NETWORK["intuition-testnet"]}/tx/${txHash}`;
+}

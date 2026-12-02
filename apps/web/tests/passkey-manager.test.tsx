@@ -40,6 +40,8 @@ describe("PasskeyManager", () => {
           deviceType: "multiDevice",
           backedUp: true,
           createdAt: "2026-06-01T10:00:00.000Z",
+          signsOnIntuition: true,
+          ownsAccount: true,
         },
       ],
     });
@@ -57,6 +59,9 @@ describe("PasskeyManager", () => {
     await waitFor(() => {
       expect(screen.getByTestId("passkey-credential-row")).toBeTruthy();
     });
+    expect(screen.getByTestId("passkey-credential-row").textContent).toContain(
+      "signe sur Intuition",
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Révoquer" }));
 

@@ -5,7 +5,7 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/package.json": {
-    "mtime": 1785092090.354467,
+    "mtime": 1796197417.3639197,
     "ast_hash": "04fdf92c3b60acaf8df44e6d4b3edd9f",
     "semantic_hash": ""
   },
@@ -105,13 +105,13 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/messages/en.json": {
-    "mtime": 1795522562.5448065,
-    "ast_hash": "92e07b7b35181d64d228c43153bae0a2",
+    "mtime": 1796197847.1881652,
+    "ast_hash": "642f814a9939e5dee7190b6a0ba94e7a",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/messages/fr.json": {
-    "mtime": 1795522562.5448065,
-    "ast_hash": "78670682b9260478cae495cd20ce1a5f",
+    "mtime": 1796197847.1881652,
+    "ast_hash": "28d189739438bc34536a5ff3834a2759",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/app/layout.tsx": {
@@ -200,8 +200,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/app/[locale]/(app)/users/[id]/page.tsx": {
-    "mtime": 1795516593.1733882,
-    "ast_hash": "97eabc378954d20a849172b48f64b345",
+    "mtime": 1796197417.3595865,
+    "ast_hash": "fb614cab528b7cc28a861276e3456150",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/app/[locale]/(app)/messages/page.tsx": {
@@ -225,8 +225,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/app/[locale]/(app)/resources/[id]/page.tsx": {
-    "mtime": 1782290342.4496973,
-    "ast_hash": "6da2fe810f898dce153ca792921f59a1",
+    "mtime": 1796197417.3595865,
+    "ast_hash": "dae01033ce814aec9258ce45634d0329",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/app/[locale]/(app)/resources/[id]/edit/page.tsx": {
@@ -575,8 +575,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/tests/profile-form.test.tsx": {
-    "mtime": 1782290342.462174,
-    "ast_hash": "fbea9ae3e1424d9e9f28681ef285c313",
+    "mtime": 1796197875.1610262,
+    "ast_hash": "dc900a941f7d3d7489e2ae111092cd7f",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/tests/api-server.test.ts": {
@@ -585,8 +585,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/tests/passkey-manager.test.tsx": {
-    "mtime": 1782290342.462174,
-    "ast_hash": "f18d152e9102974a4dde9e865adcd3ab",
+    "mtime": 1796197882.83472,
+    "ast_hash": "32e008dad2d95102036990a3328f36c6",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/tests/rubberduck-redirect.test.ts": {
@@ -745,8 +745,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/components/features/passkey-manager.tsx": {
-    "mtime": 1782290342.458015,
-    "ast_hash": "37e0efec5eb709661a1d053847a7fc8b",
+    "mtime": 1796197860.1844962,
+    "ast_hash": "e0bb5973ce75f0c288c7568b37607c24",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/components/features/resource-card.tsx": {
@@ -835,13 +835,13 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/components/features/user-public-content.tsx": {
-    "mtime": 1795516593.177672,
-    "ast_hash": "34d9fa1a7f6ccabbbfdaa54b0e52bebc",
+    "mtime": 1796197417.3595865,
+    "ast_hash": "e5a1cc211110afa5c601c8303b0c791d",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/components/features/resource-detail-content.tsx": {
-    "mtime": 1782290342.462174,
-    "ast_hash": "2ff5e12f80e446b349a23dce68d813b4",
+    "mtime": 1796197417.3595865,
+    "ast_hash": "e7b609e003e0a7811b7258f38303b651",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/components/features/my-list-content.tsx": {
@@ -1005,8 +1005,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/components/features/profile-form.tsx": {
-    "mtime": 1782290342.458015,
-    "ast_hash": "9090b0f4fcc538ce404344710fc55e9b",
+    "mtime": 1796197854.47777,
+    "ast_hash": "62f9340bca837786a8c666cb548bc253",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/components/features/cgu-gate.tsx": {
@@ -1115,8 +1115,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/lib/map-api-error.ts": {
-    "mtime": 1795516593.177672,
-    "ast_hash": "c8791bf50e91c8f877794e381db29b8c",
+    "mtime": 1796197417.3639197,
+    "ast_hash": "f6a21b8d62a42cf1fecbd7c654ea27aa",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/lib/app-shell-sidebar.ts": {
@@ -1140,8 +1140,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/lib/api-server.ts": {
-    "mtime": 1795516593.177672,
-    "ast_hash": "b22a781cb42fafc662843a5587cace33",
+    "mtime": 1796197417.3639197,
+    "ast_hash": "7bfdacce6bb605b8192366a7a008e0ae",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/lib/user-search-params.ts": {
@@ -1195,8 +1195,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/package.json": {
-    "mtime": 1794912799.546498,
-    "ast_hash": "005c3288ad2264f64b073304a0b7afc3",
+    "mtime": 1796197417.3465867,
+    "ast_hash": "0edf64a9df7cf519b64e249e7e9a410f",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/eslint.config.js": {
@@ -1285,8 +1285,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/drizzle/meta/_journal.json": {
-    "mtime": 1795520814.0758958,
-    "ast_hash": "89fdb0a65a98fedd2d4a40e1f0e48f49",
+    "mtime": 1796197591.208292,
+    "ast_hash": "3cf4c3988a71a673c07e700ebee3e998",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/migrate.ts": {
@@ -1295,8 +1295,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/app.ts": {
-    "mtime": 1795520926.85859,
-    "ast_hash": "f49582817fbdfca6bbcc475753b23b22",
+    "mtime": 1796197708.8827028,
+    "ast_hash": "c64dfbb65612e8afe171a88c05ca899c",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/fastify-augmentation.ts": {
@@ -1315,13 +1315,13 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/app.test.ts": {
-    "mtime": 1795001897.0550473,
-    "ast_hash": "3bff200812aafb3c73e870c96870cee2",
+    "mtime": 1796197417.35092,
+    "ast_hash": "cc656acd40c0a5fa1255364490b824f7",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/index.ts": {
-    "mtime": 1794826166.136923,
-    "ast_hash": "5ce7d3bc469b5689f3ea152009a268d6",
+    "mtime": 1796197417.35092,
+    "ast_hash": "0cb4647157da21864d1e67773613ad63",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/publisher.test.ts": {
@@ -1330,8 +1330,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/publisher.ts": {
-    "mtime": 1795515510.891066,
-    "ast_hash": "8418343cf3a1735bf3a73680d75ee7a1",
+    "mtime": 1796197675.3619812,
+    "ast_hash": "732c83739d7f28845f39962926b0ab77",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/config.ts": {
@@ -1345,8 +1345,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/index.ts": {
-    "mtime": 1795515510.891066,
-    "ast_hash": "82f9a05fd3270d0d55ea06970ce1c275",
+    "mtime": 1796197675.3619812,
+    "ast_hash": "69863390437af837e8345049e638ca0e",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/outbox.ts": {
@@ -1420,8 +1420,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/db/schema.ts": {
-    "mtime": 1795520814.0587626,
-    "ast_hash": "afdcb7ccefdfca804a97be2da90c1be8",
+    "mtime": 1796197599.2476301,
+    "ast_hash": "98e31d855445ba5e0a6a5423d608ac4f",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/db/seed.ts": {
@@ -1495,8 +1495,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/auth/passkey/register.ts": {
-    "mtime": 1782290342.4413795,
-    "ast_hash": "043af4108af14a1ffc625511c3b46146",
+    "mtime": 1796197685.1925626,
+    "ast_hash": "4fee7f64c200bbdbe723003f320147f1",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/auth/passkey/config.test.ts": {
@@ -1570,8 +1570,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/lib/schemas.ts": {
-    "mtime": 1795515510.891066,
-    "ast_hash": "97a51e8412eeaf88ef51b1fd6ab898c1",
+    "mtime": 1796197417.3552532,
+    "ast_hash": "29f43f982451307d9ee0a895dfb9283e",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/lib/user-mappers.ts": {
@@ -1640,8 +1640,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/routes/passkey.ts": {
-    "mtime": 1782290342.4413795,
-    "ast_hash": "24e5505366b708ec56bbd9c6722a3ce2",
+    "mtime": 1796197708.8827028,
+    "ast_hash": "0724ddc26711759f74fc00ac497c1234",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/routes/conversations.ts": {
@@ -1685,8 +1685,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/openapi.yaml": {
-    "mtime": 1795520984.3389611,
-    "ast_hash": "4f76281c35adff8c4c6df273dc086388",
+    "mtime": 1796197902.8370528,
+    "ast_hash": "05a22b5e9e7b7973d57b03a92ac1c001",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/packages/ui/package.json": {
@@ -2565,8 +2565,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/packages/types/src/index.ts": {
-    "mtime": 1795520826.5258617,
-    "ast_hash": "3e65f252cb7bf884254a2af65d3012d6",
+    "mtime": 1796197694.9814157,
+    "ast_hash": "af7dc7e964776d5a325f15d4c97bf78f",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/packages/config-eslint/node.mjs": {
@@ -2655,7 +2655,7 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/tasks/README.md": {
-    "mtime": 1795702292.0995402,
+    "mtime": 1796197417.3422534,
     "ast_hash": "d5bfa3296587bba59cd8560be741dee3",
     "semantic_hash": ""
   },
@@ -2885,8 +2885,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/adr/README.md": {
-    "mtime": 1795702292.0995402,
-    "ast_hash": "d8c9cf473a523b7077deb99d51c6fd50",
+    "mtime": 1796197417.3422534,
+    "ast_hash": "65622749cbb79ca80b5ce978af7afb75",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/adr/0004-agent-indexer-architecture.md": {
@@ -2920,8 +2920,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/deployment/README.md": {
-    "mtime": 1793311442.2771945,
-    "ast_hash": "798ea4b901ce9831186dff5b27108702",
+    "mtime": 1796197417.3422534,
+    "ast_hash": "f09f4f2f4a1679a316b7983f8237eb14",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/deployment/staging-promotion-checklist.md": {
@@ -2930,8 +2930,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/deployment/environment-variables.md": {
-    "mtime": 1795377505.952226,
-    "ast_hash": "7a4ce7b3ea1e77cd80270443f5fde89d",
+    "mtime": 1796197902.8370528,
+    "ast_hash": "1e87cff6a5f1e5afdd40487e295f0eda",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/deployment/dokploy-instance.md": {
@@ -3450,8 +3450,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/adr/0009-certifications-intuition.md": {
-    "mtime": 1795702008.3094,
-    "ast_hash": "79c0aba1794868447d03793a8cdb743e",
+    "mtime": 1796197417.3422534,
+    "ast_hash": "b67f5c579fdff265f8d0dbf673aadac5",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/scripts/db-migrate.ts": {
@@ -3585,8 +3585,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/packages/blockchain/tsconfig.json": {
-    "mtime": 1794912217.1704922,
-    "ast_hash": "8a90c1e5fb83c0152d142c3cb041bf3e",
+    "mtime": 1796197417.3812525,
+    "ast_hash": "697d9038b2f46498a3c8b61177fedd0d",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/packages/blockchain/src/index.test.ts": {
@@ -3595,8 +3595,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/packages/blockchain/src/index.ts": {
-    "mtime": 1795515510.891066,
-    "ast_hash": "9a99a412566ea5faaa886ac5ad5a6491",
+    "mtime": 1796197417.3812525,
+    "ast_hash": "1993a1d2fdbee0217fe147068a7779af",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/tasks/180-certifications-publish/README.md": {
@@ -3610,13 +3610,13 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/chain.ts": {
-    "mtime": 1795377505.952226,
-    "ast_hash": "2df3a8af49c84d61ed92fd6c7d77e451",
+    "mtime": 1796197612.8353815,
+    "ast_hash": "7264acb1acc13c76a67d06eaacf67863",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/certification-publisher.test.ts": {
-    "mtime": 1795377505.952226,
-    "ast_hash": "e64a3f5997590c0c73a67922d343ae20",
+    "mtime": 1796197612.8353815,
+    "ast_hash": "aaff7209ce31f1ba3dd8b63cf9dcc318",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/certification-publisher.ts": {
@@ -3625,8 +3625,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/lib/intuition-proof.ts": {
-    "mtime": 1794926910.0966368,
-    "ast_hash": "c1986634a00861c314f8a555f383882b",
+    "mtime": 1796197822.135144,
+    "ast_hash": "6c8b138d55d8a58dd5e133af4cf7c269",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/publisher-status.ts": {
@@ -3675,8 +3675,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/routes/missions.test.ts": {
-    "mtime": 1795515510.895466,
-    "ast_hash": "a63dda66e82f7e341f251296e67ab1c4",
+    "mtime": 1796197612.8397145,
+    "ast_hash": "a90b3bf0732eb94bff75367d62a69374",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/routes/missions.ts": {
@@ -3940,18 +3940,18 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/product/resource-votes.md": {
-    "mtime": 1795701852.6694,
-    "ast_hash": "78832844cc4914de3426f79fb63d7361",
+    "mtime": 1796197417.3422534,
+    "ast_hash": "8cda9cd65ec1f05d40934f9479d4c3ee",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/vision/monetization-ideas.md": {
-    "mtime": 1795728667.3216856,
+    "mtime": 1796197417.3465867,
     "ast_hash": "4f96a5302aacf9d9d2360f82794d2df4",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/adr/0011-member-smart-accounts.md": {
-    "mtime": 1795728660.9341166,
-    "ast_hash": "2d7f86915f077998dbbd0753eda8ee80",
+    "mtime": 1796197417.3422534,
+    "ast_hash": "0218dfd1db659a2faacbce5020914f55",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard-wt-205/apps/web/next.config.ts": {
@@ -8002,6 +8002,151 @@
   "/home/dim/AllAboard-wt-205/Docs/deployment/runbooks/member-accounts-bundler.md": {
     "mtime": 1796131747.766272,
     "ast_hash": "0209a8753d8ed2fb31d271ffebaa5104",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/web/app/api/resources/[id]/vote/route.ts": {
+    "mtime": 1796197417.3595865,
+    "ast_hash": "9e95fcf9f9d30edf0fe316fcd8362ac5",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/web/app/api/me/member-account/route.ts": {
+    "mtime": 1796197822.1221554,
+    "ast_hash": "5cbb9bdd534570756d9c16162a316009",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/web/tests/member-account-card.test.tsx": {
+    "mtime": 1796197875.165359,
+    "ast_hash": "44b5249db11162d019f5a562a7287bf1",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/web/components/features/resource-vote-panel.tsx": {
+    "mtime": 1796197417.3595865,
+    "ast_hash": "1f23a7f4eadf904c9a2316287b3cdaf1",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/web/components/features/user-resource-score-card.tsx": {
+    "mtime": 1796197417.3595865,
+    "ast_hash": "79502e7f161f9a71b682e2da8d75b96f",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/web/components/features/member-account-card.tsx": {
+    "mtime": 1796197860.1844962,
+    "ast_hash": "697b5dc7719459e2e57845ce6422ff15",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/web/lib/resource-vote-client.ts": {
+    "mtime": 1796197417.3639197,
+    "ast_hash": "c8f099d5732c805793161bdaf828a214",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/web/lib/member-account-client.ts": {
+    "mtime": 1796197860.1844962,
+    "ast_hash": "cce79be89f3c181d3128485b29ae4e01",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/drizzle/0021_member_accounts.sql": {
+    "mtime": 1796197591.160626,
+    "ast_hash": "cf343441bbafcba09bf745e80562c540",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/drizzle/0020_resource_votes.sql": {
+    "mtime": 1796197417.3465867,
+    "ast_hash": "0e7f5059cfc302ef16de4c0887a30262",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-account-publisher.ts": {
+    "mtime": 1796197648.0233543,
+    "ast_hash": "422f0d34f2bf8eb6cceb07bd4b188e7d",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/bundler-client.ts": {
+    "mtime": 1796197417.35092,
+    "ast_hash": "690c750b6b6db61413b385a9ab594918",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/top-ups.ts": {
+    "mtime": 1796197662.240747,
+    "ast_hash": "3e92255815760f213955bd84b755fece",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/config.ts": {
+    "mtime": 1796197417.3552532,
+    "ast_hash": "37e76abb866f4a60d8e8375c199a6d36",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/accounts.ts": {
+    "mtime": 1796197795.8515537,
+    "ast_hash": "e1526f7e1aac36a6ba9a51f111e95635",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/accounts.test.ts": {
+    "mtime": 1796197783.4042935,
+    "ast_hash": "09b405035f1b32cd22af205fa9e52a2a",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/bundler-monitor.ts": {
+    "mtime": 1796197417.3552532,
+    "ast_hash": "f08239414ea9def11178cdc383c4bd97",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/paymaster-signer.ts": {
+    "mtime": 1796197417.3552532,
+    "ast_hash": "8cfc4aa0667f6213ad3b8e1118c87727",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/index.ts": {
+    "mtime": 1796197675.3619812,
+    "ast_hash": "6a407b7cddce993943594a83713e5451",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/member-accounts.test.ts": {
+    "mtime": 1796197417.3552532,
+    "ast_hash": "92e0c9ae5d4eeffbec2ca7eb1340b68c",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/scripts/aa-paymaster.ts": {
+    "mtime": 1796197417.3552532,
+    "ast_hash": "89fe43a47f3d0ab821d46806980a28ab",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/routes/member-accounts.ts": {
+    "mtime": 1796197702.6123807,
+    "ast_hash": "a5f069007972aecabf02abd167801939",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/routes/resource-votes.test.ts": {
+    "mtime": 1796197417.3552532,
+    "ast_hash": "4e2461dd2919dab27f3c103572af459c",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/api/src/routes/resource-votes.ts": {
+    "mtime": 1796197417.3552532,
+    "ast_hash": "39b6573a534433a30883c995ce3ac2e5",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/packages/blockchain/src/account.ts": {
+    "mtime": 1796197604.5593374,
+    "ast_hash": "ee4c15a80207508f659526b359dd144a",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/packages/blockchain/src/account.test.ts": {
+    "mtime": 1796197417.3812525,
+    "ast_hash": "757796a64b8a2df942c9f7152c129752",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/packages/blockchain/src/account.fixtures.ts": {
+    "mtime": 1796197417.3812525,
+    "ast_hash": "bbcf9f5224d7711b9b49191e042cc08c",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/Docs/tasks/205-member-accounts-spike/README.md": {
+    "mtime": 1796197417.3422534,
+    "ast_hash": "fe071310ec1230ec942e1758cef240b1",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/Docs/deployment/runbooks/member-accounts-bundler.md": {
+    "mtime": 1796197907.80742,
+    "ast_hash": "aad824ab9a31172751ec49e4320e536b",
     "semantic_hash": ""
   }
 }
