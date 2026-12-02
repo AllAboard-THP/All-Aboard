@@ -24,6 +24,7 @@ vi.mock("@/lib/member-signing-client", async (importOriginal) => ({
     confirmed: 0,
     failed: 0,
   }),
+  fetchSessionKeys: async () => ({ items: [] }),
 }));
 
 vi.mock("@/lib/passkey-auth", () => ({

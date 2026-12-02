@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
-    "aa:paymaster": "tsx src/scripts/aa-paymaster.ts"
+    "aa:paymaster": "tsx src/scripts/aa-paymaster.ts",
+    "aa:session-key-check": "tsx src/scripts/aa-session-key-check.ts"
   },
   "dependencies": {
     "@0xintuition/deployments": "0.1.0-alpha.1",

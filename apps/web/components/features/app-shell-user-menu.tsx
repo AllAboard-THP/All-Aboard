@@ -23,6 +23,7 @@ import {
 } from "@allaboard/ui/components/dropdown-menu";
 
 import { Link, useRouter } from "@/i18n/navigation";
+import { deleteDeviceKey } from "@/lib/device-key";
 
 export type AppShellUserMenuProps = {
   userId: string;
@@ -95,6 +96,8 @@ export function AppShellUserMenu({
 
   function handleLogout() {
     startTransition(async () => {
+      // This device's session key stays in this browser only until logout (ADR 0011 §3a).
+      await deleteDeviceKey();
       await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",

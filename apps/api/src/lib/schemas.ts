@@ -360,3 +360,24 @@ export const memberSigningAssertionSchema = z.object({
   clientExtensionResults: z.record(z.string(), z.unknown()).default({}),
   authenticatorAttachment: z.string().max(64).optional(),
 });
+
+/** `POST /me/member-signing/prepare`: sign with this device's session key (#214). */
+export const prepareMemberOperationBodySchema = z.object({
+  sessionKeyId: z.string().uuid().optional(),
+});
+
+/** 65-byte secp256k1 signature of the digest, from the device's session key. */
+export const memberSessionKeySignatureSchema = z.object({
+  signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/),
+});
+
+export const submitMemberOperationBodySchema = z.union([
+  memberSessionKeySignatureSchema,
+  memberSigningAssertionSchema,
+]);
+
+/** `POST /me/session-keys`: the key stays in the browser, only its address is sent. */
+export const createSessionKeyBodySchema = z.object({
+  address: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  label: z.string().max(200).optional(),
+});

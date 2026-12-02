@@ -6,6 +6,11 @@ import { renderWithI18n } from "./i18n-test-utils";
 
 const push = vi.fn();
 const refresh = vi.fn();
+const deleteDeviceKey = vi.fn(async () => {});
+
+vi.mock("@/lib/device-key", () => ({
+  deleteDeviceKey: () => deleteDeviceKey(),
+}));
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({
@@ -163,7 +168,7 @@ describe("AppShellUserMenu", () => {
     expect(screen.queryByTestId("user-menu-admin-badge")).toBeNull();
   });
 
-  it("logs out via BFF and refreshes the app shell", async () => {
+  it("logs out via BFF, forgets this device's signing key and refreshes the app shell", async () => {
     renderWithI18n(
       <AppShellUserMenu
         userId="user-1"
@@ -183,5 +188,7 @@ describe("AppShellUserMenu", () => {
       expect(push).toHaveBeenCalledWith("/");
       expect(refresh).toHaveBeenCalled();
     });
+    // ADR 0011 §3a: the session key lives in this browser only until logout.
+    expect(deleteDeviceKey).toHaveBeenCalledTimes(1);
   });
 });

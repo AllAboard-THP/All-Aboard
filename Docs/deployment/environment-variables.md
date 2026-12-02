@@ -115,6 +115,7 @@ These variables concern **Phase 2** (API auth); see [ADR 0001](../adr/0001-authe
 | `AA_BUNDLER_STUCK_AFTER_MS` |  | x |  |  | Default `60000`: an operation without receipt after this marks the bundler stuck |
 | `AA_BUNDLER_POLL_MS` |  | x |  |  | Default `10000` |
 | `AA_ATTESTATION_DEPOSIT` |  | x |  |  | tTRUST each member attestation deposits (skill +1s, #213). Default `0.01`; MultiVault minimum is `0.001`. Member signing (rows to sign, `/me/member-signing`) is on only when member accounts are on and `INTUITION_PROFILE_ORIGIN` (or `WEB_APP_URL`) is set |
+| `AA_SESSION_KEY_QUOTA` |  | x |  |  | Operations one device session key may send over its 30 days (rate limit policy, #214). Default `100`. Each operation signs up to 10 rows |
 | `AA_ACCOUNT_TOP_UP_TARGET` |  | x |  |  | tTRUST the operator puts back in each linked member account. Default `0.2` (20 attestations of 0.01). Top-ups run only when member accounts are on, every 10 min, at most 20 per run |
 | `AA_ACCOUNT_TOP_UP_BELOW` |  | x |  |  | Refill when the account holds less than this. Default `0.05`; capped at the target |
 | `AA_DEPLOYER_PRIVATE_KEY` |  |  |  |  | **Secret, ops only.** Pays the paymaster deploy and deposits from a workstation. Never in Dokploy |
