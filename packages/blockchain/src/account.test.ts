@@ -1,6 +1,6 @@
 import { calculateAtomId } from "@0xintuition/ids";
 import { linkedAccountId } from "@0xintuition/predicates/linkedAccount";
-import { concat, decodeAbiParameters, recoverAddress, size, slice, type Address } from "viem";
+import { concat, decodeAbiParameters, getAddress, recoverAddress, size, slice, type Address } from "viem";
 import { describe, expect, it } from "vitest";
 import { PHONE_TEST } from "./account.fixtures";
 import {
@@ -9,6 +9,8 @@ import {
   authenticatorIdHash,
   base64UrlToBytes,
   bytesToBase64Url,
+  decodeKernelExecute,
+  decodeMultiVaultCall,
   encodeKernelExecute,
   encodePasskeySignature,
   encodeVerifyingPaymasterData,
@@ -25,6 +27,7 @@ import {
   multiVaultRedeemCall,
   parseP256DerSignature,
   ROOT_PASSKEY_NONCE_KEY,
+  stubPasskeySignature,
   webAuthnChallenge,
   type PasskeyPublicKey,
 } from "./account";
@@ -196,6 +199,69 @@ describe("WebAuthn helpers", () => {
     const batch = encodeKernelExecute([call, call]);
     // Selector (4 bytes), then the mode word: call type 0x01 = batch.
     expect(batch.slice(10, 12)).toBe("01");
+  });
+});
+
+describe("decoding operations (paymaster policy)", () => {
+  const position = {
+    multiVault: getAddress(PHONE_TEST.ops.deposit.target),
+    receiver: getAddress(ACCOUNT),
+    termId: PHONE_TEST.ops.deposit.args[1] as Hex,
+  };
+
+  it("decodes the phone test deposit and redeem back to their calls", () => {
+    const [deposit] = decodeKernelExecute(PHONE_TEST.ops.deposit.callData as Hex);
+    expect(deposit!.to).toBe(position.multiVault);
+    expect(deposit!.value).toBe(BigInt(PHONE_TEST.ops.deposit.value));
+    expect(decodeMultiVaultCall(deposit!.data!)).toEqual({
+      functionName: "deposit",
+      receiver: position.receiver,
+      termId: position.termId,
+      curveId: 1n,
+      minShares: 0n,
+    });
+    const [redeem] = decodeKernelExecute(PHONE_TEST.ops.redeem.callData as Hex);
+    expect(decodeMultiVaultCall(redeem!.data!)).toMatchObject({
+      functionName: "redeem",
+      shares: BigInt(PHONE_TEST.ops.redeem.args[3]),
+    });
+  });
+
+  it("round-trips a batch", () => {
+    const calls = [
+      multiVaultDepositCall(position, 5n),
+      multiVaultRedeemCall(position, 7n),
+    ];
+    expect(decodeKernelExecute(encodeKernelExecute(calls))).toEqual(
+      calls.map((call) => ({ value: 0n, ...call })),
+    );
+  });
+
+  it("refuses other functions", () => {
+    expect(() => decodeMultiVaultCall("0xa9059cbb")).toThrow();
+    expect(() => decodeKernelExecute("0x12345678")).toThrow();
+  });
+});
+
+describe("stub passkey signature", () => {
+  it("has the shape of a real assertion with low s", () => {
+    const [authenticatorData, clientDataJSON, location, , s, usePrecompiled] =
+      decodeAbiParameters(
+        [
+          { type: "bytes" },
+          { type: "string" },
+          { type: "uint256" },
+          { type: "uint256" },
+          { type: "uint256" },
+          { type: "bool" },
+        ],
+        stubPasskeySignature("dev.allaboard.fr"),
+      );
+    expect(size(authenticatorData)).toBe(37);
+    expect(JSON.parse(clientDataJSON).type).toBe("webauthn.get");
+    expect(clientDataJSON.indexOf('"type":"webauthn.get"')).toBe(Number(location));
+    expect(s <= P256_N / 2n).toBe(true);
+    expect(usePrecompiled).toBe(true);
   });
 });
 

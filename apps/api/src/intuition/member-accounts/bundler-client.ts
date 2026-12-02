@@ -13,7 +13,24 @@ export type UserOperationReceiptSummary = {
   actualGasCost: bigint;
 };
 
+export type UserOperationGasEstimate = {
+  preVerificationGas: bigint;
+  verificationGasLimit: bigint;
+  callGasLimit: bigint;
+};
+
+export type UserOperationGasPrice = {
+  maxFeePerGas: bigint;
+  maxPriorityFeePerGas: bigint;
+};
+
 export type BundlerClient = {
+  /** Gas limits for an operation carrying a placeholder signature. */
+  estimateUserOperationGas(
+    userOperation: UserOperation<"0.7">,
+  ): Promise<UserOperationGasEstimate>;
+  /** Fees Alto accepts right now (`pimlico_getUserOperationGasPrice`, "standard"). */
+  getUserOperationGasPrice(): Promise<UserOperationGasPrice>;
   /** Sends a signed operation; returns its hash. */
   sendUserOperation(userOperation: UserOperation<"0.7">): Promise<Hex>;
   /** Null while the operation is not mined yet. */
@@ -65,6 +82,30 @@ export function createBundlerClient(options: {
     return body.result as T;
   }
   return {
+    async estimateUserOperationGas(userOperation) {
+      const estimate = await call<{
+        preVerificationGas: Hex;
+        verificationGasLimit: Hex;
+        callGasLimit: Hex;
+      }>("eth_estimateUserOperationGas", [
+        formatUserOperationRequest(userOperation),
+        ENTRY_POINT_V07,
+      ]);
+      return {
+        preVerificationGas: BigInt(estimate.preVerificationGas),
+        verificationGasLimit: BigInt(estimate.verificationGasLimit),
+        callGasLimit: BigInt(estimate.callGasLimit),
+      };
+    },
+    async getUserOperationGasPrice() {
+      const prices = await call<{
+        standard: { maxFeePerGas: Hex; maxPriorityFeePerGas: Hex };
+      }>("pimlico_getUserOperationGasPrice", []);
+      return {
+        maxFeePerGas: BigInt(prices.standard.maxFeePerGas),
+        maxPriorityFeePerGas: BigInt(prices.standard.maxPriorityFeePerGas),
+      };
+    },
     sendUserOperation: (userOperation) =>
       call<Hex>("eth_sendUserOperation", [
         formatUserOperationRequest(userOperation),

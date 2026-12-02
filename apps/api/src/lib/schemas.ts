@@ -345,3 +345,18 @@ export const updateMissionApplicationBodySchema = z.object({
 export const validateMissionApplicationBodySchema = z.object({
   comment: z.string().max(CERTIFICATION_COMMENT_MAX).optional(),
 });
+
+/** WebAuthn assertion JSON posted to sign a member operation (ADR 0011 §3). */
+export const memberSigningAssertionSchema = z.object({
+  id: z.string().min(1).max(1024),
+  rawId: z.string().min(1).max(1024),
+  type: z.literal("public-key"),
+  response: z.object({
+    authenticatorData: z.string().min(1).max(4096),
+    clientDataJSON: z.string().min(1).max(8192),
+    signature: z.string().min(1).max(1024),
+    userHandle: z.string().max(1024).optional(),
+  }),
+  clientExtensionResults: z.record(z.string(), z.unknown()).default({}),
+  authenticatorAttachment: z.string().max(64).optional(),
+});

@@ -20,6 +20,7 @@ import {
 } from "./bundler-monitor.js";
 import { loadMemberAccountsConfig, type MemberAccountsConfig } from "./config.js";
 import { createPaymasterSigner, type PaymasterSigner } from "./paymaster-signer.js";
+import type { MemberSigningChain } from "./signing.js";
 
 export * from "./bundler-client.js";
 export * from "./bundler-monitor.js";
@@ -27,6 +28,9 @@ export * from "./config.js";
 export * from "./paymaster-signer.js";
 export * from "./accounts.js";
 export * from "./top-ups.js";
+export * from "./attestations.js";
+export * from "./sponsorship.js";
+export * from "./signing.js";
 
 /** Under these amounts (tTRUST), refill the wallet or the paymaster deposit. */
 export const LOW_EXECUTOR_BALANCE = parseEther("0.1");
@@ -49,6 +53,8 @@ export type MemberAccountsInfra = {
   bundler: BundlerClient;
   paymaster: PaymasterSigner;
   monitor: BundlerMonitor;
+  /** Chain reads of the signing flow (nonce, deployment, terms, shares). */
+  chain: MemberSigningChain;
 };
 
 let status: MemberAccountsStatus = { state: "off", reason: "not started" };
@@ -80,6 +86,12 @@ export function resetMemberAccountsForTests(): void {
 
 const entryPointAbi = parseAbi([
   "function balanceOf(address account) view returns (uint256)",
+  "function getNonce(address sender, uint192 key) view returns (uint256)",
+]);
+
+const multiVaultReadAbi = parseAbi([
+  "function isTermCreated(bytes32 id) view returns (bool)",
+  "function getShares(address account, bytes32 termId, uint256 curveId) view returns (uint256)",
 ]);
 
 export type MemberAccountsHandle = { stop(): void };
@@ -105,13 +117,41 @@ export function startMemberAccountsInfra(
     stuckAfterMs: config.stuckAfterMs,
     onLost: (hash) => log.warn(`member-accounts: user operation ${hash} lost (no receipt)`),
   });
-  infra = { config, bundler, paymaster, monitor };
-  status = { state: "on", bundler: monitor.status(), ...balances };
-
   const chain = createPublicClient({
     chain: intuitionTestnet,
     transport: http(config.rpcUrl ?? undefined),
   });
+  const signingChain: MemberSigningChain = {
+    getNonce: (sender, key) =>
+      chain.readContract({
+        address: ENTRY_POINT_V07,
+        abi: entryPointAbi,
+        functionName: "getNonce",
+        args: [sender, key],
+      }),
+    async isDeployed(address) {
+      const code = await chain.getCode({ address });
+      return Boolean(code && code !== "0x");
+    },
+    isTermCreated: (termId) =>
+      chain.readContract({
+        address: config.multiVaultAddress,
+        abi: multiVaultReadAbi,
+        functionName: "isTermCreated",
+        args: [termId],
+      }),
+    getShares: (account, termId, curveId) =>
+      chain.readContract({
+        address: config.multiVaultAddress,
+        abi: multiVaultReadAbi,
+        functionName: "getShares",
+        args: [account, termId, curveId],
+      }),
+    balanceOf: (address) => chain.getBalance({ address }),
+  };
+  infra = { config, bundler, paymaster, monitor, chain: signingChain };
+  status = { state: "on", bundler: monitor.status(), ...balances };
+
   const readBalances = async (executor: Address | null) => {
     try {
       const deposit = await chain.readContract({

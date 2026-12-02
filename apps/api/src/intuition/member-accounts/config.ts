@@ -3,9 +3,13 @@
  * verifying paymaster and self-hosted Alto bundler. Off unless the bundler
  * URL, the paymaster address and its signer key are all set.
  */
-import { getAddress, isAddress, isHex, type Address, type Hex } from "viem";
+import { getAddress, isAddress, isHex, parseEther, type Address, type Hex } from "viem";
+import { INTUITION_TESTNET_MULTIVAULT_ADDRESS } from "../chain.js";
 
 export const MEMBER_ACCOUNTS_CHAIN_ID = 13579;
+
+/** Fixed deposit of one attestation (ADR 0011 §4), as in the spike. */
+export const DEFAULT_ATTESTATION_DEPOSIT = "0.01";
 
 /** An operation without receipt after this long means the bundler is stuck. */
 export const DEFAULT_STUCK_AFTER_MS = 60_000;
@@ -22,6 +26,10 @@ export type MemberAccountsConfig =
       paymasterSignerKey: Hex;
       /** Alto executor wallet, read for its balance only. */
       executorAddress: Address | null;
+      /** The only contract member operations may call (ADR 0011 §4). */
+      multiVaultAddress: Address;
+      /** Value of each attestation deposit, in wei. */
+      attestationDepositWei: bigint;
       stuckAfterMs: number;
       pollMs: number;
     };
@@ -54,6 +62,21 @@ export function loadMemberAccountsConfig(
   if (executor && !isAddress(executor)) {
     return { enabled: false, reason: "AA_BUNDLER_EXECUTOR_ADDRESS is not an address" };
   }
+  const multiVault = env.INTUITION_MULTIVAULT_ADDRESS?.trim() || INTUITION_TESTNET_MULTIVAULT_ADDRESS;
+  if (!isAddress(multiVault, { strict: false })) {
+    return { enabled: false, reason: "INTUITION_MULTIVAULT_ADDRESS is not an address" };
+  }
+  let attestationDepositWei: bigint;
+  try {
+    attestationDepositWei = parseEther(
+      env.AA_ATTESTATION_DEPOSIT?.trim() || DEFAULT_ATTESTATION_DEPOSIT,
+    );
+  } catch {
+    return { enabled: false, reason: "AA_ATTESTATION_DEPOSIT is not an amount" };
+  }
+  if (attestationDepositWei <= 0n) {
+    return { enabled: false, reason: "AA_ATTESTATION_DEPOSIT must be positive" };
+  }
   const chainId = Number(env.INTUITION_NETWORK_ID?.trim() || MEMBER_ACCOUNTS_CHAIN_ID);
   if (chainId !== MEMBER_ACCOUNTS_CHAIN_ID) {
     return { enabled: false, reason: `only testnet ${MEMBER_ACCOUNTS_CHAIN_ID} is supported` };
@@ -66,6 +89,8 @@ export function loadMemberAccountsConfig(
     paymasterAddress: getAddress(paymaster),
     paymasterSignerKey: signerKey as Hex,
     executorAddress: executor ? getAddress(executor) : null,
+    multiVaultAddress: getAddress(multiVault),
+    attestationDepositWei,
     stuckAfterMs: positive(env.AA_BUNDLER_STUCK_AFTER_MS, DEFAULT_STUCK_AFTER_MS),
     pollMs: positive(env.AA_BUNDLER_POLL_MS, 10_000),
   };

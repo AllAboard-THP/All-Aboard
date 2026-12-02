@@ -15,6 +15,17 @@ vi.mock("@/lib/member-account-client", async (importOriginal) => ({
   fetchMemberAccount: (...args: unknown[]) => fetchMemberAccount(...args),
 }));
 
+vi.mock("@/lib/member-signing-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/member-signing-client")>()),
+  fetchMemberSigningSummary: async () => ({
+    enabled: false,
+    pending: 0,
+    submitted: 0,
+    confirmed: 0,
+    failed: 0,
+  }),
+}));
+
 vi.mock("@/lib/passkey-auth", () => ({
   addPasskeyToAccount: (...args: unknown[]) => addPasskeyToAccount(...args),
 }));

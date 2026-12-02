@@ -340,6 +340,67 @@ export type MemberAccountResponse =
       previousAccounts: MemberAccountSummary[];
     };
 
+/**
+ * `GET /me/member-signing`: what the member still has to sign on Intuition
+ * (ADR 0011 §3). `pending` rows count in the app but carry no proof yet.
+ */
+export type MemberSigningSummary = {
+  /** False while the bundler and paymaster are not configured. */
+  enabled: boolean;
+  pending: number;
+  submitted: number;
+  confirmed: number;
+  failed: number;
+};
+
+/** Options for `navigator.credentials.get`: the operation hash is the challenge. */
+export type MemberSigningWebAuthnOptions = {
+  rpId: string;
+  allowCredentials: { id: string; transports?: string[] }[];
+  userVerification: "required";
+};
+
+/** `POST /me/member-signing/prepare`. Called before the click (Safari user gesture). */
+export type PrepareMemberOperationResponse =
+  | { status: "needs_passkey"; pending: number }
+  | { status: "nothing_to_sign"; pending: number }
+  | {
+      status: "ready";
+      pending: number;
+      operation: {
+        id: string;
+        userOpHash: string;
+        /** base64url of the hash, for `navigator.credentials.get`. */
+        challenge: string;
+        /** Prepare again after this. */
+        validUntil: string;
+        /** Rows this operation signs (at most 10 per prompt). */
+        count: number;
+      };
+      webauthn: MemberSigningWebAuthnOptions;
+    };
+
+/** Body of `POST /me/member-signing/operations/:id/submit`: the WebAuthn assertion JSON. */
+export type MemberSigningAssertion = {
+  id: string;
+  rawId: string;
+  type: "public-key";
+  response: {
+    authenticatorData: string;
+    clientDataJSON: string;
+    signature: string;
+    userHandle?: string;
+  };
+  clientExtensionResults: Record<string, unknown>;
+  authenticatorAttachment?: string;
+};
+
+export type SubmitMemberOperationResponse = {
+  status: "submitted";
+  userOpHash: string;
+  count: number;
+};
+
 /** Réponse `POST /auth/logout`. */
 export type LogoutResponse = {
   ok: true;

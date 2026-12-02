@@ -7,6 +7,8 @@ import { processCertificationEvents } from "./certification-publisher.js";
 import { processExperienceEvents } from "./experience-publisher.js";
 import { processMemberAccountEvents } from "./member-account-publisher.js";
 import { loadMemberAccountsConfig } from "./member-accounts/config.js";
+import { getMemberAccountsInfra } from "./member-accounts/index.js";
+import { trackMemberOperations } from "./member-accounts/signing.js";
 import { loadTopUpConfig, topUpMemberAccounts } from "./member-accounts/top-ups.js";
 import { loadIntuitionConfig, type IntuitionConfig } from "./config.js";
 import { HELP_REQUEST_CREATED } from "./outbox.js";
@@ -299,6 +301,11 @@ export function startIntuitionPublisher(
     running = true;
     try {
       await processPendingOutboxEvents(db, { config, log });
+      // Receipts of member operations need the bundler only, not the operator key.
+      const memberInfra = getMemberAccountsInfra();
+      if (memberInfra) {
+        await trackMemberOperations(db, memberInfra.bundler, { log });
+      }
       if (chain && config.profileOrigin) {
         await processCertificationEvents(db, chain, {
           profileOrigin: config.profileOrigin,

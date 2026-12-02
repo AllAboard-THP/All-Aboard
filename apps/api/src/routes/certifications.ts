@@ -26,6 +26,12 @@ import {
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import { certificationTerms } from "@allaboard/blockchain";
+import {
+  enqueueMemberDeposit,
+  enqueueMemberRedeem,
+  memberAttestationConfig,
+} from "../intuition/member-accounts/attestations.js";
 import { createCertificationBodySchema } from "../lib/schemas.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
 import {
@@ -358,6 +364,24 @@ export function registerCertificationRoutes(
               },
             })
             .onConflictDoNothing();
+          const signing = memberAttestationConfig();
+          if (signing) {
+            // The attester's account deposits on `(claim) attestedBy (attester)`;
+            // the operator still creates the terms (ADR 0011 §2).
+            const terms = certificationTerms({
+              profileOrigin: signing.profileOrigin,
+              recipientId: row.recipientId,
+              attesterId: row.attesterId,
+              skillLabel: skillRows[0]!.label,
+            });
+            await enqueueMemberDeposit(tx, {
+              userId: viewer.id,
+              sourceType: "certification",
+              sourceId: row.id,
+              termId: terms.attestation.id,
+              assetsWei: signing.depositWei,
+            });
+          }
           if (previous && !previous.publishedAt) {
             // The publisher may have closed this event when the +1 was withdrawn;
             // reopen it so the reactivated +1 reaches the chain (ADR 0009 §5).
@@ -424,11 +448,19 @@ export function registerCertificationRoutes(
         return reply.code(403).send({ error: "forbidden" });
       }
 
-      // Postgres only (ADR 0009 §5): the on-chain +1, once published, stays as history.
-      await db
-        .update(certifications)
-        .set({ revokedAt: new Date() })
-        .where(eq(certifications.id, row.id));
+      // The operator's triples stay on-chain as history (ADR 0009 §5).
+      await db.transaction(async (tx) => {
+        await tx
+          .update(certifications)
+          .set({ revokedAt: new Date() })
+          .where(eq(certifications.id, row.id));
+        // Unsigned deposit: cancelled. Signed: the attester's account redeems (ADR 0011 §2).
+        await enqueueMemberRedeem(tx, {
+          userId: viewer.id,
+          sourceType: "certification",
+          sourceId: row.id,
+        });
+      });
       void reply.code(204);
       return;
     },

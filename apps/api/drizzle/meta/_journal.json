@@ -155,6 +155,13 @@
       "when": 1749052800000,
       "tag": "0021_member_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1749139200000,
+      "tag": "0022_member_signing",
+      "breakpoints": true
     }
   ]
 }
