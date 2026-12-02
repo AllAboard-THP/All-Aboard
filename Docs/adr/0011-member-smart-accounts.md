@@ -118,6 +118,7 @@ A biometric prompt for every +1 is too much friction. Instead:
 - **What the proof means**: "signed by a key this member authorized on this device", no longer "confirmed with a biometric for this exact vote". Enough for votes and +1s; mission validations keep the prompt.
 - **Key type**: ECDSA (secp256k1), because ZeroDev's ECDSA signer and policy contracts are deployed on testnet and its WebAuthn (P-256) signer is not. Script in the page (XSS) could read and use this key, but only within the policies: MultiVault only, small amounts, own account, until expiry. Later option: a non-extractable WebCrypto P-256 key with the WebAuthn signer, once deployed.
 - Measured in the spike: enabling the key costs about 1.1 million extra gas once, then each vote costs about 30,000 more gas than with the passkey (policy checks).
+- *Implemented in #214 (2026-12-02).* The passkey approves the key before any operation exists: the EIP-712 `Enable` hash depends on the policies, the key address and `Kernel.currentNonce()`, not on the user operation, so it is signed once and stored. The key's first operation installs it (enable mode), batched with the pending rows; a key never used is removed without a transaction. Quota: `AA_SESSION_KEY_QUOTA` operations (default 100), each signing up to 10 rows. The encodings are pinned by golden tests against the spike's session-key operations read back from testnet.
 
 ### 4. Who pays
 

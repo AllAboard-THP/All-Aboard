@@ -585,16 +585,85 @@ export const memberUserOperations = pgTable(
     txHash: text("tx_hash"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     error: text("error"),
+    /** `attest` (rows), or `revoke_session_key` (uninstalls a device's permission, #214). */
+    purpose: text("purpose").notNull().default("attest"),
+    /** Signed by this device's session key instead of the passkey (ADR 0011 §3a). */
+    sessionKeyId: uuid("session_key_id").references(() => memberSessionKeys.id, {
+      onDelete: "set null",
+    }),
+    /** Enable mode: this operation installs the session key on the account. */
+    enablesSessionKey: boolean("enables_session_key").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
     index("member_user_operations_account_status_idx").on(table.accountId, table.status),
+    check(
+      "member_user_operations_purpose",
+      sql`${table.purpose} in ('attest', 'revoke_session_key')`,
+    ),
     index("member_user_operations_status_idx").on(table.status),
     check(
       "member_user_operations_status",
       sql`${table.status} in ('prepared', 'submitting', 'submitted', 'confirmed', 'failed', 'superseded')`,
+    ),
+  ],
+);
+
+/**
+ * A device session key (ADR 0011 §3a, #214): a secp256k1 key generated in the
+ * browser and kept there, installed on the member's account as a Kernel
+ * permission limited by on-chain policies. The API stores its address and
+ * limits, never the private key.
+ *
+ * `pending_approval` → (passkey prompt) `approved` → (first operation, enable
+ * mode) `active` → (device removed) `revoking` → `revoked`.
+ */
+export const memberSessionKeys = pgTable(
+  "member_session_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => memberAccounts.id, { onDelete: "cascade" }),
+    /** Address of the browser's key. */
+    signerAddress: text("signer_address").notNull(),
+    permissionId: text("permission_id").notNull(),
+    depositCapWei: numeric("deposit_cap_wei", { precision: 78, scale: 0 }).notNull(),
+    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
+    quota: integer("quota").notNull(),
+    /** Operations sent with this key (the on-chain rate limit counts the same). */
+    used: integer("used").notNull().default(0),
+    /** `Kernel.currentNonce()` the approval was signed for. */
+    kernelNonce: integer("kernel_nonce").notNull(),
+    /** EIP-712 `Enable` hash the passkey signs. */
+    enableHash: text("enable_hash").notNull(),
+    /** The passkey's approval, encoded for the validator. Deleted on revocation. */
+    enableSignature: text("enable_signature"),
+    status: text("status").notNull().default("pending_approval"),
+    /** Device name shown in the list (browser and system). */
+    label: text("label"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    installedAt: timestamp("installed_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("member_session_keys_user_status_idx").on(table.userId, table.status),
+    uniqueIndex("member_session_keys_account_permission_unique").on(
+      table.accountId,
+      table.permissionId,
+    ),
+    check(
+      "member_session_keys_status",
+      sql`${table.status} in ('pending_approval', 'approved', 'active', 'revoking', 'revoked')`,
     ),
   ],
 );

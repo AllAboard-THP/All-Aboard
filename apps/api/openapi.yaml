@@ -714,16 +714,34 @@ paths:
       tags: [auth]
       summary: Builds (or reuses) the user operation that signs the pending rows
       description: |
-        Call it before the member clicks "Sign": the click then only calls
-        `navigator.credentials.get` with `operation.challenge` (Safari keeps the
-        user gesture). Batches up to 10 pending rows. The paymaster signs only
-        calls that match these rows (ADR 0011 §4). The browser never gets the
-        operation, only its hash.
+        Without `sessionKeyId`: for the passkey. Call it before the member
+        clicks "Sign": the click then only calls `navigator.credentials.get`
+        with `operation.challenge` (Safari keeps the user gesture).
+
+        With `sessionKeyId` (#214): for this device's session key, no prompt;
+        the browser signs `operation.digest`. The key's first operation
+        installs it on the account (Kernel enable mode). Only rows its policies
+        allow (+1s within the deposit cap); `session_key_unusable` when it is
+        expired, used up, revoked or its approval is stale.
+
+        Batches up to 10 pending rows. The paymaster signs only calls that
+        match these rows (ADR 0011 §4). The browser never gets the operation,
+        only its hash.
       security:
         - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sessionKeyId:
+                  type: string
+                  format: uuid
       responses:
         "200":
-          description: "`ready`, `nothing_to_sign` (terms not on-chain yet, balance waiting for a top-up) or `needs_passkey`"
+          description: "`ready` (with `signer`), `nothing_to_sign` (terms not on-chain yet, balance waiting for a top-up), `needs_passkey` or `session_key_unusable`"
           content:
             application/json:
               schema:
@@ -738,7 +756,115 @@ paths:
     post:
       operationId: submitMemberOperation
       tags: [auth]
-      summary: Sends a prepared operation signed by the account's owner passkey
+      summary: Sends a prepared operation, signed by the owner passkey or the device's session key
+      description: |
+        Body: the WebAuthn assertion for a passkey operation, or
+        `{ signature }` (65-byte secp256k1 signature of `digest`) for a
+        session-key operation. Also sends the operation that removes a device
+        (`POST /me/session-keys/{id}/revoke`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/MemberSigningAssertion"
+                - $ref: "#/components/schemas/MemberSessionKeySignature"
+      responses:
+        "200":
+          description: Sent to the bundler; the outbox poller writes the receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmitMemberOperationResponse"
+        "400":
+          description: "`invalid_body`, `wrong_passkey` (not the account owner) or `verification_failed` (bad assertion, or a session-key signature from another key)"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`operation_not_found`"
+        "409":
+          description: "`operation_not_pending` or `operation_stale` (a row changed since prepare): prepare again"
+        "410":
+          description: "`operation_expired`: sponsorship window too short, prepare again"
+        "502":
+          description: "`bundler_rejected`: rows stay pending"
+        "503":
+          description: "`member_signing_unavailable`"
+  /me/session-keys:
+    get:
+      operationId: listMemberSessionKeys
+      tags: [auth]
+      summary: Devices allowed to sign on Intuition without a prompt (ADR 0011 §3a)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Approved, active and revoking keys, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSessionKeyListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createMemberSessionKey
+      tags: [auth]
+      summary: Registers this device's key (address only) and returns the hash to approve
+      description: |
+        The key is generated and kept in the browser. The API fixes its
+        policies (MultiVault only, `deposit`/`redeem` only, receiver = the
+        account, value ≤ `AA_ATTESTATION_DEPOSIT`, 30 days,
+        `AA_SESSION_KEY_QUOTA` operations) and returns the EIP-712 `Enable`
+        hash as a WebAuthn challenge. A new request replaces the member's
+        unsigned one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address:
+                  type: string
+                  description: Address of the browser's secp256k1 key
+                label:
+                  type: string
+                  description: Device name, e.g. "Firefox on Linux"
+      responses:
+        "201":
+          description: Pending approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateMemberSessionKeyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: "`needs_passkey`: no P-256 passkey owns an account yet"
+        "429":
+          description: "`session_key_limit`: 10 keys not revoked"
+        "503":
+          description: "`member_signing_unavailable`"
+  /me/session-keys/{id}/approve:
+    post:
+      operationId: approveMemberSessionKey
+      tags: [auth]
+      summary: The one passkey prompt per device and period
       security:
         - bearerAuth: []
       parameters:
@@ -756,25 +882,46 @@ paths:
               $ref: "#/components/schemas/MemberSigningAssertion"
       responses:
         "200":
-          description: Sent to the bundler; the outbox poller writes the receipt
+          description: Approved; installed on-chain by its first operation
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SubmitMemberOperationResponse"
+                $ref: "#/components/schemas/ApproveMemberSessionKeyResponse"
         "400":
-          description: "`invalid_body`, `wrong_passkey` (not the account owner) or `verification_failed`"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
+          description: "`invalid_body`, `wrong_passkey` or `verification_failed`"
         "404":
-          description: "`operation_not_found`"
+          description: "`session_key_not_found`"
         "409":
-          description: "`operation_not_pending` or `operation_stale` (a row changed since prepare): prepare again"
-        "410":
-          description: "`operation_expired`: sponsorship window too short, prepare again"
-        "502":
-          description: "`bundler_rejected`: rows stay pending"
-        "503":
-          description: "`member_signing_unavailable`"
+          description: "`operation_not_pending` (already approved or replaced) or `operation_stale`"
+  /me/session-keys/{id}/revoke:
+    post:
+      operationId: revokeMemberSessionKey
+      tags: [auth]
+      summary: Removes a device
+      description: |
+        Never installed on-chain: revoked at once. Installed: returns an
+        operation calling `uninstallValidation` for the passkey to sign (send it
+        with the submit route); the key is revoked when its receipt arrives.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "`revoked`, or a passkey operation to sign"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevokeMemberSessionKeyResponse"
+        "404":
+          description: "`session_key_not_found`"
+        "409":
+          description: "`operation_not_pending` (being removed, or its enabling operation is still in flight) or `needs_passkey`"
   /users/{id}/certifications:
     get:
       operationId: listUserCertifications
@@ -4618,7 +4765,15 @@ components:
       properties:
         status:
           type: string
-          enum: [ready, nothing_to_sign, needs_passkey]
+          enum: [ready, nothing_to_sign, needs_passkey, session_key_unusable]
+        signer:
+          type: string
+          enum: [passkey, session_key]
+          description: With `ready`
+        sessionKeyId:
+          type: string
+          format: uuid
+          description: With `signer` = `session_key`
         pending:
           type: integer
         operation:
@@ -4632,7 +4787,10 @@ components:
               type: string
             challenge:
               type: string
-              description: base64url of `userOpHash`, the WebAuthn challenge
+              description: "Passkey: base64url of `userOpHash`, the WebAuthn challenge"
+            digest:
+              type: string
+              description: "Session key: the 32 bytes it signs (EIP-191 of `userOpHash`)"
             validUntil:
               type: string
               format: date-time
@@ -4702,6 +4860,87 @@ components:
           type: string
         count:
           type: integer
+
+    MemberSessionKeySignature:
+      type: object
+      required: [signature]
+      properties:
+        signature:
+          type: string
+          description: 65-byte secp256k1 signature (r ‖ s ‖ v) of `digest`
+
+    MemberSessionKeySummary:
+      type: object
+      required: [id, address, status, validUntil, quota, used, usable, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        address:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+          enum: [pending_approval, approved, active, revoking, revoked]
+        validUntil:
+          type: string
+          format: date-time
+        quota:
+          type: integer
+        used:
+          type: integer
+        usable:
+          type: boolean
+          description: Approved or active, not about to expire, quota left
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+
+    MemberSessionKeyListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberSessionKeySummary"
+
+    CreateMemberSessionKeyResponse:
+      type: object
+      required: [sessionKey, approval]
+      properties:
+        sessionKey:
+          $ref: "#/components/schemas/MemberSessionKeySummary"
+        approval:
+          type: object
+          required: [challenge, webauthn]
+          properties:
+            challenge:
+              type: string
+              description: base64url of the EIP-712 `Enable` hash
+            webauthn:
+              type: object
+
+    ApproveMemberSessionKeyResponse:
+      type: object
+      required: [sessionKey]
+      properties:
+        sessionKey:
+          $ref: "#/components/schemas/MemberSessionKeySummary"
+
+    RevokeMemberSessionKeyResponse:
+      oneOf:
+        - type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [revoked]
+        - $ref: "#/components/schemas/PrepareMemberOperationResponse"
 
     PasskeyCredentialListResponse:
       type: object

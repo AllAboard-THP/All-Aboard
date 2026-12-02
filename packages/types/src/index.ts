@@ -360,24 +360,48 @@ export type MemberSigningWebAuthnOptions = {
   userVerification: "required";
 };
 
-/** `POST /me/member-signing/prepare`. Called before the click (Safari user gesture). */
+/** Common fields of a prepared operation. */
+export type PreparedMemberOperation = {
+  id: string;
+  userOpHash: string;
+  /** Prepare again after this. */
+  validUntil: string;
+  /** Rows this operation signs (at most 10 per operation). */
+  count: number;
+};
+
+/**
+ * `POST /me/member-signing/prepare` (body `{ sessionKeyId? }`).
+ * - `signer: "passkey"`: called before the click (Safari user gesture); the
+ *   click calls `navigator.credentials.get` with `operation.challenge`.
+ * - `signer: "session_key"` (#214): the device's key signs `operation.digest`
+ *   with no prompt.
+ * - `session_key_unusable`: the key is expired, used up, revoked or its
+ *   approval is stale; approve a new one (one passkey prompt).
+ */
 export type PrepareMemberOperationResponse =
   | { status: "needs_passkey"; pending: number }
   | { status: "nothing_to_sign"; pending: number }
+  | { status: "session_key_unusable"; pending: number }
   | {
       status: "ready";
+      signer: "passkey";
       pending: number;
-      operation: {
-        id: string;
-        userOpHash: string;
+      operation: PreparedMemberOperation & {
         /** base64url of the hash, for `navigator.credentials.get`. */
         challenge: string;
-        /** Prepare again after this. */
-        validUntil: string;
-        /** Rows this operation signs (at most 10 per prompt). */
-        count: number;
       };
       webauthn: MemberSigningWebAuthnOptions;
+    }
+  | {
+      status: "ready";
+      signer: "session_key";
+      pending: number;
+      sessionKeyId: string;
+      operation: PreparedMemberOperation & {
+        /** 32 bytes the session key signs (EIP-191 of the hash). */
+        digest: string;
+      };
     };
 
 /** Body of `POST /me/member-signing/operations/:id/submit`: the WebAuthn assertion JSON. */
@@ -394,6 +418,56 @@ export type MemberSigningAssertion = {
   clientExtensionResults: Record<string, unknown>;
   authenticatorAttachment?: string;
 };
+
+/** Body of the submit route for a session-key operation: 65-byte secp256k1 signature of `digest`. */
+export type MemberSessionKeySignature = { signature: string };
+
+export type MemberSessionKeyStatus =
+  | "pending_approval"
+  | "approved"
+  | "active"
+  | "revoking"
+  | "revoked";
+
+/** One device allowed to sign without a prompt (ADR 0011 §3a). */
+export type MemberSessionKeySummary = {
+  id: string;
+  /** Address of the device's key. */
+  address: string;
+  label?: string;
+  status: MemberSessionKeyStatus;
+  validUntil: string;
+  quota: number;
+  used: number;
+  /** Can sign now: approved or active, not expired, quota left. */
+  usable: boolean;
+  createdAt: string;
+  lastUsedAt?: string;
+};
+
+/** `GET /me/session-keys`. */
+export type MemberSessionKeyListResponse = { items: MemberSessionKeySummary[] };
+
+/** Body of `POST /me/session-keys`: the key is generated in the browser. */
+export type CreateMemberSessionKeyBody = { address: string; label?: string };
+
+/** `POST /me/session-keys`: approve with one passkey prompt signing `approval.challenge`. */
+export type CreateMemberSessionKeyResponse = {
+  sessionKey: MemberSessionKeySummary;
+  approval: { challenge: string; webauthn: MemberSigningWebAuthnOptions };
+};
+
+/** `POST /me/session-keys/:id/approve` (body: WebAuthn assertion). */
+export type ApproveMemberSessionKeyResponse = { sessionKey: MemberSessionKeySummary };
+
+/**
+ * `POST /me/session-keys/:id/revoke`: a key never installed on-chain is
+ * revoked at once; an installed one needs a passkey-signed operation
+ * (submit it like any other).
+ */
+export type RevokeMemberSessionKeyResponse =
+  | { status: "revoked" }
+  | Extract<PrepareMemberOperationResponse, { status: "ready"; signer: "passkey" }>;
 
 export type SubmitMemberOperationResponse = {
   status: "submitted";

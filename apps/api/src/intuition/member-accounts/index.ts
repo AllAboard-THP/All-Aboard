@@ -10,7 +10,7 @@ import {
   parseEther,
   type Address,
 } from "viem";
-import { ENTRY_POINT_V07 } from "@allaboard/blockchain";
+import { ENTRY_POINT_V07, SESSION_KEY_CONTRACTS } from "@allaboard/blockchain";
 import { intuitionTestnet } from "@0xintuition/deployments";
 import { createBundlerClient, type BundlerClient } from "./bundler-client.js";
 import {
@@ -31,6 +31,8 @@ export * from "./top-ups.js";
 export * from "./attestations.js";
 export * from "./sponsorship.js";
 export * from "./signing.js";
+export * from "./session-key-rules.js";
+export * from "./session-keys.js";
 
 /** Under these amounts (tTRUST), refill the wallet or the paymaster deposit. */
 export const LOW_EXECUTOR_BALANCE = parseEther("0.1");
@@ -87,6 +89,11 @@ export function resetMemberAccountsForTests(): void {
 const entryPointAbi = parseAbi([
   "function balanceOf(address account) view returns (uint256)",
   "function getNonce(address sender, uint192 key) view returns (uint256)",
+]);
+
+const kernelReadAbi = parseAbi([
+  "function currentNonce() view returns (uint32)",
+  "function permissionConfig(bytes4 pId) view returns ((bytes2 permissionFlag, address signer, bytes22[] policyData))",
 ]);
 
 const multiVaultReadAbi = parseAbi([
@@ -148,6 +155,28 @@ export function startMemberAccountsInfra(
         args: [account, termId, curveId],
       }),
     balanceOf: (address) => chain.getBalance({ address }),
+    async kernelNonce(account) {
+      const code = await chain.getCode({ address: account });
+      if (!code || code === "0x") return 1;
+      const nonce = await chain.readContract({
+        address: account,
+        abi: kernelReadAbi,
+        functionName: "currentNonce",
+      });
+      // The SDK reads 0 as 1 too (spike #205).
+      return nonce === 0 ? 1 : nonce;
+    },
+    async isPermissionInstalled(account, permissionId) {
+      const code = await chain.getCode({ address: account });
+      if (!code || code === "0x") return false;
+      const config = await chain.readContract({
+        address: account,
+        abi: kernelReadAbi,
+        functionName: "permissionConfig",
+        args: [permissionId],
+      });
+      return config.signer.toLowerCase() === SESSION_KEY_CONTRACTS.ecdsaSigner.toLowerCase();
+    },
   };
   infra = { config, bundler, paymaster, monitor, chain: signingChain };
   status = { state: "on", bundler: monitor.status(), ...balances };

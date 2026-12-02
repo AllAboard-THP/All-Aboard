@@ -11,6 +11,9 @@ export const MEMBER_ACCOUNTS_CHAIN_ID = 13579;
 /** Fixed deposit of one attestation (ADR 0011 §4), as in the spike. */
 export const DEFAULT_ATTESTATION_DEPOSIT = "0.01";
 
+/** Operations one device key may send over its 30 days (ADR 0011 §3a). */
+export const DEFAULT_SESSION_KEY_QUOTA = 100;
+
 /** An operation without receipt after this long means the bundler is stuck. */
 export const DEFAULT_STUCK_AFTER_MS = 60_000;
 
@@ -30,6 +33,8 @@ export type MemberAccountsConfig =
       multiVaultAddress: Address;
       /** Value of each attestation deposit, in wei. */
       attestationDepositWei: bigint;
+      /** Rate limit policy of device session keys. */
+      sessionKeyQuota: number;
       stuckAfterMs: number;
       pollMs: number;
     };
@@ -91,6 +96,7 @@ export function loadMemberAccountsConfig(
     executorAddress: executor ? getAddress(executor) : null,
     multiVaultAddress: getAddress(multiVault),
     attestationDepositWei,
+    sessionKeyQuota: Math.floor(positive(env.AA_SESSION_KEY_QUOTA, DEFAULT_SESSION_KEY_QUOTA)),
     stuckAfterMs: positive(env.AA_BUNDLER_STUCK_AFTER_MS, DEFAULT_STUCK_AFTER_MS),
     pollMs: positive(env.AA_BUNDLER_POLL_MS, 10_000),
   };

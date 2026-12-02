@@ -162,6 +162,13 @@
       "when": 1749139200000,
       "tag": "0022_member_signing",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1749225600000,
+      "tag": "0023_member_session_keys",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@allaboard/ui/components/card";
 
+import { MemberDevicesList } from "@/components/features/member-devices-list";
 import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
 import { accountExplorerUrl, txExplorerUrl } from "@/lib/intuition-proof";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
@@ -131,7 +132,12 @@ export function MemberAccountCard() {
           </div>
         : null}
 
-        {data?.status === "ready" ? <MemberSigningPrompt /> : null}
+        {data?.status === "ready" ?
+          <>
+            <MemberSigningPrompt />
+            <MemberDevicesList />
+          </>
+        : null}
 
         {data && data.previousAccounts.length > 0 ?
           <div className="grid gap-1 text-sm text-muted-foreground" data-testid="member-account-previous">

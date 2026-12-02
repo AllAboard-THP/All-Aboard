@@ -990,7 +990,19 @@
     "needsPasskey": "Add a passkey on this device to sign on Intuition.",
     "preparing": "Preparing…",
     "sign": "{count, plural, one {Sign on Intuition} other {Sign # on Intuition}}",
-    "signing": "Signing…",
-    "error": "Could not sign on Intuition. Try again in a moment."
+    "signing": "Signing on Intuition…",
+    "error": "Could not sign on Intuition. Try again in a moment.",
+    "approveHint": "One confirmation with your passkey lets this device sign on Intuition for 30 days, without asking again.",
+    "devices": {
+      "title": "Devices that sign on Intuition",
+      "description": "These devices sign your +1s and votes without asking each time. They can do nothing else with your account.",
+      "unnamed": "Device",
+      "thisDevice": "this device",
+      "validUntil": "until {date}",
+      "remove": "Remove",
+      "confirmRemove": "Confirm with your passkey",
+      "removing": "Removing…",
+      "removeFailed": "Could not remove the device. Try again in a moment."
+    }
   }
 }

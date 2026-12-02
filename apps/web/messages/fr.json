@@ -990,7 +990,19 @@
     "needsPasskey": "Ajoutez une passkey sur cet appareil pour signer sur Intuition.",
     "preparing": "Préparation…",
     "sign": "{count, plural, one {Signer sur Intuition} other {Signer les # sur Intuition}}",
-    "signing": "Signature…",
-    "error": "Impossible de signer sur Intuition. Réessayez dans un instant."
+    "signing": "Signature sur Intuition…",
+    "error": "Impossible de signer sur Intuition. Réessayez dans un instant.",
+    "approveHint": "Une confirmation avec votre passkey permet à cet appareil de signer sur Intuition pendant 30 jours, sans redemander.",
+    "devices": {
+      "title": "Appareils qui signent sur Intuition",
+      "description": "Ces appareils signent vos +1 et vos votes sans vous redemander à chaque fois. Ils ne peuvent rien faire d'autre avec votre compte.",
+      "unnamed": "Appareil",
+      "thisDevice": "cet appareil",
+      "validUntil": "jusqu'au {date}",
+      "remove": "Retirer",
+      "confirmRemove": "Confirmer avec votre passkey",
+      "removing": "Retrait…",
+      "removeFailed": "Impossible de retirer l'appareil. Réessayez dans un instant."
+    }
   }
 }

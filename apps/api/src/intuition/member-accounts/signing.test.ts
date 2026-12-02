@@ -1,4 +1,4 @@
-import { createHash, generateKeyPairSync, randomUUID, sign, type KeyObject } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -19,7 +19,6 @@ import type {
   MemberSigningSummary,
   PrepareMemberOperationResponse,
 } from "@allaboard/types";
-import { isoCBOR } from "@simplewebauthn/server/helpers";
 import {
   decodeAbiParameters,
   getAddress,
@@ -30,7 +29,6 @@ import {
   type Hex,
 } from "viem";
 import { generatePrivateKey } from "viem/accounts";
-import type { UserOperation } from "viem/account-abstraction";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../../app";
 import { insertPasskey } from "../../auth/passkey/credentials";
@@ -46,8 +44,16 @@ import {
 } from "../../db/schema";
 import type { MemberSigningDepsFactory } from "../../routes/member-accounts";
 import { ensureMigrated } from "../../test/ensure-migrated.js";
+import {
+  assertionFor,
+  CHAIN_ID,
+  fakeInfra,
+  ORIGIN,
+  PROFILE_ORIGIN,
+  RP_ID,
+  simulatedPasskey,
+} from "../../test/member-signing-fakes.js";
 import { createPaymasterSigner } from "./paymaster-signer";
-import type { MemberSigningChain } from "./signing";
 import { trackMemberOperations } from "./signing";
 import { assertSponsorable, SponsorshipRefused, type SponsorableRow } from "./sponsorship";
 
@@ -194,117 +200,6 @@ const seedPassword =
   process.env.MVP_LOGIN_PASSWORD?.trim() ||
   "";
 
-const ORIGIN = "http://localhost:3000";
-const RP_ID = "localhost";
-const PROFILE_ORIGIN = "https://dev.allaboard.fr";
-const CHAIN_ID = 13579;
-
-/** A P-256 passkey simulated in Node: signs assertions the way a browser does. */
-function simulatedPasskey() {
-  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const jwk = publicKey.export({ format: "jwk" });
-  const cose = isoCBOR.encode(
-    new Map<number, number | Uint8Array>([
-      [1, 2],
-      [3, -7],
-      [-1, 1],
-      [-2, new Uint8Array(Buffer.from(jwk.x!, "base64url"))],
-      [-3, new Uint8Array(Buffer.from(jwk.y!, "base64url"))],
-    ]),
-  );
-  const credentialId = Buffer.from(randomUUID().replaceAll("-", ""), "hex").toString("base64url");
-  return { cose, credentialId, privateKey };
-}
-
-function assertionFor(
-  passkey: { credentialId: string; privateKey: KeyObject },
-  challenge: string,
-): MemberSigningAssertion {
-  const rpIdHash = createHash("sha256").update(RP_ID).digest();
-  // UP + UV, counter 0 (synced passkeys report 0).
-  const authenticatorData = Buffer.concat([rpIdHash, Buffer.from([0x05]), Buffer.alloc(4)]);
-  const clientDataJSON = Buffer.from(
-    JSON.stringify({ type: "webauthn.get", challenge, origin: ORIGIN, crossOrigin: false }),
-  );
-  const signature = sign(
-    "sha256",
-    Buffer.concat([authenticatorData, createHash("sha256").update(clientDataJSON).digest()]),
-    passkey.privateKey,
-  );
-  return {
-    id: passkey.credentialId,
-    rawId: passkey.credentialId,
-    type: "public-key",
-    response: {
-      authenticatorData: authenticatorData.toString("base64url"),
-      clientDataJSON: clientDataJSON.toString("base64url"),
-      signature: signature.toString("base64url"),
-    },
-    clientExtensionResults: {},
-  };
-}
-
-/** In-memory chain and Alto: terms, shares, balances, and the operations sent. */
-function fakeInfra() {
-  const terms = new Set<string>();
-  const shares = new Map<string, bigint>();
-  const deployed = new Set<string>();
-  const sent: UserOperation<"0.7">[] = [];
-  const receipts = new Map<string, boolean>();
-  const state = { balance: parseEther("0.2"), rejectNext: false };
-  const chain: MemberSigningChain = {
-    getNonce: async () => BigInt(sent.length),
-    isDeployed: async (address) => deployed.has(address),
-    isTermCreated: async (termId) => terms.has(termId.toLowerCase()),
-    getShares: async (account, termId) => shares.get(`${account}:${termId.toLowerCase()}`) ?? 0n,
-    balanceOf: async () => state.balance,
-  };
-  const bundler = {
-    estimateUserOperationGas: async () => ({
-      preVerificationGas: 60_000n,
-      verificationGasLimit: 300_000n,
-      callGasLimit: 200_000n,
-    }),
-    getUserOperationGasPrice: async () => ({
-      maxFeePerGas: 120_000_000n,
-      maxPriorityFeePerGas: 600_000n,
-    }),
-    async sendUserOperation(userOperation: UserOperation<"0.7">) {
-      if (state.rejectNext) {
-        state.rejectNext = false;
-        throw new Error("AA23 reverted");
-      }
-      sent.push(userOperation);
-      return memberUserOperationHash(userOperation, CHAIN_ID);
-    },
-    async getUserOperationReceipt(hash: Hex) {
-      if (!receipts.has(hash)) return null;
-      return {
-        success: receipts.get(hash)!,
-        transactionHash: `0x${"ab".repeat(32)}` as Hex,
-        actualGasUsed: 400_000n,
-        actualGasCost: 40_000_000_000_000n,
-      };
-    },
-  };
-  /** Mines every sent operation: deposits create shares, redeems remove them. */
-  function mine(success = true) {
-    for (const op of sent) {
-      const hash = memberUserOperationHash(op, CHAIN_ID);
-      if (receipts.has(hash)) continue;
-      receipts.set(hash, success);
-      if (!success) continue;
-      deployed.add(op.sender);
-      for (const call of decodeKernelExecute(op.callData)) {
-        const decoded = decodeMultiVaultCall(call.data!);
-        const key = `${op.sender}:${decoded.termId.toLowerCase()}`;
-        shares.set(key, decoded.functionName === "deposit" ? (call.value ?? 0n) - 1n : 0n);
-      }
-    }
-  }
-  return { chain, bundler, terms, shares, sent, receipts, state, mine };
-}
-
 describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
   "member signing flow (database)",
   () => {
@@ -326,6 +221,8 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       paymaster,
       chainId: CHAIN_ID,
       multiVaultAddress: MULTIVAULT,
+      depositCapWei: DEPOSIT,
+      quota: 100,
       rpId: RP_ID,
       origins: [ORIGIN],
     });

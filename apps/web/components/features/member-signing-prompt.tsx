@@ -2,38 +2,67 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@allaboard/ui/components/button";
 
+import { loadDeviceKey, type DeviceKey } from "@/lib/device-key";
 import { ApiRequestError } from "@/lib/map-api-error";
 import {
+  approveDeviceKey,
+  DEVICE_KEY_DRAFT_QUERY_KEY,
+  draftDeviceKey,
   fetchMemberSigningSummary,
+  fetchSessionKeys,
   MEMBER_SIGNING_PREPARE_KEY,
   MEMBER_SIGNING_QUERY_KEY,
   msUntilRefresh,
   prepareMemberOperation,
+  SESSION_KEYS_QUERY_KEY,
   signMemberOperation,
+  signWithDeviceKey,
 } from "@/lib/member-signing-client";
 
-type SignState = "idle" | "signing" | "sent" | "error";
+type SignState = "idle" | "approving" | "signing" | "sent" | "passkey_only" | "error";
 
-/** Errors that mean "build the operation again", not "something broke". */
+/** Errors that mean "build it again", not "something broke". */
 const STALE_CODES = new Set(["operation_stale", "operation_expired", "operation_not_pending"]);
 
+function isCancelled(error: unknown): boolean {
+  return error instanceof Error && error.name === "NotAllowedError";
+}
+
 /**
- * "Sign on Intuition" (ADR 0011 §3): the member's pending attestations count
- * in the app already; this signs them on-chain, all in one passkey prompt.
+ * "Sign on Intuition" (ADR 0011 §3, §3a). The member's pending attestations
+ * already count in the app; this signs them on-chain.
  *
- * The operation is prepared as soon as something is pending, before the
- * click, so the click goes straight to the passkey (Safari only shows the
- * prompt inside the user gesture). A cancelled prompt changes nothing: the
- * rows stay "not signed yet".
+ * - This device has a valid session key: it signs on its own, no prompt.
+ * - Otherwise one passkey prompt approves a new key for this device (30 days)
+ *   and the pending rows are signed with it. The key is generated and
+ *   registered before the click, so Safari keeps the prompt in the gesture.
+ * - Rows a session key may not sign (mission validations) keep a passkey
+ *   prompt of their own.
+ * A cancelled prompt changes nothing: the rows stay "not signed yet".
  */
 export function MemberSigningPrompt() {
   const t = useTranslations("memberSigning");
   const queryClient = useQueryClient();
   const [state, setState] = useState<SignState>("idle");
+  /** `undefined` while IndexedDB is read. */
+  const [deviceKey, setDeviceKey] = useState<DeviceKey | null | undefined>(undefined);
+  const signing = useRef(false);
+  /** Pending count of the last automatic attempt: try again when it changes. */
+  const attemptedFor = useRef<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadDeviceKey().then((key) => {
+      if (!cancelled) setDeviceKey(key);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const summary = useQuery({
     queryKey: MEMBER_SIGNING_QUERY_KEY,
@@ -42,53 +71,115 @@ export function MemberSigningPrompt() {
     refetchInterval: (query) => ((query.state.data?.submitted ?? 0) > 0 ? 4_000 : false),
   });
   const pending = summary.data?.enabled ? summary.data.pending : 0;
+  const submitted = summary.data?.submitted ?? 0;
 
-  const prepared = useQuery({
-    queryKey: MEMBER_SIGNING_PREPARE_KEY,
-    queryFn: prepareMemberOperation,
+  const keys = useQuery({
+    queryKey: SESSION_KEYS_QUERY_KEY,
+    queryFn: fetchSessionKeys,
     enabled: pending > 0,
+  });
+  const usableKey =
+    deviceKey && keys.data?.items.some((item) => item.id === deviceKey.id && item.usable) ?
+      deviceKey
+    : null;
+  const needsKey =
+    pending > 0 && deviceKey !== undefined && keys.isSuccess && !usableKey && state !== "passkey_only";
+
+  // Prepared before the click: generated here, registered, waiting for the passkey.
+  const draft = useQuery({
+    queryKey: DEVICE_KEY_DRAFT_QUERY_KEY,
+    queryFn: () => draftDeviceKey(navigator.userAgent),
+    enabled: needsKey,
     retry: false,
-    // The sponsorship window is short: rebuild before it ends.
-    refetchInterval: (query) => {
-      const data = query.state.data;
-      return data?.status === "ready" ? Math.max(msUntilRefresh(data.operation.validUntil), 5_000) : false;
-    },
-    refetchOnWindowFocus: true,
+    staleTime: 30 * 60 * 1000,
   });
 
-  const submitted = summary.data?.submitted ?? 0;
+  // Rows only the passkey may sign, or nothing a key could sign yet.
+  const passkeyOp = useQuery({
+    queryKey: MEMBER_SIGNING_PREPARE_KEY,
+    queryFn: () => prepareMemberOperation(),
+    enabled: state === "passkey_only" && pending > 0,
+    retry: false,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data?.status === "ready" ?
+          Math.max(msUntilRefresh(data.operation.validUntil), 5_000)
+        : false;
+    },
+  });
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
+
+  // No prompt: a valid key on this device signs whatever is pending.
+  useEffect(() => {
+    if (!usableKey || pending === 0 || signing.current || attemptedFor.current === pending) return;
+    attemptedFor.current = pending;
+    signing.current = true;
+    setState("signing");
+    signWithDeviceKey(usableKey)
+      .then(
+        (result) => {
+          if (result.status === "key_unusable") {
+            setDeviceKey(null);
+            setState("idle");
+          } else {
+            setState(result.status === "signed" ? "sent" : "passkey_only");
+          }
+        },
+        () => setState("error"),
+      )
+      .finally(() => {
+        signing.current = false;
+        void refresh();
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the key or the count changes
+  }, [usableKey?.id, pending]);
+
   if (!summary.data?.enabled || (pending === 0 && submitted === 0 && state !== "sent")) {
     return null;
   }
 
-  const ready = prepared.data?.status === "ready" ? prepared.data : null;
-
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY, exact: true }),
-      queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_PREPARE_KEY }),
-    ]);
-
-  const onSign = () => {
-    if (!ready || state === "signing") return;
-    setState("signing");
+  const onApprove = () => {
+    if (!draft.data || state === "approving") return;
+    setState("approving");
     // Called synchronously from the click: no await before the passkey prompt.
-    signMemberOperation(ready).then(
+    approveDeviceKey(draft.data).then(
+      (key) => {
+        queryClient.removeQueries({ queryKey: DEVICE_KEY_DRAFT_QUERY_KEY });
+        setState("idle");
+        setDeviceKey(key);
+        void queryClient.invalidateQueries({ queryKey: SESSION_KEYS_QUERY_KEY });
+      },
+      (error: unknown) => {
+        setState(isCancelled(error) ? "idle" : "error");
+        if (!isCancelled(error)) {
+          void queryClient.invalidateQueries({ queryKey: DEVICE_KEY_DRAFT_QUERY_KEY });
+        }
+      },
+    );
+  };
+
+  const passkeyReady =
+    passkeyOp.data?.status === "ready" && passkeyOp.data.signer === "passkey" ? passkeyOp.data : null;
+  const onPasskeySign = () => {
+    if (!passkeyReady) return;
+    setState("signing");
+    signMemberOperation(passkeyReady).then(
       () => {
         setState("sent");
         void refresh();
       },
       (error: unknown) => {
-        if (error instanceof Error && error.name === "NotAllowedError") {
-          // Prompt cancelled or timed out: still "not signed yet".
-          setState("idle");
-          return;
-        }
-        setState(error instanceof ApiRequestError && STALE_CODES.has(error.code) ? "idle" : "error");
-        void refresh();
+        const stale = error instanceof ApiRequestError && STALE_CODES.has(error.code);
+        setState(isCancelled(error) || stale ? "passkey_only" : "error");
+        void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_PREPARE_KEY });
       },
     );
   };
+
+  const needsPasskey =
+    passkeyOp.data?.status === "needs_passkey" ||
+    (draft.error instanceof ApiRequestError && draft.error.code === "needs_passkey");
 
   return (
     <div
@@ -110,35 +201,54 @@ export function MemberSigningPrompt() {
           {t("done")}
         </p>
       : null}
-      {prepared.data?.status === "needs_passkey" ?
+      {state === "signing" ?
+        <p className="m-0 text-muted-foreground" data-testid="member-signing-auto">
+          {t("signing")}
+        </p>
+      : null}
+      {needsPasskey ?
         <p className="m-0 text-muted-foreground" data-testid="member-signing-needs-passkey">
           {t("needsPasskey")}
         </p>
       : null}
-      {prepared.data?.status === "nothing_to_sign" ?
+      {state === "passkey_only" && passkeyOp.data?.status === "nothing_to_sign" ?
         <p className="m-0 text-muted-foreground" data-testid="member-signing-waiting">
           {t("waiting")}
         </p>
       : null}
-      {state === "error" || prepared.isError ?
+      {state === "error" || draft.isError && !needsPasskey ?
         <p className="m-0 text-destructive" role="alert">
           {t("error")}
         </p>
       : null}
-      {pending > 0 && prepared.data?.status !== "needs_passkey" && prepared.data?.status !== "nothing_to_sign" ?
+
+      {needsKey && !needsPasskey ?
+        <div className="grid gap-1" data-testid="member-signing-approve">
+          <p className="m-0 text-muted-foreground">{t("approveHint")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            disabled={!draft.data || state === "approving"}
+            onClick={onApprove}
+            data-testid="member-signing-sign"
+          >
+            {state === "approving" ? t("signing")
+            : draft.data ? t("sign", { count: pending })
+            : t("preparing")}
+          </Button>
+        </div>
+      : null}
+
+      {state === "passkey_only" && passkeyReady ?
         <Button
           type="button"
           variant="outline"
           className="justify-self-start"
-          disabled={!ready || state === "signing"}
-          onClick={onSign}
-          data-testid="member-signing-sign"
+          onClick={onPasskeySign}
+          data-testid="member-signing-passkey-sign"
         >
-          {state === "signing" ?
-            t("signing")
-          : ready ?
-            t("sign", { count: ready.operation.count })
-          : t("preparing")}
+          {t("sign", { count: passkeyReady.operation.count })}
         </Button>
       : null}
     </div>

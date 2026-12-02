@@ -37,6 +37,11 @@ export type SponsorshipContext = {
   rows: SponsorableRow[];
   /** Shares each redeem row withdraws (read from the MultiVault when built). */
   redeemShares: Map<string, bigint>;
+  /**
+   * Removing a device (#214): instead of rows, exactly one self-call to
+   * `uninstallValidation` with this call data (built from the stored key).
+   */
+  revokeCallData?: Hex;
 };
 
 export class SponsorshipRefused extends Error {
@@ -60,14 +65,27 @@ export function assertSponsorable(
   if (userOperation.factory && !isAddressEqual(userOperation.factory, KERNEL_V3_3.factory)) {
     refuse("unknown account factory");
   }
-  if (context.rows.length === 0) refuse("no row to sign");
-
   let calls;
   try {
     calls = decodeKernelExecute(userOperation.callData);
   } catch {
     return refuse("call data is not Kernel.execute");
   }
+
+  if (context.revokeCallData) {
+    const [call] = calls;
+    if (
+      calls.length !== 1 ||
+      context.rows.length !== 0 ||
+      !isAddressEqual(call!.to, userOperation.sender) ||
+      (call!.value ?? 0n) !== 0n ||
+      (call!.data ?? "0x").toLowerCase() !== context.revokeCallData.toLowerCase()
+    ) {
+      refuse("not the uninstall call of this device");
+    }
+    return;
+  }
+  if (context.rows.length === 0) refuse("no row to sign");
   if (calls.length !== context.rows.length) refuse("calls and rows differ in number");
 
   calls.forEach((call, index) => {
