@@ -1,0 +1,419 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import {
+  decodeKernelExecute,
+  decodeMultiVaultCall,
+  encodeKernelExecute,
+  memberUserOperationHash,
+  sessionKeyDigest,
+  sessionKeyEnableHash,
+  sessionKeyPermissionId,
+  sessionKeyValidatorData,
+  uninstallSessionKeyCall,
+  webAuthnChallenge,
+} from "@allaboard/blockchain";
+import type {
+  CreateMemberSessionKeyResponse,
+  MemberSessionKeyListResponse,
+  PrepareMemberOperationResponse,
+  RevokeMemberSessionKeyResponse,
+} from "@allaboard/types";
+import {
+  decodeAbiParameters,
+  getAddress,
+  parseEther,
+  recoverAddress,
+  slice,
+  toHex,
+  type Hex,
+} from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import type { UserOperation } from "viem/account-abstraction";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../../app";
+import { insertPasskey } from "../../auth/passkey/credentials";
+import { defaultSeedSkills, seedSkills, seedUsers } from "../../db/seed";
+import {
+  helpRequests,
+  memberAccounts,
+  memberAttestations,
+  memberSessionKeys,
+  responses,
+  skills,
+  users,
+} from "../../db/schema";
+import type { MemberSigningDepsFactory } from "../../routes/member-accounts";
+import { ensureMigrated } from "../../test/ensure-migrated.js";
+import {
+  assertionFor,
+  CHAIN_ID,
+  fakeInfra,
+  ORIGIN,
+  PROFILE_ORIGIN,
+  RP_ID,
+  simulatedPasskey,
+} from "../../test/member-signing-fakes.js";
+import { createPaymasterSigner } from "./paymaster-signer";
+import { sessionKeyPolicyOf } from "./session-key-rules";
+import { trackMemberOperations } from "./signing";
+import { assertSponsorable, SponsorshipRefused } from "./sponsorship";
+
+const MULTIVAULT = getAddress("0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91");
+const DEPOSIT = parseEther("0.01");
+const QUOTA = 50;
+
+const seedPassword =
+  process.env.DEV_SEED_PASSWORD?.trim() ||
+  process.env.MVP_LOGIN_PASSWORD?.trim() ||
+  "";
+
+/** Mode byte of an operation's nonce key: 0x01 = enable mode. */
+function mode(op: UserOperation<"0.7">): Hex {
+  return slice(toHex(op.nonce >> 64n, { size: 24 }), 0, 1);
+}
+
+describe("paymaster policy for removing a device", () => {
+  const account = { id: randomUUID(), address: getAddress("0x3824dF106BF8364a074153869A1B0413625BF074") };
+  const policy = {
+    account: account.address,
+    multiVault: MULTIVAULT,
+    sessionKey: privateKeyToAccount(generatePrivateKey()).address,
+    depositCap: DEPOSIT,
+    validUntil: 1_800_000_000,
+    quota: QUOTA,
+  };
+  const call = uninstallSessionKeyCall(policy);
+  const context = {
+    account,
+    multiVaultAddress: MULTIVAULT,
+    rows: [],
+    redeemShares: new Map(),
+    revokeCallData: call.data,
+  };
+  it("sponsors only the uninstall of this device", () => {
+    const sponsor = (calls: { to: Hex; value: bigint; data: Hex }[]) => () =>
+      assertSponsorable({ sender: account.address, callData: encodeKernelExecute(calls) }, context);
+    expect(sponsor([call])).not.toThrow();
+    // Another device's permission, a value, or an extra call: refused.
+    const other = uninstallSessionKeyCall({ ...policy, quota: QUOTA + 1 });
+    expect(sponsor([other])).toThrow(SponsorshipRefused);
+    expect(sponsor([{ ...call, value: 1n }])).toThrow(SponsorshipRefused);
+    expect(sponsor([call, call])).toThrow(SponsorshipRefused);
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
+  "device session keys (database)",
+  () => {
+    let pool: pg.Pool;
+    let db: ReturnType<typeof drizzle>;
+    let app: Awaited<ReturnType<typeof buildApp>>;
+    let skillId = "";
+    const run = randomUUID().slice(0, 8);
+    const infra = fakeInfra();
+    const paymasterKey = generatePrivateKey();
+    const paymaster = createPaymasterSigner({
+      privateKey: paymasterKey,
+      paymasterAddress: "0x933b93eb9eae81dea4330195e5b007a786bc34fc",
+      chainId: CHAIN_ID,
+    });
+    const signingDeps: MemberSigningDepsFactory = () => ({
+      chain: infra.chain,
+      bundler: infra.bundler,
+      paymaster,
+      chainId: CHAIN_ID,
+      multiVaultAddress: MULTIVAULT,
+      depositCapWei: DEPOSIT,
+      quota: QUOTA,
+      rpId: RP_ID,
+      origins: [ORIGIN],
+    });
+    const savedEnv = { ...process.env };
+
+    const auth = (userId: string) => ({ authorization: `Bearer ${app.jwt.sign({ sub: userId })}` });
+
+    async function createUser(name: string) {
+      const email = `session-${name}-${run}@test.local`;
+      await seedUsers(db, [
+        { email, role: "student", password: seedPassword, fullName: `${name} ${run}` },
+      ]);
+      const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+      return row!.id;
+    }
+
+    /** A member with a passkey, and recipients who helped them (so they may +1). */
+    async function member(name: string, recipients: number) {
+      const userId = await createUser(name);
+      const passkey = simulatedPasskey();
+      await insertPasskey(db, {
+        userId,
+        credentialId: passkey.credentialId,
+        publicKey: passkey.cose,
+        counter: 0,
+        deviceType: "multiDevice",
+        backedUp: true,
+      });
+      const others: string[] = [];
+      for (let i = 0; i < recipients; i += 1) {
+        const recipient = await createUser(`${name}-to-${i}`);
+        const [request] = await db
+          .insert(helpRequests)
+          .values({ title: `Help ${randomUUID()}`, authorId: userId })
+          .returning({ id: helpRequests.id });
+        await db.insert(responses).values({ helpRequestId: request!.id, body: "Here", authorId: recipient });
+        others.push(recipient);
+      }
+      return { userId, passkey, recipients: others };
+    }
+
+    async function plusOne(attester: string, recipient: string) {
+      const res = await app.inject({
+        method: "POST",
+        url: `/users/${recipient}/certifications`,
+        headers: auth(attester),
+        payload: { skillId },
+      });
+      expect(res.statusCode).toBe(201);
+      const rows = await db.select().from(memberAttestations).where(eq(memberAttestations.userId, attester));
+      for (const row of rows) infra.terms.add(row.termId.toLowerCase());
+      return (JSON.parse(res.payload) as { item: { id: string } }).item.id;
+    }
+
+    async function post<T>(userId: string, url: string, payload?: unknown) {
+      const res = await app.inject({ method: "POST", url, headers: auth(userId), payload: payload as never });
+      return { status: res.statusCode, body: JSON.parse(res.payload) as T };
+    }
+
+    /** The browser: a fresh secp256k1 key, registered then approved with one passkey prompt. */
+    async function approvedDevice(userId: string, passkey: ReturnType<typeof simulatedPasskey>) {
+      const device = privateKeyToAccount(generatePrivateKey());
+      const created = await post<CreateMemberSessionKeyResponse>(userId, "/me/session-keys", {
+        address: device.address,
+        label: "Firefox on Linux",
+      });
+      expect(created.status).toBe(201);
+      const approved = await post<{ sessionKey: { status: string; usable: boolean } }>(
+        userId,
+        `/me/session-keys/${created.body.sessionKey.id}/approve`,
+        assertionFor(passkey, created.body.approval.challenge),
+      );
+      expect(approved.status).toBe(200);
+      expect(approved.body.sessionKey).toMatchObject({ status: "approved", usable: true });
+      return { device, id: created.body.sessionKey.id, created: created.body };
+    }
+
+    /** What the browser does with no prompt: prepare, sign the digest, submit. */
+    async function signWithDevice(
+      userId: string,
+      device: ReturnType<typeof privateKeyToAccount>,
+      sessionKeyId: string,
+    ) {
+      const prepared = await post<PrepareMemberOperationResponse>(userId, "/me/member-signing/prepare", {
+        sessionKeyId,
+      });
+      expect(prepared.status).toBe(200);
+      if (prepared.body.status !== "ready" || prepared.body.signer !== "session_key") {
+        return { prepared: prepared.body, submitted: null };
+      }
+      expect(prepared.body.operation.digest).toBe(
+        sessionKeyDigest(prepared.body.operation.userOpHash as Hex),
+      );
+      const signature = await device.sign({ hash: prepared.body.operation.digest as Hex });
+      const submitted = await post<{ status: string; count: number }>(
+        userId,
+        `/me/member-signing/operations/${prepared.body.operation.id}/submit`,
+        { signature },
+      );
+      return { prepared: prepared.body, submitted };
+    }
+
+    async function keyRow(id: string) {
+      const [row] = await db.select().from(memberSessionKeys).where(eq(memberSessionKeys.id, id));
+      return row!;
+    }
+
+    beforeAll(async () => {
+      process.env.AA_BUNDLER_URL = "http://alto.test";
+      process.env.AA_PAYMASTER_ADDRESS = paymaster.paymasterAddress;
+      process.env.AA_PAYMASTER_SIGNER_PRIVATE_KEY = paymasterKey;
+      process.env.INTUITION_PROFILE_ORIGIN = PROFILE_ORIGIN;
+      delete process.env.INTUITION_NETWORK_ID;
+      delete process.env.AA_ATTESTATION_DEPOSIT;
+      pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+      db = drizzle(pool);
+      await ensureMigrated(process.env.DATABASE_URL!);
+      await seedSkills(db, defaultSeedSkills());
+      const [skill] = await db.select({ id: skills.id }).from(skills).where(eq(skills.active, true)).limit(1);
+      skillId = skill!.id;
+      app = await buildApp({ pool, evaluateModeration: async () => false, memberSigning: signingDeps });
+    });
+
+    afterAll(async () => {
+      process.env = savedEnv;
+      await app.close();
+      await pool.end();
+    });
+
+    it("one passkey prompt, then several +1s signed by the device with no prompt", async () => {
+      const { userId, passkey, recipients } = await member("flow", 3);
+      const { device, id, created } = await approvedDevice(userId, passkey);
+      const [account] = await db.select().from(memberAccounts).where(eq(memberAccounts.userId, userId));
+
+      // The policies the passkey approved (ADR 0011 §3a).
+      const key = await keyRow(id);
+      const policy = sessionKeyPolicyOf(key, account!, MULTIVAULT);
+      expect(policy).toMatchObject({ sessionKey: device.address, depositCap: DEPOSIT, quota: QUOTA });
+      const days = (key.validUntil.getTime() - key.createdAt.getTime()) / 86_400_000;
+      expect(Math.round(days)).toBe(30);
+      expect(created.approval.challenge).toBe(
+        webAuthnChallenge(sessionKeyEnableHash(policy, CHAIN_ID, 1)),
+      );
+      expect(key.permissionId).toBe(sessionKeyPermissionId(policy));
+
+      // First +1: the device's first operation installs it (enable mode).
+      await plusOne(userId, recipients[0]!);
+      const first = await signWithDevice(userId, device, id);
+      expect(first.submitted?.status).toBe(200);
+      const enableOp = infra.sent.at(-1)!;
+      expect(mode(enableOp)).toBe("0x01");
+      const [validatorData, , , enableSig, userOpSig] = decodeAbiParameters(
+        [{ type: "bytes" }, { type: "bytes" }, { type: "bytes" }, { type: "bytes" }, { type: "bytes" }],
+        slice(enableOp.signature, 20),
+      );
+      expect(validatorData).toBe(sessionKeyValidatorData(policy));
+      expect(enableSig).toBe(key.enableSignature);
+      expect(
+        await recoverAddress({
+          hash: sessionKeyDigest(memberUserOperationHash(enableOp, CHAIN_ID)),
+          signature: slice(userOpSig, 1),
+        }),
+      ).toBe(device.address);
+
+      infra.mine();
+      await trackMemberOperations(db, infra.bundler);
+      expect((await keyRow(id)).status).toBe("active");
+
+      // Two more +1s: one operation, default mode, still no prompt.
+      await plusOne(userId, recipients[1]!);
+      await plusOne(userId, recipients[2]!);
+      const second = await signWithDevice(userId, device, id);
+      expect(second.submitted?.body.count).toBe(2);
+      const op = infra.sent.at(-1)!;
+      expect(mode(op)).toBe("0x00");
+      expect(op.signature.length).toBe(2 + 2 * 66);
+      for (const call of decodeKernelExecute(op.callData)) {
+        expect(decodeMultiVaultCall(call.data!).receiver).toBe(op.sender);
+      }
+      expect((await keyRow(id)).used).toBe(2);
+
+      const list = await app.inject({ method: "GET", url: "/me/session-keys", headers: auth(userId) });
+      const items = (JSON.parse(list.payload) as MemberSessionKeyListResponse).items;
+      expect(items).toEqual([
+        expect.objectContaining({ id, label: "Firefox on Linux", status: "active", used: 2, usable: true }),
+      ]);
+    });
+
+    it("stops signing at the quota and near expiry", async () => {
+      const { userId, passkey, recipients } = await member("limits", 1);
+      const { device, id } = await approvedDevice(userId, passkey);
+      await plusOne(userId, recipients[0]!);
+
+      await db.update(memberSessionKeys).set({ used: QUOTA }).where(eq(memberSessionKeys.id, id));
+      expect((await signWithDevice(userId, device, id)).prepared).toEqual({
+        status: "session_key_unusable",
+        pending: 1,
+      });
+      await db
+        .update(memberSessionKeys)
+        .set({ used: 0, validUntil: new Date(Date.now() + 10 * 60_000) })
+        .where(eq(memberSessionKeys.id, id));
+      expect((await signWithDevice(userId, device, id)).prepared.status).toBe("session_key_unusable");
+      // The row still counts in the app, "not signed yet".
+      const [row] = await db.select().from(memberAttestations).where(eq(memberAttestations.userId, userId));
+      expect(row!.status).toBe("pending");
+    });
+
+    it("rejects a signature from another key", async () => {
+      const { userId, passkey, recipients } = await member("forged", 1);
+      const { id } = await approvedDevice(userId, passkey);
+      await plusOne(userId, recipients[0]!);
+      const stranger = privateKeyToAccount(generatePrivateKey());
+      const { submitted } = await signWithDevice(userId, stranger, id);
+      expect(submitted?.status).toBe(400);
+      expect(submitted?.body).toEqual({ error: "verification_failed" });
+      expect((await db.select().from(memberAttestations).where(eq(memberAttestations.userId, userId)))[0]!.status).toBe(
+        "pending",
+      );
+    });
+
+    it("leaves mission-like rows and deposits above the cap to the passkey", async () => {
+      const { userId, passkey } = await member("scope", 0);
+      const { device, id } = await approvedDevice(userId, passkey);
+      const termId = `0x${"5a".repeat(32)}`;
+      infra.terms.add(termId);
+      await db.insert(memberAttestations).values([
+        { userId, action: "deposit", sourceType: "mission_validation", sourceId: randomUUID(), termId, assetsWei: DEPOSIT.toString() },
+        { userId, action: "deposit", sourceType: "certification", sourceId: randomUUID(), termId, assetsWei: (DEPOSIT * 2n).toString() },
+      ]);
+      expect((await signWithDevice(userId, device, id)).prepared).toEqual({ status: "nothing_to_sign", pending: 2 });
+      // The passkey path still signs them.
+      const withPasskey = await post<PrepareMemberOperationResponse>(userId, "/me/member-signing/prepare", {});
+      expect(withPasskey.body).toMatchObject({ status: "ready", signer: "passkey" });
+      expect(withPasskey.body.status === "ready" && withPasskey.body.operation.count).toBe(2);
+    });
+
+    it("drops an approval made stale by another install", async () => {
+      const { userId, passkey, recipients } = await member("stale", 1);
+      const { device, id } = await approvedDevice(userId, passkey);
+      await plusOne(userId, recipients[0]!);
+      const [account] = await db.select().from(memberAccounts).where(eq(memberAccounts.userId, userId));
+      infra.kernelNonces.set(getAddress(account!.address), 2);
+      expect((await signWithDevice(userId, device, id)).prepared.status).toBe("session_key_unusable");
+      expect(await keyRow(id)).toMatchObject({ status: "revoked", enableSignature: null });
+    });
+
+    it("removes a device: at once if never installed, with the passkey once installed", async () => {
+      const { userId, passkey, recipients } = await member("revoke", 1);
+
+      const unused = await approvedDevice(userId, passkey);
+      const revokedAtOnce = await post<RevokeMemberSessionKeyResponse>(
+        userId,
+        `/me/session-keys/${unused.id}/revoke`,
+      );
+      expect(revokedAtOnce.body).toEqual({ status: "revoked" });
+      expect(await keyRow(unused.id)).toMatchObject({ status: "revoked", enableSignature: null });
+
+      const { device, id } = await approvedDevice(userId, passkey);
+      await plusOne(userId, recipients[0]!);
+      await signWithDevice(userId, device, id);
+      infra.mine();
+      await trackMemberOperations(db, infra.bundler);
+      const [account] = await db.select().from(memberAccounts).where(eq(memberAccounts.userId, userId));
+      const key = await keyRow(id);
+      expect(infra.permissions.has(`${getAddress(account!.address)}:${key.permissionId}`)).toBe(true);
+
+      const revoke = await post<RevokeMemberSessionKeyResponse>(userId, `/me/session-keys/${id}/revoke`);
+      if (revoke.body.status !== "ready") throw new Error("expected an operation to sign");
+      expect(revoke.body.signer).toBe("passkey");
+      const submitted = await post<{ status: string }>(
+        userId,
+        `/me/member-signing/operations/${revoke.body.operation.id}/submit`,
+        assertionFor(passkey, revoke.body.operation.challenge),
+      );
+      expect(submitted.status).toBe(200);
+      const op = infra.sent.at(-1)!;
+      expect(decodeKernelExecute(op.callData)).toEqual([
+        { ...uninstallSessionKeyCall(sessionKeyPolicyOf(key, account!, MULTIVAULT)), value: 0n },
+      ]);
+      expect((await keyRow(id)).status).toBe("revoking");
+
+      infra.mine();
+      await trackMemberOperations(db, infra.bundler);
+      expect(await keyRow(id)).toMatchObject({ status: "revoked", enableSignature: null });
+      expect(infra.permissions.has(`${getAddress(account!.address)}:${key.permissionId}`)).toBe(false);
+      expect((await signWithDevice(userId, device, id)).prepared.status).toBe("session_key_unusable");
+    });
+  },
+);
