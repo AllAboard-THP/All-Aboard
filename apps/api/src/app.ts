@@ -34,6 +34,7 @@ import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerCertificationRoutes } from "./routes/certifications.js";
 import { registerResourceVoteRoutes } from "./routes/resource-votes.js";
+import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerFeedRoutes } from "./routes/feed.js";
 import { registerHelpRequestRoutes } from "./routes/help-requests.js";
@@ -115,12 +116,25 @@ export async function buildApp(options?: BuildAppOptions) {
   // needs topping up, without the address or the amount (admin route for those).
   app.get("/health", async () => {
     const publisher = getCertificationPublisherStatus();
+    const accounts = getMemberAccountsStatus();
     return {
       status: "ok" as const,
       certificationPublisher: publisher.state,
       ...(publisher.state === "on" && publisher.lowBalance !== null
         ? { lowBalance: publisher.lowBalance }
         : {}),
+      // Public on purpose: Alto's container healthcheck reads `bundler` and
+      // `stuckOpSubmittedAt` (infra/docker/alto-healthcheck.mjs). No amounts.
+      memberAccounts:
+        accounts.state === "off" ?
+          ("off" as const)
+        : {
+            bundler: accounts.bundler.state,
+            pending: accounts.bundler.pending,
+            stuckOpSubmittedAt: accounts.bundler.stuckOpSubmittedAt,
+            lowExecutorBalance: accounts.lowExecutorBalance,
+            lowPaymasterDeposit: accounts.lowPaymasterDeposit,
+          },
     };
   });
 

@@ -79,6 +79,7 @@ describe("api", () => {
     expect(JSON.parse(res.payload)).toEqual({
       status: "ok",
       certificationPublisher: "off",
+      memberAccounts: "off",
     });
     await app.close();
   });

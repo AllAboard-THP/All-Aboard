@@ -13,7 +13,8 @@
     "migrate:message-media-s3": "tsx src/scripts/migrate-message-media-to-s3.ts",
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "aa:paymaster": "tsx src/scripts/aa-paymaster.ts"
   },
   "dependencies": {
     "@0xintuition/deployments": "0.1.0-alpha.1",
@@ -40,6 +41,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@account-abstraction/contracts": "0.7.0",
     "@allaboard/config-eslint": "workspace:*",
     "@allaboard/config-typescript": "workspace:*",
     "@types/js-yaml": "^4.0.9",

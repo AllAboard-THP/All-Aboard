@@ -1,6 +1,6 @@
 import { calculateAtomId } from "@0xintuition/ids";
 import { linkedAccountId } from "@0xintuition/predicates/linkedAccount";
-import { concat, type Address } from "viem";
+import { concat, decodeAbiParameters, recoverAddress, size, slice, type Address } from "viem";
 import { describe, expect, it } from "vitest";
 import { PHONE_TEST } from "./account.fixtures";
 import {
@@ -11,6 +11,10 @@ import {
   bytesToBase64Url,
   encodeKernelExecute,
   encodePasskeySignature,
+  encodeVerifyingPaymasterData,
+  stubVerifyingPaymasterData,
+  verifyingPaymasterDigest,
+  verifyingPaymasterHash,
   KERNEL_V3_3,
   LINKED_ACCOUNT_PREDICATE,
   linkedAccountTriple,
@@ -225,5 +229,52 @@ describe("profile link (ADR 0011 §2a)", () => {
     expect(link.objectId).toBe(account.id);
     expect(link.id).toMatch(/^0x[0-9a-f]{64}$/);
     expect(linkedAccountTriple(person.id, accountAtom(ACCOUNT.toLowerCase()).id).id).toBe(link.id);
+  });
+});
+
+describe("verifying paymaster (golden: spike #205 phone test)", () => {
+  /** Spike signer of the sponsored operations (throwaway testnet key). */
+  const SPIKE_PAYMASTER_SIGNER = "0x6fF029672704cb6215e5D57a597d57bD29227044";
+
+  it("hashes like VerifyingPaymaster.getHash and recovers the spike signer", async () => {
+    for (const name of ["deposit", "redeem"] as const) {
+      const op = userOperation(name);
+      const [validUntil, validAfter] = decodeAbiParameters(
+        [{ type: "uint48" }, { type: "uint48" }],
+        slice(op.paymasterData, 0, 64),
+      );
+      const signature = slice(op.paymasterData, 64);
+      const hash = verifyingPaymasterHash(op, PHONE_TEST.chainId, validUntil, validAfter);
+      const signer = await recoverAddress({ hash: verifyingPaymasterDigest(hash), signature });
+      expect(signer).toBe(SPIKE_PAYMASTER_SIGNER);
+      expect(
+        encodeVerifyingPaymasterData({ validUntil, validAfter, signature }),
+      ).toBe(op.paymasterData);
+    }
+  });
+
+  it("a changed call no longer matches the signature", async () => {
+    const op = userOperation("redeem");
+    const [validUntil, validAfter] = decodeAbiParameters(
+      [{ type: "uint48" }, { type: "uint48" }],
+      slice(op.paymasterData, 0, 64),
+    );
+    const hash = verifyingPaymasterHash(
+      { ...op, callData: PHONE_TEST.ops.deposit.callData as Hex },
+      PHONE_TEST.chainId,
+      validUntil,
+      validAfter,
+    );
+    const signer = await recoverAddress({
+      hash: verifyingPaymasterDigest(hash),
+      signature: slice(op.paymasterData, 64),
+    });
+    expect(signer).not.toBe(SPIKE_PAYMASTER_SIGNER);
+  });
+
+  it("stub data has the size of real data", () => {
+    expect(size(stubVerifyingPaymasterData(1_800_000_000))).toBe(
+      size(PHONE_TEST.ops.deposit.paymasterData as Hex),
+    );
   });
 });

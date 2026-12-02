@@ -4,12 +4,12 @@
 - cluster-only mode — file stats not available
 
 ## Summary
-- 6210 nodes · 11129 edges · 332 communities (302 shown, 30 thin omitted)
+- 6297 nodes · 11254 edges · 320 communities (291 shown, 29 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 141 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ba855c29`
+- Built from commit: `df45e147`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -160,13 +160,13 @@
 - [[_COMMUNITY_Community 143|Community 143]]
 - [[_COMMUNITY_Community 144|Community 144]]
 - [[_COMMUNITY_Community 145|Community 145]]
-- [[_COMMUNITY_Community 147|Community 147]]
+- [[_COMMUNITY_Community 146|Community 146]]
 - [[_COMMUNITY_Community 148|Community 148]]
-- [[_COMMUNITY_Community 152|Community 152]]
-- [[_COMMUNITY_Community 154|Community 154]]
+- [[_COMMUNITY_Community 149|Community 149]]
+- [[_COMMUNITY_Community 153|Community 153]]
 - [[_COMMUNITY_Community 155|Community 155]]
 - [[_COMMUNITY_Community 156|Community 156]]
-- [[_COMMUNITY_Community 160|Community 160]]
+- [[_COMMUNITY_Community 157|Community 157]]
 - [[_COMMUNITY_Community 161|Community 161]]
 - [[_COMMUNITY_Community 162|Community 162]]
 - [[_COMMUNITY_Community 163|Community 163]]
@@ -315,23 +315,11 @@
 - [[_COMMUNITY_Community 306|Community 306]]
 - [[_COMMUNITY_Community 307|Community 307]]
 - [[_COMMUNITY_Community 308|Community 308]]
-- [[_COMMUNITY_Community 309|Community 309]]
-- [[_COMMUNITY_Community 310|Community 310]]
 - [[_COMMUNITY_Community 311|Community 311]]
-- [[_COMMUNITY_Community 312|Community 312]]
 - [[_COMMUNITY_Community 313|Community 313]]
 - [[_COMMUNITY_Community 314|Community 314]]
 - [[_COMMUNITY_Community 315|Community 315]]
 - [[_COMMUNITY_Community 316|Community 316]]
-- [[_COMMUNITY_Community 317|Community 317]]
-- [[_COMMUNITY_Community 318|Community 318]]
-- [[_COMMUNITY_Community 319|Community 319]]
-- [[_COMMUNITY_Community 320|Community 320]]
-- [[_COMMUNITY_Community 323|Community 323]]
-- [[_COMMUNITY_Community 325|Community 325]]
-- [[_COMMUNITY_Community 326|Community 326]]
-- [[_COMMUNITY_Community 327|Community 327]]
-- [[_COMMUNITY_Community 328|Community 328]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `cn()` - 183 edges
@@ -346,8 +334,8 @@
 10. `AppLocale` - 44 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `EditHelpRequestPage()` --calls--> `fetchHelpRequest()`  [EXTRACTED]
-  app/[locale]/(app)/requests/[id]/edit/page.tsx → lib/api-server.ts
+- `MissionPage()` --calls--> `fetchMission()`  [EXTRACTED]
+  app/[locale]/(app)/missions/[id]/page.tsx → lib/api-server.ts
 - `POST()` --calls--> `relayAuthenticatedFetch()`  [EXTRACTED]
   app/api/users/[id]/certifications/route.ts → lib/bff-relay.ts
 - `PATCH()` --calls--> `relayAuthenticatedFetch()`  [EXTRACTED]
@@ -357,39 +345,39 @@
 - `PATCH()` --calls--> `relayAuthenticatedFetch()`  [EXTRACTED]
   app/api/help-requests/[id]/route.ts → lib/bff-relay.ts
 
-## Communities (332 total, 30 thin omitted)
+## Communities (320 total, 29 thin omitted)
 
 ### Community 0 - "Community 0"
 Cohesion: 0.01
 Nodes (172): AcceptLegalResponse, AdminCertificationPublisherResponse, AdminDashboardResponse, AdminDashboardStats, AdminDenylistPatternsResponse, AdminFailedCertification, AdminModerationFlaggedResponse, AdminModerationResponse (+164 more)
 
 ### Community 1 - "Community 1"
-Cohesion: 0.13
-Nodes (27): createIntuitionChain(), INTUITION_TESTNET_MULTIVAULT_ADDRESS, IntuitionConfig, loadIntuitionConfig(), base, chain, config, logs (+19 more)
+Cohesion: 0.06
+Nodes (54): Badge(), badgeVariants, ProfileTabs, Story, Tabs(), TabsContent(), TabsList(), tabsListVariants (+46 more)
 
 ### Community 2 - "Community 2"
+Cohesion: 0.03
+Nodes (62): address, adminToken, aliceToken, approved, audioMsg, audioPayload, authors, badMimePayload (+54 more)
+
+### Community 3 - "Community 3"
 Cohesion: 0.04
 Nodes (56): resources, backToList, cardLinkAria, clearSearch, delete, deleteConfirm, description, detailEyebrow (+48 more)
 
-### Community 3 - "Community 3"
-Cohesion: 0.03
-Nodes (65): address, adminToken, aliceToken, approved, audioMsg, audioPayload, authors, badMimePayload (+57 more)
-
 ### Community 4 - "Community 4"
-Cohesion: 0.07
-Nodes (31): AdminLayout(), Props, AdminAccessDenied(), Props, AdminSubNav(), APP_SHELL_NAV, AppShellNav(), isNavActive() (+23 more)
+Cohesion: 0.06
+Nodes (32): AdminLayout(), Props, AdminAccessDenied(), Props, AdminSubNav(), AppShellLayoutInner(), APP_SHELL_NAV, AppShellNav() (+24 more)
 
 ### Community 5 - "Community 5"
-Cohesion: 0.04
-Nodes (65): attachmentSourceEnum, experienceCertifications, helpRequestStatusEnum, messageAnnotationReads, messageAnnotationReplies, messageAnnotations, messageKindEnum, missionApplications (+57 more)
+Cohesion: 0.07
+Nodes (25): GET(), POST(), RouteContext, GET(), POST(), RouteContext, GET(), RouteContext (+17 more)
 
 ### Community 6 - "Community 6"
 Cohesion: 0.04
-Nodes (79): GET(), GET(), PageProps, PageProps, EditResourcePage(), ResourceDetailPage(), buildMessagesQueryString(), buildResourcesQueryString() (+71 more)
+Nodes (78): GET(), GET(), PageProps, EditHelpRequestPage(), MessagesThreadPage(), buildMessagesQueryString(), buildResourcesQueryString(), FetchAdminDashboardResult (+70 more)
 
 ### Community 7 - "Community 7"
 Cohesion: 0.12
-Nodes (35): POST(), POST(), POST(), POST(), POST(), GET(), GET(), RouteContext (+27 more)
+Nodes (36): POST(), POST(), POST(), POST(), POST(), GET(), GET(), RouteContext (+28 more)
 
 ### Community 8 - "Community 8"
 Cohesion: 0.05
@@ -400,20 +388,20 @@ Cohesion: 0.05
 Nodes (42): errors, alreadyApplied, alreadyAttested, alreadyValidated, applicationNotAccepted, applicationNotFound, applicationWithdrawn, cguRequired (+34 more)
 
 ### Community 10 - "Community 10"
-Cohesion: 0.11
-Nodes (26): mentorSubjects, resources, resourceTags, normalizeTag(), mentorFeedWhere, rowToResource(), buildResourcesSearchCondition(), countPublishedResources() (+18 more)
+Cohesion: 0.08
+Nodes (24): Props, LandingRegisterPage(), Props, LegalPageShellProps, LocaleSwitcher(), MessagesInbox(), Props, CurrentUser (+16 more)
 
 ### Community 11 - "Community 11"
-Cohesion: 0.10
-Nodes (31): OAuthOnboardingBody(), ProfilePage(), resolvePublicProfileId(), PublicProfilePage(), fetchSubjectCatalog(), loadProfileActivity(), ProfileActivityData, openLegalCgu() (+23 more)
+Cohesion: 0.11
+Nodes (29): ProfilePage(), resolvePublicProfileId(), PublicProfilePage(), fetchSubjectCatalog(), loadProfileActivity(), ProfileActivityData, fetchAuthMe(), fetchPublicUserTab() (+21 more)
 
 ### Community 12 - "Community 12"
 Cohesion: 0.05
 Nodes (37): dependencies, @allaboard/types, @allaboard/ui, next, next-intl, react, react-dom, @simplewebauthn/browser (+29 more)
 
 ### Community 13 - "Community 13"
-Cohesion: 0.12
-Nodes (20): DEFAULT_SCREEN_AUDIO, formatRecorderClock(), MediaRecorderErrorCode, MediaRecorderMode, MediaRecorderPhase, RecorderAudioWarning, ScreenAudioOptions, AnnotationItem() (+12 more)
+Cohesion: 0.04
+Nodes (65): Avatar(), AvatarBadge(), AvatarFallback(), AvatarGroup(), AvatarGroupCount(), AvatarImage(), Fallback, Sizes (+57 more)
 
 ### Community 14 - "Community 14"
 Cohesion: 0.06
@@ -424,60 +412,60 @@ Cohesion: 0.06
 Nodes (35): helpRequest, aiSummaryPending, aiSummaryTitle, certFilter, certHidden, copyCode, delete, deleteConfirm (+27 more)
 
 ### Community 16 - "Community 16"
-Cohesion: 0.05
-Nodes (54): authorDisplayLabel(), AuthorName(), AuthorProfileLink(), resolveAuthorProfileHref(), FeedFilters(), Props, FeedPagination(), Props (+46 more)
+Cohesion: 0.08
+Nodes (39): authorDisplayLabel(), FeedFilters(), Props, FeedPagination(), Props, HomeContent(), Props, excerpt() (+31 more)
 
 ### Community 17 - "Community 17"
-Cohesion: 0.05
-Nodes (45): AdminDashboardPage(), PageProps, PageProps, PageProps, LegalCguPage(), PageProps, FeedDemoPage(), MentorDashboardDemoPage() (+37 more)
+Cohesion: 0.12
+Nodes (22): Props, UserCertificationsCard(), UserCertificationsData, Props, UserExperiencesCard(), Props, UserProfilePagination(), excerpt() (+14 more)
 
 ### Community 18 - "Community 18"
-Cohesion: 0.11
-Nodes (24): AllVariants, AllVariantsStory(), ConnexionRequise, ConnexionRequiseStory(), Default, DefaultStory(), Destructive, DestructiveStory() (+16 more)
+Cohesion: 0.08
+Nodes (26): ExploreContent(), Props, Props, ResourcesListContent(), ResourcesNewCta(), Props, ResourcesPagination(), Props (+18 more)
 
 ### Community 19 - "Community 19"
-Cohesion: 0.15
-Nodes (16): Props, ResourcesListContent(), ResourcesNewCta(), Props, ResourcesPagination(), Props, ResourcesSearchForm(), buildResourcesQueryString() (+8 more)
+Cohesion: 0.03
+Nodes (93): LegacyRecentlyViewedPost, useLegacyFeedThreadComments(), useLegacyFeedThreadCommentsSecondary(), usePostCardFixture(), usePostCardLabels(), usePostCardSecondaryFixture(), brandAssetUrl(), FEED_LEFT_RAIL_COLUMN_CLASS (+85 more)
 
 ### Community 20 - "Community 20"
-Cohesion: 0.11
-Nodes (17): PageProps, EditHelpRequestPage(), HelpRequestEditForm(), initialValues(), Props, createHelpRequest(), CreateResult, emptyValues (+9 more)
+Cohesion: 0.09
+Nodes (23): assertionMatchesUserOp(), bytesToBase64Url(), encodeVerifyingPaymasterData(), PHONE_TEST, stubVerifyingPaymasterData(), ACCOUNT, atom, batch (+15 more)
 
 ### Community 21 - "Community 21"
-Cohesion: 0.08
-Nodes (24): exports, ./components/*, ./globals.css, ./hooks/*, ./i18n/*, ./i18n/legacy-labels, ./i18n/post-card-labels, ./i18n/storybook-locale (+16 more)
-
-### Community 22 - "Community 22"
 Cohesion: 0.12
 Nodes (16): annotationPath(), DELETE(), PATCH(), RouteContext, annotationsPath(), GET(), POST(), RouteContext (+8 more)
 
+### Community 22 - "Community 22"
+Cohesion: 0.05
+Nodes (50): AdminUserRow, legacyAdminUsers, legacyAdminUsersEn, LegacyConversation, legacyConversations, legacyConversationsEn, LegacyEvent, legacyEvents (+42 more)
+
 ### Community 23 - "Community 23"
-Cohesion: 0.11
-Nodes (22): APP_SIDEBAR_ADMIN_NAV, APP_SIDEBAR_ADMIN_NAV_IDS, APP_SIDEBAR_ALL_NAV, APP_SIDEBAR_CONTEXT_LINKS, APP_SIDEBAR_LOCALES, APP_SIDEBAR_MENTOR_NAV, APP_SIDEBAR_NAV, AppSidebarContextLinkDef (+14 more)
+Cohesion: 0.02
+Nodes (138): Default, Sizes, Story, Checked, Default, Disabled, Story, Default (+130 more)
 
 ### Community 24 - "Community 24"
-Cohesion: 0.12
-Nodes (23): AdminDenylistCreateForm(), AdminDenylistRowActions(), Props, Props, AdminSubjectRequestActions(), Props, AdminSubjectRequestsPanel(), Props (+15 more)
+Cohesion: 0.08
+Nodes (25): dependencies, @0xintuition/ids, @0xintuition/predicates, @0xintuition/primitives, viem, devDependencies, @allaboard/config-eslint, @allaboard/config-typescript (+17 more)
 
 ### Community 25 - "Community 25"
+Cohesion: 0.10
+Nodes (25): AllVariants, AllVariantsStory(), ConnexionRequise, ConnexionRequiseStory(), Default, DefaultStory(), Destructive, DestructiveStory() (+17 more)
+
+### Community 26 - "Community 26"
 Cohesion: 0.09
 Nodes (23): adminGroup, adminModeration, adminOverview, adminUsers, closeMenu, collapseSidebar, communityGroup, dashboard (+15 more)
 
-### Community 26 - "Community 26"
-Cohesion: 0.07
-Nodes (33): LegacyResource, legacyResources, legacyResourcesEn, LegacySubject, legacySubjects, useLegacyResources(), PageHeaderWithIcon(), ResourceCard() (+25 more)
-
 ### Community 27 - "Community 27"
-Cohesion: 0.05
-Nodes (46): Props, Props, Props, AdminDenylistContent(), Props, Props, AdminPageShell(), Props (+38 more)
+Cohesion: 0.08
+Nodes (24): exports, ./components/*, ./globals.css, ./hooks/*, ./i18n/*, ./i18n/legacy-labels, ./i18n/post-card-labels, ./i18n/storybook-locale (+16 more)
 
 ### Community 28 - "Community 28"
-Cohesion: 0.03
-Nodes (84): useLegacyConversations(), useLegacyLabels(), ForgotPasswordFormDefault, ForgotPasswordFormStory(), OAuthOnboardingFormDefault, OAuthOnboardingFormStory(), OAuthOnboardingProfileForm, OAuthOnboardingProfileFormStory() (+76 more)
+Cohesion: 0.08
+Nodes (32): useLegacyConversations(), AudioBubble(), BubbleFrame, ChatBubbleLabels, chatBubbleLabelsFr, ChatMessageContent(), ChatRenderedMessage, mediaBubbleClass() (+24 more)
 
 ### Community 29 - "Community 29"
-Cohesion: 0.04
-Nodes (65): Default, Sizes, Story, Checked, Default, Disabled, Story, useLegacyAdminUsers() (+57 more)
+Cohesion: 0.03
+Nodes (103): DashboardActivityItem, DashboardActivityKind, DashboardShortcut, DashboardShortcutId, DashboardTodoItem, DashboardTodoKind, StudentDashboardFixture, studentDashboardFixtureEmptyEn (+95 more)
 
 ### Community 30 - "Community 30"
 Cohesion: 0.09
@@ -500,8 +488,8 @@ Cohesion: 0.20
 Nodes (17): Props, VideoMessageAnnotations(), ANNOTATION_EVENTS, AnnotationBus, AnnotationListener, AnnotationSocketEvent, annotationsPath(), createMessageAnnotation() (+9 more)
 
 ### Community 35 - "Community 35"
-Cohesion: 0.15
-Nodes (9): Mode, Props, ResourceForm(), tagsToRaw(), Props, SubjectRequestModal(), createSubjectRequest(), fetchMock (+1 more)
+Cohesion: 0.12
+Nodes (21): LegacyResource, legacyResources, legacyResourcesEn, LegacySubject, legacySubjects, useLegacyResources(), PageHeaderWithIcon(), ResourceCard() (+13 more)
 
 ### Community 36 - "Community 36"
 Cohesion: 0.12
@@ -520,8 +508,8 @@ Cohesion: 0.10
 Nodes (20): auth, acceptCgu, backHome, emailOptional, fullName, hasAccount, loginDescription, loginEyebrow (+12 more)
 
 ### Community 40 - "Community 40"
-Cohesion: 0.08
-Nodes (24): anonymous, not_eligible, self_vote, votes, blocker, cancel, commentHint, commentLabel (+16 more)
+Cohesion: 0.10
+Nodes (20): votes, cancel, commentHint, commentLabel, commentPlaceholder, description, down, downCount (+12 more)
 
 ### Community 41 - "Community 41"
 Cohesion: 0.08
@@ -532,104 +520,104 @@ Cohesion: 0.10
 Nodes (20): auth, acceptCgu, backHome, emailOptional, fullName, hasAccount, loginDescription, loginEyebrow (+12 more)
 
 ### Community 43 - "Community 43"
-Cohesion: 0.16
-Nodes (16): Props, PasskeyCredentialRow(), Props, PasskeyRegisterForm(), Props, addPasskeyToAccount(), fetchPasskeyCredentials(), fetchPasskeyLoginOptions() (+8 more)
+Cohesion: 0.03
+Nodes (95): Button(), buttonVariants, button, Card(), CardContent(), CardDescription(), CardFooter(), CardHeader() (+87 more)
 
 ### Community 44 - "Community 44"
-Cohesion: 0.13
-Nodes (18): CertificationWithdrawButton(), Props, ProofLink(), Props, SkillCertificationForm(), Props, certificationsPath(), giveCertification() (+10 more)
+Cohesion: 0.10
+Nodes (26): CertificationWithdrawButton(), Props, Props, SkillCertificationForm(), Props, StartConversationButton(), certificationsPath(), giveCertification() (+18 more)
 
 ### Community 45 - "Community 45"
-Cohesion: 0.12
-Nodes (16): RecordedMedia, mediaRecorderPanelLabelsFr, MediaRecorderSession(), Idle, idleActions, Interactive, PermissionDenied, previewAudio (+8 more)
+Cohesion: 0.06
+Nodes (36): mentor, mentor, actionRequired, approve, dashboardDescription, dashboardLoadErrorTitle, dashboardTitle, demo (+28 more)
 
 ### Community 46 - "Community 46"
-Cohesion: 0.11
-Nodes (18): devDependencies, @allaboard/config-eslint, @allaboard/config-typescript, eslint, jsdom, postcss, @storybook/react, tailwindcss (+10 more)
+Cohesion: 0.15
+Nodes (10): POST(), body, fetchMock, formData, [, init], sampleConversation, sampleInboxItem, sampleMessage (+2 more)
 
 ### Community 47 - "Community 47"
-Cohesion: 0.04
-Nodes (80): AllAboardLogoMark(), LegacyLabels, legacyLabelsEn, legacyLabelsFr, LegacyNavLink, AppAbstractBackground(), AppChromeBrand(), AppChromeFooter() (+72 more)
+Cohesion: 0.12
+Nodes (16): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+8 more)
 
 ### Community 48 - "Community 48"
-Cohesion: 0.22
-Nodes (11): LandingAuthLoginPage(), Props, LandingRegisterPage(), Props, PasskeyLoginForm(), DEFAULT_POST_LOGIN_PATH, sanitizeReturnTo(), PageProps (+3 more)
+Cohesion: 0.06
+Nodes (39): PageProps, PageProps, PageProps, LegalCguPage(), PageProps, FeedDemoPage(), MentorDashboardDemoPage(), HelpRequestDetailContent() (+31 more)
 
 ### Community 49 - "Community 49"
-Cohesion: 0.03
-Nodes (87): Input(), Default, Disabled, Invalid, InvalidWithLabel, Story, WithLabel, input (+79 more)
-
-### Community 50 - "Community 50"
-Cohesion: 0.17
-Nodes (11): DuplicateError, DuplicateErrorStory(), HelpRequestFields, HelpRequestFieldsStory(), InlineError, InlineErrorStory(), RubberduckHint, RubberduckHintStory() (+3 more)
-
-### Community 51 - "Community 51"
-Cohesion: 0.18
-Nodes (13): Alert(), AlertDescription(), AlertTitle(), alertVariants, Error, ErrorStory(), Loaded, LoadedStory() (+5 more)
-
-### Community 52 - "Community 52"
 Cohesion: 0.12
 Nodes (15): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+7 more)
 
+### Community 50 - "Community 50"
+Cohesion: 0.13
+Nodes (14): compilerOptions, esModuleInterop, isolatedModules, lib, module, moduleDetection, moduleResolution, noEmit (+6 more)
+
+### Community 51 - "Community 51"
+Cohesion: 0.20
+Nodes (9): Concepts and architecture (Getting Started + Concepts), Developer tools (SDK, GraphQL, contracts, protocol), Intuition documentation index, Network and infrastructure, Notes for All-Aboard monorepo, Quick Start, Resources and optional, Root and meta (+1 more)
+
+### Community 52 - "Community 52"
+Cohesion: 0.13
+Nodes (17): Props, HelpQueueRow(), MentorDashboardContent(), PendingResourceRow(), Props, truncateBody(), MissionDetailContent(), Props (+9 more)
+
 ### Community 53 - "Community 53"
-Cohesion: 0.10
-Nodes (18): DELETE(), GET(), PATCH(), RouteContext, PageProps, POST(), HelpRequestDetailPage(), fetchHelpRequest() (+10 more)
+Cohesion: 0.12
+Nodes (15): DELETE(), GET(), PATCH(), RouteContext, POST(), parseHelpRequestDetailResponse(), POST(), RouteContext (+7 more)
 
 ### Community 54 - "Community 54"
-Cohesion: 0.18
-Nodes (13): AppSidebar(), AppSidebarItem, AppSidebarLabels, AppSidebarLinkProps, AppSidebarMobileTrigger(), AppSidebarProps, AppSidebarContextPanel, AppSidebarSection (+5 more)
+Cohesion: 0.22
+Nodes (8): Deliverables, Follow-up (certifications), Goal, Links, Model, MVP rules, Task #67 — Intuition bridge (outbox + publisher), Tests
 
 ### Community 55 - "Community 55"
 Cohesion: 0.22
-Nodes (8): ADR 0002 — Design system monorepo (`packages/ui` + `apps/storybook`), Alternatives not chosen, Canonical documentation, Consequences, Context, Decision, Links, Status
+Nodes (8): CI — `agent` job, Closure criteria #69, Deliverables, Dokploy — Agent (manual reactivation), Dokploy — Indexer placeholder (legacy), Goal, Links, Task #69 — Agent CI + Dokploy (legacy Indexer removal)
 
 ### Community 56 - "Community 56"
-Cohesion: 0.16
-Nodes (10): ExploreContent(), Props, Props, SubjectIcon(), SubjectRequestExploreCard(), fr, grid, links (+2 more)
+Cohesion: 0.04
+Nodes (78): AllAboardLogoMark(), MentorDashboardFixture, LegacyLabels, legacyLabelsEn, legacyLabelsFr, LegacyNavLink, AppAbstractBackground(), AppChromeBrand() (+70 more)
 
 ### Community 57 - "Community 57"
-Cohesion: 0.05
-Nodes (46): Avatar(), AvatarBadge(), AvatarFallback(), AvatarGroup(), AvatarGroupCount(), AvatarImage(), Fallback, Sizes (+38 more)
+Cohesion: 0.07
+Nodes (25): Props, AppShell(), AppShellProps, AppShellAuthActions(), AppShellLayout(), AppShellLayoutProps, AppShellUserMenu(), AppShellUserMenuProps (+17 more)
 
 ### Community 58 - "Community 58"
-Cohesion: 0.13
-Nodes (14): compilerOptions, esModuleInterop, isolatedModules, lib, module, moduleDetection, moduleResolution, noEmit (+6 more)
+Cohesion: 0.15
+Nodes (12): AllVariants, Default, Destructive, Disabled, Ghost, Large, Link, Loading (+4 more)
 
 ### Community 59 - "Community 59"
 Cohesion: 0.19
 Nodes (13): ATTACHMENT_SOURCES, ChatMediaUpload, fetchConversationWsToken(), isAttachmentSource(), isMessageKind(), markConversationRead(), MEDIA_FILE_EXTENSION, parseChatAttachment() (+5 more)
 
 ### Community 60 - "Community 60"
-Cohesion: 0.08
-Nodes (34): acceptLegal(), CguGate(), createResponse(), HelpRequestDetailClient(), Props, ResponseItem(), Props, PasskeyManager() (+26 more)
+Cohesion: 0.18
+Nodes (10): button, consoleError, html, originalMediaDevices, recoverable, ScreenButton(), readDefaultDevices(), useMediaRecorder() (+2 more)
 
 ### Community 61 - "Community 61"
-Cohesion: 0.20
-Nodes (12): AudioBubble(), BubbleFrame, ChatBubbleLabels, chatBubbleLabelsFr, ChatMessageContent(), ChatRenderedMessage, DurationLabel(), mediaBubbleClass() (+4 more)
+Cohesion: 0.18
+Nodes (9): getDisplayMedia, getUserMedia, onConfirmScreen, onScreenSetupChange, { onSendMedia }, { onStart }, progress, recording (+1 more)
 
 ### Community 62 - "Community 62"
-Cohesion: 0.25
-Nodes (7): Acceptance criteria (#25), Canonical docs, Files, Goal, Next, Shipped, Task #25 — Navigation shell & layout
+Cohesion: 0.14
+Nodes (13): helpNew, backHome, description, eyebrow, title, locale, en, fr (+5 more)
 
 ### Community 63 - "Community 63"
-Cohesion: 0.08
-Nodes (24): helpNew, backHome, description, eyebrow, title, locale, en, fr (+16 more)
+Cohesion: 0.14
+Nodes (13): helpNew, backHome, description, eyebrow, title, locale, en, fr (+5 more)
 
 ### Community 64 - "Community 64"
-Cohesion: 0.12
-Nodes (19): PageProps, StudentDashboardPage(), Props, StudentDashboardContent(), useStudentDashboardLabels(), formatRelativeTime(), buildDashboardCopy(), loadStudentDashboard() (+11 more)
+Cohesion: 0.11
+Nodes (20): PageProps, StudentDashboardPage(), Props, StudentDashboardContent(), useStudentDashboardLabels(), formatRelativeTime(), localeToBcp47, buildDashboardCopy() (+12 more)
 
 ### Community 65 - "Community 65"
-Cohesion: 0.19
-Nodes (8): ChatThread(), CurrentUser, DisplayMessage, participantInitials(), Props, createAnnotationBus(), buildConversationWsUrl(), getPublicApiBaseUrl()
+Cohesion: 0.14
+Nodes (10): ChatThread(), CurrentUser, DisplayMessage, participantInitials(), Props, createAnnotationBus(), buildConversationWsUrl(), getPublicApiBaseUrl() (+2 more)
 
 ### Community 66 - "Community 66"
-Cohesion: 0.25
-Nodes (7): code:mermaid (flowchart TB), Dataflow & architecture — All-Aboard, Mermaid diagram (dataflow), MOC assumptions, Purpose, Quick flow reading, Scope
+Cohesion: 0.09
+Nodes (26): AuthorName(), AuthorProfileLink(), resolveAuthorProfileHref(), HelpRequestAiSummary(), Props, createResponse(), HelpRequestDetailClient(), Props (+18 more)
 
 ### Community 67 - "Community 67"
-Cohesion: 0.08
-Nodes (24): description, moderation, overview, title, users, admin, messages, newRequest (+16 more)
+Cohesion: 0.10
+Nodes (21): dashboard, messages, profile, resources, subjects, browseFeed, description, inbox (+13 more)
 
 ### Community 68 - "Community 68"
 Cohesion: 0.15
@@ -640,52 +628,52 @@ Cohesion: 0.08
 Nodes (24): description, moderation, overview, title, users, admin, messages, newRequest (+16 more)
 
 ### Community 70 - "Community 70"
-Cohesion: 0.07
-Nodes (26): Props, AppShell(), AppShellProps, AppShellAuthActions(), AppShellLayout(), AppShellLayoutInner(), AppShellLayoutProps, AppShellUserMenu() (+18 more)
+Cohesion: 0.22
+Nodes (9): dependencies, class-variance-authority, clsx, lucide-react, next-themes, radix-ui, @radix-ui/react-slot, sonner (+1 more)
 
 ### Community 71 - "Community 71"
-Cohesion: 0.17
-Nodes (10): HelpRequestOwnerActions(), deleteHelpRequest, deleteResponse, initialDetail, initialItem, mockPush, renderWithQuery(), requestMentorHelp (+2 more)
+Cohesion: 0.08
+Nodes (24): HelpRequestEditForm(), initialValues(), Props, createHelpRequest(), CreateResult, emptyValues, buildHelpRequestPayload(), FieldsProps (+16 more)
 
 ### Community 72 - "Community 72"
 Cohesion: 0.22
-Nodes (8): compilerOptions, incremental, jsx, lib, noEmit, plugins, extends, $schema
+Nodes (8): admin, labels, mentor, mentorOnAdmin, panel, sections, student, studentOnAdmin
 
 ### Community 73 - "Community 73"
-Cohesion: 0.11
-Nodes (28): Props, Props, EditMissionPage(), Props, MissionBoard(), MissionDetailContent(), MissionFormPage(), Props (+20 more)
+Cohesion: 0.25
+Nodes (7): compilerOptions, module, moduleResolution, noEmit, types, extends, $schema
 
 ### Community 74 - "Community 74"
-Cohesion: 0.25
-Nodes (3): storybookNoProductAppImports, uiNoAppImports, webNoStorybookImports
+Cohesion: 0.29
+Nodes (6): Auth (blocking public staging), Chat media storage (Cloudflare R2), Dev → staging promotion checklist, Dokploy staging infra, Product journey (dev), Quality
 
 ### Community 75 - "Community 75"
 Cohesion: 0.17
 Nodes (11): compilerOptions, allowJs, incremental, jsx, noEmit, paths, plugins, exclude (+3 more)
 
 ### Community 76 - "Community 76"
-Cohesion: 0.22
-Nodes (8): name, peerDependencies, react, react-dom, private, sideEffects, type, version
+Cohesion: 0.07
+Nodes (28): AdminDashboardPage(), PageProps, AdminDenylistPage(), PageProps, AdminDashboardContent(), Props, AdminDenylistContent(), Props (+20 more)
 
 ### Community 77 - "Community 77"
-Cohesion: 0.22
-Nodes (8): admin, labels, mentor, mentorOnAdmin, panel, sections, student, studentOnAdmin
+Cohesion: 0.05
+Nodes (40): AdminModerationActions(), AdminUserRoleActions(), acceptLegal(), CguGate(), PasskeyManager(), patchProfile(), ProfileForm(), Props (+32 more)
 
 ### Community 78 - "Community 78"
-Cohesion: 0.25
-Nodes (7): compilerOptions, module, moduleResolution, noEmit, types, extends, $schema
+Cohesion: 0.15
+Nodes (21): Props, EditMissionPage(), Props, MissionBoard(), MissionFormPage(), Props, loadCertifications(), UserPublicPage() (+13 more)
 
 ### Community 79 - "Community 79"
-Cohesion: 0.11
-Nodes (18): helpNew, backHome, description, eyebrow, title, metadata, title, nav (+10 more)
+Cohesion: 0.18
+Nodes (11): nav, adminPendingAria, ariaLabel, explore, feed, mentor, mentorUnreadAria, messages (+3 more)
 
 ### Community 80 - "Community 80"
 Cohesion: 0.18
 Nodes (11): userMenu, admin, ariaLabel, login, logout, logoutPending, mentor, myBookmarks (+3 more)
 
 ### Community 81 - "Community 81"
-Cohesion: 0.04
-Nodes (83): Button(), buttonVariants, button, Card(), CardContent(), CardDescription(), CardFooter(), CardHeader() (+75 more)
+Cohesion: 0.18
+Nodes (11): nav, adminPendingAria, ariaLabel, explore, feed, mentor, mentorUnreadAria, messages (+3 more)
 
 ### Community 82 - "Community 82"
 Cohesion: 0.18
@@ -693,7 +681,7 @@ Nodes (11): userMenu, admin, ariaLabel, login, logout, logoutPending, mentor, my
 
 ### Community 83 - "Community 83"
 Cohesion: 0.50
-Nodes (3): Current layout, Links, Turborepo bootstrap — All-Aboard MVP
+Nodes (3): Exported applications (Mestryx), Phase 0 — execution log (non-secret), Postgres targets
 
 ### Community 84 - "Community 84"
 Cohesion: 0.20
@@ -710,10 +698,6 @@ Nodes (10): footerCgu, footerLegal, footerPrivacy, footerRights, mentorDashboard
 ### Community 87 - "Community 87"
 Cohesion: 0.27
 Nodes (10): footerCgu, footerLegal, footerPrivacy, footerRights, mentorDashboard, brandName, chrome, panels (+2 more)
-
-### Community 88 - "Community 88"
-Cohesion: 0.05
-Nodes (37): AdminModerationActions(), AdminUserRoleActions(), ProfileForm(), fetchMock, refreshMock, renderActions(), user, fetchMock (+29 more)
 
 ### Community 90 - "Community 90"
 Cohesion: 0.33
@@ -752,16 +736,16 @@ Cohesion: 0.22
 Nodes (9): explore, cardLinkAria, description, emptyDescription, emptyTitle, loadErrorTitle, postsCount, sectionAria (+1 more)
 
 ### Community 99 - "Community 99"
-Cohesion: 0.04
-Nodes (53): GET(), DELETE(), PATCH(), RouteContext, POST(), RouteContext, POST(), RouteContext (+45 more)
+Cohesion: 0.12
+Nodes (23): AdminDenylistCreateForm(), AdminDenylistRowActions(), Props, Props, AdminSubjectRequestActions(), Props, AdminSubjectRequestsPanel(), Props (+15 more)
 
 ### Community 100 - "Community 100"
 Cohesion: 0.29
 Nodes (6): authorLink, createHelpRequest(), detailUrl, loginAsBob(), searchTerm, title
 
 ### Community 101 - "Community 101"
-Cohesion: 0.25
-Nodes (8): dashboard, browseFeed, description, inbox, missions, myRequests, newRequest, title
+Cohesion: 0.06
+Nodes (77): AppDatabase, bookmarks, helpRequests, likes, responses, subjectRequests, subjects, users (+69 more)
 
 ### Community 102 - "Community 102"
 Cohesion: 0.25
@@ -792,8 +776,8 @@ Cohesion: 0.25
 Nodes (8): subjects, backToExplore, emptyDescription, emptyTitle, eyebrow, notFoundDescription, notFoundTitle, postsCount
 
 ### Community 109 - "Community 109"
-Cohesion: 0.05
-Nodes (61): createAgentModerationEvaluator(), CreateAgentModerationEvaluatorOptions, EvaluateModerationFn, moderationEvaluateFallback(), evaluate, fetchFn, AuthenticatedUser, authorIdMatchesUser() (+53 more)
+Cohesion: 0.04
+Nodes (53): GET(), DELETE(), PATCH(), RouteContext, POST(), RouteContext, POST(), RouteContext (+45 more)
 
 ### Community 110 - "Community 110"
 Cohesion: 0.29
@@ -817,199 +801,199 @@ Nodes (6): extends, $schema, tasks, typecheck, dependsOn, outputs
 
 ### Community 115 - "Community 115"
 Cohesion: 0.06
-Nodes (55): Badge(), badgeVariants, ProfileTabs, Story, Tabs(), TabsContent(), TabsList(), tabsListVariants (+47 more)
+Nodes (58): outboxEvents, CERTIFICATION_ATTESTED_EVENT, CertificationPublishResult, createMissingAtoms(), createTripleIfMissing(), markProcessed(), processCertificationEvents(), publishBackoffMs() (+50 more)
 
 ### Community 116 - "Community 116"
-Cohesion: 0.13
-Nodes (13): DELETE(), GET(), PATCH(), RouteContext, parseResourceDetailResponse(), parseResourcesListResponse(), GET(), POST() (+5 more)
+Cohesion: 0.19
+Nodes (11): DELETE(), GET(), PATCH(), RouteContext, PageProps, PageProps, EditResourcePage(), ResourceDetailPage() (+3 more)
 
 ### Community 117 - "Community 117"
 Cohesion: 0.05
-Nodes (50): AdminUserRow, legacyAdminUsers, legacyAdminUsersEn, LegacyConversation, legacyConversations, legacyConversationsEn, LegacyEvent, legacyEvents (+42 more)
+Nodes (59): messages, buildMessageMediaPublicUrl(), getMessageMediaPublicBaseUrl(), getMessageMediaStorageMode(), MessageMediaStorageMode, readEnv(), readS3MediaConfig(), readSignedUrlTtl() (+51 more)
 
 ### Community 118 - "Community 118"
-Cohesion: 0.06
-Nodes (51): conversationParticipants, conversations, attachmentSourceSchema, createConversationBodySchema, createMessageBodySchema, messageKindSchema, parseMessagesListQuery(), JwtPayload (+43 more)
+Cohesion: 0.05
+Nodes (61): createAgentRoutingEvaluator(), CreateAgentRoutingEvaluatorOptions, evaluateRoutingFallback(), EvaluateRoutingFn, resolveAgentBaseUrl(), evaluate, fetchFn, result (+53 more)
 
 ### Community 119 - "Community 119"
-Cohesion: 0.04
-Nodes (56): resources, backToList, cardLinkAria, clearSearch, delete, deleteConfirm, description, detailEyebrow (+48 more)
+Cohesion: 0.33
+Nodes (6): description, moderation, overview, title, users, admin
 
 ### Community 120 - "Community 120"
-Cohesion: 0.08
-Nodes (38): createSummaryGenerator(), GenerateSummaryFn, oauthAccounts, responses, users, authorIdKeysFromRow(), rowToPerson(), displayNameFromUser() (+30 more)
+Cohesion: 0.03
+Nodes (62): certifications, oauthAccounts, resourceVotes, skills, seedUsers(), createUser(), GoogleUserProfile, db (+54 more)
 
 ### Community 121 - "Community 121"
-Cohesion: 0.09
-Nodes (35): AppDatabase, bookmarks, denylistPatterns, helpRequests, likes, subjectRequests, subjects, CERTIFICATION_ATTESTED_EVENT (+27 more)
+Cohesion: 0.05
+Nodes (61): conversationParticipants, conversations, rowToPerson(), attachmentSourceSchema, createConversationBodySchema, createMessageBodySchema, messageKindSchema, parseMessagesListQuery() (+53 more)
 
 ### Community 122 - "Community 122"
-Cohesion: 0.06
-Nodes (38): useLegacyEvents(), EventCardDefault, EventCardListDefault, EventCardStory(), EventListStory(), EventsSectionStory(), EventsUpcomingSectionDefault, FilterPillBarDefault (+30 more)
+Cohesion: 0.05
+Nodes (46): experienceCertifications, missionApplications, missions, missionSkills, buildFeedConditions(), countFeedItems(), fetchFeedRows(), fetchUnansweredRows() (+38 more)
 
 ### Community 123 - "Community 123"
 Cohesion: 0.33
 Nodes (5): brandingAssets, __dirname, monorepoRoot, nextConfig, withNextIntl
 
 ### Community 124 - "Community 124"
-Cohesion: 0.07
-Nodes (35): LandingConceptBackground(), { container }, LandingNetworkField(), buildMesh(), COLUMNS, createGlowRoutes(), fanNode(), GlowRoute (+27 more)
+Cohesion: 0.04
+Nodes (56): resources, backToList, cardLinkAria, clearSearch, delete, deleteConfirm, description, detailEyebrow (+48 more)
 
 ### Community 125 - "Community 125"
 Cohesion: 0.24
 Nodes (8): MentorResourceReviewActions(), Props, approveMentorResource(), rejectMentorResource(), fetchMock, refreshMock, renderActions(), user
 
 ### Community 126 - "Community 126"
-Cohesion: 0.09
-Nodes (36): createAgentRoutingEvaluator(), CreateAgentRoutingEvaluatorOptions, evaluateRoutingFallback(), EvaluateRoutingFn, resolveAgentBaseUrl(), evaluate, fetchFn, result (+28 more)
+Cohesion: 0.07
+Nodes (38): BundlerClient, BundlerRpcError, createBundlerClient(), FetchFn, UserOperationReceiptSummary, BundlerMonitor, BundlerMonitorStatus, BundlerState (+30 more)
 
 ### Community 127 - "Community 127"
 Cohesion: 0.07
-Nodes (25): GET(), POST(), RouteContext, GET(), POST(), RouteContext, GET(), RouteContext (+17 more)
+Nodes (38): attachmentSourceEnum, helpRequestStatusEnum, mentorSubjects, messageAnnotationReads, messageAnnotationReplies, messageAnnotations, messageKindEnum, missionApplicationStatusEnum (+30 more)
 
 ### Community 128 - "Community 128"
-Cohesion: 0.05
-Nodes (37): API contracts (`apps/api`), Before opening a PR, BFF Next (`apps/web` — same-origin), Code paths, code:json ({ "items": [{ "id": "uuid", "title": "…", "authorId": "bob@d), code:bash (# Dev HTTPS (Dokploy)), Common error codes (JSON body), Documentation deliverables (Phase 1–3 home — completed 2026-05-12) (+29 more)
+Cohesion: 0.07
+Nodes (35): LandingConceptBackground(), { container }, LandingNetworkField(), buildMesh(), COLUMNS, createGlowRoutes(), fanNode(), GlowRoute (+27 more)
 
 ### Community 129 - "Community 129"
-Cohesion: 0.09
-Nodes (31): legacyMentorDashboard, legacyMentorDashboardEn, MentorDashboardFixture, MentorHelpPost, MentorPendingResource, MentorDashboardFixture, mentorDashboardFixtureEn, mentorDashboardFixtureFr (+23 more)
+Cohesion: 0.05
+Nodes (37): API contracts (`apps/api`), Before opening a PR, BFF Next (`apps/web` — same-origin), Code paths, code:json ({ "items": [{ "id": "uuid", "title": "…", "authorId": "bob@d), code:bash (# Dev HTTPS (Dokploy)), Common error codes (JSON body), Documentation deliverables (Phase 1–3 home — completed 2026-05-12) (+29 more)
 
 ### Community 130 - "Community 130"
 Cohesion: 0.09
 Nodes (24): AUDIO_RECORDER_MIME_CANDIDATES, baseMimeType(), bindStreamEnded(), browserCaptureStreamFactory, clampRecordedDurationMs(), ComposedScreenRecording, composeScreenRecording(), isScreenCaptureSupported() (+16 more)
 
 ### Community 131 - "Community 131"
-Cohesion: 0.11
-Nodes (33): clearDemoHelpRequests(), demoBookmarks(), DemoBookmarkSpec, demoConversations(), DemoConversationSpec, demoDenylistPatterns(), DemoDenylistSpec, demoHelpRequests() (+25 more)
+Cohesion: 0.09
+Nodes (28): createAgentModerationEvaluator(), CreateAgentModerationEvaluatorOptions, EvaluateModerationFn, moderationEvaluateFallback(), evaluate, fetchFn, denylistPatterns, AuthenticatedUser (+20 more)
 
 ### Community 132 - "Community 132"
 Cohesion: 0.40
-Nodes (5): incorrect, low_quality, off_topic, outdated, reasons
+Nodes (5): newRequest, backToFeed, create, description, title
 
 ### Community 133 - "Community 133"
 Cohesion: 0.40
 Nodes (5): incorrect, low_quality, off_topic, outdated, reasons
 
 ### Community 134 - "Community 134"
-Cohesion: 0.12
-Nodes (28): MissionApplyPanel(), Props, useErrorText(), ApplicantRow(), AuthoredMissionCard(), MyApplicationCard(), Props, useAction() (+20 more)
+Cohesion: 0.40
+Nodes (5): incorrect, low_quality, off_topic, outdated, reasons
 
 ### Community 135 - "Community 135"
-Cohesion: 0.09
-Nodes (22): DashboardActivityItem, DashboardActivityKind, DashboardShortcut, DashboardShortcutId, DashboardTodoItem, DashboardTodoKind, StudentDashboardFixture, accentIconSurfaceStyle() (+14 more)
+Cohesion: 0.11
+Nodes (29): MissionApplyPanel(), Props, useErrorText(), ApplicantRow(), AuthoredMissionCard(), MyApplicationCard(), ProofLink(), Props (+21 more)
 
 ### Community 136 - "Community 136"
 Cohesion: 0.11
-Nodes (23): outboxEvents, CertificationPublishResult, createMissingAtoms(), createTripleIfMissing(), markProcessed(), processCertificationEvents(), publishBackoffMs(), chain (+15 more)
+Nodes (32): clearDemoHelpRequests(), demoBookmarks(), DemoBookmarkSpec, demoConversations(), DemoConversationSpec, demoDenylistPatterns(), DemoDenylistSpec, demoHelpRequests() (+24 more)
 
 ### Community 137 - "Community 137"
-Cohesion: 0.83
-Nodes (4): isAnnotation(), isRecord(), isReply(), parseAnnotationSocketEvent()
-
-### Community 141 - "Community 141"
-Cohesion: 0.50
-Nodes (4): mentor, demo, space, title
-
-### Community 142 - "Community 142"
 Cohesion: 0.12
 Nodes (31): atom(), atomString(), AtomTerm, attestationTriple(), certificationAtoms(), CertificationInput, certificationTerms, claimTriple() (+23 more)
 
+### Community 138 - "Community 138"
+Cohesion: 0.83
+Nodes (4): isAnnotation(), isRecord(), isReply(), parseAnnotationSocketEvent()
+
+### Community 142 - "Community 142"
+Cohesion: 0.12
+Nodes (28): allDemoSeedUsers(), defaultSeedSkills(), defaultSeedSubjects(), defaultSeedUsers(), demoMentorSubjectLinks(), demoSeedUsers(), extraSeedSubjects(), seedMentorSubjects() (+20 more)
+
 ### Community 143 - "Community 143"
+Cohesion: 0.50
+Nodes (4): anonymous, not_eligible, self_vote, blocker
+
+### Community 144 - "Community 144"
 Cohesion: 0.06
 Nodes (30): 30-day roadmap (MVP → v1), 30-day roadmap (MVP → v1), ARCHIVE — Turborepo bootstrap plan (All-Aboard MVP), code:text (all-aboard/), Execution plan, Goal, Governance rules (from day 1), Governance rules (from day 1) (+22 more)
 
-### Community 144 - "Community 144"
+### Community 145 - "Community 145"
 Cohesion: 0.12
 Nodes (29): AnnotationRow, annotationToDto(), bodySchema, clampRect(), createAnnotationBodySchema, findAnnotationWithMessage(), findMessageInConversation(), findReplyWithContext() (+21 more)
 
-### Community 145 - "Community 145"
-Cohesion: 0.10
-Nodes (28): accountAtom(), AccountCall, assertionMatchesUserOp(), authenticatorIdHash(), base64UrlToBytes(), bytesToBase64Url(), encodeKernelExecute(), encodePasskeySignature() (+20 more)
-
-### Community 160 - "Community 160"
-Cohesion: 0.13
-Nodes (25): allDemoSeedUsers(), defaultSeedSkills(), defaultSeedSubjects(), defaultSeedUsers(), demoMentorSubjectLinks(), demoSeedUsers(), extraSeedSubjects(), resolveSeedPassword() (+17 more)
+### Community 146 - "Community 146"
+Cohesion: 0.09
+Nodes (29): accountAtom(), AccountCall, authenticatorIdHash(), base64UrlToBytes(), encodeKernelExecute(), encodePasskeySignature(), hexToBytes(), kernelAbi (+21 more)
 
 ### Community 161 - "Community 161"
+Cohesion: 0.11
+Nodes (25): legacyMentorDashboard, legacyMentorDashboardEn, MentorDashboardFixture, MentorHelpPost, MentorPendingResource, mentorDashboardFixtureEn, mentorDashboardFixtureFr, useLegacyMentorDashboard() (+17 more)
+
+### Community 162 - "Community 162"
+Cohesion: 0.11
+Nodes (22): DEFAULT_SCREEN_AUDIO, formatRecorderClock(), MediaRecorderErrorCode, MediaRecorderMode, MediaRecorderPhase, RecorderAudioWarning, ScreenAudioOptions, AnnotationItem() (+14 more)
+
+### Community 163 - "Community 163"
 Cohesion: 0.13
 Nodes (20): jwtSecret(), buildGoogleAuthorizationUrl(), exchangeGoogleAuthorizationCode(), fetchGoogleUserProfile(), GoogleTokenResponse, GoogleUserInfoResponse, getGoogleOAuthConfig(), GoogleOAuthConfig (+12 more)
 
-### Community 162 - "Community 162"
-Cohesion: 0.08
-Nodes (25): dependencies, @0xintuition/ids, @0xintuition/predicates, @0xintuition/primitives, viem, devDependencies, @allaboard/config-eslint, @allaboard/config-typescript (+17 more)
-
-### Community 163 - "Community 163"
+### Community 164 - "Community 164"
 Cohesion: 0.08
 Nodes (22): annotatedVideoLabelsFr, composerBase, Empty, ScreenRecordingWithoutScreenSound, ScreenSetup, seed, Story, WithAnnotations (+14 more)
 
-### Community 164 - "Community 164"
+### Community 165 - "Community 165"
 Cohesion: 0.21
 Nodes (19): ChallengeType, consumeChallenge(), RegistrationChallengeMetadata, saveChallenge(), challengeTtlMs(), webauthnOrigins(), webauthnRpId(), webauthnRpName() (+11 more)
 
-### Community 165 - "Community 165"
+### Community 166 - "Community 166"
 Cohesion: 0.14
 Nodes (18): Box, clamp01(), markerPercent(), parseClock(), rectFromPoints(), rectToBox(), RelativeRect, box (+10 more)
 
-### Community 166 - "Community 166"
-Cohesion: 0.09
-Nodes (23): dependencies, @0xintuition/deployments, @0xintuition/protocol, @allaboard/blockchain, @allaboard/types, argon2, @aws-sdk/client-s3, @aws-sdk/s3-request-presigner (+15 more)
-
 ### Community 167 - "Community 167"
-Cohesion: 0.09
-Nodes (23): adminGroup, adminModeration, adminOverview, adminUsers, closeMenu, collapseSidebar, communityGroup, dashboard (+15 more)
+Cohesion: 0.11
+Nodes (14): Mode, Props, ResourceForm(), tagsToRaw(), Props, ResourceOwnerActions(), Props, SubjectRequestModal() (+6 more)
 
 ### Community 168 - "Community 168"
 Cohesion: 0.09
-Nodes (21): AI agent and async pipeline, Backend and data, code:text (all-aboard/), code:json ({), Context, Deployment strategy (Dokploy / Coolify), Document status, Environments and governance (+13 more)
+Nodes (23): dependencies, @0xintuition/deployments, @0xintuition/protocol, @allaboard/blockchain, @allaboard/types, argon2, @aws-sdk/client-s3, @aws-sdk/s3-request-presigner (+15 more)
 
 ### Community 169 - "Community 169"
-Cohesion: 0.16
-Nodes (20): allowedMimeTypesForKind(), AUDIO_ALLOWED_MIME_TYPES, bufferContainsAscii(), bufferMatchesMimeType(), bufferStartsWith(), maxBytesFor(), maxDurationMsFor(), MESSAGE_MEDIA_MAX_BYTES (+12 more)
+Cohesion: 0.09
+Nodes (23): adminGroup, adminModeration, adminOverview, adminUsers, closeMenu, collapseSidebar, communityGroup, dashboard (+15 more)
 
 ### Community 170 - "Community 170"
-Cohesion: 0.14
-Nodes (18): studentDashboardFixtureEmptyEn, studentDashboardFixtureEmptyFr, studentDashboardFixtureEn, studentDashboardFixtureFr, Story, StudentDashboardContent, StudentDashboardInShellStory(), AppSidebarLabelMap (+10 more)
+Cohesion: 0.09
+Nodes (21): AI agent and async pipeline, Backend and data, code:text (all-aboard/), code:json ({), Context, Deployment strategy (Dokploy / Coolify), Document status, Environments and governance (+13 more)
 
 ### Community 171 - "Community 171"
 Cohesion: 0.13
 Nodes (20): EmptyStatePattern, EmptyStatePatternStory(), ErrorAlertPattern, FeedItemCardPattern, FeedItemCardPatternStory(), FormFieldPattern, FormFieldPatternStory(), LandingShellPattern (+12 more)
 
 ### Community 172 - "Community 172"
-Cohesion: 0.09
-Nodes (22): section1, section2, title, updatedAt, legal, backHome, cgu, gateAcceptLabel (+14 more)
+Cohesion: 0.13
+Nodes (18): useLegacyEvents(), EventCardDefault, EventCardListDefault, EventCardStory(), EventListStory(), EventsSectionStory(), EventsUpcomingSectionDefault, FilterPillBarDefault (+10 more)
 
 ### Community 173 - "Community 173"
 Cohesion: 0.09
-Nodes (22): helpForm, body, bodyPlaceholder, codeLanguage, codeLanguagePlaceholder, codeSnippet, codeSnippetPlaceholder, duplicate (+14 more)
+Nodes (22): section1, section2, title, updatedAt, legal, backHome, cgu, gateAcceptLabel (+14 more)
 
 ### Community 174 - "Community 174"
-Cohesion: 0.10
-Nodes (19): certifications, seedUsers(), createUser(), adminAuth, body, created, createUser(), failed (+11 more)
+Cohesion: 0.09
+Nodes (22): helpForm, body, bodyPlaceholder, codeLanguage, codeLanguagePlaceholder, codeSnippet, codeSnippetPlaceholder, duplicate (+14 more)
 
 ### Community 175 - "Community 175"
 Cohesion: 0.18
-Nodes (15): apiRoot, avatarFileName(), avatarFilePath(), buildAvatarPublicUrl(), deleteAvatarFileIfExists(), headerValue(), isManagedAvatarUrl(), RequestLike (+7 more)
+Nodes (19): allowedMimeTypesForKind(), AUDIO_ALLOWED_MIME_TYPES, bufferContainsAscii(), bufferMatchesMimeType(), bufferStartsWith(), maxBytesFor(), maxDurationMsFor(), MESSAGE_MEDIA_MAX_BYTES (+11 more)
 
 ### Community 176 - "Community 176"
 Cohesion: 0.10
 Nodes (20): compilerOptions, composite, declaration, declarationMap, esModuleInterop, isolatedModules, lib, module (+12 more)
 
 ### Community 177 - "Community 177"
-Cohesion: 0.10
-Nodes (19): Browser test (2026-11-29), Checklist (from the issue), Files in this folder, Goal, Issue #205 — Spike: member smart accounts on Intuition testnet, Links, Mainnet path (2026-12-01), Measurements (+11 more)
+Cohesion: 0.16
+Nodes (16): Props, PasskeyCredentialRow(), Props, PasskeyRegisterForm(), Props, addPasskeyToAccount(), fetchPasskeyCredentials(), fetchPasskeyLoginOptions() (+8 more)
 
 ### Community 178 - "Community 178"
 Cohesion: 0.10
-Nodes (19): 1. Standard et bibliothèques, 2. Transport session (inchangé — ADR 0001), 3. Identifiant JWT, 4. Schéma données, 5. Routes API, 6. Paramètres WebAuthn, 7. UX web, 8. Dev, CI et staging transitoire (+11 more)
+Nodes (19): Browser test (2026-11-29), Checklist (from the issue), Files in this folder, Goal, Issue #205 — Spike: member smart accounts on Intuition testnet, Links, Mainnet path (2026-12-01), Measurements (+11 more)
 
 ### Community 179 - "Community 179"
 Cohesion: 0.10
-Nodes (19): 1. One ERC-4337 smart account per member, owned by their passkeys, 2. Who creates terms, who signs the attestation, 2a. Profile-to-account link (decided 2026-12-01), 3. Signing flow (API prepares, browser signs, API submits), 3a. Device session keys: one prompt per device, not per vote (decided 2026-11-29), 4. Who pays, 5. Bundler, 6. Passkey requirements (+11 more)
+Nodes (19): 1. Standard et bibliothèques, 2. Transport session (inchangé — ADR 0001), 3. Identifiant JWT, 4. Schéma données, 5. Routes API, 6. Paramètres WebAuthn, 7. UX web, 8. Dev, CI et staging transitoire (+11 more)
 
 ### Community 180 - "Community 180"
-Cohesion: 0.11
-Nodes (16): resetMediaStorageForTests(), verifyMessageMediaStorageAccess(), body, commands, ENV_KEYS, error, failure, previous (+8 more)
+Cohesion: 0.10
+Nodes (19): 1. One ERC-4337 smart account per member, owned by their passkeys, 2. Who creates terms, who signs the attestation, 2a. Profile-to-account link (decided 2026-12-01), 3. Signing flow (API prepares, browser signs, API submits), 3a. Device session keys: one prompt per device, not per vote (decided 2026-11-29), 4. Who pays, 5. Bundler, 6. Passkey requirements (+11 more)
 
 ### Community 181 - "Community 181"
 Cohesion: 0.11
@@ -1020,507 +1004,467 @@ Cohesion: 0.10
 Nodes (19): compilerOptions, composite, declaration, declarationMap, esModuleInterop, isolatedModules, lib, module (+11 more)
 
 ### Community 183 - "Community 183"
-Cohesion: 0.18
-Nodes (15): UserCertificationsCard(), Props, UserProfilePagination(), excerpt(), profileAvatarSrc(), profileInitials(), Props, ResponseListItem() (+7 more)
-
-### Community 184 - "Community 184"
 Cohesion: 0.11
 Nodes (18): 1. Buckets (Cloudflare dashboard → R2), 2. API tokens (R2 → Manage R2 API tokens), 3. Dokploy variables (API application of each environment), 4. Deploy and check, Cloudflare R2 (deployed environments), code:json ({), code:bash (MESSAGE_MEDIA_STORAGE_DIR=/path/to/uploads/messages \), code:bash (node dist/scripts/migrate-message-media-to-s3.js) (+10 more)
 
-### Community 185 - "Community 185"
-Cohesion: 0.13
-Nodes (17): EXPERIENCE_ATTESTED_EVENT, again, apply(), auth(), board, call(), { chain, terms }, createMission() (+9 more)
-
-### Community 186 - "Community 186"
-Cohesion: 0.11
-Nodes (15): PHONE_TEST, ACCOUNT, atom, batch, bytes, call, { factory, factoryData }, KEY (+7 more)
-
-### Community 187 - "Community 187"
+### Community 184 - "Community 184"
 Cohesion: 0.11
 Nodes (18): dependencies, eslint-config-next, @eslint/eslintrc, @eslint/js, typescript-eslint, exports, ./base, ./design-system-boundaries (+10 more)
 
-### Community 188 - "Community 188"
+### Community 185 - "Community 185"
 Cohesion: 0.13
 Nodes (14): CaptureStreamFactory, MediaCaptureStream, MediaCaptureTrack, MediaRecorderLike, createFactory(), createStream(), createTrack(), getUserMedia (+6 more)
 
-### Community 189 - "Community 189"
-Cohesion: 0.13
-Nodes (17): buildLabelMap(), APP_SIDEBAR_ACTIVE_ID_PATH, buildAppSidebarItems(), buildAppSidebarSections(), buildSidebarContextPanelLabels(), resolveAppSidebarContextPanel(), useAppSidebar(), AdminUsers (+9 more)
-
-### Community 190 - "Community 190"
+### Community 186 - "Community 186"
 Cohesion: 0.11
 Nodes (17): Auth / security variables, Blockchain / indexing variables, Common variables (all Node services), Coolify configuration (per service), Data / cache variables, Deployment matrix — Dokploy / Coolify, Dokploy configuration (per service), Environment variables per service (+9 more)
 
-### Community 191 - "Community 191"
+### Community 187 - "Community 187"
 Cohesion: 0.11
 Nodes (17): 1. API key (for scripts + Cursor MCP), 2. SSH key in Dokploy, 3. Register and setup deploy server, 4. Connect GitHub App (Pretorya), 5. Verify Phase 1, 6. GitHub org check (CLI), API (optional), code:bash (mkdir -p .allaboard-migration/phase1) (+9 more)
 
-### Community 192 - "Community 192"
+### Community 188 - "Community 188"
 Cohesion: 0.18
 Nodes (14): authenticateWithDatabase(), authenticateWithMvpFallback(), isMvpPasswordFallbackEnabled(), LEGACY_USER_EMAIL, LoginBody, loginBodySchema, LoginSuccess, resolveLoginEmail() (+6 more)
 
-### Community 193 - "Community 193"
-Cohesion: 0.24
-Nodes (12): localMediaStorageProvider, buildAttachmentKey(), extensionForMimeType(), MIME_EXTENSIONS, buffer, apiRoot, ensureMessageMediaStorageDir(), getMessageMediaStorageDir() (+4 more)
+### Community 189 - "Community 189"
+Cohesion: 0.12
+Nodes (15): RecordedMedia, mediaRecorderPanelLabelsFr, Idle, idleActions, Interactive, PermissionDenied, previewAudio, previewVideo (+7 more)
 
-### Community 194 - "Community 194"
-Cohesion: 0.19
-Nodes (15): Select(), SelectContent(), SelectGroup(), SelectItem(), SelectLabel(), SelectScrollDownButton(), SelectScrollUpButton(), SelectSeparator() (+7 more)
+### Community 190 - "Community 190"
+Cohesion: 0.11
+Nodes (18): devDependencies, @allaboard/config-eslint, @allaboard/config-typescript, eslint, jsdom, postcss, @storybook/react, tailwindcss (+10 more)
 
-### Community 195 - "Community 195"
+### Community 191 - "Community 191"
 Cohesion: 0.23
 Nodes (13): excerpt(), MissionCard(), MissionsListContent(), Props, fetchMissions(), buildMissionsQuery(), first(), MISSION_KINDS (+5 more)
 
-### Community 196 - "Community 196"
+### Community 192 - "Community 192"
 Cohesion: 0.11
 Nodes (18): mentor, dashboardDescription, dashboardLoadErrorTitle, dashboardTitle, eyebrow, forbiddenDescription, forbiddenTitle, helpQueueEmpty (+10 more)
 
-### Community 197 - "Community 197"
-Cohesion: 0.11
-Nodes (18): mentor, dashboardDescription, dashboardLoadErrorTitle, dashboardTitle, eyebrow, forbiddenDescription, forbiddenTitle, helpQueueEmpty (+10 more)
-
-### Community 198 - "Community 198"
+### Community 193 - "Community 193"
 Cohesion: 0.12
 Nodes (16): code:tsx (import { mapApiError, ApiRequestError } from "@/lib/map-api-), code:bash (pnpm --filter web typecheck), Codes mappés (`errors.*`), Couche erreurs API, Extension progressive (futurs écrans), Infra i18n (socle initial), Issue #75 — Web i18n (next-intl), Layout (+8 more)
 
-### Community 199 - "Community 199"
-Cohesion: 0.12
-Nodes (16): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+8 more)
+### Community 194 - "Community 194"
+Cohesion: 0.15
+Nodes (16): amount, amountArg, artifact, chain, [command = "status", ...rest], confirmed, deployer(), envAddress() (+8 more)
 
-### Community 200 - "Community 200"
+### Community 195 - "Community 195"
 Cohesion: 0.12
 Nodes (15): 1. Role of `apps/agent` (All-Aboard agent), 2. Intuition — network indexer + All-Aboard bridge, 3. Queues and inter-service communication, 4. Boundary with Fastify API, 5. Dokploy deployment, 6. Backlog split (child issues of #37), ADR 0004 — All-Aboard Agent & Intuition architecture (Phase 4), Alternatives not chosen (+7 more)
 
-### Community 201 - "Community 201"
-Cohesion: 0.17
-Nodes (9): Props, MessagesInbox(), Props, CurrentUser, MessagesPageContent(), Props, MessagesThreadPage(), fetchConversations() (+1 more)
+### Community 196 - "Community 196"
+Cohesion: 0.18
+Nodes (13): Alert(), AlertDescription(), AlertTitle(), alertVariants, Error, ErrorStory(), Loaded, LoadedStory() (+5 more)
 
-### Community 202 - "Community 202"
+### Community 197 - "Community 197"
+Cohesion: 0.19
+Nodes (11): Props, Props, MissionAtomAliasPage(), ProfileAtomAliasPage(), isProfileUuid(), notFound, permanentRedirect, render() (+3 more)
+
+### Community 198 - "Community 198"
 Cohesion: 0.13
 Nodes (14): Canonical docs (reading), Chosen recommendation — **static hybrid**, Closure criteria #49, code:bash (# Terminal 1 — API), code:bash (pnpm --filter api test), Decision (spike), Environment variables, Goal (+6 more)
 
-### Community 203 - "Community 203"
+### Community 199 - "Community 199"
 Cohesion: 0.13
 Nodes (14): 1. Write path: direct on-chain, operator wallet, testnet first, 2. Graph shape, 3. The comment stays off-chain, 4. Data model (Postgres stays the product source of truth), 5. Publisher: outbox event `certification.attested`, 6. Code placement and reads, 7. Spike before implementation, ADR 0009 — Skill certifications on Intuition (+6 more)
 
-### Community 204 - "Community 204"
-Cohesion: 0.22
-Nodes (12): createPool(), messages, collectFiles(), guessMessageMediaMimeType(), migrateLocalMessageMediaToS3(), MigrateMessageMediaResult, MIME_BY_EXTENSION, mimeByKey (+4 more)
-
-### Community 205 - "Community 205"
-Cohesion: 0.19
-Nodes (12): getMessageMediaStorageMode(), MessageMediaStorageMode, readEnv(), readS3MediaConfig(), readSignedUrlTtl(), S3MediaConfig, ENV_KEYS, previous (+4 more)
-
-### Community 206 - "Community 206"
+### Community 200 - "Community 200"
 Cohesion: 0.14
 Nodes (13): 1. Data model: a separate `experience_certifications` table, 2. Graph shape, 3. Rules for a validation, 4. Publisher: outbox event `experience.attested`, 5. Withdrawal, 6. Missions are never hard-deleted once validated, ADR 0010 — Experience certifications from missions, Alternatives not chosen (+5 more)
 
-### Community 207 - "Community 207"
+### Community 201 - "Community 201"
 Cohesion: 0.14
 Nodes (13): Backward compatibility, Code modules, code:bash (pnpm --filter api test), Endpoints, Files, Goal, Migration `0005_api_rails_phase1.sql`, Next (+5 more)
 
-### Community 208 - "Community 208"
+### Community 202 - "Community 202"
 Cohesion: 0.14
 Nodes (13): Architecture, Broadcast payload, code:mermaid (sequenceDiagram), code:bash (pnpm --filter api test    # unit hub: chat-broadcast.test.ts), Dependencies, Endpoints, Files, Goal (+5 more)
 
-### Community 209 - "Community 209"
+### Community 203 - "Community 203"
 Cohesion: 0.14
 Nodes (13): 1. Postgres (dev env), 2. **API** service variables (dev), 3. **Web** service variables (dev), 4. Automated smoke, 5. Browser smoke (Bob journey), 6. Journal and tracking, code:text (postgresql://<USER>:<PASSWORD>@<INTERNAL_HOST>:5432/<DATABAS), code:bash (pnpm smoke:dev) (+5 more)
 
-### Community 210 - "Community 210"
+### Community 204 - "Community 204"
 Cohesion: 0.14
 Nodes (13): 1. Schools and bootcamps (B2B SaaS) — suggested first, 2. Recruiting, 3. Paid missions, 4. Sponsoring, 5. Member premium — a complement, never the core, 6. Intuition ecosystem — to check, Cost to cover, Leads, by relevance (+5 more)
 
-### Community 211 - "Community 211"
-Cohesion: 0.16
-Nodes (9): enqueueHelpRequestCreated(), enqueueHelpRequestSummaryRequested(), HELP_REQUEST_SUMMARY_REQUESTED, db, logs, payload, publishLogs, __dirname (+1 more)
+### Community 205 - "Community 205"
+Cohesion: 0.14
+Nodes (14): devDependencies, @account-abstraction/contracts, @allaboard/config-eslint, @allaboard/config-typescript, drizzle-kit, eslint, tsx, @types/js-yaml (+6 more)
 
-### Community 212 - "Community 212"
-Cohesion: 0.15
-Nodes (10): POST(), body, fetchMock, formData, [, init], sampleConversation, sampleInboxItem, sampleMessage (+2 more)
+### Community 206 - "Community 206"
+Cohesion: 0.19
+Nodes (13): ApplicationStatus, daysFromNow(), DemoMissionApplicationSpec, demoMissions(), DemoMissionSpec, hoursAgo(), loadUserIds(), MissionKind (+5 more)
 
-### Community 213 - "Community 213"
+### Community 207 - "Community 207"
 Cohesion: 0.14
 Nodes (14): actionRequired, approve, helpCta, helpEmpty, helpPanelTitle, reject, statsHelp, statsPending (+6 more)
 
-### Community 214 - "Community 214"
-Cohesion: 0.14
-Nodes (14): actionRequired, approve, helpCta, helpEmpty, helpPanelTitle, reject, statsHelp, statsPending (+6 more)
-
-### Community 215 - "Community 215"
+### Community 208 - "Community 208"
 Cohesion: 0.15
 Nodes (12): Cost of a +1, Files in this folder, Goal, Indexer answer (2026-11-19), Issue #161 — Spike: certifications on Intuition testnet, Links, Points for the ADR, Real run (+4 more)
 
-### Community 216 - "Community 216"
+### Community 209 - "Community 209"
 Cohesion: 0.15
 Nodes (12): Backward compatibility, Code modules, code:bash (env -u DATABASE_URL MVP_LOGIN_PASSWORD=dev pnpm --filter api), Endpoints, Files, Goal, Migration `0006_api_rails_phase2_social.sql`, Next (+4 more)
 
-### Community 217 - "Community 217"
+### Community 210 - "Community 210"
 Cohesion: 0.15
 Nodes (12): C.1 Suggest tags, C.2 AI summary on resolution, code:mermaid (flowchart LR), code:bash (pnpm --filter @allaboard/types build), Environment variables, Files, Goal, Modules (+4 more)
 
-### Community 218 - "Community 218"
+### Community 211 - "Community 211"
 Cohesion: 0.15
 Nodes (12): API (Fastify), Auto-deploy needs the GitHub provider link, Cloudflare, Docker build (Node services), Document maintenance, Dokploy deployment — All-Aboard instance (reference), Git branches (observed), Internal Docker names (`API_URL`) (+4 more)
 
-### Community 219 - "Community 219"
+### Community 212 - "Community 212"
 Cohesion: 0.15
 Nodes (12): 0. Code promotion (`staging` Git), 1. Postgres (staging env), 2. **API** service variables (staging), 3. **Web** service variables (staging), 4. Automated smoke, 5. Browser smoke (Bob journey), 6. Journal and tracking, code:text (postgresql://<USER>:<PASSWORD>@<INTERNAL_POSTGRES_STAGING_HO) (+4 more)
 
-### Community 220 - "Community 220"
+### Community 213 - "Community 213"
 Cohesion: 0.15
 Nodes (12): Auth, design system, API contract, code:text (Docs/tasks/<NN>-<short-slug>/), Contributor workflow, Links, Naming convention, Phase 2b — Responses MOC (epic #78), Phase 4 — Agent / Intuition, Rails → Fastify API parity (+4 more)
 
-### Community 221 - "Community 221"
+### Community 214 - "Community 214"
 Cohesion: 0.15
 Nodes (12): Admin UI (Plan 6), code:bash (pnpm test:e2e), E2E — local & CI, E2E — staging HTTPS (manual), Files, Goal, Help enriched (Plan 7), Links (+4 more)
 
-### Community 222 - "Community 222"
-Cohesion: 0.15
-Nodes (13): devDependencies, @allaboard/config-eslint, @allaboard/config-typescript, drizzle-kit, eslint, tsx, @types/js-yaml, @types/node (+5 more)
-
-### Community 223 - "Community 223"
-Cohesion: 0.18
-Nodes (8): resourceVotes, auth(), downBody, getVotes(), Member, run, upBody, vote()
-
-### Community 224 - "Community 224"
-Cohesion: 0.15
-Nodes (9): body, challenge, credentialId, db, mockGenerateAuthenticationOptions, mockGenerateRegistrationOptions, mockVerifyAuthenticationResponse, mockVerifyRegistrationResponse (+1 more)
-
-### Community 225 - "Community 225"
-Cohesion: 0.15
-Nodes (12): AllVariants, Default, Destructive, Disabled, Ghost, Large, Link, Loading (+4 more)
-
-### Community 226 - "Community 226"
-Cohesion: 0.19
-Nodes (9): Skeleton(), Default, FeedItemPlaceholder, Story, FeedList, FeedListStory(), RequestDetail, RequestDetailStory() (+1 more)
-
-### Community 227 - "Community 227"
+### Community 215 - "Community 215"
 Cohesion: 0.18
 Nodes (10): AllVariants, AllVariantsStory(), Error, ErrorStory(), Info, InfoStory(), Story, Success (+2 more)
 
-### Community 228 - "Community 228"
+### Community 216 - "Community 216"
 Cohesion: 0.21
-Nodes (9): formatActionError(), MY_BOOKMARKS_QUERY_KEY, PostSocialActions(), Props, fetchMyBookmarks(), toggleBookmark(), toggleLike(), fetchMock (+1 more)
+Nodes (8): parseResourcesListResponse(), GET(), POST(), POST(), body, fetchMock, sampleDashboard, sampleResource
 
-### Community 229 - "Community 229"
+### Community 217 - "Community 217"
 Cohesion: 0.17
 Nodes (11): `@allaboard/blockchain`, Delivery, Goal, Issue #180 — Skill certifications, slice 2 (publish on Intuition testnet), Links, Live on dev (2026-11-18), Person atom URL (decided 2026-11-17), PR A (+3 more)
 
-### Community 230 - "Community 230"
+### Community 218 - "Community 218"
 Cohesion: 0.17
 Nodes (11): Behaviour (Rails-aligned), Code modules, code:bash (pnpm --filter @allaboard/types build), Endpoints, Files, Goal, Migration `0011_api_soft_delete_help_requests.sql`, Next (+3 more)
 
-### Community 231 - "Community 231"
+### Community 219 - "Community 219"
 Cohesion: 0.17
 Nodes (11): Code modules, code:bash (pnpm --filter api test), Endpoints, Files, Goal, Migration `0007_api_rails_phase3_users_auth.sql`, Next, Rails API parity — Phase 3 (auth & profiles) (+3 more)
 
-### Community 232 - "Community 232"
+### Community 220 - "Community 220"
 Cohesion: 0.17
 Nodes (11): Behaviour (Rails-aligned), Code modules, code:bash (pnpm --filter api exec tsc --noEmit), Endpoints, Files, Goal, Migration `0008_api_rails_phase4_resources.sql`, Next (+3 more)
 
-### Community 233 - "Community 233"
+### Community 221 - "Community 221"
 Cohesion: 0.17
 Nodes (11): Behaviour (Rails-aligned), Code modules, code:bash (pnpm --filter api exec tsc --noEmit), Endpoints, Files, Goal, Migration `0009_api_rails_phase5_conversations.sql`, Next (+3 more)
 
-### Community 234 - "Community 234"
+### Community 222 - "Community 222"
 Cohesion: 0.17
 Nodes (11): Code modules, code:bash (pnpm --filter api exec tsc --noEmit), Endpoints, Files, Goal, Migration `0010_api_rails_phase6_admin.sql`, Next, Public visibility (+3 more)
 
-### Community 235 - "Community 235"
+### Community 223 - "Community 223"
 Cohesion: 0.17
 Nodes (11): Archived concepts, Brand alignment (canonical), Branding and visual library, code:bash (node scripts/branding/export-hero-raster-4k.mjs \), Drafts (`drafts/`), Generation constraints, Hero raster resolution (mandatory), Previous versions (+3 more)
 
-### Community 236 - "Community 236"
+### Community 224 - "Community 224"
 Cohesion: 0.17
 Nodes (11): 1. Export Dokploy secrets and metadata, 2. Postgres — four databases (optional; not pursued), 3. Cloudflare tunnel and public hostnames, 4. Verification, code:bash (export DOKPLOY_URL="https://dokploy.mestryx.dev/api"), code:bash (# Copy scripts/migration/pretorya-phase0-pg-dump.sh to the h), code:bash (docker exec -t <postgres-appName> pg_dump -U <user> -d <db> ), code:bash (# After step 1 — optional API (recommended for ingress + SSL) (+3 more)
 
-### Community 237 - "Community 237"
+### Community 225 - "Community 225"
 Cohesion: 0.17
 Nodes (11): Absolute rule — header & footer, Accessibility, AppShell — application navigation (#25), code:text (apps/web/app/), Components, Extend the shell, New product page — checklist, Out of #25 scope (shipped later) (+3 more)
 
-### Community 238 - "Community 238"
+### Community 226 - "Community 226"
 Cohesion: 0.17
 Nodes (11): AppShell (#25), Architecture — design system monorepo, code:mermaid (flowchart TB), code:mermaid (flowchart TD), Documented anti-patterns, Overview, Placement rule (decision tree), Responsibilities by layer (+3 more)
 
-### Community 239 - "Community 239"
+### Community 227 - "Community 227"
 Cohesion: 0.17
 Nodes (11): 1. Add a shadcn primitive, 2. Write a Storybook story, 3. Consume a component in `apps/web`, 4. Modify tokens, 5. Useful scripts (root), 6. Before a PR touching UI / SB, 7. Agent skills (`.agents/skills/`), code:bash (cd apps/web) (+3 more)
 
-### Community 240 - "Community 240"
+### Community 228 - "Community 228"
 Cohesion: 0.17
 Nodes (11): Code layout, code:text (packages/ui/          @allaboard/ui — tokens, primitives, st), code:bash (# Monorepo root — Node 22+), code:bash (git remote set-url origin git@github.com:AllAboard-THP/All-A), Design system — canonical documentation, External links, Navigation (Diátaxis), Non-negotiable rules (+3 more)
 
-### Community 241 - "Community 241"
+### Community 229 - "Community 229"
 Cohesion: 0.17
 Nodes (11): code:bash (pnpm setup:hooks   # once), code:bash (uv tool install graphifyy    # once — graphify binary), code:bash (docker build -f infra/docker/Dockerfile.storybook -t allaboa), ESLint — boundaries (`@allaboard/config-eslint`), Gates by change type, Git hooks (`githooks/`), GitHub Actions CI (`.github/workflows/ci.yml`), Graphify (codebase map) (+3 more)
 
-### Community 242 - "Community 242"
+### Community 230 - "Community 230"
 Cohesion: 0.17
 Nodes (11): Data model (Postgres stays the source of truth), Decisions (2026-11-24), GitHub, Journey, Mission types, Missions — experience certifications, Moderation, On Intuition (+3 more)
 
-### Community 243 - "Community 243"
+### Community 231 - "Community 231"
 Cohesion: 0.17
 Nodes (11): Annotations: data model, API, Decisions (2026-11-24), Delivery, Journey, Limits, Narrated screen recordings and video annotations, Out of scope (+3 more)
 
-### Community 244 - "Community 244"
+### Community 232 - "Community 232"
 Cohesion: 0.17
 Nodes (11): 1. Principe : un hub, plusieurs plans d’exécution, 2. Priorité actuelle (MVP — avant v1+), 3. Pistes v1+ (absentes ou partielles dans le dépôt), 4. Élaboration des plans (workflow « roadmap »), 5. Dépendances et risques transverses, 6. Liens, 7. Journal, code:mermaid (flowchart TD) (+3 more)
 
-### Community 245 - "Community 245"
+### Community 233 - "Community 233"
 Cohesion: 0.17
-Nodes (10): ChatComposerSession(), getDisplayMedia, getUserMedia, onConfirmScreen, onScreenSetupChange, { onSendMedia }, { onStart }, progress (+2 more)
+Nodes (12): scripts, aa:paymaster, build, db:generate, db:migrate, db:seed, dev, lint (+4 more)
 
-### Community 246 - "Community 246"
+### Community 234 - "Community 234"
 Cohesion: 0.18
 Nodes (10): API (PR 1), Delivery, Files in this folder, Goal, Issue #172 — Skill certifications, slice 1 (Postgres), Links, Open for slice 2, Routes (+2 more)
 
-### Community 247 - "Community 247"
+### Community 235 - "Community 235"
 Cohesion: 0.18
 Nodes (10): All-Aboard integration (post-stub), code:graphql (# Read by mapped business id (pseudo-field — validate via in), code:json ({), Endpoint and configuration, Example GraphQL query (exploratory), Links, MVP read goal, Next steps (+2 more)
 
-### Community 248 - "Community 248"
+### Community 236 - "Community 236"
 Cohesion: 0.18
 Nodes (10): code:mermaid (sequenceDiagram), code:bash (pnpm --filter @allaboard/types build), Fichiers, Flux API, Modules code, Modération Claude (second avis agent), Objectif, Suite (+2 more)
 
-### Community 249 - "Community 249"
+### Community 237 - "Community 237"
 Cohesion: 0.18
 Nodes (10): Canonical reading, code:bash (pnpm --filter @allaboard/types build), Common verification, Files, Goal, Main phases, Out of scope (confirmed), Rails API parity — hub (phases 1–7 + lots A / 5b / 7) (+2 more)
 
-### Community 250 - "Community 250"
+### Community 238 - "Community 238"
 Cohesion: 0.18
 Nodes (10): Agent checklist (read first), code:mermaid (flowchart LR), Phase 0 — backup & inventory, Phase 1 — Pretorya Dokploy + GitHub, Phase 2 — recreate workloads on Pretorya (parallel to Mestryx), Phase 3 — validate via Cloudflare (no full prod cutover yet), Phase 4 — Cloudflare hostname migration, Phase 5 — per-environment validation (+2 more)
 
-### Community 251 - "Community 251"
+### Community 239 - "Community 239"
 Cohesion: 0.18
 Nodes (10): code:bash (node scripts/migration/pretorya-phase0-export.mjs), DNS, Maintenance, Phase 0 — Cloudflare inventory (Mestryx → Pretorya), Phase 4 cutover checklist (from this inventory), Public hostnames — Dokploy Traefik (reference), Public resolver snapshot (2026-10-05 methodology), SSL/TLS (zone `allaboard.fr`) (+2 more)
 
-### Community 252 - "Community 252"
+### Community 240 - "Community 240"
 Cohesion: 0.18
 Nodes (10): Automated recreate, code:bash (node scripts/migration/pretorya-phase2-recreate-dev.mjs), code:bash (pnpm --filter api run db:seed), Empty database + seed (canonical — all Pretorya envs), Manual checklist (parity with Mestryx dev), Next, Optional: restore Phase 0 dump (Mestryx export), Phase 2a runbook — MVP dev on Pretorya (+2 more)
 
-### Community 253 - "Community 253"
+### Community 241 - "Community 241"
 Cohesion: 0.18
 Nodes (10): Decisions (2026-11-26), Delivery, Journey, Open questions, Out of scope, Reputation, Resource votes — community curation on Intuition, Rules (+2 more)
 
-### Community 254 - "Community 254"
+### Community 242 - "Community 242"
 Cohesion: 0.18
-Nodes (11): scripts, build, db:generate, db:migrate, db:seed, dev, lint, migrate:message-media-s3 (+3 more)
+Nodes (10): DuplicateError, DuplicateErrorStory(), HelpRequestFields, HelpRequestFieldsStory(), InlineError, RubberduckHint, RubberduckHintStory(), Story (+2 more)
 
-### Community 255 - "Community 255"
+### Community 243 - "Community 243"
 Cohesion: 0.25
-Nodes (6): createDb(), FastifyInstance, FastifyJWT, pool, __dirname, runMigrationsIfConfigured()
+Nodes (6): MyListContent(), MyListKind, Props, fetchMyHelpRequests(), MyPostsPage(), fr
 
-### Community 256 - "Community 256"
+### Community 244 - "Community 244"
 Cohesion: 0.20
 Nodes (9): Architecture decision (2026-05-27), Architecture decision (2026-06-02), Canonical reading, Closure criteria (#37), Current state (Phase 4 MVP — 2026-06-03), Deliverables (framing), Goal, Sub-tasks (+1 more)
 
-### Community 257 - "Community 257"
+### Community 245 - "Community 245"
 Cohesion: 0.20
 Nodes (9): Delivery — certification filtering (#83, PR #88), Delivery — mentor notifications (#82, PR #87), Delivery — response thread (#79–#81, PR #84), Files (#79–#81), Manual smoke (Phase 2b regression), Out of scope (outside epic #78), Phase 2b — Responses & community (MOC), Sub-tasks (+1 more)
 
-### Community 258 - "Community 258"
+### Community 246 - "Community 246"
 Cohesion: 0.20
-Nodes (9): Concepts and architecture (Getting Started + Concepts), Developer tools (SDK, GraphQL, contracts, protocol), Intuition documentation index, Network and infrastructure, Notes for All-Aboard monorepo, Quick Start, Resources and optional, Root and meta (+1 more)
+Nodes (9): 1. Deploy the paymaster, 2. Alto on Dokploy, 3. API env, 4. Health and the stuck bundler, code:bash (export AA_DEPLOYER_PRIVATE_KEY=0x…            # workstation ), code:bash (export AA_BUNDLER_EXECUTOR_ADDRESS=0x…), code:json ("memberAccounts": { "bundler": "ok", "pending": 0, "stuckOpS), Keys and wallets (+1 more)
 
-### Community 259 - "Community 259"
+### Community 247 - "Community 247"
 Cohesion: 0.20
 Nodes (9): compilerOptions, composite, declaration, declarationMap, outDir, rootDir, exclude, extends (+1 more)
 
-### Community 260 - "Community 260"
-Cohesion: 0.33
-Nodes (8): buildS3PublicObjectUrl(), cacheControl(), createS3MediaStorageFromEnv(), createS3MediaStorageProvider(), isS3NotFound(), toS3ObjectKey(), uploadObjectIfMissing(), verifyS3MediaStorageAccess()
-
-### Community 261 - "Community 261"
-Cohesion: 0.22
-Nodes (8): button, consoleError, html, originalMediaDevices, recoverable, ScreenButton(), readDefaultDevices(), useMediaRecorder()
-
-### Community 262 - "Community 262"
+### Community 248 - "Community 248"
 Cohesion: 0.20
 Nodes (9): FeedEmpty, FeedEmptyStory(), MentorFeedEmpty, MentorFeedEmptyStory(), NotFound, NotFoundStory(), ResponsesEmpty, ResponsesEmptyStory() (+1 more)
 
-### Community 263 - "Community 263"
+### Community 249 - "Community 249"
 Cohesion: 0.22
 Nodes (8): code:json ({ "status": "ok", "certificationPublisher": "on", "lowBalanc), `GET /admin/certifications/publisher` (admin), Goal, `/health` (public), Issue #187 — Certification publisher ops, Links, `POST /admin/certifications/:id/republish` (admin), What changed
 
-### Community 264 - "Community 264"
+### Community 250 - "Community 250"
 Cohesion: 0.22
-Nodes (8): Deliverables, Follow-up (certifications), Goal, Links, Model, MVP rules, Task #67 — Intuition bridge (outbox + publisher), Tests
+Nodes (8): ADR 0002 — Design system monorepo (`packages/ui` + `apps/storybook`), Alternatives not chosen, Canonical documentation, Consequences, Context, Decision, Links, Status
 
-### Community 265 - "Community 265"
-Cohesion: 0.22
-Nodes (8): CI — `agent` job, Closure criteria #69, Deliverables, Dokploy — Agent (manual reactivation), Dokploy — Indexer placeholder (legacy), Goal, Links, Task #69 — Agent CI + Dokploy (legacy Indexer removal)
-
-### Community 266 - "Community 266"
+### Community 251 - "Community 251"
 Cohesion: 0.22
 Nodes (8): ADR 0005 — Web i18n (next-intl), Consequences, Context, Decision, Key files, Negative / constraints, Positive, References
 
-### Community 267 - "Community 267"
+### Community 252 - "Community 252"
 Cohesion: 0.22
 Nodes (8): ADR 0007 — Google sign-in (OAuth 2.0), Consequences, Context, Decision, Environment variables (API), Links, Runbook — Google Cloud Console, Status
 
-### Community 268 - "Community 268"
+### Community 253 - "Community 253"
 Cohesion: 0.22
 Nodes (8): Automation, code:bash (# API key path (preferred once key is valid)), Environment variables (from Phase 0), Next steps, Phase 2b runbook — MVP staging + production on Pretorya, Postgres data, Prerequisites, What gets created (per env)
 
-### Community 269 - "Community 269"
+### Community 254 - "Community 254"
 Cohesion: 0.22
 Nodes (8): 1. Unchained — packages, 2. Intuition Core v2 — run a graph node, Boundaries, code:text (All-Aboard Postgres (source of truth for the product)), code:bash (bun add @0xintuition/primitives@alpha @0xintuition/protocol@), How the two sources fit, Web3 and Intuition blockchain — integration sources, What All-Aboard does today
 
-### Community 270 - "Community 270"
+### Community 255 - "Community 255"
 Cohesion: 0.22
 Nodes (8): Certifications — community CV on Intuition, Experience certifications (later — do not implement yet), Out of scope for the first slice, Shape on Intuition (not a frozen schema), Skill certifications (build this first), What is on-chain, and what is not, What the code does today, Why this is on the graph
 
-### Community 271 - "Community 271"
+### Community 256 - "Community 256"
+Cohesion: 0.25
+Nodes (3): storybookNoProductAppImports, uiNoAppImports, webNoStorybookImports
+
+### Community 257 - "Community 257"
+Cohesion: 0.28
+Nodes (6): Skeleton(), FeedList, FeedListStory(), RequestDetail, RequestDetailStory(), Story
+
+### Community 258 - "Community 258"
+Cohesion: 0.22
+Nodes (8): compilerOptions, incremental, jsx, lib, noEmit, plugins, extends, $schema
+
+### Community 259 - "Community 259"
 Cohesion: 0.22
 Nodes (8): exports, ./base.json, ./next.json, ./node.json, files, name, private, version
 
-### Community 272 - "Community 272"
+### Community 260 - "Community 260"
 Cohesion: 0.22
-Nodes (9): dependencies, class-variance-authority, clsx, lucide-react, next-themes, radix-ui, @radix-ui/react-slot, sonner (+1 more)
+Nodes (8): name, peerDependencies, react, react-dom, private, sideEffects, type, version
 
-### Community 273 - "Community 273"
+### Community 261 - "Community 261"
 Cohesion: 0.25
 Nodes (7): Agent skills (`.agents/skills/`), Canonical docs (read first), Done (#24 + follow-ups shipped on DS branch), Goal, Links, Out of initial #24 scope (handled elsewhere), Task #24 — Design system monorepo (`packages/ui` + Storybook)
 
-### Community 274 - "Community 274"
+### Community 262 - "Community 262"
+Cohesion: 0.25
+Nodes (7): Acceptance criteria (#25), Canonical docs, Files, Goal, Next, Shipped, Task #25 — Navigation shell & layout
+
+### Community 263 - "Community 263"
 Cohesion: 0.25
 Nodes (7): ADR 0001 — MVP authentication (Phase 2), Alternatives not chosen, Consequences, Context, Decision, Links, Status
 
-### Community 275 - "Community 275"
+### Community 264 - "Community 264"
 Cohesion: 0.25
 Nodes (7): ADR 0003 — Production authentication (real users), Alternatives not chosen (for now), Consequences, Contexte, Decision, Links, Status
 
-### Community 276 - "Community 276"
+### Community 265 - "Community 265"
 Cohesion: 0.25
 Nodes (7): ADR 0008 — Message media object storage (S3 / MinIO), Alternatives not chosen, Consequences, Context, Decision, Links, Status
 
-### Community 277 - "Community 277"
+### Community 266 - "Community 266"
+Cohesion: 0.25
+Nodes (7): code:mermaid (flowchart TB), Dataflow & architecture — All-Aboard, Mermaid diagram (dataflow), MOC assumptions, Purpose, Quick flow reading, Scope
+
+### Community 267 - "Community 267"
 Cohesion: 0.25
 Nodes (7): Automation, code:bash (node scripts/migration/pretorya-phase2-recreate-rails.mjs), Next steps, Phase 2c runbook — Rails website on Pretorya, Postgres data, Prerequisites, What gets created
 
-### Community 278 - "Community 278"
+### Community 268 - "Community 268"
 Cohesion: 0.25
 Nodes (7): Delivery journal — design system & shell, Epic #24 — Design system foundations, Issue #25 — AppShell, Post-24f — Storybook CI (T21–T22), PR #59 — DS polish (11 primitives, SB catalogue), Product backlog (doc), Recommended merge criteria (recap)
 
-### Community 279 - "Community 279"
+### Community 269 - "Community 269"
 Cohesion: 0.25
 Nodes (7): All-Aboard documentation, code:block1 (Docs/), Contributor rules, Documentation map, Engineering principles, MVP phase timeline, Repository technical state
 
-### Community 280 - "Community 280"
+### Community 270 - "Community 270"
 Cohesion: 0.25
 Nodes (7): Actors, code:mermaid (flowchart TD), Mermaid diagram, MOC — All-Aboard user journeys, MOC framing notes, Purpose, User journey (MOC version)
 
-### Community 281 - "Community 281"
+### Community 271 - "Community 271"
 Cohesion: 0.25
 Nodes (7): AllVariants, Default, Destructive, Outline, Secondary, Story, TagList
 
-### Community 282 - "Community 282"
+### Community 272 - "Community 272"
 Cohesion: 0.25
 Nodes (7): DetailHero, DetailHeroStory(), FeedHero, FeedHeroStory(), MentorHero, MentorHeroStory(), Story
 
-### Community 283 - "Community 283"
+### Community 273 - "Community 273"
 Cohesion: 0.25
 Nodes (7): compilerOptions, jsx, lib, noEmit, exclude, extends, include
 
-### Community 284 - "Community 284"
+### Community 274 - "Community 274"
 Cohesion: 0.29
 Nodes (6): Deliverables, Goal, Issue #68 — API→Agent Rubberduck handoff, References, Tests, Variables
 
-### Community 285 - "Community 285"
+### Community 275 - "Community 275"
 Cohesion: 0.29
 Nodes (6): #83 — Certification-based response filtering (MVP), Auth, Data model, Filter rule (MOC step 8), Out of scope, Web
 
-### Community 286 - "Community 286"
+### Community 276 - "Community 276"
 Cohesion: 0.29
 Nodes (6): Environment-specific notes, Optional path (explicit human request only), Postgres: empty databases on Pretorya (all environments), Pretorya migration — recorded decisions, What agents should do instead, What we knowingly give up
 
-### Community 287 - "Community 287"
-Cohesion: 0.29
-Nodes (6): Auth (blocking public staging), Chat media storage (Cloudflare R2), Dev → staging promotion checklist, Dokploy staging infra, Product journey (dev), Quality
+### Community 277 - "Community 277"
+Cohesion: 0.52
+Nodes (4): processAvatarImage(), AVATAR_ALLOWED_MIME_TYPES, AvatarValidationError, validateAvatarMimeType()
 
-### Community 288 - "Community 288"
+### Community 278 - "Community 278"
 Cohesion: 0.33
 Nodes (5): #82 — Mentor notifications (MVP), Auth, MVP decision (Option A), Out of scope, UI
 
-### Community 289 - "Community 289"
+### Community 279 - "Community 279"
 Cohesion: 0.33
 Nodes (5): Cloudflare tunnels (read-only), Docs and MCP, Not done (on purpose), Offboarding (2026-10-07, later the same day), Phase 6 — execution log (non-secret)
 
-### Community 290 - "Community 290"
+### Community 280 - "Community 280"
 Cohesion: 0.33
 Nodes (5): After 2026-10-14 (human, separate change), Done on 2026-10-07 (no Mestryx delete), Done on 2026-10-07 (offboarding), Mestryx tunnel deleted (2026-10-07), Phase 6 runbook — docs, Pretorya MCP, Mestryx hold
 
-### Community 291 - "Community 291"
+### Community 281 - "Community 281"
 Cohesion: 0.33
 Nodes (5): All-Aboard Design System, code:bash (pnpm storybook          # http://localhost:6006), Commandes, Navigation, Stack
 
-### Community 292 - "Community 292"
-Cohesion: 0.33
-Nodes (6): locale, en, fr, label, switchToEn, switchToFr
-
-### Community 293 - "Community 293"
+### Community 282 - "Community 282"
 Cohesion: 0.40
 Nodes (4): Canonical docs, Goal, Task #18 — Authentication strategy ADR, Working notes
 
-### Community 294 - "Community 294"
+### Community 283 - "Community 283"
 Cohesion: 0.40
 Nodes (4): 2a — dev, 2b — staging + production, 2c — Rails website, Phase 2 — execution log (non-secret)
 
-### Community 295 - "Community 295"
+### Community 284 - "Community 284"
 Cohesion: 0.40
 Nodes (4): Documentation index, Maintenance rules, Quick links, Topic → canonical source
 
-### Community 296 - "Community 296"
+### Community 285 - "Community 285"
 Cohesion: 0.40
 Nodes (4): Files in this folder, Goal, Issue #NN — Short title, Links
 
-### Community 297 - "Community 297"
+### Community 286 - "Community 286"
 Cohesion: 0.40
 Nodes (4): name, private, type, version
 
-### Community 298 - "Community 298"
-Cohesion: 0.50
-Nodes (3): Exported applications (Mestryx), Phase 0 — execution log (non-secret), Postgres targets
-
-### Community 299 - "Community 299"
+### Community 287 - "Community 287"
 Cohesion: 0.50
 Nodes (3): code:bash (gh api orgs/AllAboard-THP/installations \), GitHub org check, Phase 1 — execution log (non-secret)
 
-### Community 300 - "Community 300"
+### Community 288 - "Community 288"
 Cohesion: 0.50
 Nodes (3): Accounts, Covered states, Dev seed: personas and scenarios
 
-### Community 301 - "Community 301"
+### Community 289 - "Community 289"
+Cohesion: 0.50
+Nodes (3): Current layout, Links, Turborepo bootstrap — All-Aboard MVP
+
+### Community 290 - "Community 290"
 Cohesion: 0.50
 Nodes (3): dialect, entries, version
 
-### Community 303 - "Community 303"
+### Community 291 - "Community 291"
+Cohesion: 0.67
+Nodes (3): isOpenApiDocsEnabled(), openapiYamlPath, registerOpenApiDocs()
+
+### Community 292 - "Community 292"
 Cohesion: 0.50
 Nodes (3): durations, Story, Transitions
 
-### Community 304 - "Community 304"
+### Community 293 - "Community 293"
 Cohesion: 0.50
 Nodes (3): radii, RadiusScale, Story
 
-### Community 305 - "Community 305"
+### Community 294 - "Community 294"
 Cohesion: 0.50
 Nodes (4): scripts, lint, test, typecheck
 
-### Community 306 - "Community 306"
+### Community 295 - "Community 295"
 Cohesion: 0.50
 Nodes (4): mentor, demo, space, title
 
 ## Knowledge Gaps
-- **3248 isolated node(s):** `withNextIntl`, `__dirname`, `monorepoRoot`, `brandingAssets`, `nextConfig` (+3243 more)
+- **3295 isolated node(s):** `withNextIntl`, `__dirname`, `monorepoRoot`, `brandingAssets`, `nextConfig` (+3290 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **29 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `resources` connect `Community 119` to `Community 41`, `Community 69`, `Community 63`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+- **Why does `resources` connect `Community 3` to `Community 41`, `Community 69`, `Community 63`?**
+  _High betweenness centrality (0.016) - this node is a cross-community bridge._
 - **Why does `subjectRequests` connect `Community 33` to `Community 63`?**
   _High betweenness centrality (0.012) - this node is a cross-community bridge._
 - **Why does `errors` connect `Community 9` to `Community 63`?**
@@ -1528,8 +1472,8 @@ _Questions this graph is uniquely positioned to answer:_
 - **Are the 124 inferred relationships involving `cn()` (e.g. with `Alert()` and `AlertDescription()`) actually correct?**
   _`cn()` has 124 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `withNextIntl`, `__dirname`, `monorepoRoot` to the rest of the system?**
-  _3248 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _3295 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Community 0` be split into smaller, more focused modules?**
   _Cohesion score 0.011560693641618497 - nodes in this community are weakly interconnected._
 - **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.13445378151260504 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06196291270918137 - nodes in this community are weakly interconnected._

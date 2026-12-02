@@ -108,6 +108,13 @@ These variables concern **Phase 2** (API auth); see [ADR 0001](../adr/0001-authe
 | `INTUITION_MULTIVAULT_ADDRESS` |  | x |  |  | MultiVault override. Default `0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91`, the one the hosted testnet indexer tracks. Do not use the address from `@0xintuition/deployments` (retired) |
 | `INTUITION_PUBLISHER_ENABLED` |  | x |  |  | Default `true`; `false` to disable poll |
 | `INTUITION_PUBLISHER_POLL_MS` |  | x |  |  | Default `5000` |
+| `AA_BUNDLER_URL` |  | x |  |  | Member accounts ([ADR 0011](../adr/0011-member-smart-accounts.md)): Alto JSON-RPC, internal URL, e.g. `http://<alto-service>:4337/rpc`. Unset: member accounts stay off |
+| `AA_PAYMASTER_ADDRESS` |  | x |  |  | Verifying paymaster deployed with `pnpm --filter api aa:paymaster deploy` |
+| `AA_PAYMASTER_SIGNER_PRIVATE_KEY` |  | x |  |  | **Secret.** Verifying signer of the paymaster. Its own key: not the certification operator key, not the Alto executor key |
+| `AA_BUNDLER_EXECUTOR_ADDRESS` |  | x |  |  | Alto executor wallet, read for the low-balance flag in `/health` |
+| `AA_BUNDLER_STUCK_AFTER_MS` |  | x |  |  | Default `60000`: an operation without receipt after this marks the bundler stuck |
+| `AA_BUNDLER_POLL_MS` |  | x |  |  | Default `10000` |
+| `AA_DEPLOYER_PRIVATE_KEY` |  |  |  |  | **Secret, ops only.** Pays the paymaster deploy and deposits from a workstation. Never in Dokploy |
 | `INDEXER_START_BLOCK` |  |  |  | x | **Legacy** — do not reactivate |
 | `INDEXER_CONFIRMATIONS` |  |  |  | x | **Legacy** |
 
