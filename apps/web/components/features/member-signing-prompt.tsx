@@ -25,6 +25,12 @@ import {
 
 type SignState = "idle" | "approving" | "signing" | "sent" | "passkey_only" | "error";
 
+/**
+ * Nothing signable yet (the operator has not created the term, or the
+ * account waits for its top-up): try again this often.
+ */
+export const WAITING_RETRY_MS = 5_000;
+
 /** Errors that mean "build it again", not "something broke". */
 const STALE_CODES = new Set(["operation_stale", "operation_expired", "operation_not_pending"]);
 
@@ -53,6 +59,8 @@ export function MemberSigningPrompt() {
   const signing = useRef(false);
   /** Pending count of the last automatic attempt: try again when it changes. */
   const attemptedFor = useRef<number | null>(null);
+  /** Bumped to run the automatic attempt again with the same pending count. */
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -132,8 +140,24 @@ export function MemberSigningPrompt() {
         signing.current = false;
         void refresh();
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the key or the count changes
-  }, [usableKey?.id, pending]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the key, the count or a retry changes
+  }, [usableKey?.id, pending, retry]);
+
+  // The rows are pending but none can be signed yet: start over shortly, with
+  // the device key if there is one, else with the passkey.
+  const waiting = state === "passkey_only" && passkeyOp.data?.status === "nothing_to_sign";
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => {
+      attemptedFor.current = null;
+      queryClient.removeQueries({ queryKey: MEMBER_SIGNING_PREPARE_KEY });
+      setState("idle");
+      setRetry((value) => value + 1);
+      void refresh();
+    }, WAITING_RETRY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one timer per waiting period
+  }, [waiting]);
 
   if (!summary.data?.enabled || (pending === 0 && submitted === 0 && state !== "sent")) {
     return null;
