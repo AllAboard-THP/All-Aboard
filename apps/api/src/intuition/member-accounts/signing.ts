@@ -812,14 +812,23 @@ export type MemberOperationTrackResult = {
  * Outbox poller step: reads receipts of submitted operations and writes
  * `tx_hash` and `published_at` (ADR 0011 §3 step 5). Rows of a lost operation
  * (sponsorship expired, no receipt) go back to "not signed yet".
+ *
+ * `userId` limits the step to one member's operations. The poller leaves it
+ * unset; tests set it, since test files share one database and a step with a
+ * shifted clock would otherwise expire other files' operations.
  */
 export async function trackMemberOperations(
   db: AppDatabase,
   bundler: Pick<BundlerClient, "getUserOperationReceipt">,
-  options: { now?: () => Date; log?: (message: string, meta?: Record<string, unknown>) => void } = {},
+  options: {
+    now?: () => Date;
+    log?: (message: string, meta?: Record<string, unknown>) => void;
+    userId?: string;
+  } = {},
 ): Promise<MemberOperationTrackResult> {
   const now = options.now ?? (() => new Date());
   const log = options.log ?? (() => {});
+  const ofUser = options.userId ? eq(memberUserOperations.userId, options.userId) : undefined;
   const result: MemberOperationTrackResult = {
     confirmed: 0,
     reverted: 0,
@@ -831,14 +840,16 @@ export async function trackMemberOperations(
   const expired = await db
     .update(memberUserOperations)
     .set({ status: "superseded" })
-    .where(and(eq(memberUserOperations.status, "prepared"), lt(memberUserOperations.validUntil, now())))
+    .where(
+      and(eq(memberUserOperations.status, "prepared"), lt(memberUserOperations.validUntil, now()), ofUser),
+    )
     .returning({ id: memberUserOperations.id });
   result.expired = expired.length;
 
   const submitted = await db
     .select()
     .from(memberUserOperations)
-    .where(eq(memberUserOperations.status, "submitted"))
+    .where(and(eq(memberUserOperations.status, "submitted"), ofUser))
     .orderBy(asc(memberUserOperations.signedAt))
     .limit(50);
 

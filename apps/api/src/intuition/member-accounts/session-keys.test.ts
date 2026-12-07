@@ -229,6 +229,21 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       return { prepared: prepared.body, submitted };
     }
 
+    /** The device's first operation, installing it (enable mode); then mined and tracked. */
+    async function installWithDevice(
+      userId: string,
+      device: ReturnType<typeof privateKeyToAccount>,
+      sessionKeyId: string,
+    ) {
+      const { prepared, submitted } = await signWithDevice(userId, device, sessionKeyId);
+      expect(prepared).toMatchObject({ status: "ready", signer: "session_key", sessionKeyId });
+      expect(submitted).toMatchObject({ status: 200, body: { status: "submitted" } });
+      expect(mode(infra.sent.at(-1)!)).toBe("0x01");
+      infra.mine();
+      await trackMemberOperations(db, infra.bundler, { userId });
+      expect((await keyRow(sessionKeyId)).status).toBe("active");
+    }
+
     async function keyRow(id: string) {
       const [row] = await db.select().from(memberSessionKeys).where(eq(memberSessionKeys.id, id));
       return row!;
@@ -292,7 +307,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       ).toBe(device.address);
 
       infra.mine();
-      await trackMemberOperations(db, infra.bundler);
+      await trackMemberOperations(db, infra.bundler, { userId });
       expect((await keyRow(id)).status).toBe("active");
 
       // Two more +1s: one operation, default mode, still no prompt.
@@ -387,9 +402,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
 
       const { device, id } = await approvedDevice(userId, passkey);
       await plusOne(userId, recipients[0]!);
-      await signWithDevice(userId, device, id);
-      infra.mine();
-      await trackMemberOperations(db, infra.bundler);
+      await installWithDevice(userId, device, id);
       const [account] = await db.select().from(memberAccounts).where(eq(memberAccounts.userId, userId));
       const key = await keyRow(id);
       expect(infra.permissions.has(`${getAddress(account!.address)}:${key.permissionId}`)).toBe(true);
@@ -410,7 +423,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect((await keyRow(id)).status).toBe("revoking");
 
       infra.mine();
-      await trackMemberOperations(db, infra.bundler);
+      await trackMemberOperations(db, infra.bundler, { userId });
       expect(await keyRow(id)).toMatchObject({ status: "revoked", enableSignature: null });
       expect(infra.permissions.has(`${getAddress(account!.address)}:${key.permissionId}`)).toBe(false);
       expect((await signWithDevice(userId, device, id)).prepared.status).toBe("session_key_unusable");

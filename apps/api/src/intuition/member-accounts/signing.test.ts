@@ -29,7 +29,7 @@ import {
   type Hex,
 } from "viem";
 import { generatePrivateKey } from "viem/accounts";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../../app";
 import { insertPasskey } from "../../auth/passkey/credentials";
 import { defaultSeedSkills, seedSkills, seedUsers } from "../../db/seed";
@@ -215,7 +215,10 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       paymasterAddress: "0x933b93eb9eae81dea4330195e5b007a786bc34fc",
       chainId: CHAIN_ID,
     });
+    /** Frozen by tests that compare operations built a moment apart. */
+    const clock: { frozen: Date | null } = { frozen: null };
     const signingDeps: MemberSigningDepsFactory = () => ({
+      now: () => clock.frozen ?? new Date(),
       chain: infra.chain,
       bundler: infra.bundler,
       paymaster,
@@ -329,6 +332,10 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       app = await buildApp({ pool, evaluateModeration: async () => false, memberSigning: signingDeps });
     });
 
+    afterEach(() => {
+      clock.frozen = null;
+    });
+
     afterAll(async () => {
       process.env = savedEnv;
       await app.close();
@@ -429,7 +436,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
 
       expect(await summary(attester)).toMatchObject({ pending: 0, submitted: 3 });
       infra.mine();
-      await trackMemberOperations(db, infra.bundler);
+      await trackMemberOperations(db, infra.bundler, { userId: attester });
 
       expect(await summary(attester)).toMatchObject({ pending: 0, submitted: 0, confirmed: 3 });
       const [op] = await db
@@ -457,7 +464,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       if (prepared.status !== "ready") throw new Error(prepared.status);
       expect((await submit(attester, prepared.operation.id, assertionFor(passkey, prepared.operation.challenge))).statusCode).toBe(200);
       infra.mine();
-      await trackMemberOperations(db, infra.bundler);
+      await trackMemberOperations(db, infra.bundler, { userId: attester });
 
       // Unsigned +1 withdrawn: its deposit is cancelled, nothing to redeem.
       const unsignedId = await giveCertification(attester, recipients[1]!, skillIds[0]!);
@@ -546,6 +553,8 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       const [row] = await rowsOf(attester);
       infra.terms.add(row!.termId.toLowerCase());
 
+      // The sponsorship window is in seconds: a slow run must not cross a second between builds.
+      clock.frozen = new Date();
       const first = await prepare(attester);
       if (first.status !== "ready") throw new Error(first.status);
       infra.state.rejectNext = true;
@@ -562,7 +571,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
 
       // No receipt, sponsorship long gone: lost, back to pending.
       const later = new Date(Date.now() + 60 * 60 * 1000);
-      const result = await trackMemberOperations(db, { getUserOperationReceipt: async () => null }, { now: () => later });
+      const result = await trackMemberOperations(db, { getUserOperationReceipt: async () => null }, { now: () => later, userId: attester });
       expect(result.lost).toBeGreaterThanOrEqual(1);
       expect((await rowsOf(attester)).map((r) => r.status)).toEqual(["pending"]);
       const [op] = await db
