@@ -31,7 +31,7 @@ import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getAddress, type Hex } from "viem";
 import { listPasskeysForUser } from "../../auth/passkey/credentials.js";
 import { memberAccounts, memberSessionKeys, memberUserOperations } from "../../db/schema.js";
-import { ensureMemberAccount } from "./accounts.js";
+import { currentMemberAccount, ensureMemberAccount } from "./accounts.js";
 import {
   sessionKeyPolicyOf,
   sessionKeySummary,
@@ -48,7 +48,7 @@ import {
   type MemberSigningDeps,
 } from "./signing.js";
 
-/** Keys not revoked per member: enough for every device, not for spam. */
+/** Keys not revoked per member account: enough for every device, not for spam. */
 export const MAX_LIVE_SESSION_KEYS = 10;
 
 export type SessionKeyDeps = MemberSigningDeps & {
@@ -82,12 +82,17 @@ export async function listSessionKeys(
   userId: string,
 ): Promise<MemberSessionKeyListResponse> {
   const now = (deps.now ?? (() => new Date()))();
+  // Keys of a previous account (its owner passkey was deleted) cannot sign or
+  // be removed any more: only the current account's devices are listed.
+  const account = await currentMemberAccount(deps.db, userId);
+  if (!account) return { items: [] };
   const rows = await deps.db
     .select()
     .from(memberSessionKeys)
     .where(
       and(
         eq(memberSessionKeys.userId, userId),
+        eq(memberSessionKeys.accountId, account.id),
         inArray(memberSessionKeys.status, ["approved", "active", "revoking"]),
       ),
     )
@@ -116,7 +121,13 @@ export async function createSessionKey(
   const [live] = await db
     .select({ value: sql<number>`count(*)::int` })
     .from(memberSessionKeys)
-    .where(and(eq(memberSessionKeys.userId, userId), ne(memberSessionKeys.status, "revoked")));
+    .where(
+      and(
+        eq(memberSessionKeys.userId, userId),
+        eq(memberSessionKeys.accountId, account.id),
+        ne(memberSessionKeys.status, "revoked"),
+      ),
+    );
   if ((live?.value ?? 0) >= MAX_LIVE_SESSION_KEYS) {
     throw new MemberSigningError("session_key_limit", 429);
   }

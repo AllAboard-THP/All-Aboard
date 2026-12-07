@@ -43,6 +43,7 @@ import {
   responses,
   skills,
   users,
+  webauthnCredentials,
 } from "../../db/schema";
 import type { MemberSigningDepsFactory } from "../../routes/member-accounts";
 import { ensureMigrated } from "../../test/ensure-migrated.js";
@@ -414,6 +415,47 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(await keyRow(id)).toMatchObject({ status: "revoked", enableSignature: null });
       expect(infra.permissions.has(`${getAddress(account!.address)}:${key.permissionId}`)).toBe(false);
       expect((await signWithDevice(userId, device, id)).prepared.status).toBe("session_key_unusable");
+    });
+
+    it("stops listing the devices of an account whose owner passkey was deleted", async () => {
+      const { userId, passkey, recipients } = await member("rotate", 1);
+      const { device, id } = await approvedDevice(userId, passkey);
+      await plusOne(userId, recipients[0]!);
+      await signWithDevice(userId, device, id);
+      infra.mine();
+      await trackMemberOperations(db, infra.bundler);
+      expect((await keyRow(id)).status).toBe("active");
+
+      const second = simulatedPasskey();
+      await insertPasskey(db, {
+        userId,
+        credentialId: second.credentialId,
+        publicKey: second.cose,
+        counter: 0,
+        deviceType: "multiDevice",
+        backedUp: true,
+      });
+      const [owner] = await db
+        .select({ id: webauthnCredentials.id })
+        .from(webauthnCredentials)
+        .where(eq(webauthnCredentials.credentialId, passkey.credentialId));
+      const deleted = await app.inject({
+        method: "DELETE",
+        url: `/auth/passkey/credentials/${owner!.id}`,
+        headers: auth(userId),
+      });
+      expect(deleted.statusCode).toBe(204);
+
+      const accounts = await db.select().from(memberAccounts).where(eq(memberAccounts.userId, userId));
+      expect(accounts).toHaveLength(2);
+      const list = await app.inject({ method: "GET", url: "/me/session-keys", headers: auth(userId) });
+      expect((JSON.parse(list.payload) as MemberSessionKeyListResponse).items).toEqual([]);
+
+      const fresh = await approvedDevice(userId, second);
+      const after = await app.inject({ method: "GET", url: "/me/session-keys", headers: auth(userId) });
+      expect(
+        (JSON.parse(after.payload) as MemberSessionKeyListResponse).items.map((item) => item.id),
+      ).toEqual([fresh.id]);
     });
   },
 );

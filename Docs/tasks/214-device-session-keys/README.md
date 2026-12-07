@@ -93,6 +93,15 @@ The browser's signature matches viem byte for byte (`apps/web/tests/device-key.t
 4. Remove the device in the account card: one passkey prompt, then the check script shows the call policy refusing everything.
 5. Log out and log in again: the next +1 asks for the passkey once more.
 
+## Follow-up: owner passkey revoked during the testnet check (2026-12-07)
+
+At step 4 of the testnet check, "Revoke" was clicked in the **Passkeys** list instead of "Remove" in the devices list. That deleted the owner passkey with no confirmation. The API then created a new account from the other P-256 passkey (ADR 0011 §6). The device's permission stayed installed on the old account, and the list kept showing a device that could no longer sign or be removed. Fix (`fix/214-device-removal-ux`):
+
+- Revoking a passkey takes two clicks. The first click shows what is lost; for the owner passkey, it warns that a new account replaces the old one.
+- `GET /me/session-keys` and the live-key limit only count the current account's keys. Signing already ignored the others.
+
+The old account's permission stays installed on-chain. Nothing can use it: its private key was deleted from the browser, and the API prepares no operation for that account.
+
 ## Not in this issue
 
 - Resource votes on member accounts (#216). They only need `resource_vote` in `SESSION_KEY_SOURCES`.
