@@ -64,11 +64,47 @@ describe("PasskeyManager", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Révoquer" }));
+    // The first click only warns: the owner passkey holds the Intuition account.
+    expect(revokePasskeyCredential).not.toHaveBeenCalled();
+    expect(screen.getByTestId("passkey-revoke-confirm").textContent).toContain(
+      "nouveau compte",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Révoquer quand même" }));
 
     await waitFor(() => {
       expect(revokePasskeyCredential).toHaveBeenCalled();
       expect(revokePasskeyCredential.mock.calls[0]?.[0]).toBe("pk-1");
     });
+  });
+
+  it("warns less for a passkey that owns no account, and can cancel", async () => {
+    fetchPasskeyCredentials.mockResolvedValue({
+      items: [
+        {
+          id: "pk-2",
+          credentialId: "cred-2",
+          deviceType: "singleDevice",
+          backedUp: false,
+          createdAt: "2026-06-01T10:00:00.000Z",
+          signsOnIntuition: true,
+          ownsAccount: false,
+        },
+      ],
+    });
+    renderManager();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("passkey-credential-row")).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Révoquer" }));
+    const confirm = screen.getByTestId("passkey-revoke-confirm");
+    expect(confirm.textContent).toContain("Vous ne pourrez plus vous connecter");
+    expect(confirm.textContent).not.toContain("nouveau compte");
+
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByTestId("passkey-revoke-confirm")).toBeNull();
+    expect(revokePasskeyCredential).not.toHaveBeenCalled();
   });
 
   it("adds a passkey from profile", async () => {

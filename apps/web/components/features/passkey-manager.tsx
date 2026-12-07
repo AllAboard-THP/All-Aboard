@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import type { PasskeyCredentialSummary } from "@allaboard/types";
 import { Button } from "@allaboard/ui/components/button";
@@ -158,6 +159,8 @@ function PasskeyCredentialRow({
 }) {
   const t = useTranslations("profile.passkeys");
   const tCommon = useTranslations("common");
+  // Revoking takes two clicks: the first says what the member loses.
+  const [confirming, setConfirming] = useState(false);
 
   const label =
     item.deviceType === "singleDevice"
@@ -190,15 +193,42 @@ function PasskeyCredentialRow({
           : null}
         </p>
       </div>
-      <Button
-        type="button"
-        variant="destructive"
-        size="sm"
-        disabled={revokeDisabled}
-        onClick={onRevoke}
-      >
-        {revoking ? tCommon("updating") : t("revoke")}
-      </Button>
+      {confirming ?
+        <div className="grid w-full gap-2" data-testid="passkey-revoke-confirm">
+          <p className="m-0 text-sm text-destructive">
+            {item.ownsAccount ? t("revokeOwnerWarning") : t("revokeWarning")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={revokeDisabled}
+              onClick={onRevoke}
+            >
+              {revoking ? tCommon("updating") : t("revokeConfirm")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={revoking}
+              onClick={() => setConfirming(false)}
+            >
+              {t("revokeCancel")}
+            </Button>
+          </div>
+        </div>
+      : <Button
+          type="button"
+          variant="destructive"
+          size="sm"
+          disabled={revokeDisabled}
+          onClick={() => setConfirming(true)}
+        >
+          {t("revoke")}
+        </Button>
+      }
     </li>
   );
 }
