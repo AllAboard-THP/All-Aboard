@@ -7,7 +7,7 @@ import type {
   MemberSigningSummary,
   PrepareMemberOperationResponse,
 } from "@allaboard/types";
-import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
+import { MemberSigningPrompt, WAITING_RETRY_MS } from "@/components/features/member-signing-prompt";
 import type { DeviceKey } from "@/lib/device-key";
 import { ApiRequestError } from "@/lib/map-api-error";
 import { msUntilRefresh } from "@/lib/member-signing-client";
@@ -190,6 +190,30 @@ describe("MemberSigningPrompt", () => {
 
     fireEvent.click(await screen.findByTestId("member-signing-passkey-sign"));
     expect(signMemberOperation).toHaveBeenCalledWith(ready);
+  });
+
+  it("tries again while nothing can be signed yet, then signs with the device key", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      loadDeviceKey.mockResolvedValue(KEY);
+      fetchSessionKeys.mockResolvedValue(keyList(true));
+      fetchMemberSigningSummary.mockResolvedValue(summary({ pending: 1 }));
+      // The operator has not created the term yet: nothing to sign, for the key or the passkey.
+      signWithDeviceKey
+        .mockResolvedValueOnce({ status: "nothing_to_sign" })
+        .mockResolvedValue({ status: "signed", count: 1 });
+      prepareMemberOperation.mockResolvedValue({ status: "nothing_to_sign", pending: 1 });
+      renderPrompt();
+
+      await screen.findByTestId("member-signing-waiting");
+      expect(signWithDeviceKey).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(WAITING_RETRY_MS);
+      await waitFor(() => expect(signWithDeviceKey).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByTestId("member-signing-waiting")).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks for a P-256 passkey first when the member has none", async () => {

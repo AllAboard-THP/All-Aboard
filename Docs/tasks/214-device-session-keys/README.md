@@ -102,6 +102,10 @@ At step 4 of the testnet check, "Revoke" was clicked in the **Passkeys** list in
 
 The old account's permission stays installed on-chain. Nothing can use it: its private key was deleted from the browser, and the API prepares no operation for that account.
 
+## Follow-up: +1 stuck on "not ready yet" (2026-12-07)
+
+A new +1 can only be signed once the operator has created its term, about a minute later (ADR 0011 §2). Until then, the prompt said "Intuition is not ready yet" and never asked again, so the +1 stayed unsigned until the page was reloaded. The prompt now starts over every 5 seconds while nothing is signable: with the device key when there is one, else with the passkey (`WAITING_RETRY_MS` in `member-signing-prompt.tsx`).
+
 ## Not in this issue
 
 - Resource votes on member accounts (#216). They only need `resource_vote` in `SESSION_KEY_SOURCES`.
