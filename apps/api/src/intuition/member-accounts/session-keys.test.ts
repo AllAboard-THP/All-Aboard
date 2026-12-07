@@ -434,10 +434,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       const { userId, passkey, recipients } = await member("rotate", 1);
       const { device, id } = await approvedDevice(userId, passkey);
       await plusOne(userId, recipients[0]!);
-      await signWithDevice(userId, device, id);
-      infra.mine();
-      await trackMemberOperations(db, infra.bundler);
-      expect((await keyRow(id)).status).toBe("active");
+      await installWithDevice(userId, device, id);
 
       const second = simulatedPasskey();
       await insertPasskey(db, {
