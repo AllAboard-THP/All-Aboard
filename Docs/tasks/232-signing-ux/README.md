@@ -1,0 +1,52 @@
+# Issue #232: Signing UX (wording, inline passkey, Safari)
+
+**Issue:** https://github.com/AllAboard-THP/All-Aboard/issues/232
+
+## Goal
+
+Remove the frictions left after #213 and #214 ([ADR 0011](../../adr/0011-member-smart-accounts.md)). Members confirm their +1s and votes in words about what they do, not about the chain. Members with no P-256 passkey are not stuck. The flow works on iPhone.
+
+## Files in this folder
+
+| File | Role |
+|------|------|
+| `README.md` | This note: scope, wording, checks |
+
+## 1. Wording
+
+"Intuition" only appears where a proof is shown: proof links, proof disclosures, mission publication notes. Everywhere else, the member *confirms* their validations.
+
+| Where | Before | After (fr / en) |
+|-------|--------|-----------------|
+| Signing button | Signer sur Intuition | Confirmer mes validations / Confirm my validations |
+| Signing status | … pas encore signée sur Intuition | … pas encore confirmée / … not confirmed yet |
+| Session-key devices list | Appareils qui signent sur Intuition | Appareils autorisés à confirmer / Devices allowed to confirm |
+| Passkeys list | Passkeys | Passkeys de connexion / Sign-in passkeys |
+| Account card | Compte Intuition | Compte de preuve / Proof account |
+
+The two lists used to look alike: during the #214 testnet check, "Revoke" in the passkeys list was clicked instead of "Remove" in the devices list.
+
+## 2. Inline passkey
+
+When the member has no P-256 passkey (Google sign-in only, or another algorithm), the signing prompt shows "Add a passkey on this device" next to the message. The new passkey creates the member's account (ADR 0011 §6), then the prompt starts over and offers "Confirm my validation". No API change: `needs_passkey` only happens with no P-256 passkey at all, and registration only accepts P-256.
+
+## 3. Safari / iPhone
+
+- **User gesture.** Every passkey prompt of the signing flow opens before any `await` in the click handler: key approval, passkey signing, device removal, and now adding a passkey. For the last one, the registration options are fetched as soon as the button shows (`fetchPasskeyRegistrationOptions`, refreshed every 4 minutes; the API keeps a challenge 5 minutes), then `registerPasskeyWithOptions` runs in the click. A test checks the call happens in the click itself.
+- **Key deleted by Safari.** Safari clears storage written by scripts after 7 days without a visit. The browser then has no key while the API still lists the old one: the prompt offers to approve a new key (one prompt), with no error. The old key stays in the devices list until it expires or is removed.
+- **Private windows.** If IndexedDB refuses to save the approved key, approval still succeeds: the key signs while the page stays open, and the next visit approves a new one. Reading a key that cannot be read returns "no key".
+- **Not changed yet.** The "Add a passkey" buttons on the profile (account card, passkeys list) still fetch their options after the click. If the iPhone check shows Safari blocking them, they get the same prefetch.
+
+### iPhone checklist (manual, dev)
+
+1. Sign in with a passkey (iCloud Keychain).
+2. Give a +1, then "Confirm my validation": one prompt. On the explorer, the first operation is in enable mode (nonce key `0x01 02…`).
+3. Two more +1s: confirmed with no prompt.
+4. With an account that only signs in with Google: "Add a passkey on this device" from the prompt, then confirm.
+5. Remove the device under "Devices allowed to confirm": one prompt.
+6. Close Safari, reopen it, give a +1: no prompt.
+7. Same in a private tab: the passkey flow works, with no error.
+
+## Not in this issue
+
+Mission validations keep one passkey prompt each (ADR 0011 §3a).
