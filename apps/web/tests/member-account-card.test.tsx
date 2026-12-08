@@ -29,6 +29,8 @@ vi.mock("@/lib/member-signing-client", async (importOriginal) => ({
 
 vi.mock("@/lib/passkey-auth", () => ({
   addPasskeyToAccount: (...args: unknown[]) => addPasskeyToAccount(...args),
+  fetchPasskeyRegistrationOptions: vi.fn(async () => ({ challenge: "abc" })),
+  registerPasskeyWithOptions: vi.fn(),
 }));
 
 const ADDRESS = "0xa1C45198aa0BcA7bd41904d33Cfba1d4dB91B3A9";

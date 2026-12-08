@@ -60,11 +60,11 @@ describe("PasskeyManager", () => {
       expect(screen.getByTestId("passkey-credential-row")).toBeTruthy();
     });
     expect(screen.getByTestId("passkey-credential-row").textContent).toContain(
-      "signe sur Intuition",
+      "possède votre compte de preuve",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Révoquer" }));
-    // The first click only warns: the owner passkey holds the Intuition account.
+    // The first click only warns: the owner passkey holds the proof account.
     expect(revokePasskeyCredential).not.toHaveBeenCalled();
     expect(screen.getByTestId("passkey-revoke-confirm").textContent).toContain(
       "nouveau compte",

@@ -155,7 +155,12 @@ export async function approveDeviceKey(draft: DeviceKeyDraft): Promise<DeviceKey
     privateKey: draft.privateKey,
     validUntil: sessionKey.validUntil,
   };
-  await saveDeviceKey(key);
+  try {
+    await saveDeviceKey(key);
+  } catch {
+    // No IndexedDB (some private windows): the key still signs while the page
+    // stays open; the next visit approves a new one.
+  }
   return key;
 }
 

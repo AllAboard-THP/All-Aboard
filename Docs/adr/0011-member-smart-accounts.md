@@ -96,7 +96,7 @@ Rejected:
 
 The web app holds no chain code beyond the WebAuthn call. The bundler and paymaster keys stay in the API.
 
-If the member cancels a prompt, the row stays with "not signed yet": it counts in the app (Postgres is the source of truth), shows no proof, and offers "Sign on Intuition" later. Pending rows are signed together in one batched operation, behind one prompt.
+If the member cancels a prompt, the row stays with "not signed yet": it counts in the app (Postgres is the source of truth), shows no proof, and offers "Confirm my validations" later (#232; "Sign on Intuition" until then). Pending rows are signed together in one batched operation, behind one prompt.
 
 ### 3a. Device session keys: one prompt per device, not per vote (decided 2026-11-29)
 
@@ -184,6 +184,7 @@ Exit criterion: a passkey-signed, paymaster-sponsored deposit visible in the exp
   - New infrastructure to run: factory, paymaster, bundler, account top-ups. Two hot keys in the API (operator, paymaster signer).
   - One biometric prompt per device every 30 days, plus one per mission validation.
   - A session key lives in the browser: XSS can use it within its policies until it expires.
+  - Safari deletes storage written by scripts after 7 days without a visit, and some private windows refuse IndexedDB. The key is then lost: the next visit approves a new one, with one prompt (#232).
   - Members without a P-256 passkey get an extra step before their first attestation.
   - Costs grow with usage and are paid by All-Aboard ([monetization-ideas.md](../vision/monetization-ideas.md)).
   - The proof page has two cases to explain (operator-recorded, member-signed).

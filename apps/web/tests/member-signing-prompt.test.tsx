@@ -21,6 +21,9 @@ const signWithDeviceKey = vi.fn();
 const prepareMemberOperation = vi.fn();
 const signMemberOperation = vi.fn();
 const loadDeviceKey = vi.fn();
+const fetchPasskeyRegistrationOptions = vi.fn();
+const registerPasskeyWithOptions = vi.fn();
+const OPTIONS = { challenge: "abc", rp: { name: "All-Aboard" } };
 
 vi.mock("@/lib/member-signing-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/member-signing-client")>()),
@@ -31,6 +34,11 @@ vi.mock("@/lib/member-signing-client", async (importOriginal) => ({
   signWithDeviceKey: (...args: unknown[]) => signWithDeviceKey(...args),
   prepareMemberOperation: (...args: unknown[]) => prepareMemberOperation(...args),
   signMemberOperation: (...args: unknown[]) => signMemberOperation(...args),
+}));
+
+vi.mock("@/lib/passkey-auth", () => ({
+  fetchPasskeyRegistrationOptions: (...args: unknown[]) => fetchPasskeyRegistrationOptions(...args),
+  registerPasskeyWithOptions: (...args: unknown[]) => registerPasskeyWithOptions(...args),
 }));
 
 vi.mock("@/lib/device-key", async (importOriginal) => ({
@@ -94,11 +102,14 @@ describe("MemberSigningPrompt", () => {
       prepareMemberOperation,
       signMemberOperation,
       loadDeviceKey,
+      fetchPasskeyRegistrationOptions,
+      registerPasskeyWithOptions,
     ]) {
       fn.mockReset();
     }
     loadDeviceKey.mockResolvedValue(null);
     fetchSessionKeys.mockResolvedValue({ items: [] });
+    fetchPasskeyRegistrationOptions.mockResolvedValue(OPTIONS);
   });
 
   afterEach(() => {
@@ -127,7 +138,7 @@ describe("MemberSigningPrompt", () => {
     expect(draftDeviceKey).not.toHaveBeenCalled();
     expect(approveDeviceKey).not.toHaveBeenCalled();
     expect((await screen.findByTestId("member-signing-submitted")).textContent).toContain(
-      "2 signatures are being recorded",
+      "2 confirmations are being recorded",
     );
   });
 
@@ -142,7 +153,7 @@ describe("MemberSigningPrompt", () => {
     renderPrompt();
 
     expect((await screen.findByTestId("member-signing-approve")).textContent).toContain("30 days");
-    const button = await screen.findByText("Sign 3 on Intuition");
+    const button = await screen.findByText("Confirm my 3 validations");
     // The key is generated and registered before the click (Safari).
     expect(draftDeviceKey).toHaveBeenCalledTimes(1);
 
@@ -152,18 +163,32 @@ describe("MemberSigningPrompt", () => {
     await waitFor(() => expect(signWithDeviceKey).toHaveBeenCalledWith(KEY));
   });
 
+  it("approves a new key when Safari deleted this device's key, still listed as active", async () => {
+    // Safari clears script storage after 7 days without a visit: the browser
+    // has no key, the API still lists the old one as usable.
+    loadDeviceKey.mockResolvedValue(null);
+    fetchSessionKeys.mockResolvedValue(keyList(true));
+    fetchMemberSigningSummary.mockResolvedValue(summary({ pending: 1 }));
+    draftDeviceKey.mockResolvedValue(DRAFT);
+    renderPrompt();
+
+    expect(await screen.findByText("Confirm my validation")).toBeTruthy();
+    expect(signWithDeviceKey).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("keeps the rows 'not signed yet' when the prompt is cancelled", async () => {
     fetchMemberSigningSummary.mockResolvedValue(summary({ pending: 1 }));
     draftDeviceKey.mockResolvedValue(DRAFT);
     approveDeviceKey.mockRejectedValue(Object.assign(new Error("cancelled"), { name: "NotAllowedError" }));
     renderPrompt();
 
-    fireEvent.click(await screen.findByText("Sign on Intuition"));
+    fireEvent.click(await screen.findByText("Confirm my validation"));
     await waitFor(() => expect(approveDeviceKey).toHaveBeenCalledTimes(1));
-    await screen.findByText("Sign on Intuition");
+    await screen.findByText("Confirm my validation");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(signWithDeviceKey).not.toHaveBeenCalled();
-    expect(screen.getByTestId("member-signing-pending").textContent).toContain("1 validation is not signed");
+    expect(screen.getByTestId("member-signing-pending").textContent).toContain("1 validation is not confirmed");
   });
 
   it("falls back to the passkey for rows a device key may not sign", async () => {
@@ -223,6 +248,48 @@ describe("MemberSigningPrompt", () => {
     await screen.findByTestId("member-signing-needs-passkey");
     expect(screen.queryByTestId("member-signing-sign")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("adds a passkey from the prompt, then offers to confirm", async () => {
+    fetchMemberSigningSummary.mockResolvedValue(summary({ pending: 1 }));
+    draftDeviceKey
+      .mockRejectedValueOnce(new ApiRequestError(409, "needs_passkey"))
+      .mockResolvedValue(DRAFT);
+    registerPasskeyWithOptions.mockResolvedValue(undefined);
+    renderPrompt();
+
+    const button = await screen.findByTestId("member-signing-add-passkey");
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+    // Safari: the passkey prompt opens in the click itself, with options fetched before.
+    expect(registerPasskeyWithOptions).toHaveBeenCalledWith(OPTIONS);
+    // The new passkey owns a new account: the key draft is prepared again.
+    expect(await screen.findByText("Confirm my validation")).toBeTruthy();
+    expect(screen.queryByTestId("member-signing-needs-passkey")).toBeNull();
+    expect(draftDeviceKey).toHaveBeenCalledTimes(2);
+  });
+
+  it("says nothing when adding a passkey is cancelled, and shows other errors", async () => {
+    fetchMemberSigningSummary.mockResolvedValue(summary({ pending: 1 }));
+    draftDeviceKey.mockRejectedValue(new ApiRequestError(409, "needs_passkey"));
+    const cancelled = Object.assign(new Error("cancelled"), { name: "NotAllowedError" });
+    registerPasskeyWithOptions.mockRejectedValueOnce(cancelled).mockRejectedValueOnce(new Error("boom"));
+    renderPrompt();
+
+    const enabled = async () => {
+      const button = await screen.findByTestId("member-signing-add-passkey");
+      await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+      return button;
+    };
+    fireEvent.click(await enabled());
+    expect(registerPasskeyWithOptions).toHaveBeenCalledTimes(1);
+    await enabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(await enabled());
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not add a passkey");
+    // A used challenge is not reused: fresh options are fetched.
+    await waitFor(() => expect(fetchPasskeyRegistrationOptions.mock.calls.length).toBeGreaterThanOrEqual(3));
   });
 
   it("rebuilds an operation a minute before its sponsorship ends", () => {

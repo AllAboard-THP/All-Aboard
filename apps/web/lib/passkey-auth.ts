@@ -11,6 +11,8 @@ import type {
 
 import { throwFromApiResponse } from "@/lib/map-api-error";
 
+export type PasskeyRegistrationOptions = Parameters<typeof startRegistration>[0]["optionsJSON"];
+
 export async function fetchPasskeyLoginOptions(): Promise<unknown> {
   const res = await fetch("/api/auth/passkey/login/options", {
     method: "POST",
@@ -117,7 +119,8 @@ export async function revokePasskeyCredential(id: string): Promise<void> {
   }
 }
 
-export async function addPasskeyToAccount(): Promise<void> {
+/** Registration options for a new passkey on this account. Fetch before the click (Safari). */
+export async function fetchPasskeyRegistrationOptions(): Promise<PasskeyRegistrationOptions> {
   const optionsRes = await fetch("/api/auth/passkey/register/options", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -128,13 +131,17 @@ export async function addPasskeyToAccount(): Promise<void> {
   if (!optionsRes.ok) {
     throwFromApiResponse(optionsRes.status, optionsText);
   }
-  const { options } = JSON.parse(optionsText) as { options: unknown };
+  return (JSON.parse(optionsText) as { options: PasskeyRegistrationOptions }).options;
+}
 
-  const registrationResponse = await startRegistration({
-    optionsJSON: options as Parameters<
-      typeof startRegistration
-    >[0]["optionsJSON"],
-  });
+/**
+ * Creates the passkey from options fetched earlier, then saves it. The passkey
+ * prompt opens before any `await`, so it stays inside the click's user gesture.
+ */
+export async function registerPasskeyWithOptions(
+  options: PasskeyRegistrationOptions,
+): Promise<void> {
+  const registrationResponse = await startRegistration({ optionsJSON: options });
 
   const verifyRes = await fetch("/api/auth/passkey/register/verify", {
     method: "POST",
@@ -146,4 +153,8 @@ export async function addPasskeyToAccount(): Promise<void> {
   if (!verifyRes.ok) {
     throwFromApiResponse(verifyRes.status, verifyText);
   }
+}
+
+export async function addPasskeyToAccount(): Promise<void> {
+  await registerPasskeyWithOptions(await fetchPasskeyRegistrationOptions());
 }
