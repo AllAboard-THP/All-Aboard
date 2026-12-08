@@ -105,13 +105,13 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/messages/en.json": {
-    "mtime": 1796682469.3407276,
-    "ast_hash": "52c73f7805977895e47f80be33574ef2",
+    "mtime": 1796720423.0845988,
+    "ast_hash": "201222e273d944b902a4b1f1522bf85c",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/messages/fr.json": {
-    "mtime": 1796682469.3407276,
-    "ast_hash": "7036dd724e99377675cdb72fe42de087",
+    "mtime": 1796720423.0845988,
+    "ast_hash": "54230f0490e08a5317a97fca45c8a3e3",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/app/layout.tsx": {
@@ -585,8 +585,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/tests/passkey-manager.test.tsx": {
-    "mtime": 1796682469.3447287,
-    "ast_hash": "56ea5789d25ec75f67ed27771f2f6424",
+    "mtime": 1796719481.998252,
+    "ast_hash": "c3cde8041afb2ddaf9fee7f02b34e073",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/tests/rubberduck-redirect.test.ts": {
@@ -1180,8 +1180,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/lib/passkey-auth.ts": {
-    "mtime": 1785091965.6184883,
-    "ast_hash": "d4aad6253f0e5dd531b4a557a24e340a",
+    "mtime": 1796720486.4971159,
+    "ast_hash": "48e9a0c8dd634b3a6c6481f682e81bf5",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/lib/rubberduck-redirect.ts": {
@@ -3950,8 +3950,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/adr/0011-member-smart-accounts.md": {
-    "mtime": 1796682469.2967167,
-    "ast_hash": "27b072e1926b9984d9a761d9c2e09ea0",
+    "mtime": 1796720597.915749,
+    "ast_hash": "eb49e78b8fd0a15146d96b28ad752332",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard-wt-205/apps/web/next.config.ts": {
@@ -8015,8 +8015,8 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/tests/member-account-card.test.tsx": {
-    "mtime": 1796682469.3407276,
-    "ast_hash": "f419c28db693724657d67364be65ee2b",
+    "mtime": 1796720577.5588112,
+    "ast_hash": "ef981b3e40e4e5e024ead48762bb0647",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/components/features/resource-vote-panel.tsx": {
@@ -8165,18 +8165,18 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/tests/member-signing-prompt.test.tsx": {
-    "mtime": 1796682529.7709649,
-    "ast_hash": "d7243a50d9dba3694c196ded4216993d",
+    "mtime": 1796720559.5971375,
+    "ast_hash": "dc170e32040039facc2f04ad1d22c6cd",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/components/features/member-signing-prompt.tsx": {
-    "mtime": 1796682538.8010864,
-    "ast_hash": "74ee7c74aae83d709833075e8aa03de2",
+    "mtime": 1796720510.1684203,
+    "ast_hash": "cac0bf68f0e2bdc3836a31c352b87672",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/web/lib/member-signing-client.ts": {
-    "mtime": 1796682469.3367267,
-    "ast_hash": "65fbfd46e7edd5dc47ffe5203d8b20b7",
+    "mtime": 1796720555.607791,
+    "ast_hash": "0b97a5977a79551fb80adf0b6be42977",
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/drizzle/0022_member_signing.sql": {
@@ -8260,7 +8260,7 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/apps/api/src/intuition/member-accounts/session-keys.test.ts": {
-    "mtime": 1796682634.1387076,
+    "mtime": 1796683273.9643083,
     "ast_hash": "d5a1750e6457d09ebf744a845e68ebab",
     "semantic_hash": ""
   },
@@ -8290,8 +8290,18 @@
     "semantic_hash": ""
   },
   "/home/dim/AllAboard/Docs/tasks/214-device-session-keys/README.md": {
-    "mtime": 1796682546.1338992,
-    "ast_hash": "ca5982a0224a40fde69ae53b6298649a",
+    "mtime": 1796719500.8571298,
+    "ast_hash": "99ee548987f25d78fe2599197ec12406",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/Docs/tasks/232-signing-ux/README.md": {
+    "mtime": 1796720594.4488258,
+    "ast_hash": "97751b18b8b06f267037e33586d825b3",
+    "semantic_hash": ""
+  },
+  "/home/dim/AllAboard/apps/web/tests/member-signing-client.test.ts": {
+    "mtime": 1796720548.4182594,
+    "ast_hash": "5ddd9acf9f555f80937f8176b83c3519",
     "semantic_hash": ""
   }
 }

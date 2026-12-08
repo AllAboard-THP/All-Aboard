@@ -80,7 +80,7 @@ The browser's signature matches viem byte for byte (`apps/web/tests/device-key.t
 
 ## Acceptance
 
-- [ ] One prompt, then several votes with no prompt, in a real browser (manual, below)
+- [x] One prompt, then several votes with no prompt, in a real browser (manual, below). Done on dev on 2026-12-07, steps 1–5, after #228 and #231.
 - [x] Out-of-policy calls refused on-chain: other receiver, value above the cap, and quota used up. Checked on testnet with `pnpm --filter api aa:session-key-check <account> <permissionId>`, against the spike account's installed key; read-only, nothing sent. After expiry, the timestamp policy's validation window makes the EntryPoint reject the operation (`AA22`); the script prints the window. The spike's refused operations are in [#205](../205-member-accounts-spike/README.md#session-keys-2026-11-29).
 - [x] Logout deletes the key (`app-shell-user-menu.test.tsx`); removing a device uninstalls it (`session-keys.test.ts`, then on testnet below)
 - [x] `pnpm verify`
@@ -90,7 +90,7 @@ The browser's signature matches viem byte for byte (`apps/web/tests/device-key.t
 1. With member signing on (see the [#213 note](../213-member-signing-flow/README.md#testnet-check-manual)), give a +1, then click "Sign on Intuition": one passkey prompt.
 2. Explorer: the operation's nonce key starts with `0x01 02`, which is enable mode. The account now lists the permission: `pnpm --filter api aa:session-key-check <account> <permissionId>` shows "allowed" for deposits.
 3. Give two more +1s: they are signed with no prompt, in one operation.
-4. Remove the device in the account card: one passkey prompt, then the check script shows the call policy refusing everything.
+4. Remove the device in the account card: one passkey prompt. Then the check script shows the rate limit and timestamp policies refusing; an operation must pass every policy, so the key can sign nothing. The call policy still answers "allowed": its uninstall does not clear its rules.
 5. Log out and log in again: the next +1 asks for the passkey once more.
 
 ## Follow-up: owner passkey revoked during the testnet check (2026-12-07)

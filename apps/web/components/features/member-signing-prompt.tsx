@@ -8,6 +8,7 @@ import { Button } from "@allaboard/ui/components/button";
 
 import { loadDeviceKey, type DeviceKey } from "@/lib/device-key";
 import { ApiRequestError } from "@/lib/map-api-error";
+import { MEMBER_ACCOUNT_QUERY_KEY } from "@/lib/member-account-client";
 import {
   approveDeviceKey,
   DEVICE_KEY_DRAFT_QUERY_KEY,
@@ -22,6 +23,7 @@ import {
   signMemberOperation,
   signWithDeviceKey,
 } from "@/lib/member-signing-client";
+import { fetchPasskeyRegistrationOptions, registerPasskeyWithOptions } from "@/lib/passkey-auth";
 
 type SignState = "idle" | "approving" | "signing" | "sent" | "passkey_only" | "error";
 
@@ -31,6 +33,8 @@ type SignState = "idle" | "approving" | "signing" | "sent" | "passkey_only" | "e
  */
 export const WAITING_RETRY_MS = 5_000;
 
+const PASSKEY_REGISTRATION_OPTIONS_KEY = ["passkey-registration-options"] as const;
+
 /** Errors that mean "build it again", not "something broke". */
 const STALE_CODES = new Set(["operation_stale", "operation_expired", "operation_not_pending"]);
 
@@ -39,7 +43,7 @@ function isCancelled(error: unknown): boolean {
 }
 
 /**
- * "Sign on Intuition" (ADR 0011 §3, §3a). The member's pending attestations
+ * "Confirm my validations" (ADR 0011 §3, §3a). The member's pending attestations
  * already count in the app; this signs them on-chain.
  *
  * - This device has a valid session key: it signs on its own, no prompt.
@@ -118,6 +122,7 @@ export function MemberSigningPrompt() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
 
+
   // No prompt: a valid key on this device signs whatever is pending.
   useEffect(() => {
     if (!usableKey || pending === 0 || signing.current || attemptedFor.current === pending) return;
@@ -159,9 +164,54 @@ export function MemberSigningPrompt() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one timer per waiting period
   }, [waiting]);
 
+  const needsPasskey =
+    passkeyOp.data?.status === "needs_passkey" ||
+    (draft.error instanceof ApiRequestError && draft.error.code === "needs_passkey");
+
+  // No P-256 passkey yet (Google sign-in only, or another algorithm): add one
+  // here. It creates the account (ADR 0011 §6), then the prompt starts over.
+  // The options are fetched before the click, so Safari keeps the prompt in
+  // the user gesture; the API keeps them 5 minutes.
+  const registration = useQuery({
+    queryKey: PASSKEY_REGISTRATION_OPTIONS_KEY,
+    queryFn: fetchPasskeyRegistrationOptions,
+    enabled: needsPasskey,
+    retry: false,
+    staleTime: 4 * 60 * 1000,
+    refetchInterval: 4 * 60 * 1000,
+  });
+  const [adding, setAdding] = useState<"idle" | "adding" | "failed">("idle");
+
   if (!summary.data?.enabled || (pending === 0 && submitted === 0 && state !== "sent")) {
     return null;
   }
+
+  const onAddPasskey = () => {
+    if (!registration.data || adding === "adding") return;
+    setAdding("adding");
+    // Called synchronously from the click: no await before the passkey prompt.
+    registerPasskeyWithOptions(registration.data).then(
+      async () => {
+        setAdding("idle");
+        queryClient.removeQueries({ queryKey: PASSKEY_REGISTRATION_OPTIONS_KEY });
+        queryClient.removeQueries({ queryKey: DEVICE_KEY_DRAFT_QUERY_KEY });
+        queryClient.removeQueries({ queryKey: MEMBER_SIGNING_PREPARE_KEY });
+        attemptedFor.current = null;
+        setState("idle");
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: MEMBER_ACCOUNT_QUERY_KEY }),
+          queryClient.invalidateQueries({ queryKey: ["passkey-credentials"] }),
+          queryClient.invalidateQueries({ queryKey: SESSION_KEYS_QUERY_KEY }),
+          refresh(),
+        ]);
+      },
+      (error: unknown) => {
+        setAdding(isCancelled(error) ? "idle" : "failed");
+        // A challenge is used once: fetch fresh options for the next click.
+        void queryClient.invalidateQueries({ queryKey: PASSKEY_REGISTRATION_OPTIONS_KEY });
+      },
+    );
+  };
 
   const onApprove = () => {
     if (!draft.data || state === "approving") return;
@@ -201,10 +251,6 @@ export function MemberSigningPrompt() {
     );
   };
 
-  const needsPasskey =
-    passkeyOp.data?.status === "needs_passkey" ||
-    (draft.error instanceof ApiRequestError && draft.error.code === "needs_passkey");
-
   return (
     <div
       className="grid gap-2 rounded-md border border-border p-3 text-sm"
@@ -231,9 +277,24 @@ export function MemberSigningPrompt() {
         </p>
       : null}
       {needsPasskey ?
-        <p className="m-0 text-muted-foreground" data-testid="member-signing-needs-passkey">
-          {t("needsPasskey")}
-        </p>
+        <div className="grid gap-1" data-testid="member-signing-needs-passkey">
+          <p className="m-0 text-muted-foreground">{t("needsPasskey")}</p>
+          {adding === "failed" || registration.isError ?
+            <p className="m-0 text-destructive" role="alert">
+              {t("addPasskeyFailed")}
+            </p>
+          : null}
+          <Button
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            disabled={!registration.data || adding === "adding"}
+            onClick={onAddPasskey}
+            data-testid="member-signing-add-passkey"
+          >
+            {adding === "adding" ? t("addingPasskey") : t("addPasskey")}
+          </Button>
+        </div>
       : null}
       {state === "passkey_only" && passkeyOp.data?.status === "nothing_to_sign" ?
         <p className="m-0 text-muted-foreground" data-testid="member-signing-waiting">
