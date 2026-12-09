@@ -20,7 +20,7 @@ import { SkillCertificationForm } from "@/components/features/skill-certificatio
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
-import { certificationProofUrl } from "@/lib/intuition-proof";
+import { certificationDisclosure, certificationProofUrl } from "@/lib/intuition-proof";
 
 export type UserCertificationsData = {
   groups: SkillCertificationGroup[];
@@ -48,8 +48,10 @@ export async function UserCertificationsCard({
   const attested = new Set(eligibility?.attestedSkillIds ?? []);
   const remainingSkills = data.skills.filter((skill) => !attested.has(skill.id));
   const isOwnProfile = Boolean(viewerId) && viewerId === userId;
-  const hasProof = groups.some((group) =>
-    group.items.some((item) => Boolean(item.proof)),
+  // Who signed the +1s shown (ADR 0011 §2): the attesters' own accounts, or
+  // All-Aboard on their behalf (ADR 0009), or both.
+  const disclosure = certificationDisclosure(
+    groups.flatMap((group) => group.items.map((item) => item.proof)),
   );
 
   return (
@@ -129,12 +131,12 @@ export async function UserCertificationsCard({
           </ul>
         }
 
-        {hasProof ?
+        {disclosure ?
           <p
             className="m-0 text-xs leading-relaxed text-muted-foreground"
             data-testid="certification-proof-disclosure"
           >
-            {t("proofDisclosure")}
+            {t(disclosure)}
           </p>
         : null}
 
