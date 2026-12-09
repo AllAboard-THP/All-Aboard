@@ -5942,6 +5942,17 @@ components:
             publishedAt:
               type: string
               format: date-time
+            signedByAttester:
+              description: Set when the attester's own account deposited on the +1 (member signing, ADR 0011 §2). Absent when All-Aboard recorded it on their behalf.
+              type: object
+              required: [account]
+              properties:
+                account:
+                  type: string
+                  description: The attester's smart account address.
+                txHash:
+                  type: string
+                  description: Transaction of their deposit.
 
     SkillCertificationGroup:
       type: object

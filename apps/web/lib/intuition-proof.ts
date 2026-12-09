@@ -22,3 +22,21 @@ export function txExplorerUrl(txHash: string | undefined): string | null {
   if (!txHash || !/^0x[0-9a-f]{64}$/i.test(txHash)) return null;
   return `${EXPLORER_BY_NETWORK["intuition-testnet"]}/tx/${txHash}`;
 }
+
+/** Which disclosure fits the published +1s of a profile (ADR 0011 §2). */
+export type CertificationDisclosure = "proofDisclosure" | "proofDisclosureSigned" | "proofDisclosureMixed";
+
+/**
+ * `proofDisclosureSigned` when every published +1 was confirmed by its
+ * attester's own account, `proofDisclosure` (All-Aboard on their behalf) when
+ * none was, `proofDisclosureMixed` otherwise. Null when nothing is published.
+ */
+export function certificationDisclosure(
+  proofs: readonly (CertificationProof | undefined)[],
+): CertificationDisclosure | null {
+  const published = proofs.filter((proof): proof is CertificationProof => Boolean(proof));
+  if (published.length === 0) return null;
+  const signed = published.filter((proof) => proof.signedByAttester).length;
+  if (signed === 0) return "proofDisclosure";
+  return signed === published.length ? "proofDisclosureSigned" : "proofDisclosureMixed";
+}
