@@ -16,6 +16,7 @@ import {
 } from "@allaboard/blockchain";
 import type {
   CreateMemberSessionKeyResponse,
+  UserCertificationsResponse,
   MemberSessionKeyListResponse,
   PrepareMemberOperationResponse,
   RevokeMemberSessionKeyResponse,
@@ -36,6 +37,7 @@ import { buildApp } from "../../app";
 import { insertPasskey } from "../../auth/passkey/credentials";
 import { defaultSeedSkills, seedSkills, seedUsers } from "../../db/seed";
 import {
+  certifications,
   helpRequests,
   memberAccounts,
   memberAttestations,
@@ -428,6 +430,41 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(await keyRow(id)).toMatchObject({ status: "revoked", enableSignature: null });
       expect(infra.permissions.has(`${getAddress(account!.address)}:${key.permissionId}`)).toBe(false);
       expect((await signWithDevice(userId, device, id)).prepared.status).toBe("session_key_unusable");
+    });
+
+    it("shows which +1s the attester's own account confirmed", async () => {
+      const { userId, passkey, recipients } = await member("proof", 2);
+      const { device, id } = await approvedDevice(userId, passkey);
+      const signed = await plusOne(userId, recipients[0]!);
+      await installWithDevice(userId, device, id);
+      // A +1 recorded by All-Aboard alone: no deposit from the attester's account.
+      const unsigned = await plusOne(userId, recipients[1]!);
+      // The operator has published both (ADR 0009): terms and proof.
+      for (const certificationId of [signed, unsigned]) {
+        await db
+          .update(certifications)
+          .set({
+            publishedAt: new Date(),
+            attestationTripleId: `0x${"aa".repeat(32)}`,
+            claimTripleId: `0x${"bb".repeat(32)}`,
+          })
+          .where(eq(certifications.id, certificationId));
+      }
+      const [account] = await db.select().from(memberAccounts).where(eq(memberAccounts.userId, userId));
+
+      const proofOf = async (recipient: string, certificationId: string) => {
+        const res = await app.inject({ method: "GET", url: `/users/${recipient}/certifications` });
+        expect(res.statusCode).toBe(200);
+        const body = JSON.parse(res.payload) as UserCertificationsResponse;
+        return body.items.flatMap((group) => group.items).find((item) => item.id === certificationId)?.proof;
+      };
+      expect((await proofOf(recipients[0]!, signed))?.signedByAttester).toEqual({
+        account: account!.address,
+        txHash: `0x${"ab".repeat(32)}`,
+      });
+      const plain = await proofOf(recipients[1]!, unsigned);
+      expect(plain).toBeDefined();
+      expect(plain?.signedByAttester).toBeUndefined();
     });
 
     it("stops listing the devices of an account whose owner passkey was deleted", async () => {

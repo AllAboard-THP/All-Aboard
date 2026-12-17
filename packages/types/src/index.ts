@@ -1096,6 +1096,16 @@ export type CertificationProof = {
   /** Transaction that created the +1; absent if it already existed on-chain. */
   txHash?: string;
   publishedAt: string;
+  /**
+   * Set when the attester's own account deposited on the +1 (member signing,
+   * ADR 0011 §2). Absent: All-Aboard recorded it on their behalf (ADR 0009).
+   */
+  signedByAttester?: {
+    /** The attester's smart account. */
+    account: string;
+    /** Transaction of their deposit. */
+    txHash?: string;
+  };
 };
 
 /** One peer +1 on a profile (`GET /users/:id/certifications`). */

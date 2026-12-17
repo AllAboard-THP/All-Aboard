@@ -661,6 +661,8 @@
         "proofLink": "Proof on Intuition ↗",
         "proofPublished": "Published on Intuition",
         "proofDisclosure": "These +1s are published on Intuition (testnet). All-Aboard records them on behalf of the person who gives them: they do not sign them themselves. A withdrawn +1 disappears from the profile but stays on the chain as history.",
+        "proofDisclosureSigned": "These +1s are published on Intuition (testnet). Each person confirms them from their own account, with their passkey; All-Aboard only pays the fees. A withdrawn +1 disappears from the profile but stays on the chain as history.",
+        "proofDisclosureMixed": "These +1s are published on Intuition (testnet). Some are confirmed by the person who gives them, from their own account; the others were recorded by All-Aboard on their behalf. A withdrawn +1 disappears from the profile but stays on the chain as history.",
         "withdrawConfirmPublished": "Withdraw this +1? It will disappear from the profile but stay on the chain."
       },
       "experiences": {

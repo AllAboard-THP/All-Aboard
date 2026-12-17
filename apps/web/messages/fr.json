@@ -661,6 +661,8 @@
         "proofLink": "Preuve sur Intuition ↗",
         "proofPublished": "Publié sur Intuition",
         "proofDisclosure": "Ces +1 sont publiés sur Intuition (testnet). All-Aboard les enregistre au nom de la personne qui les donne : elle ne les signe pas elle-même. Un +1 retiré disparaît du profil, mais reste sur la chaîne comme historique.",
+        "proofDisclosureSigned": "Ces +1 sont publiés sur Intuition (testnet). Chaque personne les confirme depuis son propre compte, avec sa passkey ; All-Aboard n'en paie que les frais. Un +1 retiré disparaît du profil, mais reste sur la chaîne comme historique.",
+        "proofDisclosureMixed": "Ces +1 sont publiés sur Intuition (testnet). Certains sont confirmés par la personne qui les donne, depuis son propre compte ; les autres ont été enregistrés par All-Aboard en son nom. Un +1 retiré disparaît du profil, mais reste sur la chaîne comme historique.",
         "withdrawConfirmPublished": "Retirer ce +1 ? Il disparaîtra du profil, mais restera sur la chaîne."
       },
       "experiences": {

@@ -47,6 +47,14 @@ When the member has no P-256 passkey (Google sign-in only, or another algorithm)
 6. Close Safari, reopen it, give a +1: no prompt.
 7. Same in a private tab: the passkey flow works, with no error.
 
+## 4. Proof disclosure on profiles
+
+The +1 disclosure said All-Aboard records each +1 "on behalf of the person who gives them: they do not sign them themselves". With member signing on, that is wrong: the attester's own account deposits on the +1 (ADR 0011 §2).
+
+- `GET /users/:id/certifications`: a published +1's `proof` gains `signedByAttester { account, txHash? }` when a confirmed deposit from the attester's account exists (`member_attestations`, `certification`, `deposit`).
+- The profile picks one text: every published +1 signed by its attester, none, or a mix (`certificationDisclosure` in `lib/intuition-proof.ts`).
+- Mission validations keep their text: they are still published by All-Aboard on the mentor's behalf (no member signing for them yet).
+
 ## Not in this issue
 
 Mission validations keep one passkey prompt each (ADR 0011 §3a).
