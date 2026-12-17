@@ -73,7 +73,9 @@ describe("PostCard", () => {
     expect(screen.getByText("JavaScript")).toBeTruthy();
     expect(screen.getByText("#javascript")).toBeTruthy();
     expect(screen.getByText("Urgent")).toBeTruthy();
-    expect(screen.getByText("2 réponses")).toBeTruthy();
+    expect(
+      within(card).getByRole("link", { name: "2 réponses" }).getAttribute("href"),
+    ).toBe("/requests/req-1");
     expect(screen.getByText("5 likes")).toBeTruthy();
   });
 

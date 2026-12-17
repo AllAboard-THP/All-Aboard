@@ -25,7 +25,12 @@ import {
 } from "@allaboard/ui/components/card";
 import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
-import { AuthorName } from "@/components/features/author-profile-link";
+import {
+  authorDisplayLabel,
+  AuthorName,
+  resolveAuthorProfileHref,
+} from "@/components/features/author-profile-link";
+import { CERTIFICATIONS_ANCHOR } from "@/lib/certifications-anchor";
 import { Link } from "@/i18n/navigation";
 import {
   deleteResponse,
@@ -87,15 +92,19 @@ function ResponseItem({
   response,
   requestId,
   currentUserId,
+  viewerAskedRequest,
 }: {
   response: Response;
   requestId: string;
   currentUserId: string | undefined;
+  /** The viewer wrote the request, so they can give repliers a +1 (ADR 0009 §4). */
+  viewerAskedRequest: boolean;
 }) {
   const queryClient = useQueryClient();
   const t = useTranslations("helpRequest");
   const tErrors = useTranslations("errors");
   const tCommon = useTranslations("common");
+  const tCertifications = useTranslations("profile.public.certifications");
   const [editing, setEditing] = useState(false);
   const [editBody, setEditBody] = useState(response.body);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -150,6 +159,19 @@ function ResponseItem({
               className="font-medium text-foreground hover:text-primary hover:underline"
             />
           </p>
+          {viewerAskedRequest && response.authorProfileId ? (
+            <Button variant="outline" size="sm" className="mt-3" asChild>
+              <Link
+                href={`${resolveAuthorProfileHref(
+                  response.authorId,
+                  response.authorProfileId,
+                )}#${CERTIFICATIONS_ANCHOR}`}
+                data-testid="response-give-certification"
+              >
+                {tCertifications("give", { name: authorDisplayLabel(response) })}
+              </Link>
+            </Button>
+          ) : null}
         </CardContent>
       </Card>
     );
@@ -287,6 +309,9 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
 
   const isMentor = authQuery.data?.role === "mentor";
   const isAuthenticated = Boolean(authQuery.data);
+  const viewerAskedRequest =
+    Boolean(authQuery.data?.id) &&
+    authQuery.data?.id === initialDetail.item.authorProfileId;
   const loginHref = `/login?returnTo=${encodeURIComponent(`/requests/${requestId}`)}`;
 
   useEffect(() => {
@@ -397,6 +422,7 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
                   response={r}
                   requestId={requestId}
                   currentUserId={authQuery.data?.userId}
+                  viewerAskedRequest={viewerAskedRequest}
                 />
               </li>
             ))}

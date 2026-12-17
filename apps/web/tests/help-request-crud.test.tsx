@@ -75,7 +75,7 @@ function renderWithQuery(ui: React.ReactElement) {
   );
 }
 
-function mockAuthMe(userId: string | null) {
+function mockAuthMe(userId: string | null, id?: string) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -84,7 +84,7 @@ function mockAuthMe(userId: string | null) {
         if (!userId) {
           return new Response(null, { status: 401 });
         }
-        return Response.json({ userId, role: "user" });
+        return Response.json({ userId, id, role: "user" });
       }
       if (url.includes("/api/subjects")) {
         return Response.json({
@@ -356,3 +356,60 @@ describe("HelpRequestDetailClient response author", () => {
   });
 });
 
+describe("HelpRequestDetailClient +1 shortcut", () => {
+  const askerId = "d70af2b9-f7c0-4c04-9aeb-3f8f5f70f578";
+  const helperId = "93fe224f-b121-4d3e-8c9a-3755ff91e00c";
+  const detail = {
+    item: { ...initialItem, authorId: askerId, authorProfileId: askerId },
+    responses: [
+      {
+        id: "resp-5",
+        helpRequestId: requestId,
+        body: "Helpful reply",
+        authorId: helperId,
+        authorProfileId: helperId,
+        authorDisplayName: "Ada Lovelace",
+        createdAt: "2026-06-01T13:00:00.000Z",
+      },
+      {
+        id: "resp-6",
+        helpRequestId: requestId,
+        body: "Reply from a legacy author",
+        authorId: "legacy-author",
+        createdAt: "2026-06-01T14:00:00.000Z",
+      },
+    ],
+  };
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("takes the request author to the +1 card of a registered replier", async () => {
+    mockAuthMe(askerId, askerId);
+    renderWithQuery(
+      <HelpRequestDetailClient requestId={requestId} initialDetail={detail} />,
+    );
+
+    const links = await screen.findAllByRole("link", {
+      name: "Donner un +1 à Ada Lovelace",
+    });
+    expect(links).toHaveLength(1);
+    expect(links[0]!.getAttribute("href")).toBe(
+      `/users/${helperId}#certifications`,
+    );
+    expect(screen.queryByText(/Donner un \+1 à legacy-author/)).toBeNull();
+  });
+
+  it("is hidden from members who did not write the request", async () => {
+    mockAuthMe("someone-else", "someone-else");
+    renderWithQuery(
+      <HelpRequestDetailClient requestId={requestId} initialDetail={detail} />,
+    );
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await screen.findByTestId("response-form");
+    expect(screen.queryByText(/Donner un \+1/)).toBeNull();
+  });
+});
