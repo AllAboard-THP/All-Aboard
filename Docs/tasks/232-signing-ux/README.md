@@ -39,6 +39,8 @@ When the member has no P-256 passkey (Google sign-in only, or another algorithm)
 
 ### iPhone checklist (manual, dev)
 
+**Result (reported 2026-12-17):** steps 1–3 and 5–7 pass on a real iPhone. Step 4 is not tested: Google sign-in is not configured yet. Run it once it is.
+
 1. Sign in with a passkey (iCloud Keychain).
 2. Give a +1, then "Confirm my validation": one prompt. On the explorer, the first operation is in enable mode (nonce key `0x01 02…`).
 3. Two more +1s: confirmed with no prompt.
