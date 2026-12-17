@@ -130,7 +130,12 @@ export function PostCard({
           {showStats ? (
             <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
               {item.responsesCount !== undefined ? (
-                <span>{labels.responsesCount(item.responsesCount)}</span>
+                <Link
+                  href={`/requests/${item.id}`}
+                  className="hover:text-primary hover:underline"
+                >
+                  {labels.responsesCount(item.responsesCount)}
+                </Link>
               ) : null}
               {item.likesCount !== undefined && !showSocialActions ? (
                 <span>{labels.likesCount(item.likesCount)}</span>
