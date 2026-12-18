@@ -25,6 +25,11 @@ import {
   users,
 } from "../db/schema.js";
 import { getMediaStorage } from "../lib/media-storage/index.js";
+import {
+  canSendWith,
+  loadBlockState,
+  loadOpenReportMediaKeys,
+} from "./chat-safety.js";
 import { loadAnnotationCounts } from "./message-annotations.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
 
@@ -285,6 +290,7 @@ export async function loadInboxForUser(
       viewerId,
       row.lastReadAt,
     );
+    const blocks = await loadBlockState(db, viewerId, other.id);
     items.push({
       id: row.conversation.id,
       topic: row.conversation.topic ?? undefined,
@@ -292,6 +298,8 @@ export async function loadInboxForUser(
       otherParticipant: rowToParticipantSummary(other),
       lastMessage,
       unreadCount,
+      blockedByMe: blocks.blockedByMe,
+      canSend: canSendWith(blocks),
     });
   }
   return items;
@@ -505,13 +513,17 @@ export async function deleteMessage(
 /**
  * Removes a deleted message's media object. A failure is only logged: the
  * message is already cleared, and the media cleanup job (`media:gc`) removes
- * any object no message references.
+ * any object no message references. An object an open report still needs as
+ * evidence is kept (#241); the cleanup job removes it once the report closes.
  */
 export async function removeMessageMedia(
+  db: AppDatabase,
   attachmentKey: string | null,
   log: { warn: (obj: object, msg: string) => void },
 ): Promise<void> {
   if (!attachmentKey) return;
+  const evidence = await loadOpenReportMediaKeys(db, [attachmentKey]);
+  if (evidence.has(attachmentKey)) return;
   try {
     await getMediaStorage().delete(attachmentKey);
   } catch (error) {

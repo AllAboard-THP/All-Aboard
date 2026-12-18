@@ -12,7 +12,11 @@ import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import { getJwtUser } from "../lib/auth-helpers.js";
 import { broadcastChatEvent } from "../services/chat-broadcast.js";
-import { isConversationParticipant } from "../services/conversations.js";
+import {
+  isConversationParticipant,
+  loadOtherParticipant,
+} from "../services/conversations.js";
+import { canSendWith, loadBlockState } from "../services/chat-safety.js";
 import {
   createAnnotationBodySchema,
   findAnnotationWithMessage,
@@ -86,6 +90,20 @@ export function registerMessageAnnotationRoutes(
       return null;
     }
     return message;
+  }
+
+  /** #241: no new annotation or reply while a block holds in either direction. */
+  async function blockedIn(
+    reply: FastifyReply,
+    conversationId: string,
+    viewerId: string,
+  ): Promise<boolean> {
+    const other = await loadOtherParticipant(db!, conversationId, viewerId);
+    if (other && !canSendWith(await loadBlockState(db!, viewerId, other.id))) {
+      await reply.code(403).send({ error: "blocked" });
+      return true;
+    }
+    return false;
   }
 
   /** Annotation route guard: 404 when it is not in one of the viewer's conversations. */
@@ -163,6 +181,7 @@ export function registerMessageAnnotationRoutes(
       if (message.messageKind !== "video") {
         return reply.code(400).send({ error: "not_a_video_message" });
       }
+      if (await blockedIn(reply, message.conversationId, viewer.id)) return;
 
       const parsed = createAnnotationBodySchema.safeParse(request.body);
       if (!parsed.success) {
@@ -267,6 +286,7 @@ export function registerMessageAnnotationRoutes(
       if (found.annotation.deletedAt) {
         return reply.code(409).send({ error: "annotation_deleted" });
       }
+      if (await blockedIn(reply, found.message.conversationId, viewer.id)) return;
 
       const replyId = await insertReply(
         db!,

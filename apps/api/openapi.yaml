@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.14.0
+  version: 0.15.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -2220,6 +2220,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`blocked` (#241): no new conversation while a block holds (an existing one is still returned)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Destinataire ou demande d'aide introuvable
           content:
@@ -2327,7 +2333,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Non participant
+          description: "`forbidden` (non participant) ou `blocked` (#241) : un blocage existe entre les participants"
           content:
             application/json:
               schema:
@@ -2545,7 +2551,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Not a participant
+          description: "`forbidden` (not a participant) or `blocked` (#241)"
           content:
             application/json:
               schema:
@@ -2774,6 +2780,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`blocked` (#241): a block holds between the participants"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Not in one of the viewer's conversations
           content:
@@ -2901,6 +2913,140 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /conversations/{id}/reports:
+    post:
+      operationId: createChatReport
+      tags: [conversations]
+      summary: Report a message of the other participant, or the person (#241)
+      description: >
+        Without `messageId` the other participant is reported. The message
+        text, kind and media key are kept in the report as it was; its media
+        object stays while the report is open, even if the author deletes the
+        message. `block: true` also blocks the reported person.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChatReportBody"
+      responses:
+        "201":
+          description: Report recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateChatReportResponse"
+        "400":
+          description: "`invalid_body` or `cannot_report_own_message`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden` (not a participant)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found` or `message_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted` or `already_reported` (an open report by the viewer on this message)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/{id}/block:
+    post:
+      operationId: blockUser
+      tags: [conversations]
+      summary: Block a user (#241)
+      description: >
+        While a block holds in either direction, neither person can send a
+        message, an annotation or a reply in their conversation, nor start a
+        new one. The conversation stays readable. Idempotent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserBlockResponse"
+        "400":
+          description: "`cannot_block_self`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: unblockUser
+      tags: [conversations]
+      summary: Lift your block on a user (#241)
+      description: Only the blocker can lift a block. Idempotent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Not blocked by the viewer any more
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserBlockResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /conversations/{id}/ws:
     get:
       operationId: subscribeConversationWebSocket
@@ -2956,6 +3102,93 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+
+  /admin/chat-reports:
+    get:
+      operationId: listAdminChatReports
+      tags: [admin]
+      summary: Chat reports (#241)
+      description: Newest first, at most 200. Admin role required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, resolved, dismissed, all]
+            default: open
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminChatReportsResponse"
+        "400":
+          description: "`invalid_status`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/chat-reports/{id}:
+    patch:
+      operationId: updateAdminChatReport
+      tags: [admin]
+      summary: Resolve, dismiss or reopen a chat report (#241)
+      description: >
+        `deleteMessage: true` (with `status: resolved` only) deletes the
+        reported message for both participants, as its author would, and
+        pushes `message.deleted`. Closing the report releases its media
+        evidence: the cleanup job removes it once no message references it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminChatReportBody"
+      responses:
+        "200":
+          description: Report updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateAdminChatReportResponse"
+        "400":
+          description: "`invalid_body` (also `deleteMessage` without `resolved`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`report_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /admin/moderation:
     get:
@@ -5374,6 +5607,12 @@ components:
         unreadCount:
           type: integer
           minimum: 0
+        blockedByMe:
+          type: boolean
+          description: "#241. The viewer blocked the other participant"
+        canSend:
+          type: boolean
+          description: "#241. False while a block holds in either direction"
 
     ConversationsListResponse:
       type: object
@@ -5432,6 +5671,12 @@ components:
               type: integer
             total:
               type: integer
+        blockedByMe:
+          type: boolean
+          description: "#241. The viewer blocked the other participant"
+        canSend:
+          type: boolean
+          description: "#241. False while a block holds in either direction"
 
     CreateMessageBody:
       type: object
@@ -5711,6 +5956,151 @@ components:
         - $ref: "#/components/schemas/MessageDeletedSocketEvent"
         - $ref: "#/components/schemas/MessageAnnotationSocketEvent"
         - $ref: "#/components/schemas/MessageAnnotationReplySocketEvent"
+
+    ChatReportReason:
+      type: string
+      enum: [spam, harassment, inappropriate, other]
+
+    ChatReportStatus:
+      type: string
+      enum: [open, resolved, dismissed]
+
+    CreateChatReportBody:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        messageId:
+          type: string
+          format: uuid
+        reason:
+          $ref: "#/components/schemas/ChatReportReason"
+        details:
+          type: string
+          maxLength: 1000
+        block:
+          type: boolean
+
+    CreateChatReportResponse:
+      type: object
+      required: [item, blocked]
+      properties:
+        item:
+          type: object
+          required: [id, status, createdAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              $ref: "#/components/schemas/ChatReportStatus"
+            createdAt:
+              type: string
+              format: date-time
+        blocked:
+          type: boolean
+
+    UserBlockResponse:
+      type: object
+      required: [blocked]
+      properties:
+        blocked:
+          type: boolean
+
+    AdminChatReportUser:
+      type: object
+      required: [id, displayName, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        email:
+          type: string
+
+    AdminChatReport:
+      type: object
+      required: [id, reason, status, createdAt, reporter, reportedUser, conversationId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          $ref: "#/components/schemas/ChatReportReason"
+        details:
+          type: string
+        status:
+          $ref: "#/components/schemas/ChatReportStatus"
+        createdAt:
+          type: string
+          format: date-time
+        handledAt:
+          type: string
+          format: date-time
+        handledBy:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        reporter:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        reportedUser:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        conversationId:
+          type: string
+          format: uuid
+        message:
+          type: object
+          description: The reported message as it was when reported. Absent when a person is reported
+          required: [kind, createdAt, deletedSince]
+          properties:
+            id:
+              type: string
+              format: uuid
+            kind:
+              type: string
+              enum: [text, audio, video]
+            body:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            attachment:
+              type: object
+              description: Present while the report is open
+              required: [url, mimeType]
+              properties:
+                url:
+                  type: string
+                mimeType:
+                  type: string
+            deletedSince:
+              type: boolean
+              description: The message was deleted after the report
+
+    AdminChatReportsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminChatReport"
+
+    UpdateAdminChatReportBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/ChatReportStatus"
+        deleteMessage:
+          type: boolean
+
+    UpdateAdminChatReportResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/AdminChatReport"
 
     DenylistPattern:
       type: object
