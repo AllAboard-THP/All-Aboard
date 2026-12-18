@@ -1093,3 +1093,57 @@ export const experienceCertifications = pgTable(
     ),
   ],
 );
+
+// --- Projects (Docs/product/projects.md) ---
+
+/**
+ * Work a member shows on their profile, outside of any mission. Text and
+ * repository stay off-chain; the on-chain columns come with the +1 slice.
+ */
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    /** README-like page, Markdown. Moderated. */
+    bodyMarkdown: text("body_markdown"),
+    githubRepoUrl: text("github_repo_url"),
+    /** Last import of the repository's README (slice 2). */
+    readmeImportedAt: timestamp("readme_imported_at", { withTimezone: true }),
+    /** Owner or admin deletion. Reads ignore deleted projects. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("projects_owner_created_idx").on(table.ownerId, table.createdAt),
+    index("projects_created_idx").on(table.createdAt),
+  ],
+);
+
+export const projectSkills = pgTable(
+  "project_skills",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id),
+  },
+  (table) => [
+    uniqueIndex("project_skills_project_skill_unique").on(
+      table.projectId,
+      table.skillId,
+    ),
+    index("project_skills_skill_idx").on(table.skillId),
+  ],
+);

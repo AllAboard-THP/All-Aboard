@@ -24,6 +24,7 @@ import type {
   MentorFeedItem,
   MentorFeedResponse,
   MissionResponse,
+  ProjectResponse,
   MissionsResponse,
   MyMissionApplicationsResponse,
   MyMissionsResponse,
@@ -44,6 +45,7 @@ import type {
   UserCertificationsResponse,
   UserResourceScoreResponse,
   UserExperiencesResponse,
+  UserProjectsResponse,
   UserRole,
 } from "@allaboard/types";
 
@@ -1599,5 +1601,28 @@ export function fetchUserExperiences(
     `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/experiences`,
     { cache: "no-store" },
     "Experiences",
+  );
+}
+
+/** Project page (`GET /projects/:id`, Docs/product/projects.md). */
+export function fetchProject(
+  id: string,
+  accessToken: string,
+): Promise<FetchJsonResult<ProjectResponse>> {
+  return fetchTypedJson<ProjectResponse>(
+    `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}`,
+    bearer(accessToken),
+    "Project",
+  );
+}
+
+/** Profile "Projects" card (`GET /users/:id/projects`). */
+export function fetchUserProjects(
+  userId: string,
+): Promise<FetchJsonResult<UserProjectsResponse>> {
+  return fetchTypedJson<UserProjectsResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/projects`,
+    { cache: "no-store" },
+    "Projects",
   );
 }

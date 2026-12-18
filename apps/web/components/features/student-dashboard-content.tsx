@@ -53,6 +53,7 @@ function useStudentDashboardLabels(): StudentDashboardLabels {
       newRequest: t("sidebar.newRequest"),
       feed: t("sidebar.feed"),
       missions: t("sidebar.missions"),
+      projects: t("sidebar.projects"),
       messages: t("sidebar.messages"),
       mentor: t("sidebar.mentor"),
       profile: t("sidebar.profile"),

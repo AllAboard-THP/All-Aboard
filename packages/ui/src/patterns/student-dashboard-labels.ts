@@ -21,6 +21,7 @@ export type StudentDashboardLabels = {
     newRequest: string;
     feed: string;
     missions: string;
+    projects: string;
     messages: string;
     mentor: string;
     profile: string;
@@ -112,6 +113,7 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
     newRequest: "Nouvelle demande",
     feed: "Entraide",
     missions: "Missions",
+    projects: "Projets",
     messages: "Messages",
     mentor: "Espace mentor",
     profile: "Mon profil",
@@ -212,6 +214,7 @@ export const studentDashboardLabelsEn: StudentDashboardLabels = {
     newRequest: "New request",
     feed: "Peer help",
     missions: "Missions",
+    projects: "Projects",
     messages: "Messages",
     mentor: "Mentor space",
     profile: "My profile",

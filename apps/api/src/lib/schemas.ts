@@ -346,6 +346,28 @@ export const validateMissionApplicationBodySchema = z.object({
   comment: z.string().max(CERTIFICATION_COMMENT_MAX).optional(),
 });
 
+// --- Projects (Docs/product/projects.md) ---
+
+export const PROJECT_TITLE_MAX = 120;
+export const PROJECT_SUMMARY_MAX = 280;
+export const PROJECT_BODY_MAX = 20_000;
+
+const projectFields = {
+  title: z.string().trim().min(3).max(PROJECT_TITLE_MAX),
+  summary: z.string().trim().min(10).max(PROJECT_SUMMARY_MAX),
+  bodyMarkdown: optionalText(PROJECT_BODY_MAX),
+  githubRepoUrl: githubRepoUrlSchema.nullable().optional(),
+  skillIds: z.array(z.string().uuid()).max(10).optional(),
+};
+
+export const createProjectBodySchema = z.object(projectFields);
+
+export const updateProjectBodySchema = z.object({
+  ...projectFields,
+  title: projectFields.title.optional(),
+  summary: projectFields.summary.optional(),
+});
+
 /** WebAuthn assertion JSON posted to sign a member operation (ADR 0011 §3). */
 export const memberSigningAssertionSchema = z.object({
   id: z.string().min(1).max(1024),

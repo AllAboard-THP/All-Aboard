@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.15.0
+  version: 0.16.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -42,6 +42,8 @@ tags:
     description: +1 de compétence entre pairs (ADR 0009)
   - name: missions
     description: Missions, candidatures et certifications d'expérience (ADR 0010)
+  - name: projects
+    description: Projets des membres, page type README et dépôt GitHub (Docs/product/projects.md)
   - name: legal
     description: CGU et acceptation légale
   - name: resources
@@ -4225,6 +4227,154 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /projects:
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Créer un projet (tout membre connecté)
+      description: |
+        Titre, résumé et texte Markdown passent par la modération (`content_rejected`).
+        10 projets par membre sur 24 h glissantes (`rate_limited`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectBody"
+      responses:
+        "201":
+          description: Projet créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`skill_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: getProject
+      tags: [projects]
+      summary: Détail d'un projet (non supprimé)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Projet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateProject
+      tags: [projects]
+      summary: Modifier un projet (propriétaire uniquement)
+      description: "`skillIds` remplace la liste des compétences ; `null` ou chaîne vide efface `bodyMarkdown` et `githubRepoUrl`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectBody"
+      responses:
+        "200":
+          description: Projet modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden` — pas le propriétaire"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteProject
+      tags: [projects]
+      summary: Supprimer un projet (propriétaire ou admin, suppression logique)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Projet supprimé
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/{id}/projects:
+    get:
+      operationId: listUserProjects
+      tags: [projects]
+      summary: Projets d'un profil (non supprimés)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Projets, plus récents d'abord
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProjectsResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -4266,6 +4416,13 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
 
   parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     MissionId:
       name: id
       in: path
@@ -6980,3 +7137,100 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ExperienceCertification"
+
+    Project:
+      type: object
+      required: [id, title, summary, skills, owner, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        summary:
+          type: string
+        bodyMarkdown:
+          type: string
+          description: Page type README, en Markdown. Absent si le projet n'est qu'un lien.
+        githubRepoUrl:
+          type: string
+          format: uri
+        readmeImportedAt:
+          type: string
+          format: date-time
+        skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/Skill"
+        owner:
+          $ref: "#/components/schemas/MissionPerson"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProjectResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/Project"
+
+    UserProjectsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+
+    CreateProjectBody:
+      type: object
+      required: [title, summary]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 120
+        summary:
+          type: string
+          minLength: 10
+          maxLength: 280
+        bodyMarkdown:
+          type: [string, "null"]
+          maxLength: 20000
+        githubRepoUrl:
+          type: [string, "null"]
+          description: "`https://github.com/<owner>/<repo>` uniquement"
+        skillIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            format: uuid
+
+    UpdateProjectBody:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 120
+        summary:
+          type: string
+          minLength: 10
+          maxLength: 280
+        bodyMarkdown:
+          type: [string, "null"]
+          maxLength: 20000
+        githubRepoUrl:
+          type: [string, "null"]
+        skillIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            format: uuid

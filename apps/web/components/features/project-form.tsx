@@ -1,0 +1,175 @@
+"use client";
+
+import type { Project, Skill } from "@allaboard/types";
+import { useMutation } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+
+import { Alert, AlertDescription } from "@allaboard/ui/components/alert";
+import { Button } from "@allaboard/ui/components/button";
+import { Input } from "@allaboard/ui/components/input";
+import { Label } from "@allaboard/ui/components/label";
+import { Textarea } from "@allaboard/ui/components/textarea";
+
+import { GITHUB_REPO_RE } from "@/components/features/mission-form";
+import { useRouter } from "@/i18n/navigation";
+import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import { createProject, updateProject } from "@/lib/project-client";
+
+/** Same limits as the API (`apps/api/src/lib/schemas.ts`). */
+const TITLE_MAX = 120;
+const SUMMARY_MAX = 280;
+const BODY_MAX = 20_000;
+
+type Props = {
+  skills: Skill[];
+  /** Edit mode when set. */
+  initial?: Project;
+};
+
+export function ProjectForm({ skills, initial }: Props) {
+  const t = useTranslations("projects.form");
+  const tErrors = useTranslations("errors");
+  const router = useRouter();
+
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [summary, setSummary] = useState(initial?.summary ?? "");
+  const [bodyMarkdown, setBodyMarkdown] = useState(initial?.bodyMarkdown ?? "");
+  const [githubRepoUrl, setGithubRepoUrl] = useState(initial?.githubRepoUrl ?? "");
+  const [skillIds, setSkillIds] = useState<string[]>(
+    initial?.skills.map((skill) => skill.id) ?? [],
+  );
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const body = {
+        title: title.trim(),
+        summary: summary.trim(),
+        bodyMarkdown: bodyMarkdown.trim() || null,
+        githubRepoUrl: githubRepoUrl.trim() || null,
+        skillIds,
+      };
+      return initial ? updateProject(initial.id, body) : createProject(body);
+    },
+    onSuccess: (data) => {
+      router.push(`/projects/${data.item.id}`);
+      router.refresh();
+    },
+  });
+
+  function submit() {
+    setLocalError(null);
+    if (title.trim().length < 3) return setLocalError(t("titleTooShort"));
+    if (summary.trim().length < 10) return setLocalError(t("summaryTooShort"));
+    if (githubRepoUrl.trim() && !GITHUB_REPO_RE.test(githubRepoUrl.trim())) {
+      return setLocalError(t("repoInvalid"));
+    }
+    mutation.mutate();
+  }
+
+  function toggleSkill(id: string) {
+    setSkillIds((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id].slice(0, 10),
+    );
+  }
+
+  const apiError =
+    mutation.error instanceof ApiRequestError ?
+      tErrors(mapApiError({ status: mutation.error.status, body: { error: mutation.error.code } }))
+    : mutation.error ? tErrors("unknown")
+    : null;
+  const error = localError ?? apiError;
+
+  return (
+    <form
+      className="flex flex-col gap-5"
+      data-testid="project-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <div className="grid gap-2">
+        <Label htmlFor="project-title">{t("title")}</Label>
+        <Input
+          id="project-title"
+          value={title}
+          maxLength={TITLE_MAX}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="project-summary">{t("summary")}</Label>
+        <Textarea
+          id="project-summary"
+          rows={2}
+          value={summary}
+          maxLength={SUMMARY_MAX}
+          onChange={(event) => setSummary(event.target.value)}
+        />
+        <p className="m-0 text-xs text-muted-foreground">{t("summaryHint")}</p>
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="project-repo">{t("repo")}</Label>
+        <Input
+          id="project-repo"
+          type="url"
+          value={githubRepoUrl}
+          placeholder="https://github.com/owner/repo"
+          onChange={(event) => setGithubRepoUrl(event.target.value)}
+        />
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="project-body">{t("body")}</Label>
+        <Textarea
+          id="project-body"
+          rows={14}
+          value={bodyMarkdown}
+          maxLength={BODY_MAX}
+          className="font-mono text-sm"
+          onChange={(event) => setBodyMarkdown(event.target.value)}
+        />
+        <p className="m-0 text-xs text-muted-foreground">{t("bodyHint")}</p>
+      </div>
+
+      {skills.length > 0 ?
+        <fieldset className="m-0 grid gap-2 border-0 p-0">
+          <legend className="mb-2 text-sm font-medium">{t("skills")}</legend>
+          <div className="flex flex-wrap gap-2">
+            {skills.map((skill) => {
+              const selected = skillIds.includes(skill.id);
+              return (
+                <Button
+                  key={skill.id}
+                  type="button"
+                  size="sm"
+                  variant={selected ? "default" : "outline"}
+                  aria-pressed={selected}
+                  onClick={() => toggleSkill(skill.id)}
+                >
+                  {skill.label}
+                </Button>
+              );
+            })}
+          </div>
+        </fieldset>
+      : null}
+
+      {error ?
+        <Alert variant="destructive" data-testid="project-form-error">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      : null}
+
+      <div className="flex justify-end">
+        <Button type="submit" disabled={mutation.isPending}>
+          {initial ? t("save") : t("publish")}
+        </Button>
+      </div>
+    </form>
+  );
+}

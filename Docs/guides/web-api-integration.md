@@ -204,6 +204,20 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 
 Application messages are only returned to the mission's author and to the applicant.
 
+### Projects (slice 1)
+
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.16.0. Postgres only in this slice: no +1 and nothing on-chain yet.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `POST /projects` | Signed in | `title` (3–120), `summary` (10–280), optional `bodyMarkdown` (20,000), `githubRepoUrl` (GitHub repository only), `skillIds`; **422** `content_rejected`; **429** after 10 per day |
+| `GET /projects/:id` | Signed in | **404** `project_not_found` once deleted |
+| `PATCH /projects/:id` | Owner | `null` or empty clears `bodyMarkdown` and `githubRepoUrl`; `skillIds` replaces the list |
+| `DELETE /projects/:id` | Owner or admin | Soft delete (`deleted_at`) |
+| `GET /users/:id/projects` | Public | Profile "Projects" card, newest first |
+
+Web: `/projects` (title only for now), `/projects/new`, `/projects/[id]`, `/projects/[id]/edit`, and the `/p/[id]` alias (308 to the page). The page renders `bodyMarkdown` with `react-markdown` + `remark-gfm`, without raw HTML.
+
 ### Video annotations (#197)
 
 Product: [video-annotations.md](../product/video-annotations.md). Schemas: `apps/api/openapi.yaml` (0.13.0), tag `conversations`. Types: `@allaboard/types` (`MessageAnnotation`, `MessageAnnotationReply`, `ChatSocketEvent`…).

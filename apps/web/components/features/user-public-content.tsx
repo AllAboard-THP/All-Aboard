@@ -1,6 +1,7 @@
 import type {
   ExperienceCertification,
   HelpRequest,
+  Project,
   PublicUserResponse,
   Response,
   UserResourceScoreResponse,
@@ -24,6 +25,7 @@ import {
   type UserCertificationsData,
 } from "@/components/features/user-certifications-card";
 import { UserExperiencesCard } from "@/components/features/user-experiences-card";
+import { UserProjectsCard } from "@/components/features/user-projects-card";
 import { UserProfilePagination } from "@/components/features/user-profile-pagination";
 import { UserResourceScoreCard } from "@/components/features/user-resource-score-card";
 import { Link } from "@/i18n/navigation";
@@ -43,6 +45,8 @@ type Props = {
   certifications?: UserCertificationsData | null;
   /** Mission experiences; the card is hidden when they could not be loaded. */
   experiences?: ExperienceCertification[] | null;
+  /** Member projects; the card is hidden when they could not be loaded. */
+  projects?: Project[] | null;
   /** Votes on their published resources; hidden when unavailable or empty. */
   resourceScore?: UserResourceScoreResponse | null;
 };
@@ -109,6 +113,7 @@ export async function UserPublicContent({
   viewerId,
   certifications,
   experiences,
+  projects,
   resourceScore,
 }: Props) {
   const t = await getTranslations("profile.public");
@@ -251,6 +256,13 @@ export async function UserPublicContent({
       {experiences ?
         <UserExperiencesCard
           items={experiences}
+          isOwnProfile={Boolean(viewerId) && viewerId === userId}
+        />
+      : null}
+
+      {projects ?
+        <UserProjectsCard
+          items={projects}
           isOwnProfile={Boolean(viewerId) && viewerId === userId}
         />
       : null}

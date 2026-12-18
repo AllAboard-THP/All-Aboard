@@ -82,7 +82,7 @@ describe("app-sidebar-nav", () => {
     expect(mentorOnAdmin.showAdminSection).toBe(false);
   });
 
-  it("builds student sections with eight navigation+community items", () => {
+  it("builds student sections with nine navigation+community items", () => {
     const labels = {
       navigationGroup: "Nav",
       communityGroup: "Comm",
@@ -98,6 +98,7 @@ describe("app-sidebar-nav", () => {
       newRequest: "New",
       feed: "Feed",
       missions: "Missions",
+      projects: "Projects",
       messages: "Messages",
       profile: "Profile",
       mentor: "Mentor",
@@ -113,7 +114,7 @@ describe("app-sidebar-nav", () => {
 
     expect(sections).toHaveLength(2);
     expect(sections[0]?.items).toHaveLength(3);
-    expect(sections[1]?.items).toHaveLength(5);
+    expect(sections[1]?.items).toHaveLength(6);
   });
 
   it("grants admin role mentor section access", () => {
