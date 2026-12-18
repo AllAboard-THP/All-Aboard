@@ -31,6 +31,7 @@ import {
   mapResourceRow,
   syncResourceTags,
 } from "../services/resources.js";
+import { enqueueResourceTerms } from "../intuition/resource-publisher.js";
 import { loadUserFromJwtSub } from "../services/user-profile.js";
 
 async function subjectExists(
@@ -132,16 +133,21 @@ export function registerResourceRoutes(
       const role = roleFromJwtClaims(jwtUser.sub, jwtUser.role);
       const status = initialResourceStatus(role);
 
-      const [inserted] = await db
-        .insert(resources)
-        .values({
-          title: parsed.data.title.trim(),
-          body: parsed.data.body.trim(),
-          userId: user.id,
-          subjectId: parsed.data.subjectId,
-          status,
-        })
-        .returning();
+      const inserted = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(resources)
+          .values({
+            title: parsed.data.title.trim(),
+            body: parsed.data.body.trim(),
+            userId: user.id,
+            subjectId: parsed.data.subjectId,
+            status,
+          })
+          .returning();
+        // Published at once (mentor or admin): its terms go on Intuition (ADR 0011 §2b).
+        if (status === "published") await enqueueResourceTerms(tx, row!.id);
+        return row;
+      });
 
       const tags = await syncResourceTags(db, inserted!.id, parsed.data.tags);
       const bundle = await loadResourceBundle(db, inserted!.id);

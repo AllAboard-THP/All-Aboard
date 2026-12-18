@@ -6,6 +6,7 @@ import { createIntuitionChain, type IntuitionChain } from "./chain.js";
 import { processCertificationEvents } from "./certification-publisher.js";
 import { processExperienceEvents } from "./experience-publisher.js";
 import { processMemberAccountEvents } from "./member-account-publisher.js";
+import { processResourceEvents } from "./resource-publisher.js";
 import { loadMemberAccountsConfig } from "./member-accounts/config.js";
 import { getMemberAccountsInfra } from "./member-accounts/index.js";
 import { trackMemberOperations } from "./member-accounts/signing.js";
@@ -316,6 +317,10 @@ export function startIntuitionPublisher(
           log,
         });
         await processMemberAccountEvents(db, chain, {
+          profileOrigin: config.profileOrigin,
+          log,
+        });
+        await processResourceEvents(db, chain, {
           profileOrigin: config.profileOrigin,
           log,
         });

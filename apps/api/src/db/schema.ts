@@ -267,6 +267,19 @@ export const resources = pgTable("resources", {
     onDelete: "set null",
   }),
   status: resourceStatusEnum("status").notNull().default("pending"),
+  /**
+   * On-chain terms (ADR 0011 §2b, #216), created by the operator once the
+   * resource is published: `(resource) hasTag (useful)` that members vote on,
+   * and `(resource) authoredBy (author)`.
+   */
+  claimTripleId: text("claim_triple_id"),
+  authorshipTripleId: text("authorship_triple_id"),
+  /** Transaction that created the authorship triple; absent if it already existed. */
+  termsTxHash: text("terms_tx_hash"),
+  termsPublishedAt: timestamp("terms_published_at", { withTimezone: true }),
+  publishAttempts: integer("publish_attempts").notNull().default(0),
+  publishError: text("publish_error"),
+  nextPublishAt: timestamp("next_publish_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

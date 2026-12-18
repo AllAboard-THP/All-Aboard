@@ -15,10 +15,15 @@ import {
   attestedById,
 } from "@0xintuition/predicates/attestedBy";
 import {
+  authoredByAtomData,
+  authoredById,
+} from "@0xintuition/predicates/authoredBy";
+import {
   contributedToAtomData,
   contributedToId,
 } from "@0xintuition/predicates/contributedTo";
 import { expertInAtomData, expertInId } from "@0xintuition/predicates/expertIn";
+import { hasTagAtomData, hasTagId } from "@0xintuition/predicates/hasTag";
 import { buildDefinedTerm } from "@0xintuition/primitives/atom";
 
 export type Hex = `0x${string}`;
@@ -57,18 +62,23 @@ function triple(subjectId: Hex, predicateId: Hex, objectId: Hex): TripleTerm {
 
 /**
  * Predicates from the canonical registry: `expertIn` and `attestedBy`
- * (ADR 0009 §2), `contributedTo` for missions (ADR 0010 §2).
+ * (ADR 0009 §2), `contributedTo` for missions (ADR 0010 §2), `hasTag` and
+ * `authoredBy` for resources (ADR 0011 §2b).
  */
 export const PREDICATES = {
   expertIn: atom(atomString(expertInAtomData)),
   attestedBy: atom(atomString(attestedByAtomData)),
   contributedTo: atom(atomString(contributedToAtomData)),
+  hasTag: atom(atomString(hasTagAtomData)),
+  authoredBy: atom(atomString(authoredByAtomData)),
 } as const;
 
 if (
   PREDICATES.expertIn.id !== expertInId ||
   PREDICATES.attestedBy.id !== attestedById ||
-  PREDICATES.contributedTo.id !== contributedToId
+  PREDICATES.contributedTo.id !== contributedToId ||
+  PREDICATES.hasTag.id !== hasTagId ||
+  PREDICATES.authoredBy.id !== authoredById
 ) {
   throw new Error("Predicate atom bytes do not match the Intuition registry");
 }
@@ -130,6 +140,31 @@ export function missionAtom(origin: string, missionId: string): AtomTerm {
   }
   return atom(`${normalizeProfileOrigin(origin)}/m/${missionId.toLowerCase()}`);
 }
+
+/**
+ * Resource atom: the stable public URL `<origin>/r/<resource uuid>`, nothing
+ * else. No title or body on-chain (resource-votes.md, ADR 0011 §2b).
+ */
+export function resourceAtom(origin: string, resourceId: string): AtomTerm {
+  if (!UUID_RE.test(resourceId)) {
+    throw new Error(`Resource atom needs a resource uuid, got: ${resourceId}`);
+  }
+  return atom(`${normalizeProfileOrigin(origin)}/r/${resourceId.toLowerCase()}`);
+}
+
+/**
+ * The tag members vote on: a +1 deposits on `(resource) hasTag (useful)`, a -1
+ * on its counter vault (ADR 0011 §2b). These bytes are frozen: every
+ * resource's claim shares this atom.
+ */
+export const USEFUL_TAG: AtomTerm = (() => {
+  const built = buildDefinedTerm({
+    name: "useful",
+    description: "The subject is worth reading or using for its topic",
+  });
+  if (!built.success) throw new Error("Invalid useful tag atom");
+  return atom(atomString(built.value.data));
+})();
 
 /** `(person) expertIn (skill)`: shared by every +1 on that person and skill. */
 export function claimTriple(personAtomId: Hex, skillAtomId: Hex): TripleTerm {
@@ -251,5 +286,52 @@ export function experienceAtoms(terms: ExperienceTerms): AtomTerm[] {
     terms.mission,
   ];
 }
+export type ResourceTermsInput = {
+  /** Web origin of the environment, e.g. `https://dev.allaboard.fr`. */
+  profileOrigin: string;
+  resourceId: string;
+  authorId: string;
+};
+
+export type ResourceTerms = {
+  resource: AtomTerm;
+  author: AtomTerm;
+  useful: AtomTerm;
+  predicates: typeof PREDICATES;
+  /** `(resource) hasTag (useful)`: a +1 deposits here. */
+  claim: TripleTerm;
+  /** Counter vault of {@link ResourceTerms.claim}: a -1 deposits here. */
+  againstId: Hex;
+  /** `(resource) authoredBy (author)`, created by the operator on approval. */
+  authorship: TripleTerm;
+};
+
+/** Terms of a published resource: what members vote on, and who wrote it. */
+export function resourceTerms(input: ResourceTermsInput): ResourceTerms {
+  const resource = resourceAtom(input.profileOrigin, input.resourceId);
+  const author = personAtom(input.profileOrigin, input.authorId);
+  const claim = triple(resource.id, PREDICATES.hasTag.id, USEFUL_TAG.id);
+  return {
+    resource,
+    author,
+    useful: USEFUL_TAG,
+    predicates: PREDICATES,
+    claim,
+    againstId: counterTripleId(claim.id),
+    authorship: triple(resource.id, PREDICATES.authoredBy.id, author.id),
+  };
+}
+
+/** Atoms of a resource, in the order the publisher creates them. */
+export function resourceAtoms(terms: ResourceTerms): AtomTerm[] {
+  return [
+    terms.predicates.hasTag,
+    terms.predicates.authoredBy,
+    terms.useful,
+    terms.resource,
+    terms.author,
+  ];
+}
+
 export * from "./account.js";
 export * from "./session-keys.js";

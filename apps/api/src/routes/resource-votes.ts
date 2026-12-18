@@ -22,6 +22,7 @@ import {
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import { enqueueResourceTerms } from "../intuition/resource-publisher.js";
 import { castResourceVoteBodySchema } from "../lib/schemas.js";
 import {
   contentShouldBeFlagged,
@@ -337,6 +338,8 @@ export function registerResourceVoteRoutes(
           })
           .returning();
         await writeVoteEvent(tx, row!);
+        // Published before #216: its terms go on Intuition with its first vote.
+        if (!resource.termsPublishedAt) await enqueueResourceTerms(tx, resource.id);
       });
 
       return buildVotesResponse(db, resource, viewer);
