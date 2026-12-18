@@ -12,8 +12,18 @@ import {
   ChatMessageContent,
   type ChatBubbleLabels,
 } from "@allaboard/ui/patterns/chat-message-bubbles";
+import {
+  ChatBlockedNotice,
+  ChatConversationMenu,
+  ChatDeleteDialog,
+  ChatMessageMenu,
+  ChatReportDialog,
+  type ChatReportSubmission,
+  type ChatSafetyLabels,
+} from "@allaboard/ui/patterns/chat-safety";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import type { AppLocale } from "@/i18n/routing";
 import { VideoMessageAnnotations } from "@/components/features/video-message-annotations";
@@ -29,7 +39,17 @@ import {
   sendChatMediaMessage,
   sendChatMessage,
 } from "@/lib/chat-client";
+import {
+  asDeletedMessage,
+  blockChatUser,
+  deleteChatMessage,
+  parseMessageDeletedEvent,
+  reportInConversation,
+  unblockChatUser,
+} from "@/lib/chat-safety-client";
+import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { buildConversationWsUrl } from "@/lib/public-api-url";
+import { useRouter } from "@/i18n/navigation";
 
 type CurrentUser = {
   userId: string;
@@ -44,7 +64,17 @@ type Props = {
   locale: AppLocale;
   peerDisplayName: string;
   peerAvatarUrl?: string;
+  /** #241: the other participant, for report and block. */
+  peerId?: string;
+  blockedByMe?: boolean;
+  canSend?: boolean;
 };
+
+type ReportTarget = { kind: "message"; messageId: string } | { kind: "person" };
+
+function isBlockedError(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === "blocked";
+}
 
 type DisplayMessage = ChatMessage & { optimistic?: boolean };
 
@@ -98,9 +128,20 @@ export function ChatThread({
   locale,
   peerDisplayName,
   peerAvatarUrl,
+  peerId,
+  blockedByMe: initialBlockedByMe = false,
+  canSend: initialCanSend = true,
 }: Props) {
   const t = useTranslations("messages");
+  const tErrors = useTranslations("errors");
+  const router = useRouter();
   const [messages, setMessages] = useState<DisplayMessage[]>(initialMessages);
+  const [blockedByMe, setBlockedByMe] = useState(initialBlockedByMe);
+  const [canSend, setCanSend] = useState(initialCanSend);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [actionPending, setActionPending] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [annotationBus] = useState(createAnnotationBus);
   const conversationIdRef = useRef(conversationId);
@@ -111,7 +152,47 @@ export function ChatThread({
     videoMessage: t("previewVideo"),
     sending: t("sendPending"),
     duration: t("duration"),
+    deleted: t("messageDeleted"),
   };
+
+  const safetyLabels: ChatSafetyLabels = {
+    messageActions: t("safetyMessageActions"),
+    conversationActions: t("safetyConversationActions"),
+    deleteMessage: t("safetyDelete"),
+    reportMessage: t("safetyReport"),
+    reportPerson: t("safetyReportPerson", { name: peerDisplayName }),
+    block: t("safetyBlock", { name: peerDisplayName }),
+    unblock: t("safetyUnblock", { name: peerDisplayName }),
+    deleteTitle: t("safetyDeleteTitle"),
+    deleteDescription: t("safetyDeleteDescription"),
+    deleteConfirm: t("safetyDeleteConfirm"),
+    cancel: t("safetyCancel"),
+    reportMessageTitle: t("safetyReportMessageTitle"),
+    reportPersonTitle: t("safetyReportPersonTitle", { name: peerDisplayName }),
+    reportDescription: t("safetyReportDescription"),
+    reasonLegend: t("safetyReasonLegend"),
+    reasons: {
+      spam: t("safetyReasonSpam"),
+      harassment: t("safetyReasonHarassment"),
+      inappropriate: t("safetyReasonInappropriate"),
+      other: t("safetyReasonOther"),
+    },
+    detailsLabel: t("safetyDetailsLabel"),
+    detailsPlaceholder: t("safetyDetailsPlaceholder"),
+    alsoBlock: t("safetyAlsoBlock", { name: peerDisplayName }),
+    reportSubmit: t("safetyReportSubmit"),
+    reportSent: t("safetyReportSent"),
+    blockedByMe: t("safetyBlockedByMe", { name: peerDisplayName }),
+    blockedByOther: t("safetyBlockedByOther"),
+  };
+
+  function errorText(error: unknown): string {
+    const key =
+      error instanceof ApiRequestError ?
+        mapApiError({ status: error.status, body: { error: error.code } })
+      : "unknown";
+    return tErrors(key);
+  }
 
   const composerLabels: ChatComposerLabels = {
     send: t("send"),
@@ -152,6 +233,11 @@ export function ChatThread({
   }, [conversationId, initialMessages]);
 
   useEffect(() => {
+    setBlockedByMe(initialBlockedByMe);
+    setCanSend(initialCanSend);
+  }, [conversationId, initialBlockedByMe, initialCanSend]);
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
@@ -180,6 +266,16 @@ export function ChatThread({
             const message = parseChatWsMessage(payload);
             if (message) {
               setMessages((prev) => upsertMessage(prev, message));
+              return;
+            }
+            // #241: a deleted message turns into its placeholder for both.
+            const deleted = parseMessageDeletedEvent(payload);
+            if (deleted) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === deleted.messageId ? asDeletedMessage(m, deleted.deletedAt) : m,
+                ),
+              );
               return;
             }
             // #197: annotation events go to the video message they belong to.
@@ -239,6 +335,7 @@ export function ChatThread({
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+          if (isBlockedError(error)) setCanSend(false);
         }
         throw error;
       }
@@ -288,12 +385,85 @@ export function ChatThread({
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+          if (isBlockedError(error)) setCanSend(false);
         }
         throw error;
       }
     },
     [conversationId, currentUser],
   );
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setActionPending(true);
+    setActionError(null);
+    try {
+      const { item } = await deleteChatMessage(conversationId, deleteTarget);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === item.id ? asDeletedMessage(m, item.deletedAt!) : m)),
+      );
+      setDeleteTarget(null);
+      router.refresh();
+    } catch (error) {
+      setActionError(errorText(error));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function submitReport(report: ChatReportSubmission) {
+    if (!reportTarget) return;
+    setActionPending(true);
+    setActionError(null);
+    try {
+      const { blocked } = await reportInConversation(conversationId, {
+        reason: report.reason,
+        ...(report.details ? { details: report.details } : {}),
+        ...(reportTarget.kind === "message" ? { messageId: reportTarget.messageId } : {}),
+        ...(report.block ? { block: true } : {}),
+      });
+      setReportTarget(null);
+      toast.success(safetyLabels.reportSent);
+      if (blocked) {
+        setBlockedByMe(true);
+        setCanSend(false);
+        router.refresh();
+      }
+    } catch (error) {
+      setActionError(errorText(error));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function block() {
+    if (!peerId || !window.confirm(t("safetyBlockConfirm", { name: peerDisplayName }))) {
+      return;
+    }
+    try {
+      await blockChatUser(peerId);
+      setBlockedByMe(true);
+      setCanSend(false);
+      router.refresh();
+    } catch (error) {
+      toast.error(errorText(error));
+    }
+  }
+
+  async function unblock() {
+    if (!peerId) return;
+    setActionPending(true);
+    try {
+      await unblockChatUser(peerId);
+      setBlockedByMe(false);
+      // The other person may still block the viewer: the server decides.
+      router.refresh();
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setActionPending(false);
+    }
+  }
 
   const peerAvatar = peerAvatarUrl?.trim() ? peerAvatarUrl.trim() : null;
 
@@ -318,6 +488,20 @@ export function ChatThread({
         <h2 className="m-0 text-base font-semibold text-foreground">
           {peerDisplayName}
         </h2>
+        {peerId ? (
+          <div className="ml-auto">
+            <ChatConversationMenu
+              labels={safetyLabels}
+              blockedByMe={blockedByMe}
+              onReport={() => {
+                setActionError(null);
+                setReportTarget({ kind: "person" });
+              }}
+              onBlock={block}
+              onUnblock={unblock}
+            />
+          </div>
+        ) : null}
       </header>
 
       <div
@@ -330,6 +514,8 @@ export function ChatThread({
             ? currentUser.avatarUrl?.trim() || null
             : peerAvatar;
           const name = isMine ? currentUser.displayName : peerDisplayName;
+          const deleted = Boolean(msg.deletedAt);
+          const actionable = !msg.optimistic && !deleted;
 
           return (
             <div
@@ -369,6 +555,7 @@ export function ChatThread({
                     attachmentUrl: msg.attachment?.url,
                     durationMs: msg.attachment?.durationMs,
                     pending: msg.optimistic,
+                    deleted,
                   }}
                   mine={isMine}
                   labels={bubbleLabels}
@@ -387,17 +574,64 @@ export function ChatThread({
                   {formatMessageTime(msg.createdAt, locale)}
                 </span>
               </div>
+              {actionable ? (
+                <ChatMessageMenu
+                  mine={isMine}
+                  labels={safetyLabels}
+                  className="mb-5 self-end"
+                  onDelete={() => {
+                    setActionError(null);
+                    setDeleteTarget(msg.id);
+                  }}
+                  onReport={() => {
+                    setActionError(null);
+                    setReportTarget({ kind: "message", messageId: msg.id });
+                  }}
+                />
+              ) : null}
             </div>
           );
         })}
         <div ref={bottomRef} />
       </div>
 
-      <ChatComposerSession
-        key={conversationId}
-        labels={composerLabels}
-        onSendText={sendText}
-        onSendMedia={sendMedia}
+      {canSend ? (
+        <ChatComposerSession
+          key={conversationId}
+          labels={composerLabels}
+          onSendText={sendText}
+          onSendMedia={sendMedia}
+        />
+      ) : (
+        <ChatBlockedNotice
+          blockedByMe={blockedByMe}
+          labels={safetyLabels}
+          onUnblock={peerId ? unblock : undefined}
+          pending={actionPending}
+        />
+      )}
+
+      <ChatDeleteDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        onConfirm={confirmDelete}
+        labels={safetyLabels}
+        pending={actionPending}
+        error={actionError}
+      />
+      <ChatReportDialog
+        open={reportTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setReportTarget(null);
+        }}
+        target={reportTarget?.kind ?? "message"}
+        onSubmit={submitReport}
+        labels={safetyLabels}
+        pending={actionPending}
+        error={actionError}
+        alreadyBlocked={blockedByMe}
       />
     </div>
   );

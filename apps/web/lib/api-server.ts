@@ -1,4 +1,6 @@
 import type {
+  AdminChatReport,
+  AdminChatReportsResponse,
   AdminDashboardResponse,
   AdminDenylistPatternsResponse,
   AdminModerationResponse,
@@ -726,6 +728,9 @@ export function parseMessagesListResponse(data: unknown): MessagesListResponse {
   return {
     items: o.items,
     pagination: { page: p.page, limit: p.limit, total: p.total },
+    // #241: block state toward the other participant.
+    ...(typeof o.blockedByMe === "boolean" ? { blockedByMe: o.blockedByMe } : {}),
+    ...(typeof o.canSend === "boolean" ? { canSend: o.canSend } : {}),
   };
 }
 
@@ -1403,6 +1408,63 @@ export async function fetchAdminDashboard(
     accessToken,
     parseAdminDashboardResponse,
     "Admin dashboard",
+  );
+}
+
+function isAdminChatReportUser(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const o = value as Record<string, unknown>;
+  return (
+    typeof o.id === "string" &&
+    typeof o.displayName === "string" &&
+    typeof o.email === "string"
+  );
+}
+
+function isAdminChatReport(value: unknown): value is AdminChatReport {
+  if (typeof value !== "object" || value === null) return false;
+  const o = value as Record<string, unknown>;
+  if (
+    typeof o.id !== "string" ||
+    typeof o.reason !== "string" ||
+    typeof o.status !== "string" ||
+    typeof o.createdAt !== "string" ||
+    typeof o.conversationId !== "string" ||
+    !isAdminChatReportUser(o.reporter) ||
+    !isAdminChatReportUser(o.reportedUser)
+  ) {
+    return false;
+  }
+  if (o.message !== undefined) {
+    if (typeof o.message !== "object" || o.message === null) return false;
+    const m = o.message as Record<string, unknown>;
+    if (typeof m.kind !== "string" || typeof m.createdAt !== "string") return false;
+    if (typeof m.deletedSince !== "boolean") return false;
+  }
+  return true;
+}
+
+/** #241: `GET /admin/chat-reports`. */
+export function parseAdminChatReportsResponse(data: unknown): AdminChatReportsResponse {
+  if (typeof data !== "object" || data === null) {
+    throw new Error("Invalid chat reports: expected object");
+  }
+  const o = data as Record<string, unknown>;
+  if (!Array.isArray(o.items) || !o.items.every(isAdminChatReport)) {
+    throw new Error("Invalid chat reports: item shape");
+  }
+  return { items: o.items };
+}
+
+export async function fetchAdminChatReports(
+  accessToken: string,
+  status: "open" | "resolved" | "dismissed" | "all",
+) {
+  return fetchAdminEndpoint(
+    `/admin/chat-reports?status=${encodeURIComponent(status)}`,
+    accessToken,
+    parseAdminChatReportsResponse,
+    "Admin chat reports",
   );
 }
 

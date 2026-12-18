@@ -55,4 +55,15 @@ describe("chat message bubbles", () => {
 
     expect(screen.getByText("Message vocal")).toBeTruthy();
   });
+
+  it("shows only the placeholder for a deleted message (#241)", () => {
+    const { container } = render(
+      <ChatMessageContent
+        message={{ kind: "video", attachmentUrl: "https://example.com/v.webm", deleted: true }}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByText("Message supprimé")).toBeTruthy();
+    expect(container.querySelector("video")).toBeNull();
+  });
 });

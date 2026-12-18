@@ -45,6 +45,9 @@ export type ApiErrorMessageKey =
   | "missionNotOpen"
   | "ownMission"
   | "placesBelowAccepted"
+  | "blocked"
+  | "alreadyReported"
+  | "messageDeleted"
   | "unknown";
 
 export type ApiErrorBody = {
@@ -117,6 +120,11 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   application_withdrawn: "applicationWithdrawn",
   places_below_accepted: "placesBelowAccepted",
   mission_has_certifications: "missionHasCertifications",
+  blocked: "blocked",
+  already_reported: "alreadyReported",
+  message_deleted: "messageDeleted",
+  not_author: "forbidden",
+  cannot_report_own_message: "invalidBody",
 };
 
 const STATUS_FALLBACK: Partial<Record<number, ApiErrorMessageKey>> = {

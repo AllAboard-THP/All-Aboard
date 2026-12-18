@@ -54,7 +54,10 @@
     "ownMission": "You cannot apply to your own mission.",
     "placesBelowAccepted": "Places cannot go below the number of accepted applicants.",
     "selfVote": "You cannot vote on your own resource.",
-    "projectNotFound": "Project not found."
+    "projectNotFound": "Project not found.",
+    "blocked": "A block prevents writing in this conversation.",
+    "alreadyReported": "You already reported this message.",
+    "messageDeleted": "This message was deleted."
   },
   "auth": {
     "loginEyebrow": "Sign in",
@@ -799,7 +802,35 @@
     "annotationReplyDeleted": "Deleted reply",
     "annotationsEmpty": "No annotations yet.",
     "annotationError": "That did not work. Try again.",
-    "annotationsClose": "Close"
+    "annotationsClose": "Close",
+    "messageDeleted": "Message deleted",
+    "safetyMessageActions": "Message actions",
+    "safetyConversationActions": "Conversation actions",
+    "safetyDelete": "Delete",
+    "safetyReport": "Report",
+    "safetyReportPerson": "Report {name}",
+    "safetyBlock": "Block {name}",
+    "safetyUnblock": "Unblock {name}",
+    "safetyBlockConfirm": "Block {name}? Neither of you will be able to write in this conversation, which stays readable. You can unblock later.",
+    "safetyDeleteTitle": "Delete this message?",
+    "safetyDeleteDescription": "It will show as \"Message deleted\" for both of you. Its file and annotations will be deleted.",
+    "safetyDeleteConfirm": "Delete",
+    "safetyCancel": "Cancel",
+    "safetyReportMessageTitle": "Report this message",
+    "safetyReportPersonTitle": "Report {name}",
+    "safetyReportDescription": "The All-Aboard team will see the reported message and your reason, not the rest of the conversation.",
+    "safetyReasonLegend": "Reason",
+    "safetyReasonSpam": "Spam or advertising",
+    "safetyReasonHarassment": "Harassment or insults",
+    "safetyReasonInappropriate": "Inappropriate content",
+    "safetyReasonOther": "Other",
+    "safetyDetailsLabel": "Details (optional)",
+    "safetyDetailsPlaceholder": "What happened",
+    "safetyAlsoBlock": "Also block {name}",
+    "safetyReportSubmit": "Send report",
+    "safetyReportSent": "Report sent. Thank you.",
+    "safetyBlockedByMe": "You blocked {name}: neither of you can write here.",
+    "safetyBlockedByOther": "You cannot reply to this conversation."
   },
   "admin": {
     "loginRequiredTitle": "Sign-in required",
@@ -825,7 +856,8 @@
       "moderation": "Moderation",
       "denylist": "Denylist",
       "users": "Users",
-      "subjectRequests": "Subjects"
+      "subjectRequests": "Subjects",
+      "chatReports": "Chat reports"
     },
     "moderation": {
       "title": "Moderation",
@@ -894,6 +926,45 @@
       "reject": "Reject",
       "actionErrorTitle": "Action failed",
       "actionPending": "Processing…"
+    },
+    "chatReports": {
+      "title": "Chat reports",
+      "description": "Messages and people reported in the chat. Only the reported message is shown, not the rest of the conversation.",
+      "filterAria": "Filter by status",
+      "filter": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed",
+        "all": "All"
+      },
+      "status": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed"
+      },
+      "reason": {
+        "spam": "Spam",
+        "harassment": "Harassment",
+        "inappropriate": "Inappropriate",
+        "other": "Other"
+      },
+      "kind": {
+        "text": "Text message",
+        "audio": "Voice message",
+        "video": "Video message"
+      },
+      "who": "<strong>{reporter}</strong> reports <strong>{reported}</strong>",
+      "personReported": "The person is reported, without a specific message.",
+      "deletedSince": "Deleted since by its author",
+      "mediaReleased": "The file is no longer kept since the report was closed.",
+      "handledBy": "Handled by {name} on {date}",
+      "empty": "No reports in this category.",
+      "resolve": "Resolve",
+      "resolveAndDelete": "Resolve and delete the message",
+      "deleteConfirm": "Delete this message for both participants? Its file will be deleted.",
+      "dismiss": "Dismiss",
+      "reopen": "Reopen",
+      "actionErrorTitle": "Action failed"
     }
   },
   "missions": {
