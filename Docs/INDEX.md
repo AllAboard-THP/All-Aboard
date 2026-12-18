@@ -50,6 +50,7 @@ One **canonical source** per topic. Task backlog and priorities: [GitHub Project
 | Missions and experience certifications | [product/missions.md](product/missions.md) | [certifications.md](product/certifications.md), ADR 0009 |
 | Community votes on resources (web3) | [product/resource-votes.md](product/resource-votes.md) | [certifications.md](product/certifications.md), ADR 0009 |
 | Screen recordings and video annotations (chat) | [product/video-annotations.md](product/video-annotations.md) | ADR 0008, [message-media-storage.md](deployment/message-media-storage.md) |
+| Chat essentials: deletion, retention, reports, blocks, edit, reactions, search, push | [product/messaging-essentials.md](product/messaging-essentials.md) | [video-annotations.md](product/video-annotations.md), [message-media-storage.md](deployment/message-media-storage.md) |
 | Rails → Fastify API parity | [tasks/api-rails-parity/](tasks/api-rails-parity/README.md) | Phases [1](tasks/api-rails-parity-phase1/README.md)–[7](tasks/api-rails-parity-phase7/README.md) |
 | Long-term stack / dataflow vision | [vision/README.md](vision/README.md) | [architecture/dataflow.md](architecture/dataflow.md) |
 | Monetization ideas (brainstorm, not decided) | [vision/monetization-ideas.md](vision/monetization-ideas.md) | [resource-votes.md](product/resource-votes.md), [missions.md](product/missions.md) |

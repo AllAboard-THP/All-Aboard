@@ -194,4 +194,4 @@ Strings in French and English (next-intl). Primitives in `packages/ui`, chat wir
 - Trimming or editing the recording before sending.
 - Screen recording on mobile (not possible in mobile browsers).
 - Email or push notifications outside the app.
-- Retention: media objects in R2 are still never deleted with their message (see [message-media-storage.md](../deployment/message-media-storage.md)). Annotations go with their message (cascade).
+- Retention: media objects in R2 are still never deleted with their message (see [message-media-storage.md](../deployment/message-media-storage.md)). Annotations go with their message (cascade). Planned in [messaging-essentials.md](messaging-essentials.md) (lot 1).
