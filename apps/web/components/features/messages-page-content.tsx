@@ -121,6 +121,9 @@ export async function MessagesPageContent({
                 locale={locale}
                 peerDisplayName={peerDisplayName}
                 peerAvatarUrl={peerAvatarUrl}
+                peerId={selectedItem?.otherParticipant.id ?? peerFromMessages?.userId}
+                blockedByMe={messages?.blockedByMe ?? selectedItem?.blockedByMe ?? false}
+                canSend={messages?.canSend ?? selectedItem?.canSend ?? true}
               />
             </div>
           : <div

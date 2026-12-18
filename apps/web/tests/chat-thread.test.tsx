@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatThread } from "@/components/features/chat-thread";
 import { renderWithI18n } from "./i18n-test-utils";
 
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 class MockWebSocket {
   static latest: MockWebSocket | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
@@ -91,5 +95,78 @@ describe("ChatThread WebSocket", () => {
     const audio = await screen.findByLabelText("Message vocal");
     expect(audio.getAttribute("src")).toBe("/uploads/messages/fixture-voice.webm");
     expect(screen.queryByText("audio-sans-fichier")).toBeNull();
+  });
+
+  it("turns a message into its placeholder on message.deleted (#241)", async () => {
+    Element.prototype.scrollIntoView = () => {};
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/ws-token")
+          ? new Response(JSON.stringify({ token: "tok", expiresIn: 60 }), { status: 200 })
+          : new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      ),
+    );
+
+    renderWithI18n(
+      <ChatThread
+        conversationId="conv-1"
+        initialMessages={[
+          {
+            id: "m-1",
+            kind: "text",
+            body: "Message à supprimer",
+            userId: "peer",
+            userName: "Alice Mentor",
+            createdAt: "2026-07-07T10:00:00.000Z",
+            type: "message",
+          },
+        ]}
+        currentUser={{ userId: "me", displayName: "Bob Dev" }}
+        locale="fr"
+        peerDisplayName="Alice Mentor"
+        peerId="peer"
+      />,
+    );
+    expect(screen.getByText("Message à supprimer")).toBeTruthy();
+    await waitFor(() => {
+      expect(MockWebSocket.latest?.onmessage).toBeTypeOf("function");
+    });
+    MockWebSocket.latest!.onmessage?.({
+      data: JSON.stringify({
+        type: "message.deleted",
+        conversationId: "conv-1",
+        messageId: "m-1",
+        deletedAt: "2026-07-07T10:05:00.000Z",
+      }),
+    });
+
+    expect(await screen.findByText("Message supprimé")).toBeTruthy();
+    expect(screen.queryByText("Message à supprimer")).toBeNull();
+  });
+
+  it("replaces the composer with a notice while a block holds (#241)", () => {
+    Element.prototype.scrollIntoView = () => {};
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
+
+    renderWithI18n(
+      <ChatThread
+        conversationId="conv-1"
+        initialMessages={[]}
+        currentUser={{ userId: "me", displayName: "Bob Dev" }}
+        locale="fr"
+        peerDisplayName="Alice Mentor"
+        peerId="peer"
+        blockedByMe={false}
+        canSend={false}
+      />,
+    );
+
+    expect(screen.getByTestId("chat-blocked-notice").textContent).toContain(
+      "Vous ne pouvez pas répondre",
+    );
+    expect(screen.queryByTestId("chat-blocked-unblock")).toBeNull();
   });
 });

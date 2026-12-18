@@ -26,9 +26,12 @@ function participantInitials(name: string): string {
 
 function inboxPreview(
   item: ConversationInboxItem,
-  t: (key: "previewVoice" | "previewVideo") => string,
+  t: (key: "previewVoice" | "previewVideo" | "messageDeleted") => string,
 ): string {
   const lastMessage = item.lastMessage;
+  if (lastMessage?.deletedAt) {
+    return t("messageDeleted");
+  }
   if (lastMessage?.kind === "audio" && !lastMessage.body) {
     return t("previewVoice");
   }
@@ -100,8 +103,9 @@ export function MessagesInbox({ items, selectedId, locale }: Props) {
               const avatar = peer.avatarUrl?.trim() || null;
               const preview = inboxPreview(item, t);
               const mediaKind =
-                item.lastMessage?.kind === "audio" ||
-                item.lastMessage?.kind === "video"
+                !item.lastMessage?.deletedAt &&
+                (item.lastMessage?.kind === "audio" ||
+                  item.lastMessage?.kind === "video")
                   ? item.lastMessage.kind
                   : null;
 

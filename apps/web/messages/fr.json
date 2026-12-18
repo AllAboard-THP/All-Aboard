@@ -54,7 +54,10 @@
     "ownMission": "Tu ne peux pas candidater à ta propre mission.",
     "placesBelowAccepted": "Le nombre de places ne peut pas être inférieur aux candidats acceptés.",
     "selfVote": "Vous ne pouvez pas voter sur votre propre ressource.",
-    "projectNotFound": "Projet introuvable."
+    "projectNotFound": "Projet introuvable.",
+    "blocked": "Un blocage empêche d'écrire dans cette conversation.",
+    "alreadyReported": "Vous avez déjà signalé ce message.",
+    "messageDeleted": "Ce message a été supprimé."
   },
   "auth": {
     "loginEyebrow": "Connexion",
@@ -799,7 +802,35 @@
     "annotationReplyDeleted": "Réponse supprimée",
     "annotationsEmpty": "Aucune annotation pour l'instant.",
     "annotationError": "L'action n'a pas abouti. Réessayez.",
-    "annotationsClose": "Fermer"
+    "annotationsClose": "Fermer",
+    "messageDeleted": "Message supprimé",
+    "safetyMessageActions": "Actions sur le message",
+    "safetyConversationActions": "Actions sur la conversation",
+    "safetyDelete": "Supprimer",
+    "safetyReport": "Signaler",
+    "safetyReportPerson": "Signaler {name}",
+    "safetyBlock": "Bloquer {name}",
+    "safetyUnblock": "Débloquer {name}",
+    "safetyBlockConfirm": "Bloquer {name} ? Aucun de vous deux ne pourra plus écrire dans cette conversation, qui restera lisible. Vous pourrez débloquer plus tard.",
+    "safetyDeleteTitle": "Supprimer ce message ?",
+    "safetyDeleteDescription": "Il sera remplacé par « Message supprimé » pour vous deux. Son fichier et ses annotations seront supprimés.",
+    "safetyDeleteConfirm": "Supprimer",
+    "safetyCancel": "Annuler",
+    "safetyReportMessageTitle": "Signaler ce message",
+    "safetyReportPersonTitle": "Signaler {name}",
+    "safetyReportDescription": "L'équipe d'All-Aboard verra le message signalé et votre motif, pas le reste de la conversation.",
+    "safetyReasonLegend": "Motif",
+    "safetyReasonSpam": "Spam ou publicité",
+    "safetyReasonHarassment": "Harcèlement ou insultes",
+    "safetyReasonInappropriate": "Contenu inapproprié",
+    "safetyReasonOther": "Autre",
+    "safetyDetailsLabel": "Précisions (facultatif)",
+    "safetyDetailsPlaceholder": "Ce qui s'est passé",
+    "safetyAlsoBlock": "Bloquer aussi {name}",
+    "safetyReportSubmit": "Envoyer le signalement",
+    "safetyReportSent": "Signalement envoyé. Merci.",
+    "safetyBlockedByMe": "Vous avez bloqué {name} : aucun de vous deux ne peut écrire ici.",
+    "safetyBlockedByOther": "Vous ne pouvez pas répondre à cette conversation."
   },
   "admin": {
     "loginRequiredTitle": "Connexion requise",
@@ -825,7 +856,8 @@
       "moderation": "Modération",
       "denylist": "Liste noire",
       "users": "Utilisateurs",
-      "subjectRequests": "Matières"
+      "subjectRequests": "Matières",
+      "chatReports": "Signalements du chat"
     },
     "moderation": {
       "title": "Modération",
@@ -894,6 +926,45 @@
       "reject": "Refuser",
       "actionErrorTitle": "Action impossible",
       "actionPending": "Traitement…"
+    },
+    "chatReports": {
+      "title": "Signalements du chat",
+      "description": "Messages et personnes signalés dans la messagerie. Seul le message signalé est visible, pas le reste de la conversation.",
+      "filterAria": "Filtrer par état",
+      "filter": {
+        "open": "Ouverts",
+        "resolved": "Résolus",
+        "dismissed": "Classés sans suite",
+        "all": "Tous"
+      },
+      "status": {
+        "open": "Ouvert",
+        "resolved": "Résolu",
+        "dismissed": "Classé sans suite"
+      },
+      "reason": {
+        "spam": "Spam",
+        "harassment": "Harcèlement",
+        "inappropriate": "Inapproprié",
+        "other": "Autre"
+      },
+      "kind": {
+        "text": "Message texte",
+        "audio": "Message vocal",
+        "video": "Message vidéo"
+      },
+      "who": "<strong>{reporter}</strong> signale <strong>{reported}</strong>",
+      "personReported": "La personne est signalée, sans message précis.",
+      "deletedSince": "Supprimé depuis par son auteur",
+      "mediaReleased": "Le fichier n'est plus conservé depuis la clôture du signalement.",
+      "handledBy": "Traité par {name} le {date}",
+      "empty": "Aucun signalement dans cette catégorie.",
+      "resolve": "Résoudre",
+      "resolveAndDelete": "Résoudre et supprimer le message",
+      "deleteConfirm": "Supprimer ce message pour les deux participants ? Son fichier sera supprimé.",
+      "dismiss": "Classer sans suite",
+      "reopen": "Rouvrir",
+      "actionErrorTitle": "Action impossible"
     }
   },
   "missions": {

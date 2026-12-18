@@ -10,6 +10,8 @@ export type ChatBubbleLabels = {
   videoMessage: string;
   sending: string;
   duration: string;
+  /** #241: placeholder of a deleted message. */
+  deleted: string;
 };
 
 export const chatBubbleLabelsFr: ChatBubbleLabels = {
@@ -17,6 +19,7 @@ export const chatBubbleLabelsFr: ChatBubbleLabels = {
   videoMessage: "Message vidéo",
   sending: "Envoi…",
   duration: "Durée",
+  deleted: "Message supprimé",
 };
 
 export type ChatRenderedMessage = {
@@ -26,6 +29,8 @@ export type ChatRenderedMessage = {
   durationMs?: number;
   posterUrl?: string;
   pending?: boolean;
+  /** #241: the author deleted it; only the placeholder shows. */
+  deleted?: boolean;
 };
 
 type BubbleFrame = {
@@ -177,6 +182,26 @@ export function VideoBubble({
   );
 }
 
+/** #241: what is left of a deleted message, for both participants. */
+export function DeletedBubble({
+  label,
+  mine,
+  className,
+}: { label: string; mine?: boolean; className?: string }) {
+  return (
+    <div
+      data-slot="deleted-bubble"
+      className={cn(
+        "rounded-2xl border border-dashed border-border px-4 py-2 text-sm italic text-muted-foreground",
+        mine ? "rounded-br-sm" : "rounded-bl-sm",
+        className,
+      )}
+    >
+      {label}
+    </div>
+  );
+}
+
 export function ChatMessageContent({
   message,
   mine,
@@ -189,6 +214,10 @@ export function ChatMessageContent({
   /** Video messages only: replaces the plain video element. */
   videoPlayer?: ReactNode;
 }) {
+  if (message.deleted) {
+    return <DeletedBubble label={labels.deleted} mine={mine} />;
+  }
+
   if (message.kind === "audio") {
     if (!message.attachmentUrl) {
       return (
