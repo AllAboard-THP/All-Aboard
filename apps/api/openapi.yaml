@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.16.0
+  version: 0.17.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -4273,6 +4273,64 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /projects/readme:
+    get:
+      operationId: previewProjectReadme
+      tags: [projects]
+      summary: README d'un dépôt GitHub public, pour pré-remplir le formulaire
+      description: |
+        Lit `GET /repos/{owner}/{repo}/readme` sur l'API GitHub (`GITHUB_TOKEN` facultatif côté API).
+        Les liens relatifs deviennent absolus (github.com ; images vers raw.githubusercontent.com).
+        Rien n'est enregistré. 30 imports par membre et par heure (`rate_limited`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: repo
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "`https://github.com/<owner>/<repo>`"
+      responses:
+        "200":
+          description: README, liens rendus absolus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectReadmeResponse"
+        "400":
+          description: "`invalid_repo`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`readme_not_found` — dépôt privé, inexistant ou sans README"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`readme_too_large` — plus de 20 000 caractères"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited` (limite All-Aboard) ou `github_rate_limited` (quota GitHub)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: "`github_unavailable`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /projects/{id}:
     parameters:
       - $ref: "#/components/parameters/ProjectId"
@@ -7211,10 +7269,29 @@ components:
           items:
             type: string
             format: uuid
+        readmeImported:
+          type: boolean
+          description: La description vient de l'import du README ; met à jour `readmeImportedAt`
+
+    ProjectReadmeResponse:
+      type: object
+      required: [markdown, path, htmlUrl]
+      properties:
+        markdown:
+          type: string
+        path:
+          type: string
+          description: Chemin du README dans le dépôt, par exemple `README.md`
+        htmlUrl:
+          type: string
+          format: uri
 
     UpdateProjectBody:
       type: object
       properties:
+        readmeImported:
+          type: boolean
+          description: La description vient de l'import du README ; met à jour `readmeImportedAt`
         title:
           type: string
           minLength: 3

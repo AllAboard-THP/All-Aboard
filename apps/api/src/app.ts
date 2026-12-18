@@ -41,6 +41,7 @@ import {
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerProjectRoutes } from "./routes/projects.js";
+import type { GithubFetch } from "./lib/github-readme.js";
 import { registerFeedRoutes } from "./routes/feed.js";
 import { registerHelpRequestRoutes } from "./routes/help-requests.js";
 import { registerLegalRoutes } from "./routes/legal.js";
@@ -69,6 +70,8 @@ export type BuildAppOptions = {
   suggestTags?: SuggestTagsFn;
   /** Injected in tests: chain, bundler and paymaster of the signing flow (#213). */
   memberSigning?: MemberSigningDepsFactory;
+  /** Injected in tests: GitHub API client of the README import. */
+  githubFetch?: GithubFetch;
 };
 
 export async function buildApp(options?: BuildAppOptions) {
@@ -159,7 +162,10 @@ export async function buildApp(options?: BuildAppOptions) {
   registerResourceVoteRoutes(app, db, evaluateModeration);
   registerMemberAccountRoutes(app, db, options?.memberSigning);
   registerMissionRoutes(app, db, evaluateModeration);
-  registerProjectRoutes(app, db, evaluateModeration);
+  registerProjectRoutes(app, db, evaluateModeration, {
+    githubFetch: options?.githubFetch,
+    githubToken: process.env.GITHUB_TOKEN?.trim() || undefined,
+  });
   await ensureAvatarStorageDir();
   assertMessageMediaStorageReady();
   await app.register(fastifyStatic, {

@@ -79,6 +79,14 @@ Chat audio and video. Local disk is the default for local development. Deployed 
 | `MESSAGE_MEDIA_S3_PUBLIC_READ` | No | `false` | `true` = public URL; `false` = presigned GET |
 | `MESSAGE_MEDIA_SIGNED_URL_TTL_SECONDS` | No | `3600` | Presigned URL lifetime (60–604800) |
 
+### Projects (API)
+
+README import on project forms ([projects.md](../product/projects.md)).
+
+| Variable | Required | Default | Role |
+| --- | --- | --- | --- |
+| `GITHUB_TOKEN` | No | unset | GitHub token without any scope, sent to `api.github.com` when reading a public README. Without it GitHub allows 60 requests per hour per server IP; with it, 5,000 |
+
 ### Auth / security variables
 
 These variables concern **Phase 2** (API auth); see [ADR 0001](../adr/0001-authentication-strategy.md) and [canonical README](../README.md).

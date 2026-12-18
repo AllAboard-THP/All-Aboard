@@ -76,6 +76,11 @@ export async function ProjectDetailContent({ project, viewerId, viewerIsAdmin }:
           {project.bodyMarkdown ?
             <div className="border-t border-border pt-4">
               <ProjectMarkdown source={project.bodyMarkdown} />
+              {project.readmeImportedAt ?
+                <p className="m-0 mt-4 text-xs text-muted-foreground">
+                  {t("importedFromGithub", { date: formatDate(project.readmeImportedAt, locale) })}
+                </p>
+              : null}
             </div>
           : null}
 

@@ -3,12 +3,17 @@ import pg from "pg";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ProjectResponse, UserProjectsResponse } from "@allaboard/types";
+import type {
+  ProjectReadmeResponse,
+  ProjectResponse,
+  UserProjectsResponse,
+} from "@allaboard/types";
 import { buildApp } from "../app";
 import { defaultSeedSkills, seedSkills, seedUsers } from "../db/seed";
 import { projects, skills, users } from "../db/schema";
 import { ensureMigrated } from "../test/ensure-migrated.js";
 import { PROJECTS_PER_DAY } from "./projects";
+import type { GithubFetch } from "../lib/github-readme";
 
 const seedPassword =
   process.env.DEV_SEED_PASSWORD?.trim() ||
@@ -22,6 +27,12 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
     let db: ReturnType<typeof drizzle>;
     let app: Awaited<ReturnType<typeof buildApp>>;
     let skillId: string;
+    /** What the fake GitHub API answers next. */
+    let github: { status: number; body?: unknown } = { status: 404 };
+    const githubFetch: GithubFetch = async () =>
+      new Response(github.body === undefined ? null : JSON.stringify(github.body), {
+        status: github.status,
+      });
     const run = randomUUID().slice(0, 8);
 
     async function createUser(name: string, role: "student" | "mentor" | "admin" = "student") {
@@ -78,7 +89,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         .where(eq(skills.slug, "typescript"))
         .limit(1);
       skillId = row!.id;
-      app = await buildApp({ pool, evaluateModeration: async () => true });
+      app = await buildApp({ pool, evaluateModeration: async () => true, githubFetch });
     });
 
     afterAll(async () => {
@@ -182,6 +193,69 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         summary: "This one goes over the daily limit.",
       });
       expect(res.statusCode).toBe(429);
+    });
+
+    it("previews a README from GitHub and records the import on save", async () => {
+      const user = await createUser("reader");
+      github = {
+        status: 200,
+        body: {
+          content: Buffer.from("# Bike map\n\n[Guide](docs/guide.md)").toString("base64"),
+          encoding: "base64",
+          path: "README.md",
+          html_url: "https://github.com/acme/bike-map/blob/main/README.md",
+          download_url: "https://raw.githubusercontent.com/acme/bike-map/main/README.md",
+        },
+      };
+      const repo = encodeURIComponent("https://github.com/acme/bike-map");
+      const preview = await call(user, "GET", `/projects/readme?repo=${repo}`);
+      expect(preview.statusCode).toBe(200);
+      const readme = JSON.parse(preview.payload) as ProjectReadmeResponse;
+      expect(readme.markdown).toBe(
+        "# Bike map\n\n[Guide](https://github.com/acme/bike-map/blob/main/docs/guide.md)",
+      );
+
+      const project = await createProject(user, {
+        bodyMarkdown: readme.markdown,
+        readmeImported: true,
+      });
+      expect(project.readmeImportedAt).toEqual(expect.any(String));
+
+      const typed = await createProject(user, { title: `Typed ${run}` });
+      expect(typed.readmeImportedAt).toBeUndefined();
+    });
+
+    it("maps README import failures", async () => {
+      const user = await createUser("importer");
+      const bad = await call(
+        user,
+        "GET",
+        `/projects/readme?repo=${encodeURIComponent("https://gitlab.com/acme/x")}`,
+      );
+      expect(bad.statusCode).toBe(400);
+      expect(JSON.parse(bad.payload)).toEqual({ error: "invalid_repo" });
+
+      const repo = encodeURIComponent("https://github.com/acme/private");
+      github = { status: 404 };
+      const missing = await call(user, "GET", `/projects/readme?repo=${repo}`);
+      expect(missing.statusCode).toBe(404);
+      expect(JSON.parse(missing.payload)).toEqual({ error: "readme_not_found" });
+
+      github = {
+        status: 200,
+        body: {
+          content: Buffer.from("x".repeat(20_001)).toString("base64"),
+          encoding: "base64",
+          path: "README.md",
+          html_url: "https://github.com/acme/private/blob/main/README.md",
+          download_url: "https://raw.githubusercontent.com/acme/private/main/README.md",
+        },
+      };
+      const large = await call(user, "GET", `/projects/readme?repo=${repo}`);
+      expect(large.statusCode).toBe(422);
+      expect(JSON.parse(large.payload)).toEqual({ error: "readme_too_large" });
+
+      expect((await call(null, "GET", `/projects/readme?repo=${repo}`)).statusCode).toBe(401);
     });
   },
 );
