@@ -10,7 +10,8 @@
 import { resourceAtoms, resourceTerms } from "@allaboard/blockchain";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
-import { outboxEvents, resources } from "../db/schema.js";
+import { outboxEvents, resources, resourceVotes } from "../db/schema.js";
+import { syncVotePosition } from "./resource-vote-positions.js";
 import type { IntuitionChain } from "./chain.js";
 import {
   createMissingAtoms,
@@ -44,6 +45,24 @@ export async function enqueueResourceTerms(db: Db, resourceId: string): Promise<
       target: [outboxEvents.eventType, outboxEvents.aggregateId],
       set: { processedAt: null },
     });
+}
+
+/**
+ * Votes given before the resource had terms (or before member signing was
+ * on) get their deposit queued once the terms exist. Idempotent: a vote whose
+ * position is already queued or signed is left alone.
+ */
+export async function queueExistingVotes(
+  db: AppDatabase,
+  resource: { id: string; userId: string },
+): Promise<void> {
+  const votes = await db
+    .select({ id: resourceVotes.id, voterId: resourceVotes.voterId, value: resourceVotes.value })
+    .from(resourceVotes)
+    .where(and(eq(resourceVotes.resourceId, resource.id), isNull(resourceVotes.revokedAt)));
+  for (const vote of votes) {
+    await syncVotePosition(db, { voteId: vote.id, voterId: vote.voterId, resource, value: vote.value });
+  }
 }
 
 export type ResourcePublishResult = {
@@ -111,6 +130,7 @@ export async function processResourceEvents(
       continue;
     }
     if (resource.termsPublishedAt) {
+      await queueExistingVotes(db, resource);
       await markProcessed(db, event.id, now());
       result.skippedAlreadyPublished += 1;
       continue;
@@ -148,6 +168,7 @@ export async function processResourceEvents(
           nextPublishAt: null,
         })
         .where(eq(resources.id, resource.id));
+      await queueExistingVotes(db, resource);
       await markProcessed(db, event.id, publishedAt);
       result.published += 1;
       log("resource_terms_published", {

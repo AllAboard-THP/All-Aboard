@@ -608,12 +608,40 @@ export type ResourceViewerVote = {
   reason?: ResourceVoteReason;
   comment?: string;
   updatedAt: string;
+  /**
+   * The vote on-chain, from the voter's own account (ADR 0011 §2b). Absent
+   * when member signing is off or nothing is queued for it.
+   */
+  signature?: {
+    /** `pending`: not signed yet; `submitted`: on its way; `confirmed`: on-chain. */
+    status: "pending" | "submitted" | "confirmed";
+    /** Set once signed. */
+    account?: string;
+    /** Transaction of the deposit, once on-chain. */
+    txHash?: string;
+  };
+};
+
+/** The resource's terms on Intuition (ADR 0011 §2b), once the operator created them. */
+export type ResourceProof = {
+  network: "intuition-testnet";
+  /** `(resource) hasTag (useful)`: +1s deposit in its vault. */
+  claimTripleId: string;
+  /** Its counter vault: -1s deposit there. */
+  againstTripleId: string;
+  /** `(resource) authoredBy (author)`. */
+  authorshipTripleId: string;
+  /** Transaction that created the authorship; absent if it already existed. */
+  txHash?: string;
+  publishedAt: string;
 };
 
 /** `GET /resources/:id/votes`: counts are voters with an active vote. */
 export type ResourceVotesResponse = {
   up: number;
   down: number;
+  /** Set once the resource's terms are on Intuition. */
+  proof?: ResourceProof;
   /** -1 counts per reason. */
   downReasons: Record<ResourceVoteReason, number>;
   viewer: {

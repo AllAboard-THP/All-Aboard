@@ -45,7 +45,7 @@ export function p256PasskeyKey(passkey: Pick<StoredPasskey, "publicKey" | "crede
 
 /** The account in use: the newest one whose owner passkey still exists. */
 export async function currentMemberAccount(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   userId: string,
 ): Promise<MemberAccountRow | null> {
   const [row] = await db

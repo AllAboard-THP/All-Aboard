@@ -279,19 +279,56 @@ async function selectRows(
   const calls: AccountCall[] = [];
   const redeemShares = new Map<string, bigint>();
 
+  // Steps of one product row are signed in order: a vote switch is a redeem
+  // then a deposit in the opposite vault, which the MultiVault refuses while
+  // the redeem has not landed. A source with a step in flight, or a step
+  // skipped here, waits for the next operation.
+  const sourceOf = (row: { sourceType: string; sourceId: string }) => `${row.sourceType}:${row.sourceId}`;
+  const waiting = new Set<string>();
+  if (candidates.length > 0) {
+    const inFlight = await deps.db
+      .select({ sourceType: memberAttestations.sourceType, sourceId: memberAttestations.sourceId })
+      .from(memberAttestations)
+      .where(
+        and(
+          eq(memberAttestations.userId, account.userId),
+          eq(memberAttestations.status, "submitted"),
+          inArray(
+            memberAttestations.sourceId,
+            [...new Set(candidates.map((row) => row.sourceId))],
+          ),
+        ),
+      );
+    for (const row of inFlight) waiting.add(sourceOf(row));
+  }
+
+  const stale: string[] = [];
   for (const row of candidates) {
     if (rows.length >= MAX_ROWS_PER_OPERATION) break;
-    // A session key signs +1s and votes within its cap; the rest waits for the passkey.
-    if (sessionKey && !sessionKey.sources.has(row.sourceType)) continue;
-    if (sessionKey && row.action === "deposit" && BigInt(row.assetsWei ?? "0") > sessionKey.depositCap) {
+    const source = sourceOf(row);
+    if (waiting.has(source)) continue;
+    const skip = () => void waiting.add(source);
+    // Held by a previous account, whose owner passkey is gone: nobody can sign it.
+    if (row.accountId && row.accountId !== account.id) {
+      stale.push(row.id);
       continue;
     }
-    // Deposits signed by a previous account cannot be redeemed by this one.
-    if (row.accountId && row.accountId !== account.id) continue;
+    // A session key signs +1s and votes within its cap; the rest waits for the passkey.
+    if (sessionKey && !sessionKey.sources.has(row.sourceType)) {
+      skip();
+      continue;
+    }
+    if (sessionKey && row.action === "deposit" && BigInt(row.assetsWei ?? "0") > sessionKey.depositCap) {
+      skip();
+      continue;
+    }
     const termId = row.termId as Hex;
     if (!created.has(termId)) created.set(termId, await deps.chain.isTermCreated(termId));
     // The operator has not created the term yet (ADR 0011 §2): wait.
-    if (!created.get(termId)) continue;
+    if (!created.get(termId)) {
+      skip();
+      continue;
+    }
     const position = {
       multiVault: deps.multiVaultAddress,
       receiver: address,
@@ -302,17 +339,29 @@ async function selectRows(
       const assets = BigInt(row.assetsWei ?? "0");
       balance ??= await deps.chain.balanceOf(address);
       // The operator's top-up refills the account (ADR 0011 §4): wait.
-      if (spent + assets > balance) continue;
+      if (spent + assets > balance) {
+        skip();
+        continue;
+      }
       spent += assets;
       calls.push(multiVaultDepositCall(position, assets));
     } else {
       const shares = await deps.chain.getShares(address, termId, position.curveId);
       // The deposit is not mined yet: wait.
-      if (shares === 0n) continue;
+      if (shares === 0n) {
+        skip();
+        continue;
+      }
       redeemShares.set(row.id, shares);
       calls.push(multiVaultRedeemCall(position, shares));
     }
     rows.push(row);
+  }
+  if (stale.length > 0) {
+    await deps.db
+      .update(memberAttestations)
+      .set({ status: "cancelled", error: "previous account", updatedAt: new Date() })
+      .where(and(inArray(memberAttestations.id, stale), eq(memberAttestations.status, "pending")));
   }
   return { rows, calls, redeemShares };
 }

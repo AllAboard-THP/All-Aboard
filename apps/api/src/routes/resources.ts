@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type {
   CreateResourceResponse,
   ResourceDetailResponse,
@@ -7,7 +7,12 @@ import type {
   UpdateResourceResponse,
 } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
-import { resources, subjects } from "../db/schema.js";
+import {
+  memberAttestations,
+  resources,
+  resourceVotes,
+  subjects,
+} from "../db/schema.js";
 import {
   getJwtUser,
   roleFromJwtClaims,
@@ -308,7 +313,30 @@ export function registerResourceRoutes(
         return reply.code(403).send({ error: "forbidden" });
       }
 
-      await db.delete(resources).where(eq(resources.id, id));
+      await db.transaction(async (tx) => {
+        // Votes go with the resource: drop what their voters had not signed
+        // yet. Signed positions stay on-chain as history.
+        const votes = await tx
+          .select({ id: resourceVotes.id })
+          .from(resourceVotes)
+          .where(eq(resourceVotes.resourceId, id));
+        if (votes.length > 0) {
+          await tx
+            .update(memberAttestations)
+            .set({ status: "cancelled", updatedAt: new Date() })
+            .where(
+              and(
+                eq(memberAttestations.sourceType, "resource_vote"),
+                inArray(
+                  memberAttestations.sourceId,
+                  votes.map((vote) => vote.id),
+                ),
+                eq(memberAttestations.status, "pending"),
+              ),
+            );
+        }
+        await tx.delete(resources).where(eq(resources.id, id));
+      });
       return reply.code(204).send();
     },
   );

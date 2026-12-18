@@ -1,6 +1,6 @@
 # Resource votes — community curation on Intuition
 
-**Status:** product decisions, 2026-11-26. Slice 1 built (#215, 2026-12-01); slice 3 is #216, under epic #218.  
+**Status:** product decisions, 2026-11-26. Slice 1 built (#215, 2026-12-01); slice 3 built (#216, 2026-12-18: terms #238, member votes), testnet check pending; epic #218.  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev), [ADR 0009](../adr/0009-certifications-intuition.md) and [missions.md](missions.md).  
 **Needs:** a new ADR (0011) for member-held smart accounts. ADR 0009 says users sign nothing; this feature makes members sign their own votes.
 

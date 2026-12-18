@@ -197,7 +197,11 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       const withTerms = await createResource(author.id, "published", subjectId);
       await db
         .update(resources)
-        .set({ termsPublishedAt: new Date(), claimTripleId: "0x01", authorshipTripleId: "0x02" })
+        .set({
+          termsPublishedAt: new Date(),
+          claimTripleId: `0x${"11".repeat(32)}`,
+          authorshipTripleId: `0x${"22".repeat(32)}`,
+        })
         .where(eq(resources.id, withTerms.id));
 
       const vote = (resourceId: string) =>

@@ -6032,6 +6032,40 @@ components:
                 updatedAt:
                   type: string
                   format: date-time
+                signature:
+                  description: The vote on-chain, from the voter's own account (ADR 0011 §2b). Absent when member signing is off or nothing is queued for it.
+                  type: object
+                  required: [status]
+                  properties:
+                    status:
+                      type: string
+                      enum: [pending, submitted, confirmed]
+                    account:
+                      type: string
+                    txHash:
+                      type: string
+        proof:
+          description: The resource's terms on Intuition testnet (ADR 0011 §2b), once the operator created them.
+          type: object
+          required: [network, claimTripleId, againstTripleId, authorshipTripleId, publishedAt]
+          properties:
+            network:
+              type: string
+              enum: [intuition-testnet]
+            claimTripleId:
+              type: string
+              description: "`(resource) hasTag (useful)`: +1s deposit in its vault"
+            againstTripleId:
+              type: string
+              description: Its counter vault, where -1s deposit
+            authorshipTripleId:
+              type: string
+              description: "`(resource) authoredBy (author)`"
+            txHash:
+              type: string
+            publishedAt:
+              type: string
+              format: date-time
 
     CastResourceVoteBody:
       type: object
