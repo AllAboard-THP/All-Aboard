@@ -14,7 +14,7 @@ import { Textarea } from "@allaboard/ui/components/textarea";
 import { GITHUB_REPO_RE } from "@/components/features/mission-form";
 import { useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
-import { createProject, updateProject } from "@/lib/project-client";
+import { createProject, fetchProjectReadme, updateProject } from "@/lib/project-client";
 
 /** Same limits as the API (`apps/api/src/lib/schemas.ts`). */
 const TITLE_MAX = 120;
@@ -40,6 +40,26 @@ export function ProjectForm({ skills, initial }: Props) {
     initial?.skills.map((skill) => skill.id) ?? [],
   );
   const [localError, setLocalError] = useState<string | null>(null);
+  /** The body comes from GitHub; sent once so the API records the import. */
+  const [readmeImported, setReadmeImported] = useState(false);
+
+  const readmeImport = useMutation({
+    mutationFn: () => fetchProjectReadme(githubRepoUrl.trim()),
+    onSuccess: (data) => {
+      setBodyMarkdown(data.markdown);
+      setReadmeImported(true);
+    },
+  });
+
+  function importReadme() {
+    setLocalError(null);
+    readmeImport.reset();
+    if (!GITHUB_REPO_RE.test(githubRepoUrl.trim())) {
+      return setLocalError(t("repoInvalid"));
+    }
+    if (bodyMarkdown.trim() && !window.confirm(t("importReplaceConfirm"))) return;
+    readmeImport.mutate();
+  }
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -49,6 +69,7 @@ export function ProjectForm({ skills, initial }: Props) {
         bodyMarkdown: bodyMarkdown.trim() || null,
         githubRepoUrl: githubRepoUrl.trim() || null,
         skillIds,
+        ...(readmeImported ? { readmeImported: true } : {}),
       };
       return initial ? updateProject(initial.id, body) : createProject(body);
     },
@@ -74,10 +95,11 @@ export function ProjectForm({ skills, initial }: Props) {
     );
   }
 
+  const failure = mutation.error ?? readmeImport.error;
   const apiError =
-    mutation.error instanceof ApiRequestError ?
-      tErrors(mapApiError({ status: mutation.error.status, body: { error: mutation.error.code } }))
-    : mutation.error ? tErrors("unknown")
+    failure instanceof ApiRequestError ?
+      tErrors(mapApiError({ status: failure.status, body: { error: failure.code } }))
+    : failure ? tErrors("unknown")
     : null;
   const error = localError ?? apiError;
 
@@ -121,6 +143,23 @@ export function ProjectForm({ skills, initial }: Props) {
           placeholder="https://github.com/owner/repo"
           onChange={(event) => setGithubRepoUrl(event.target.value)}
         />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!githubRepoUrl.trim() || readmeImport.isPending}
+            data-testid="project-readme-import"
+            onClick={importReadme}
+          >
+            {readmeImport.isPending ? t("importing") : t("importReadme")}
+          </Button>
+          {readmeImport.isSuccess ?
+            <p className="m-0 text-xs text-muted-foreground" role="status">
+              {t("imported", { path: readmeImport.data.path })}
+            </p>
+          : <p className="m-0 text-xs text-muted-foreground">{t("importHint")}</p>}
+        </div>
       </div>
 
       <div className="grid gap-2">

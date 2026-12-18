@@ -2,7 +2,12 @@
  * Browser calls to the projects BFF (`/api/projects/*`, Docs/product/projects.md).
  * Errors throw {@link ApiRequestError} so forms can map them to `errors.*`.
  */
-import type { CreateProjectBody, ProjectResponse, UpdateProjectBody } from "@allaboard/types";
+import type {
+  CreateProjectBody,
+  ProjectReadmeResponse,
+  ProjectResponse,
+  UpdateProjectBody,
+} from "@allaboard/types";
 
 import { throwFromApiResponse } from "@/lib/map-api-error";
 
@@ -30,6 +35,18 @@ export function createProject(body: CreateProjectBody): Promise<ProjectResponse>
 
 export function updateProject(id: string, body: UpdateProjectBody): Promise<ProjectResponse> {
   return sendJson(projectPath(id), "PATCH", body);
+}
+
+/** README of a public GitHub repository, for the form. Nothing is saved. */
+export async function fetchProjectReadme(repoUrl: string): Promise<ProjectReadmeResponse> {
+  const res = await fetch(`/api/projects/readme?repo=${encodeURIComponent(repoUrl)}`, {
+    credentials: "include",
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throwFromApiResponse(res.status, text);
+  }
+  return JSON.parse(text) as ProjectReadmeResponse;
 }
 
 export async function deleteProject(id: string): Promise<void> {

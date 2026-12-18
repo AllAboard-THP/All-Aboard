@@ -57,7 +57,12 @@
     "projectNotFound": "Projet introuvable.",
     "blocked": "Un blocage empêche d'écrire dans cette conversation.",
     "alreadyReported": "Vous avez déjà signalé ce message.",
-    "messageDeleted": "Ce message a été supprimé."
+    "messageDeleted": "Ce message a été supprimé.",
+    "invalidRepo": "Ce lien n’est pas un dépôt GitHub.",
+    "readmeNotFound": "Aucun README trouvé : le dépôt est privé, n’existe pas ou n’a pas de README.",
+    "readmeTooLarge": "Ce README dépasse 20 000 caractères : colle une version plus courte.",
+    "githubRateLimited": "GitHub limite les requêtes pour le moment. Réessaie dans quelques minutes.",
+    "githubUnavailable": "GitHub ne répond pas. Réessaie plus tard."
   },
   "auth": {
     "loginEyebrow": "Connexion",
@@ -1121,7 +1126,13 @@
       "repoInvalid": "Le lien doit être un dépôt GitHub : https://github.com/propriétaire/dépôt",
       "publish": "Publier le projet",
       "save": "Enregistrer",
-      "cancel": "Annuler"
-    }
+      "cancel": "Annuler",
+      "importReadme": "Importer le README depuis GitHub",
+      "importing": "Import en cours…",
+      "importHint": "Remplit la description avec le README du dépôt (public). Tu peux le modifier avant d’enregistrer.",
+      "imported": "{path} importé. Relis-le puis enregistre.",
+      "importReplaceConfirm": "Remplacer la description actuelle par le README du dépôt ?"
+    },
+    "importedFromGithub": "Importé depuis le README GitHub le {date}."
   }
 }

@@ -204,13 +204,14 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 
 Application messages are only returned to the mission's author and to the applicant.
 
-### Projects (slice 1)
+### Projects (slices 1–2)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.16.0. Postgres only in this slice: no +1 and nothing on-chain yet.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.17.0. Postgres only: no +1 and nothing on-chain yet.
 
 | Route | Who | Notes |
 | --- | --- | --- |
-| `POST /projects` | Signed in | `title` (3–120), `summary` (10–280), optional `bodyMarkdown` (20,000), `githubRepoUrl` (GitHub repository only), `skillIds`; **422** `content_rejected`; **429** after 10 per day |
+| `POST /projects` | Signed in | `title` (3–120), `summary` (10–280), optional `bodyMarkdown` (20,000), `githubRepoUrl` (GitHub repository only), `skillIds`, `readmeImported` (sets `readmeImportedAt`); **422** `content_rejected`; **429** after 10 per day |
+| `GET /projects/readme?repo=` | Signed in | README of a public repository, relative links made absolute; nothing saved. **400** `invalid_repo`, **404** `readme_not_found`, **422** `readme_too_large`, **429** `rate_limited` (30 per hour) or `github_rate_limited`, **502** `github_unavailable` |
 | `GET /projects/:id` | Signed in | **404** `project_not_found` once deleted |
 | `PATCH /projects/:id` | Owner | `null` or empty clears `bodyMarkdown` and `githubRepoUrl`; `skillIds` replaces the list |
 | `DELETE /projects/:id` | Owner or admin | Soft delete (`deleted_at`) |

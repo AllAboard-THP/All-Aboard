@@ -57,7 +57,12 @@
     "projectNotFound": "Project not found.",
     "blocked": "A block prevents writing in this conversation.",
     "alreadyReported": "You already reported this message.",
-    "messageDeleted": "This message was deleted."
+    "messageDeleted": "This message was deleted.",
+    "invalidRepo": "This link is not a GitHub repository.",
+    "readmeNotFound": "No README found: the repository is private, does not exist or has no README.",
+    "readmeTooLarge": "This README is over 20,000 characters: paste a shorter version.",
+    "githubRateLimited": "GitHub is limiting requests for now. Try again in a few minutes.",
+    "githubUnavailable": "GitHub is not responding. Try again later."
   },
   "auth": {
     "loginEyebrow": "Sign in",
@@ -1121,7 +1126,13 @@
       "repoInvalid": "The link must be a GitHub repository: https://github.com/owner/repo",
       "publish": "Publish project",
       "save": "Save",
-      "cancel": "Cancel"
-    }
+      "cancel": "Cancel",
+      "importReadme": "Import README from GitHub",
+      "importing": "Importing…",
+      "importHint": "Fills the description with the repository’s README (public repositories). You can edit it before saving.",
+      "imported": "{path} imported. Review it, then save.",
+      "importReplaceConfirm": "Replace the current description with the repository’s README?"
+    },
+    "importedFromGithub": "Imported from the GitHub README on {date}."
   }
 }

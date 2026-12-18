@@ -1507,6 +1507,16 @@ export type CreateProjectBody = {
   bodyMarkdown?: string | null;
   githubRepoUrl?: string | null;
   skillIds?: string[];
+  /** The body was filled by the README import: the page says so. */
+  readmeImported?: boolean;
 };
 
 export type UpdateProjectBody = Partial<CreateProjectBody>;
+
+/** `GET /projects/readme?repo=`: README of a public repository, links made absolute. */
+export type ProjectReadmeResponse = {
+  markdown: string;
+  /** Path in the repository, for example `README.md`. */
+  path: string;
+  htmlUrl: string;
+};

@@ -358,6 +358,8 @@ const projectFields = {
   bodyMarkdown: optionalText(PROJECT_BODY_MAX),
   githubRepoUrl: githubRepoUrlSchema.nullable().optional(),
   skillIds: z.array(z.string().uuid()).max(10).optional(),
+  /** The body comes from the GitHub README import: sets `readme_imported_at`. */
+  readmeImported: z.boolean().optional(),
 };
 
 export const createProjectBodySchema = z.object(projectFields);
@@ -366,6 +368,11 @@ export const updateProjectBodySchema = z.object({
   ...projectFields,
   title: projectFields.title.optional(),
   summary: projectFields.summary.optional(),
+});
+
+/** `GET /projects/readme?repo=` */
+export const projectReadmeQuerySchema = z.object({
+  repo: githubRepoUrlSchema,
 });
 
 /** WebAuthn assertion JSON posted to sign a member operation (ADR 0011 §3). */

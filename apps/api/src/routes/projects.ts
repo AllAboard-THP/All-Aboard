@@ -4,7 +4,11 @@
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { and, count, eq, gt, inArray, isNull } from "drizzle-orm";
-import type { ProjectResponse, UserProjectsResponse } from "@allaboard/types";
+import type {
+  ProjectReadmeResponse,
+  ProjectResponse,
+  UserProjectsResponse,
+} from "@allaboard/types";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
@@ -14,8 +18,18 @@ import {
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import {
+  fetchGithubReadme,
+  parseGithubRepoUrl,
+  type GithubFetch,
+} from "../lib/github-readme.js";
 import { loadProject, loadProjects, type ProjectRow } from "../lib/projects-query.js";
-import { createProjectBodySchema, updateProjectBodySchema } from "../lib/schemas.js";
+import {
+  createProjectBodySchema,
+  PROJECT_BODY_MAX,
+  projectReadmeQuerySchema,
+  updateProjectBodySchema,
+} from "../lib/schemas.js";
 import {
   contentShouldBeFlagged,
   moderationContentFromFields,
@@ -25,7 +39,11 @@ import { loadUserById } from "../services/user-profile.js";
 /** Projects one member can create in a rolling 24 hours. */
 export const PROJECTS_PER_DAY = 10;
 
+/** README imports one member can run in a rolling hour (GitHub quota). */
+export const README_IMPORTS_PER_HOUR = 30;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 function emptyToNull(value: string | null | undefined): string | null | undefined {
   if (value === undefined) return undefined;
@@ -37,7 +55,23 @@ export function registerProjectRoutes(
   app: FastifyInstance,
   db: AppDatabase | null,
   evaluateModeration: EvaluateModerationFn,
+  options: { githubFetch?: GithubFetch; githubToken?: string } = {},
 ) {
+  /** Recent imports per member. In memory: one API instance today. */
+  const readmeImports = new Map<string, number[]>();
+
+  function readmeImportAllowed(userId: string): boolean {
+    const since = Date.now() - HOUR_MS;
+    const recent = (readmeImports.get(userId) ?? []).filter((at) => at > since);
+    if (recent.length >= README_IMPORTS_PER_HOUR) {
+      readmeImports.set(userId, recent);
+      return false;
+    }
+    recent.push(Date.now());
+    readmeImports.set(userId, recent);
+    return true;
+  }
+
   async function flagged(fields: Array<string | null | undefined>): Promise<boolean> {
     const content = moderationContentFromFields(fields);
     return content.length > 0 && contentShouldBeFlagged(db!, content, evaluateModeration);
@@ -79,6 +113,39 @@ export function registerProjectRoutes(
       .where(and(inArray(skills.id, ids), eq(skills.active, true)));
     return rows.length === ids.length;
   }
+
+  /** Preview only: nothing is saved until the form is submitted. */
+  app.get(
+    "/projects/readme",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<ProjectReadmeResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      const parsed = projectReadmeQuerySchema.safeParse(request.query);
+      const ref = parsed.success ? parseGithubRepoUrl(parsed.data.repo) : null;
+      if (!ref) {
+        return reply.code(400).send({ error: "invalid_repo" });
+      }
+      if (!readmeImportAllowed(viewer.id)) {
+        return reply.code(429).send({ error: "rate_limited" });
+      }
+      const result = await fetchGithubReadme(ref, {
+        fetch: options.githubFetch,
+        token: options.githubToken,
+      });
+      if (!result.ok) {
+        const status =
+          result.error === "readme_not_found" ? 404
+          : result.error === "github_rate_limited" ? 429
+          : 502;
+        return reply.code(status).send({ error: result.error });
+      }
+      if (result.readme.markdown.length > PROJECT_BODY_MAX) {
+        return reply.code(422).send({ error: "readme_too_large" });
+      }
+      return result.readme;
+    },
+  );
 
   app.get(
     "/projects/:id",
@@ -137,6 +204,7 @@ export function registerProjectRoutes(
             summary: body.summary,
             bodyMarkdown: emptyToNull(body.bodyMarkdown) ?? null,
             githubRepoUrl: emptyToNull(body.githubRepoUrl) ?? null,
+            readmeImportedAt: body.readmeImported ? new Date() : null,
           })
           .returning({ id: projects.id });
         if (skillIds.length > 0) {
@@ -191,6 +259,7 @@ export function registerProjectRoutes(
             ...(body.githubRepoUrl !== undefined
               ? { githubRepoUrl: emptyToNull(body.githubRepoUrl) ?? null }
               : {}),
+            ...(body.readmeImported ? { readmeImportedAt: new Date() } : {}),
             updatedAt: new Date(),
           })
           .where(eq(projects.id, project.id));

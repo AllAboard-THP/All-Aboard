@@ -29,6 +29,11 @@ export type ApiErrorMessageKey =
   | "rateLimited"
   | "selfCertification"
   | "projectNotFound"
+  | "invalidRepo"
+  | "readmeNotFound"
+  | "readmeTooLarge"
+  | "githubRateLimited"
+  | "githubUnavailable"
   | "selfVote"
   | "skillNotFound"
   | "alreadyApplied"
@@ -107,6 +112,11 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   content_rejected: "contentModeration",
   mission_not_found: "missionNotFound",
   project_not_found: "projectNotFound",
+  invalid_repo: "invalidRepo",
+  readme_not_found: "readmeNotFound",
+  readme_too_large: "readmeTooLarge",
+  github_rate_limited: "githubRateLimited",
+  github_unavailable: "githubUnavailable",
   application_not_found: "applicationNotFound",
   validation_not_found: "notFound",
   mission_full: "missionFull",

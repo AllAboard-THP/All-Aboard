@@ -1,6 +1,6 @@
 # Projects — member work, endorsed on Intuition
 
-**Status:** product decisions, 2026-12-18. **Slice 1 built** (Postgres, pages, sidebar entry, profile card, `/p/[id]` alias; API contract in [web-api-integration.md](../guides/web-api-integration.md#projects-slice-1)). README import, +1 and on-chain not built.  
+**Status:** product decisions, 2026-12-18. **Slices 1 and 2 built** (Postgres, pages, sidebar entry, profile card, `/p/[id]` alias, README import; API contract in [web-api-integration.md](../guides/web-api-integration.md#projects-slices-12)). +1 and on-chain not built.  
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **Needs:** an ADR 0011 section (2c) freezing the project terms before the on-chain slice.
 
@@ -49,7 +49,7 @@ With projects, the profile reads as a full CV: validated skills, experience from
 - **Owner**: the member who creates the project. Only they edit or delete it.
 - **Repository**: optional. `https://github.com/<owner>/<repo>` only, checked by format, same validation as `missions.github_repo_url`.
 - **Text**: optional Markdown, up to 20,000 characters. Title (3 to 120) and summary (10 to 280) are required plain text. All three go through the existing moderation (`services/profanity.ts`: denylist, then Claude moderation when enabled), imported or typed.
-- **README import**: public repositories only. The API reads the README through the GitHub REST API (`GET /repos/{owner}/{repo}/readme`) and returns it to the form; nothing is saved until the author submits. Relative links point to the repository on GitHub and relative images to `raw.githubusercontent.com`. A README larger than the text limit is refused with a clear message. Import can be repeated; it replaces the field content after a confirmation.
+- **README import**: public repositories only. The API reads the README through the GitHub REST API (`GET /repos/{owner}/{repo}/readme`) and returns it to the form; nothing is saved until the author submits. Relative links point to the repository on GitHub and relative images (by file extension) to `raw.githubusercontent.com`; fenced code is left as is. 30 imports per member per hour. A README larger than the text limit is refused with a clear message. Import can be repeated; it replaces the field content after a confirmation.
 - **Rendering**: Markdown is rendered without raw HTML, sanitized, links open in a new tab with `rel="noopener noreferrer nofollow"`, images over `https` only.
 - **Skills**: optional, from the existing `skills` catalogue, as for missions. Shown on the project page; no on-chain link in the first slices.
 - **+1**: one active +1 per member and project. No reason, no comment in the first slice. Self +1 refused (`self_vote`).
@@ -126,7 +126,7 @@ Same split as ADR 0011 §2: the operator creates the terms, the member deposits.
 | Slice | Scope | Web3 |
 | --- | --- | --- |
 | 1 — Projects in Postgres (**built**) | `projects`, `project_skills`, CRUD API with moderation, `/projects` (title only), sidebar entry, project page with Markdown, form, profile card, `/p/[id]` alias | None |
-| 2 — README import | API route reading the README from GitHub, button in the form, relative link rewriting, optional `GITHUB_TOKEN` for the rate limit | None |
+| 2 — README import (**built**) | API route reading the README from GitHub, button in the form, relative link rewriting, optional `GITHUB_TOKEN` for the rate limit | None |
 | 3 — +1 in Postgres | `project_votes`, rate limit, outbox events, count on the page and the profile card | None |
 | 4 — On-chain +1 | ADR 0011 §2c, project atom and claim by the operator, `project_vote` member deposits and redeems, session keys, proof links, flag | Testnet |
 
@@ -137,7 +137,7 @@ Slices 1 to 3 do not depend on the chain. Slice 1 can be split into an API PR an
 ## Open questions
 
 1. **Turn the on-chain +1 on or keep it off by default?** Resource votes ship off because no app reads them yet. Projects are on the profile CV, like skill +1s, which are on.
-2. **Unauthenticated GitHub API**: 60 requests per hour per server IP. A token (`GITHUB_TOKEN`, no scope) raises it to 5,000. Needed on dev from slice 2?
+2. **Unauthenticated GitHub API**: 60 requests per hour per server IP. A token (`GITHUB_TOKEN`, no scope) raises it to 5,000. The API reads it when set (slice 2); to decide whether dev and production get one.
 3. **Co-contributors**: other members listed on a project, each with their own `contributedTo` claim. Out of scope for now; the graph shape allows it.
 4. **Contents of `/projects`**: list, search, most endorsed? Decided later (decision 9).
 5. **Skills evidence**: should +1s on a project tagged « Ruby on Rails » show under that skill on the profile, like "Recognised through their resources"?
