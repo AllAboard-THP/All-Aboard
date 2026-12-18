@@ -20,6 +20,7 @@ import {
   roleFromJwtClaims,
   userAuthorIdKeys,
 } from "../lib/auth-helpers.js";
+import { enqueueResourceTerms } from "../intuition/resource-publisher.js";
 import { mentorFeedWhere } from "../lib/feed-query.js";
 import { rowToHelpRequest } from "../lib/mappers.js";
 import {
@@ -275,10 +276,14 @@ export function registerMentorRoutes(
         }
       }
 
-      await db
-        .update(resources)
-        .set({ status: "published", updatedAt: new Date() })
-        .where(eq(resources.id, id));
+      await db.transaction(async (tx) => {
+        await tx
+          .update(resources)
+          .set({ status: "published", updatedAt: new Date() })
+          .where(eq(resources.id, id));
+        // Members vote on its terms on Intuition (ADR 0011 §2b).
+        await enqueueResourceTerms(tx, id);
+      });
 
       const updated = await loadResourceBundle(db, id);
       if (!updated) {

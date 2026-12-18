@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { buildApp } from "./app";
 import { ensureMigrated } from "./test/ensure-migrated.js";
 import {
@@ -1661,6 +1661,17 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         item: { status: string };
       };
       expect(approved.item.status).toBe("published");
+      // Its terms go on Intuition (ADR 0011 §2b).
+      const termsEvents = await db
+        .select({ id: outboxEvents.id })
+        .from(outboxEvents)
+        .where(
+          and(
+            eq(outboxEvents.eventType, "resource.published"),
+            eq(outboxEvents.aggregateId, created.item.id),
+          ),
+        );
+      expect(termsEvents).toHaveLength(1);
 
       const listRes = await app.inject({
         method: "GET",

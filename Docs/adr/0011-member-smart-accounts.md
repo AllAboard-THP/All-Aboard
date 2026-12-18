@@ -84,7 +84,29 @@ Rejected:
 - An `EthereumAccount` JSON atom from `buildEthereumAccount` (`@0xintuition/primitives`): valid, but the indexer does not type it `Account` or join it to the account's positions, and it would be a second atom for the same address next to the one other apps use.
 - `delegatedTo`: governance power, wrong meaning.
 
-`(person) authored (resource)` is created by the operator when a mentor approves the resource, and the author's account deposits on it. The approval is the mentor's statement; the deposit is the author's.
+The authorship of a resource is created by the operator when the resource is published, and the author's account deposits on it. The approval is the mentor's statement; the deposit is the author's. Its shape is settled in section 2b; the author's deposit is not built yet.
+
+### 2b. Resource terms (decided 2026-12-18, #216)
+
+Members vote on resources (resource-votes.md) with a for / against pair of vaults. The spec named the claim `(resource) isUseful`, but a triple needs an object, and neither `isUseful` nor `authored` is in the `@0xintuition/predicates` registry.
+
+| Product object | Atom / triple | Bytes or predicate |
+| --- | --- | --- |
+| Resource | Atom | `<origin>/r/<resource uuid>`, nothing else. The web app redirects it (308) to the resource page, as `/u` and `/m` |
+| "Useful" | Atom | `DefinedTerm` `{"name":"useful","description":"The subject is worth reading or using for its topic"}`, id `0x9865793f…6207`, shared by every resource. The description keeps it apart from a skill called "useful" |
+| What members vote on | Triple | `(resource) hasTag (useful)`. A +1 deposits in its vault, a -1 in its counter vault |
+| Who wrote it | Triple | `(resource) authoredBy (author's person atom)` |
+
+- **`hasTag`** (`enshrined`): "Assigns a reusable tag or keyword atom to the subject for filtering, clustering, and discovery". The for / against vaults then read "agrees / disagrees that this resource is useful".
+- **`authoredBy`** (`proposed`, like the predicates of ADR 0009 and 0010): "The subject content was written or composed by the object actor". It keeps the resource as subject, so every term of a resource starts from its atom.
+- **When:** the operator creates the atoms and both triples when a resource becomes `published` (mentor approval, or created by a mentor or admin). Resources published before #216 get them with their first vote. About 0.3 to 0.4 tTRUST per resource on testnet (two triples, the resource atom, the author's person atom if new).
+- **Checked on testnet (2026-12-18):** the ids from `packages/blockchain` equal the MultiVault's `calculateAtomId`, `calculateTripleId` and `getCounterIdFromTripleId`. A deposit in the counter vault reverts with `MultiVault_HasCounterStake` while the same account holds shares in the claim, so switching a vote is a redeem then a deposit, in that order, in one batched operation (simulated: it passes; the reverse order reverts).
+
+Rejected:
+
+- `(All-Aboard) recommend (resource)`: the operator would be the subject of what members vote on.
+- `like`, `endorse`, `vouchFor`: the voter would be the subject, one triple per voter, and the against vault would no longer mean "not useful".
+- `createdBy` (`enshrined`): "originally created or brought into existence", meant for artefacts more than written content.
 
 ### 3. Signing flow (API prepares, browser signs, API submits)
 
