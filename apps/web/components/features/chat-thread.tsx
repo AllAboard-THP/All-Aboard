@@ -3,6 +3,7 @@
 import type { ChatMessage } from "@allaboard/types";
 import type { RecordedMedia } from "@allaboard/ui/hooks/media-recorder";
 import { cn } from "@allaboard/ui/lib/utils";
+import { withWebmDuration } from "@allaboard/ui/lib/webm-duration";
 import {
   ChatComposerSession,
   type ChatComposerLabels,
@@ -274,9 +275,12 @@ export function ChatThread({
       setMessages((prev) => [...prev, optimistic]);
 
       try {
+        // Recorded WebM has no duration in its header: write it before upload
+        // so every player knows the length and can seek.
+        const blob = await withWebmDuration(recording.blob, recording.durationMs);
         const { item } = await sendChatMediaMessage(
           conversationId,
-          buildChatMediaFormData(recording, caption),
+          buildChatMediaFormData({ ...recording, blob }, caption),
           { onProgress },
         );
         if (conversationIdRef.current !== requestConversationId) return;
