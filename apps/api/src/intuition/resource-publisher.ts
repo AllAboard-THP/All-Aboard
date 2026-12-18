@@ -13,6 +13,7 @@ import type { AppDatabase } from "../db/client.js";
 import { outboxEvents, resources, resourceVotes } from "../db/schema.js";
 import { syncVotePosition } from "./resource-vote-positions.js";
 import type { IntuitionChain } from "./chain.js";
+import { resourceVotesOnChainEnabled } from "./config.js";
 import {
   createMissingAtoms,
   createTripleIfMissing,
@@ -32,8 +33,10 @@ type Db = Pick<AppDatabase, "insert">;
  * becomes published (mentor approval, or created by a mentor), and on its
  * first vote for resources published before #216. Reopens a processed event,
  * which is harmless: the consumer skips a resource whose terms exist.
+ * Does nothing while resource votes on-chain are off.
  */
 export async function enqueueResourceTerms(db: Db, resourceId: string): Promise<void> {
+  if (!resourceVotesOnChainEnabled()) return;
   await db
     .insert(outboxEvents)
     .values({

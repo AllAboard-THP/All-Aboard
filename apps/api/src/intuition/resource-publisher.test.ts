@@ -78,7 +78,10 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       return row!;
     }
 
+    const savedFlag = process.env.INTUITION_RESOURCE_VOTES_ENABLED;
+
     beforeAll(async () => {
+      process.env.INTUITION_RESOURCE_VOTES_ENABLED = "true";
       pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
       db = drizzle(pool);
       await ensureMigrated(process.env.DATABASE_URL!);
@@ -86,6 +89,8 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
     });
 
     afterAll(async () => {
+      if (savedFlag === undefined) delete process.env.INTUITION_RESOURCE_VOTES_ENABLED;
+      else process.env.INTUITION_RESOURCE_VOTES_ENABLED = savedFlag;
       await app.close();
       await pool.end();
     });
@@ -121,6 +126,36 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       });
       expect(second).toMatchObject({ published: 0, skippedAlreadyPublished: 1 });
       expect(fake.calls.atoms.length + fake.calls.triples.length).toBe(calls);
+    });
+
+    it("queues nothing while resource votes on-chain are off", async () => {
+      process.env.INTUITION_RESOURCE_VOTES_ENABLED = "false";
+      try {
+        const mentor = await createUser("mentor-off", "mentor");
+        const voter = await createUser("voter-off");
+        const subjectId = await createSubject();
+        await db.insert(helpRequests).values({ title: `Help ${randomUUID()}`, authorId: voter.id, subjectId });
+        const res = await app.inject({
+          method: "POST",
+          url: "/resources",
+          headers: { authorization: `Bearer ${app.jwt.sign({ sub: mentor.id, role: "mentor" })}` },
+          payload: { title: `Off resource ${run}`, body: "Body", subjectId },
+        });
+        expect(res.statusCode).toBe(201);
+        const { item } = JSON.parse(res.payload) as { item: { id: string } };
+        const voted = await app.inject({
+          method: "PUT",
+          url: `/resources/${item.id}/vote`,
+          headers: { authorization: `Bearer ${app.jwt.sign({ sub: voter.id })}` },
+          payload: { value: 1 },
+        });
+        // The vote still counts in Postgres.
+        expect(voted.statusCode).toBe(200);
+        expect((JSON.parse(voted.payload) as { up: number }).up).toBe(1);
+        expect(await event(item.id)).toBeNull();
+      } finally {
+        process.env.INTUITION_RESOURCE_VOTES_ENABLED = "true";
+      }
     });
 
     it("skips a resource that is no longer published", async () => {

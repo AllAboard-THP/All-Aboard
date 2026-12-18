@@ -262,6 +262,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       process.env.AA_PAYMASTER_ADDRESS = paymaster.paymasterAddress;
       process.env.AA_PAYMASTER_SIGNER_PRIVATE_KEY = paymasterKey;
       process.env.INTUITION_PROFILE_ORIGIN = PROFILE_ORIGIN;
+      process.env.INTUITION_RESOURCE_VOTES_ENABLED = "true";
       delete process.env.INTUITION_NETWORK_ID;
       delete process.env.AA_ATTESTATION_DEPOSIT;
       pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });

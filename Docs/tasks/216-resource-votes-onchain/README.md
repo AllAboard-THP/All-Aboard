@@ -44,6 +44,10 @@ Members' resource votes become deposits from their own account on Intuition test
 - `Kernel.execute([redeem(claim), deposit(counter)])` from the account passes; `[deposit(counter), redeem(claim)]` reverts. The redeem returns about 0.00978 tTRUST, less than the 0.01 deposit: the account's sponsored balance covers the difference.
 - The operator had 0.064 tTRUST, less than one triple (0.1). It needs funds before terms or +1s can be published on dev.
 
+## Off by default (2026-12-18)
+
+Without users or another app reading these votes, the on-chain part adds cost (about 0.3 tTRUST per resource for the operator, a deposit per vote) and no value yet. `INTUITION_RESOURCE_VOTES_ENABLED` gates the three entry points: queuing the terms (`enqueueResourceTerms`), queuing a voter's deposit (`syncVotePosition`) and the terms consumer in the publisher loop. Off, votes count in Postgres only; events queued before stay in the outbox. The ordering guard in `selectRows` stays on: it protects any source with several steps.
+
 ## Acceptance
 
 - [ ] Vote, switch and withdrawal visible on the testnet indexer under the member's account (PR 2)

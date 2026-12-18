@@ -5,6 +5,7 @@
 import { resourceTerms } from "@allaboard/blockchain";
 import type { AppDatabase } from "../db/client.js";
 import type { resources } from "../db/schema.js";
+import { resourceVotesOnChainEnabled } from "./config.js";
 import {
   memberAttestationConfig,
   reconcileMemberPosition,
@@ -15,8 +16,9 @@ type ResourceRow = typeof resources.$inferSelect;
 /**
  * With member signing on, the voter's account holds the vote on-chain
  * (ADR 0011 §2b): a deposit in the vault of `(resource) hasTag (useful)` for a
- * +1, in its counter vault for a -1, nothing once withdrawn. Off: the vote
- * stays in Postgres only.
+ * +1, in its counter vault for a -1, nothing once withdrawn. Off (member
+ * signing off, or `INTUITION_RESOURCE_VOTES_ENABLED` unset): the vote stays in
+ * Postgres only.
  */
 export async function syncVotePosition(
   tx: Pick<AppDatabase, "select" | "insert" | "update">,
@@ -27,6 +29,7 @@ export async function syncVotePosition(
     value: number | null;
   },
 ): Promise<void> {
+  if (!resourceVotesOnChainEnabled()) return;
   const signing = memberAttestationConfig();
   if (!signing) return;
   const terms = resourceTerms({

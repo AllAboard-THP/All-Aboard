@@ -11,7 +11,11 @@ import { loadMemberAccountsConfig } from "./member-accounts/config.js";
 import { getMemberAccountsInfra } from "./member-accounts/index.js";
 import { trackMemberOperations } from "./member-accounts/signing.js";
 import { loadTopUpConfig, topUpMemberAccounts } from "./member-accounts/top-ups.js";
-import { loadIntuitionConfig, type IntuitionConfig } from "./config.js";
+import {
+  loadIntuitionConfig,
+  resourceVotesOnChainEnabled,
+  type IntuitionConfig,
+} from "./config.js";
 import { HELP_REQUEST_CREATED } from "./outbox.js";
 import {
   BALANCE_REFRESH_MS,
@@ -320,10 +324,13 @@ export function startIntuitionPublisher(
           profileOrigin: config.profileOrigin,
           log,
         });
-        await processResourceEvents(db, chain, {
-          profileOrigin: config.profileOrigin,
-          log,
-        });
+        // Off: events queued before stay in the outbox and cost nothing.
+        if (resourceVotesOnChainEnabled()) {
+          await processResourceEvents(db, chain, {
+            profileOrigin: config.profileOrigin,
+            log,
+          });
+        }
         if (topUps && Date.now() - toppedUpAt >= TOP_UP_INTERVAL_MS) {
           toppedUpAt = Date.now();
           await topUpMemberAccounts(db, chain, { config: topUps, log });
