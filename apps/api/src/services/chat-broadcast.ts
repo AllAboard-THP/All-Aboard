@@ -51,6 +51,22 @@ export function broadcastChatEvent(
   }
 }
 
+/** Sends an event to every socket of the conversation but `except` (#241 typing). */
+export function broadcastChatEventExcept(
+  conversationId: string,
+  event: ChatSocketEvent,
+  except: WebSocket,
+): void {
+  const sockets = subscribersByConversation.get(conversationId);
+  if (!sockets?.size) return;
+  const payload = JSON.stringify(event);
+  for (const socket of sockets) {
+    if (socket !== except && socket.readyState === OPEN) {
+      socket.send(payload);
+    }
+  }
+}
+
 /** Test helper — reset in-memory hub between tests. */
 export function resetChatBroadcastHub(): void {
   subscribersByConversation.clear();

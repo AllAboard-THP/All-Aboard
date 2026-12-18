@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -386,6 +387,13 @@ export const messages = pgTable("messages", {
   attachmentSource: attachmentSourceEnum("attachment_source"),
   /** #241: set when the author deletes the message; body and attachment are cleared. */
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  /** #241 lot 2: last edit of a text message by its author. */
+  editedAt: timestamp("edited_at", { withTimezone: true }),
+  /** #241 lot 2: the message this one replies to, in the same conversation. */
+  replyToMessageId: uuid("reply_to_message_id").references(
+    (): AnyPgColumn => messages.id,
+    { onDelete: "set null" },
+  ),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -540,6 +548,29 @@ export const chatReports = pgTable(
   (table) => [
     index("chat_reports_status_created_idx").on(table.status, table.createdAt),
     check("chat_reports_not_self", sql`${table.reporterId} <> ${table.reportedUserId}`),
+  ],
+);
+
+/** #241 lot 2: one row per person and emoji on a message (fixed set of six). */
+export const messageReactions = pgTable(
+  "message_reactions",
+  {
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    emoji: text("emoji").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "message_reactions_pkey",
+      columns: [table.messageId, table.userId, table.emoji],
+    }),
   ],
 );
 

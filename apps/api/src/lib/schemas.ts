@@ -134,6 +134,8 @@ export const createConversationBodySchema = z.object({
 
 export const createMessageBodySchema = z.object({
   body: z.string().min(1).max(10_000),
+  /** #241 lot 2: reply to a message of the same conversation. */
+  replyToMessageId: z.string().uuid().optional(),
 });
 
 export const messageKindSchema = z.enum(["text", "audio", "video"]);

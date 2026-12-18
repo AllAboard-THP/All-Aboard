@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyRequest } from "fastify";
+import { z } from "zod";
 import type { AttachmentSource, ChatMessage } from "@allaboard/types";
 
 import type { AppDatabase } from "../db/client.js";
@@ -22,6 +23,8 @@ export type ParsedMessageMediaUpload = {
   mimeType: string;
   buffer: Buffer;
   messageId: string;
+  /** #241 lot 2: reply to a message of the same conversation. */
+  replyToMessageId?: string;
 };
 
 export type MessageMediaMultipartError =
@@ -59,6 +62,7 @@ export async function parseMessageMediaMultipart(
   let durationRaw: unknown;
   let sourceRaw: unknown;
   let bodyRaw: unknown;
+  let replyToRaw: unknown;
   let fileBuffer: Buffer | undefined;
   let fileMime: string | undefined;
 
@@ -87,6 +91,9 @@ export async function parseMessageMediaMultipart(
           break;
         case "body":
           bodyRaw = value;
+          break;
+        case "replyToMessageId":
+          replyToRaw = value;
           break;
         default:
           break;
@@ -123,6 +130,15 @@ export async function parseMessageMediaMultipart(
     return { ok: false, error: "invalid_body" };
   }
 
+  let replyToMessageId: string | undefined;
+  if (typeof replyToRaw === "string" && replyToRaw.trim()) {
+    const parsedReply = z.string().uuid().safeParse(replyToRaw.trim());
+    if (!parsedReply.success) {
+      return { ok: false, error: "invalid_body" };
+    }
+    replyToMessageId = parsedReply.data;
+  }
+
   const kind = kindParsed.data as "audio" | "video";
   const validationError = validateMessageMediaUpload({
     kind,
@@ -146,6 +162,7 @@ export async function parseMessageMediaMultipart(
       mimeType: fileMime!,
       buffer: fileBuffer,
       messageId: randomUUID(),
+      ...(replyToMessageId ? { replyToMessageId } : {}),
     },
   };
 }
@@ -187,6 +204,7 @@ export async function createMediaMessage(
       {
         kind: upload.kind,
         body: upload.body,
+        replyToMessageId: upload.replyToMessageId,
         attachment: {
           key: attachmentKey,
           mimeType: upload.mimeType,

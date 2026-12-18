@@ -260,6 +260,20 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 
 While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
 
+### Edit, reply, reactions, seen, typing (#241 lot 2)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 2). OpenAPI 0.18.0.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `PATCH /conversations/:id/messages/:messageId` | Author | `{ body }`, text messages only; sets `editedAt`. **400** `not_a_text_message`; **403** `not_author`, `blocked`; **409** `message_deleted` |
+| `POST /conversations/:id/messages` | Participant | Optional `replyToMessageId` (JSON or multipart field). **400** `invalid_reply_to` (other conversation); **409** `message_deleted` |
+| `PUT` / `DELETE /conversations/:id/messages/:messageId/reactions/:emoji` | Participant | One of `👍 ❤️ 😂 😮 🙏 ✅` (URL-encoded; `❤️` includes U+FE0F). Idempotent. Returns `{ reactions }`. **400** `invalid_emoji`; **403** `blocked`; **409** `message_deleted` |
+
+`ChatMessage` gains `editedAt`, `replyTo` (`{ id, userId, userName, kind, excerpt?, deleted }`, excerpt up to 140 characters) and, in REST responses, `reactions` (`[{ emoji, count, mine }]` in picker order). `GET …/messages` adds `peerLastReadAt`: show "Seen" under the viewer's last message created at or before it.
+
+WebSocket events: `message.updated` `{ conversationId, item }` (no `reactions`), `message.reactions` `{ conversationId, messageId, userId, emoji, added, counts }` (keep your own `mine`, flip it only when `userId` is you), `conversation.read` `{ conversationId, userId, lastReadAt }` (sent on `PATCH …/read` and when a participant sends), `conversation.typing` `{ conversationId, userId }`. The client sends `{"type":"typing"}` on the socket while composing; the API relays it to the other participant at most every 3 s and drops it while a block holds. Show "typing…" for about 5 s after the last one.
+
 ---
 
 ## BFF Next (`apps/web` — same-origin)
