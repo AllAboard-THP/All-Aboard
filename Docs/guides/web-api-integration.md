@@ -206,7 +206,7 @@ Application messages are only returned to the mission's author and to the applic
 
 ### Projects (slice 1)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). Postgres only in this slice: no +1 and nothing on-chain yet.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.15.0. Postgres only in this slice: no +1 and nothing on-chain yet.
 
 | Route | Who | Notes |
 | --- | --- | --- |
@@ -235,6 +235,16 @@ Product: [video-annotations.md](../product/video-annotations.md). Schemas: `apps
 Outside the viewer's conversations, `/annotations/*` and `/annotation-replies/*` answer **404**. Video messages in `GET …/messages` carry `annotationCount` and `unreadAnnotationCount`. The conversation WebSocket also pushes `annotation.*` and `annotation_reply.*` events; clients ignore unknown `type` values.
 
 Media limits now depend on `source`: `microphone` 5 min / 10 MB, `camera` 3 min / 50 MB, `screen` 5 min / 100 MB. The API multipart limit is 100 MB.
+
+### Message deletion (#241)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (lot 1). OpenAPI 0.14.0.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `DELETE /conversations/:id/messages/:messageId` | Author | **200** `{ item }`; **403** `forbidden` / `not_author`; **404** `message_not_found`; **409** `message_deleted` |
+
+A deleted message stays in `GET …/messages` and as the inbox `lastMessage`, with `deletedAt` set and no `body`, `attachment` or annotation counts: render it as "Message deleted". It no longer counts as unread. Its media object and annotations are gone; annotation routes on it answer **409** `message_deleted`. The conversation WebSocket pushes `{ type: "message.deleted", conversationId, messageId, deletedAt }`.
 
 ---
 

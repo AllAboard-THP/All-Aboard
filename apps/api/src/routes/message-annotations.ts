@@ -80,6 +80,11 @@ export function registerMessageAnnotationRoutes(
       await reply.code(404).send({ error: "message_not_found" });
       return null;
     }
+    if (message.deletedAt) {
+      // #241: a deleted message has no video and no annotations left.
+      await reply.code(409).send({ error: "message_deleted" });
+      return null;
+    }
     return message;
   }
 

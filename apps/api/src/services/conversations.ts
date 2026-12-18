@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   gt,
+  isNull,
   ne,
 } from "drizzle-orm";
 import type {
@@ -18,6 +19,8 @@ import {
   conversationParticipants,
   conversations,
   helpRequests,
+  messageAnnotationReads,
+  messageAnnotations,
   messages,
   users,
 } from "../db/schema.js";
@@ -43,6 +46,11 @@ export async function rowToChatMessage(
     createdAt: row.createdAt.toISOString(),
     type: "message",
   };
+
+  if (row.deletedAt) {
+    message.deletedAt = row.deletedAt.toISOString();
+    return message;
+  }
 
   if (row.body?.trim()) {
     message.body = row.body.trim();
@@ -208,6 +216,7 @@ export async function countUnreadMessages(
         eq(messages.conversationId, conversationId),
         ne(messages.userId, viewerId),
         gt(messages.createdAt, threshold),
+        isNull(messages.deletedAt),
       ),
     );
   return Number(rows[0]?.total ?? 0);
@@ -322,7 +331,9 @@ export async function loadMessagesPage(
 
   // #197: annotation counts on video messages, for the viewer.
   if (viewerId) {
-    const videoIds = items.filter((m) => m.kind === "video").map((m) => m.id);
+    const videoIds = items
+      .filter((m) => m.kind === "video" && !m.deletedAt)
+      .map((m) => m.id);
     const counts = await loadAnnotationCounts(db, videoIds, viewerId);
     for (const item of items) {
       const c = counts.get(item.id);
@@ -428,4 +439,85 @@ export async function resolveHelpRequestTopic(
     .where(eq(helpRequests.id, helpRequestId))
     .limit(1);
   return rows[0]?.title?.trim() || null;
+}
+
+export type MessageRow = typeof messages.$inferSelect;
+
+export type DeleteMessageResult = {
+  message: ChatMessage;
+  /** Media object to remove from storage once the row is cleared. */
+  attachmentKey: string | null;
+};
+
+/**
+ * #241: clears a message in place. Text and attachment columns are emptied,
+ * its annotations (with their replies) and annotation read markers deleted.
+ * The caller removes the media object afterwards (see `removeMessageMedia`).
+ */
+export async function deleteMessage(
+  db: AppDatabase,
+  row: MessageRow,
+): Promise<DeleteMessageResult> {
+  const now = new Date();
+  const updated = await db.transaction(async (tx) => {
+    // Replies go with their annotation (FK cascade).
+    await tx
+      .delete(messageAnnotations)
+      .where(eq(messageAnnotations.messageId, row.id));
+    await tx
+      .delete(messageAnnotationReads)
+      .where(eq(messageAnnotationReads.messageId, row.id));
+    const rows = await tx
+      .update(messages)
+      .set({
+        deletedAt: now,
+        body: null,
+        attachmentKey: null,
+        attachmentMime: null,
+        attachmentSizeBytes: null,
+        attachmentDurationMs: null,
+        attachmentSource: null,
+        updatedAt: now,
+      })
+      .where(and(eq(messages.id, row.id), isNull(messages.deletedAt)))
+      .returning();
+    return rows[0] ?? null;
+  });
+  if (!updated) {
+    throw new Error("message_already_deleted");
+  }
+
+  const authorRows = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, updated.userId))
+    .limit(1);
+  const author = authorRows[0];
+  if (!author) {
+    throw new Error("message_author_not_found");
+  }
+  return {
+    message: await rowToChatMessage(updated, author),
+    attachmentKey: row.attachmentKey,
+  };
+}
+
+/**
+ * Removes a deleted message's media object. A failure is only logged: the
+ * message is already cleared, and the media cleanup job (`media:gc`) removes
+ * any object no message references.
+ */
+export async function removeMessageMedia(
+  attachmentKey: string | null,
+  log: { warn: (obj: object, msg: string) => void },
+): Promise<void> {
+  if (!attachmentKey) return;
+  try {
+    await getMediaStorage().delete(attachmentKey);
+  } catch (error) {
+    log.warn(
+      { attachmentKey, err: error instanceof Error ? error.message : String(error) },
+      "message media delete failed; media:gc will remove it",
+    );
+  }
 }
