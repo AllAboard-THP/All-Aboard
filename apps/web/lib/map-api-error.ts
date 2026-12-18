@@ -28,6 +28,7 @@ export type ApiErrorMessageKey =
   | "commentRejected"
   | "rateLimited"
   | "selfCertification"
+  | "projectNotFound"
   | "selfVote"
   | "skillNotFound"
   | "alreadyApplied"
@@ -102,6 +103,7 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   mentor_only: "mentorOnly",
   content_rejected: "contentModeration",
   mission_not_found: "missionNotFound",
+  project_not_found: "projectNotFound",
   application_not_found: "applicationNotFound",
   validation_not_found: "notFound",
   mission_full: "missionFull",

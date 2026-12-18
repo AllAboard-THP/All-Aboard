@@ -53,7 +53,8 @@
     "missionNotOpen": "This mission no longer accepts applications.",
     "ownMission": "You cannot apply to your own mission.",
     "placesBelowAccepted": "Places cannot go below the number of accepted applicants.",
-    "selfVote": "You cannot vote on your own resource."
+    "selfVote": "You cannot vote on your own resource.",
+    "projectNotFound": "Project not found."
   },
   "auth": {
     "loginEyebrow": "Sign in",
@@ -448,7 +449,8 @@
           "moderation": "Moderation"
         }
       },
-      "missions": "Missions"
+      "missions": "Missions",
+      "projects": "Projects"
     },
     "header": {
       "greetingPrefix": "Hello",
@@ -678,6 +680,13 @@
         "proofLink": "Proof on Intuition",
         "proofPublished": "Published on Intuition",
         "proofNote": "All-Aboard records each validation on Intuition on the mentor's behalf. A withdrawn validation stays on the chain as history."
+      },
+      "projects": {
+        "title": "Projects",
+        "description": "Work the member shows, outside of missions.",
+        "empty": "No project yet.",
+        "emptyOwn": "Add your first project: a GitHub repository, a school project, a side project.",
+        "addCta": "Add a project"
       },
       "resourceScore": {
         "title": "Resources",
@@ -1015,6 +1024,33 @@
       "confirmRemove": "Confirm with your passkey",
       "removing": "Removing…",
       "removeFailed": "Could not remove the device. Try again in a moment."
+    }
+  },
+  "projects": {
+    "title": "Projects",
+    "backToProfile": "Back to {name}’s profile",
+    "byOwner": "By <owner></owner>, on {date}",
+    "editCta": "Edit",
+    "deleteCta": "Delete",
+    "deleteConfirm": "Delete this project? It will leave your profile.",
+    "continueOnGithub": "Continue on GitHub",
+    "form": {
+      "newTitle": "New project",
+      "editTitle": "Edit project",
+      "intro": "Show a project you built: a summary, a page that describes it like a README, and its GitHub repository if it has one.",
+      "title": "Title",
+      "summary": "Summary",
+      "summaryHint": "One or two sentences, shown on your profile.",
+      "repo": "GitHub repository (optional)",
+      "body": "Description (Markdown)",
+      "bodyHint": "Write it like a README: headings, lists, code, links. HTML is not displayed.",
+      "skills": "Skills used",
+      "titleTooShort": "The title needs at least 3 characters.",
+      "summaryTooShort": "The summary needs at least 10 characters.",
+      "repoInvalid": "The link must be a GitHub repository: https://github.com/owner/repo",
+      "publish": "Publish project",
+      "save": "Save",
+      "cancel": "Cancel"
     }
   }
 }

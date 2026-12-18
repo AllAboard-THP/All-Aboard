@@ -53,7 +53,8 @@
     "missionNotOpen": "Cette mission n'accepte plus de candidatures.",
     "ownMission": "Tu ne peux pas candidater à ta propre mission.",
     "placesBelowAccepted": "Le nombre de places ne peut pas être inférieur aux candidats acceptés.",
-    "selfVote": "Vous ne pouvez pas voter sur votre propre ressource."
+    "selfVote": "Vous ne pouvez pas voter sur votre propre ressource.",
+    "projectNotFound": "Projet introuvable."
   },
   "auth": {
     "loginEyebrow": "Connexion",
@@ -448,7 +449,8 @@
           "moderation": "Modération"
         }
       },
-      "missions": "Missions"
+      "missions": "Missions",
+      "projects": "Projets"
     },
     "header": {
       "greetingPrefix": "Bonjour",
@@ -678,6 +680,13 @@
         "proofLink": "Preuve sur Intuition",
         "proofPublished": "Publiée sur Intuition",
         "proofNote": "All-Aboard enregistre chaque validation sur Intuition au nom du mentor. Une validation retirée reste sur la chaîne comme historique."
+      },
+      "projects": {
+        "title": "Projets",
+        "description": "Réalisations présentées par le membre, en dehors des missions.",
+        "empty": "Aucun projet pour l’instant.",
+        "emptyOwn": "Ajoute ton premier projet : un dépôt GitHub, un projet d’école, un side project.",
+        "addCta": "Ajouter un projet"
       },
       "resourceScore": {
         "title": "Ressources",
@@ -1015,6 +1024,33 @@
       "confirmRemove": "Confirmer avec votre passkey",
       "removing": "Retrait…",
       "removeFailed": "Impossible de retirer l'appareil. Réessayez dans un instant."
+    }
+  },
+  "projects": {
+    "title": "Projets",
+    "backToProfile": "Retour au profil de {name}",
+    "byOwner": "Par <owner></owner>, le {date}",
+    "editCta": "Modifier",
+    "deleteCta": "Supprimer",
+    "deleteConfirm": "Supprimer ce projet ? Il disparaîtra de ton profil.",
+    "continueOnGithub": "Continuer sur GitHub",
+    "form": {
+      "newTitle": "Nouveau projet",
+      "editTitle": "Modifier le projet",
+      "intro": "Montre un projet que tu as réalisé : un résumé, une page qui le décrit comme un README, et le dépôt GitHub si tu en as un.",
+      "title": "Titre",
+      "summary": "Résumé",
+      "summaryHint": "Une ou deux phrases, affichées sur ton profil.",
+      "repo": "Dépôt GitHub (facultatif)",
+      "body": "Description (Markdown)",
+      "bodyHint": "Écris comme un README : titres, listes, code, liens. Le HTML n’est pas affiché.",
+      "skills": "Compétences mobilisées",
+      "titleTooShort": "Le titre doit faire au moins 3 caractères.",
+      "summaryTooShort": "Le résumé doit faire au moins 10 caractères.",
+      "repoInvalid": "Le lien doit être un dépôt GitHub : https://github.com/propriétaire/dépôt",
+      "publish": "Publier le projet",
+      "save": "Enregistrer",
+      "cancel": "Annuler"
     }
   }
 }

@@ -46,6 +46,7 @@ function useSidebarLabelMap(): AppSidebarLabelMap {
       newRequest: t("newRequest"),
       feed: t("feed"),
       missions: t("missions"),
+      projects: t("projects"),
       messages: t("messages"),
       mentor: t("mentor"),
       profile: t("profile"),

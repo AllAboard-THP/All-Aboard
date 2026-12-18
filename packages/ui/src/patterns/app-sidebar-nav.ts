@@ -3,6 +3,7 @@ import {
   BookOpen,
   Briefcase,
   Compass,
+  FolderGit2,
   GraduationCap,
   LayoutDashboard,
   Library,
@@ -25,6 +26,7 @@ export type AppSidebarNavId =
   | "newRequest"
   | "feed"
   | "missions"
+  | "projects"
   | "messages"
   | "profile"
   | "mentor"
@@ -61,6 +63,7 @@ export const APP_SIDEBAR_NAV: AppSidebarNavDef[] = [
   { id: "newRequest", href: "/help/new", icon: Plus, group: "community" },
   { id: "feed", href: "/feed", icon: Users, group: "community" },
   { id: "missions", href: "/missions", icon: Briefcase, group: "community" },
+  { id: "projects", href: "/projects", icon: FolderGit2, group: "community" },
   { id: "messages", href: "/messages", icon: MessageSquare, group: "community" },
   { id: "profile", href: "/profile", icon: BookOpen, group: "community" },
 ];
@@ -359,6 +362,7 @@ export const APP_SIDEBAR_ACTIVE_ID_PATH: Record<AppSidebarNavId, string> = {
   newRequest: "/help/new",
   feed: "/feed",
   missions: "/missions",
+  projects: "/projects",
   messages: "/messages",
   profile: "/profile",
   mentor: "/mentor",

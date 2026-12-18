@@ -1379,3 +1379,39 @@ export type ExperienceCertification = {
 export type UserExperiencesResponse = {
   items: ExperienceCertification[];
 };
+
+// --- Projects (Docs/product/projects.md) ---
+
+/** A member's project: README-like page, optional GitHub repository. */
+export type Project = {
+  id: string;
+  title: string;
+  summary: string;
+  /** Markdown. Absent when the project is only a link. */
+  bodyMarkdown?: string;
+  githubRepoUrl?: string;
+  readmeImportedAt?: string;
+  skills: Skill[];
+  owner: MissionPerson;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProjectResponse = {
+  item: Project;
+};
+
+/** `GET /users/:id/projects`: the profile "Projects" card. */
+export type UserProjectsResponse = {
+  items: Project[];
+};
+
+export type CreateProjectBody = {
+  title: string;
+  summary: string;
+  bodyMarkdown?: string | null;
+  githubRepoUrl?: string | null;
+  skillIds?: string[];
+};
+
+export type UpdateProjectBody = Partial<CreateProjectBody>;

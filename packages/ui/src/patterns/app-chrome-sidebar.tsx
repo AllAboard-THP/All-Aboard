@@ -38,6 +38,7 @@ function buildLabelMap(labels: StudentDashboardLabels): AppSidebarLabelMap {
     newRequest: s.newRequest,
     feed: s.feed,
     missions: s.missions,
+    projects: s.projects,
     messages: s.messages,
     mentor: s.mentor,
     profile: s.profile,
