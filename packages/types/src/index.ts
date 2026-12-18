@@ -759,6 +759,24 @@ export type ChatMessage = {
   annotationCount?: number;
   /** Video messages only: annotations and replies by the other participant, unread by the viewer. */
   unreadAnnotationCount?: number;
+  /**
+   * #241: set when the author deleted the message. A deleted message keeps its
+   * place, author, kind and time, with no `body` and no `attachment`.
+   */
+  deletedAt?: string;
+};
+
+/** `DELETE /conversations/:id/messages/:messageId` (#241). */
+export type DeleteMessageResponse = {
+  item: ChatMessage;
+};
+
+/** WebSocket event sent to both participants when a message is deleted (#241). */
+export type MessageDeletedSocketEvent = {
+  type: "message.deleted";
+  conversationId: string;
+  messageId: string;
+  deletedAt: string;
 };
 
 export type ConversationInboxItem = {
@@ -896,6 +914,7 @@ export type MessageAnnotationReplySocketEvent = {
 
 export type ChatSocketEvent =
   | ChatMessage
+  | MessageDeletedSocketEvent
   | MessageAnnotationSocketEvent
   | MessageAnnotationReplySocketEvent;
 

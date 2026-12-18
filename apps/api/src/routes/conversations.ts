@@ -4,6 +4,7 @@ import type {
   ConversationWsTokenResponse,
   CreateConversationResponse,
   CreateMessageResponse,
+  DeleteMessageResponse,
   MarkConversationReadResponse,
   MessagesListResponse,
 } from "@allaboard/types";
@@ -17,8 +18,13 @@ import {
   parseMessagesListQuery,
 } from "../lib/schemas.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
-import { broadcastChatMessage } from "../services/chat-broadcast.js";
+import { isUuid } from "../auth/passkey/config.js";
 import {
+  broadcastChatEvent,
+  broadcastChatMessage,
+} from "../services/chat-broadcast.js";
+import {
+  deleteMessage,
   findOrCreateDirectConversation,
   isConversationParticipant,
   insertMessage,
@@ -27,8 +33,10 @@ import {
   loadOtherParticipant,
   loadParticipantForUser,
   markConversationReadForUser,
+  removeMessageMedia,
   resolveHelpRequestTopic,
 } from "../services/conversations.js";
+import { findMessageInConversation } from "../services/message-annotations.js";
 import {
   createMediaMessage,
   isMultipartMessageRequest,
@@ -231,6 +239,64 @@ export function registerConversationRoutes(
       broadcastChatMessage(conversationId, message);
 
       return reply.code(201).send({ item: message });
+    },
+  );
+
+  /**
+   * #241: the author deletes a message. It stays in place as "Message deleted"
+   * for both participants; its text, media object and annotations go.
+   */
+  app.delete(
+    "/conversations/:id/messages/:messageId",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<DeleteMessageResponse | void> => {
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const { id: conversationId, messageId } = request.params as {
+        id: string;
+        messageId: string;
+      };
+      const viewer = await loadUserFromJwtSub(db, getJwtUser(request).sub);
+      if (!viewer) {
+        return reply.code(404).send({ error: "user_not_found" });
+      }
+      if (!isUuid(conversationId) || !isUuid(messageId)) {
+        return reply.code(404).send({ error: "message_not_found" });
+      }
+      if (!(await isConversationParticipant(db, conversationId, viewer.id))) {
+        return reply.code(403).send({ error: "forbidden" });
+      }
+      const row = await findMessageInConversation(db, conversationId, messageId);
+      if (!row) {
+        return reply.code(404).send({ error: "message_not_found" });
+      }
+      if (row.userId !== viewer.id) {
+        return reply.code(403).send({ error: "not_author" });
+      }
+      if (row.deletedAt) {
+        return reply.code(409).send({ error: "message_deleted" });
+      }
+
+      let result;
+      try {
+        result = await deleteMessage(db, row);
+      } catch (error) {
+        // A concurrent delete won the race.
+        if (error instanceof Error && error.message === "message_already_deleted") {
+          return reply.code(409).send({ error: "message_deleted" });
+        }
+        throw error;
+      }
+      await removeMessageMedia(result.attachmentKey, request.log);
+
+      broadcastChatEvent(conversationId, {
+        type: "message.deleted",
+        conversationId,
+        messageId,
+        deletedAt: result.message.deletedAt!,
+      });
+      return { item: result.message };
     },
   );
 
