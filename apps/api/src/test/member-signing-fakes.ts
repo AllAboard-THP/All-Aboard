@@ -4,6 +4,7 @@
  */
 import { createHash, generateKeyPairSync, randomUUID, sign, type KeyObject } from "node:crypto";
 import {
+  counterTripleId,
   decodeKernelExecute,
   decodeMultiVaultCall,
   memberUserOperationHash,
@@ -139,26 +140,62 @@ export function fakeInfra() {
     "function uninstallValidation(bytes21 vId, bytes deinitData, bytes hookDeinitData) payable",
   ]);
 
-  /** Mines every sent operation: deposits create shares, redeems remove them, permissions install. */
+  /** Triples whose counter vault was seen: `counter → triple`. */
+  const tripleOfCounter = new Map<string, string>();
+  /** The other side of a triple's vaults, as the MultiVault pairs them. */
+  function oppositeOf(termId: string): string {
+    const term = termId.toLowerCase();
+    const triple = tripleOfCounter.get(term);
+    if (triple) return triple;
+    const counter = counterTripleId(term as Hex).toLowerCase();
+    tripleOfCounter.set(counter, term);
+    return counter;
+  }
+
+  /**
+   * Mines every sent operation: deposits create shares, redeems remove them,
+   * permissions install. Like the MultiVault, a deposit reverts while the
+   * account holds shares on the other side (`MultiVault_HasCounterStake`); a
+   * reverted operation changes no position.
+   */
   function mine(success = true) {
     for (const op of sent) {
       const hash = memberUserOperationHash(op, CHAIN_ID);
       if (receipts.has(hash)) continue;
-      receipts.set(hash, success);
       deployed.add(op.sender);
       const permission = permissionOf(op);
       if (permission?.enable) permissions.add(`${op.sender}:${permission.permissionId}`);
-      if (!success) continue;
+      if (!success) {
+        receipts.set(hash, false);
+        continue;
+      }
+      const next = new Map(shares);
+      const uninstalled: string[] = [];
+      let ok = true;
       for (const call of decodeKernelExecute(op.callData)) {
         if (call.to === op.sender) {
           const { args } = decodeFunctionData({ abi: uninstallAbi, data: call.data! });
-          permissions.delete(`${op.sender}:${slice(args[0], 1, 5)}`);
+          uninstalled.push(`${op.sender}:${slice(args[0], 1, 5)}`);
           continue;
         }
         const decoded = decodeMultiVaultCall(call.data!);
-        const key = `${op.sender}:${decoded.termId.toLowerCase()}`;
-        shares.set(key, decoded.functionName === "deposit" ? (call.value ?? 0n) - 1n : 0n);
+        const term = decoded.termId.toLowerCase();
+        const key = `${op.sender}:${term}`;
+        if (decoded.functionName === "deposit") {
+          if ((next.get(`${op.sender}:${oppositeOf(term)}`) ?? 0n) > 0n) {
+            ok = false;
+            break;
+          }
+          next.set(key, (next.get(key) ?? 0n) + (call.value ?? 0n) - 1n);
+        } else {
+          oppositeOf(term);
+          next.set(key, 0n);
+        }
       }
+      receipts.set(hash, ok);
+      if (!ok) continue;
+      for (const [key, value] of next) shares.set(key, value);
+      for (const key of uninstalled) permissions.delete(key);
     }
   }
   return { chain, bundler, terms, shares, permissions, kernelNonces, sent, receipts, state, mine };

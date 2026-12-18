@@ -1,8 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { counterTripleId, type Hex } from "@allaboard/blockchain";
 import type {
   ResourceVoteBlocker,
   ResourceVoteReason,
+  ResourceViewerVote,
   ResourceVotesResponse,
   UserResourceScoreResponse,
 } from "@allaboard/types";
@@ -11,6 +13,9 @@ import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   helpRequests,
+  memberAccounts,
+  memberAttestations,
+  memberUserOperations,
   outboxEvents,
   resources,
   resourceVotes,
@@ -23,6 +28,7 @@ import {
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
 import { enqueueResourceTerms } from "../intuition/resource-publisher.js";
+import { syncVotePosition } from "../intuition/resource-vote-positions.js";
 import { castResourceVoteBodySchema } from "../lib/schemas.js";
 import {
   contentShouldBeFlagged,
@@ -40,6 +46,9 @@ export const RESOURCE_VOTE_CHANGED = "resource_vote.changed";
 export const RESOURCE_VOTES_PER_DAY = 20;
 
 type ResourceRow = typeof resources.$inferSelect;
+
+/** A term id, as the publisher stores it. */
+const BYTES32 = /^0x[0-9a-f]{64}$/i;
 type VoteRow = typeof resourceVotes.$inferSelect;
 
 const EMPTY_REASONS = (): Record<ResourceVoteReason, number> => ({
@@ -156,6 +165,41 @@ async function loadActiveVote(
   return rows[0] ?? null;
 }
 
+/**
+ * The voter's deposit for their current vote (ADR 0011 §2b): the latest live
+ * deposit row of this vote, with its account and transaction once signed.
+ */
+async function voteSignature(
+  db: AppDatabase,
+  voteId: string,
+): Promise<NonNullable<ResourceViewerVote["signature"]> | null> {
+  const [row] = await db
+    .select({
+      action: memberAttestations.action,
+      status: memberAttestations.status,
+      account: memberAccounts.address,
+      txHash: memberUserOperations.txHash,
+    })
+    .from(memberAttestations)
+    .leftJoin(memberAccounts, eq(memberAttestations.accountId, memberAccounts.id))
+    .leftJoin(memberUserOperations, eq(memberAttestations.operationId, memberUserOperations.id))
+    .where(
+      and(
+        eq(memberAttestations.sourceType, "resource_vote"),
+        eq(memberAttestations.sourceId, voteId),
+        inArray(memberAttestations.status, ["pending", "submitted", "confirmed"]),
+      ),
+    )
+    .orderBy(desc(memberAttestations.createdAt))
+    .limit(1);
+  if (!row || row.action !== "deposit") return null;
+  return {
+    status: row.status as "pending" | "submitted" | "confirmed",
+    ...(row.account ? { account: row.account } : {}),
+    ...(row.status === "confirmed" && row.txHash ? { txHash: row.txHash } : {}),
+  };
+}
+
 async function buildVotesResponse(
   db: AppDatabase,
   resource: ResourceRow,
@@ -190,9 +234,25 @@ async function buildVotesResponse(
 
   const blocker = await blockerFor(db, viewer, resource);
   const own = viewer ? await loadActiveVote(db, resource.id, viewer.id) : null;
+  const signature = own ? await voteSignature(db, own.id) : null;
   return {
     up,
     down,
+    ...(resource.termsPublishedAt &&
+    resource.claimTripleId &&
+    BYTES32.test(resource.claimTripleId) &&
+    resource.authorshipTripleId
+      ? {
+          proof: {
+            network: "intuition-testnet" as const,
+            claimTripleId: resource.claimTripleId,
+            againstTripleId: counterTripleId(resource.claimTripleId as Hex),
+            authorshipTripleId: resource.authorshipTripleId,
+            ...(resource.termsTxHash ? { txHash: resource.termsTxHash } : {}),
+            publishedAt: resource.termsPublishedAt.toISOString(),
+          },
+        }
+      : {}),
     downReasons,
     viewer: {
       canVote: blocker === undefined,
@@ -204,6 +264,7 @@ async function buildVotesResponse(
               ...(own.reason ? { reason: own.reason } : {}),
               ...(own.comment ? { comment: own.comment } : {}),
               updatedAt: own.updatedAt.toISOString(),
+              ...(signature ? { signature } : {}),
             },
           }
         : {}),
@@ -212,6 +273,7 @@ async function buildVotesResponse(
 }
 
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+
 
 async function writeVoteEvent(tx: Tx, row: VoteRow) {
   const payload = {
@@ -338,6 +400,12 @@ export function registerResourceVoteRoutes(
           })
           .returning();
         await writeVoteEvent(tx, row!);
+        await syncVotePosition(tx, {
+          voteId: row!.id,
+          voterId: viewer.id,
+          resource,
+          value,
+        });
         // Published before #216: its terms go on Intuition with its first vote.
         if (!resource.termsPublishedAt) await enqueueResourceTerms(tx, resource.id);
       });
@@ -375,6 +443,12 @@ export function registerResourceVoteRoutes(
           .where(eq(resourceVotes.id, current.id))
           .returning();
         await writeVoteEvent(tx, row!);
+        await syncVotePosition(tx, {
+          voteId: row!.id,
+          voterId: viewer.id,
+          resource,
+          value: null,
+        });
       });
       return reply.code(204).send();
     },

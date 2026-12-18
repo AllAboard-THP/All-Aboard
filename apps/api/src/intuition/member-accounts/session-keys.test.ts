@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import {
   decodeKernelExecute,
   decodeMultiVaultCall,
+  resourceTerms,
   encodeKernelExecute,
   memberUserOperationHash,
   sessionKeyDigest,
@@ -16,6 +17,7 @@ import {
 } from "@allaboard/blockchain";
 import type {
   CreateMemberSessionKeyResponse,
+  ResourceVotesResponse,
   UserCertificationsResponse,
   MemberSessionKeyListResponse,
   PrepareMemberOperationResponse,
@@ -39,6 +41,9 @@ import { defaultSeedSkills, seedSkills, seedUsers } from "../../db/seed";
 import {
   certifications,
   helpRequests,
+  resources,
+  resourceVotes,
+  subjects,
   memberAccounts,
   memberAttestations,
   memberSessionKeys,
@@ -467,6 +472,149 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(plain?.signedByAttester).toBeUndefined();
     });
 
+    describe("resource votes (#216)", () => {
+      /** A published resource on a subject the voter asked about, with its terms on-chain. */
+      async function votableResource(voterId: string) {
+        const author = await createUser(`author-${randomUUID().slice(0, 6)}`);
+        const slug = `votes-${randomUUID().slice(0, 12)}`;
+        const [subject] = await db.insert(subjects).values({ name: slug, slug }).returning({ id: subjects.id });
+        await db.insert(helpRequests).values({ title: `Help ${randomUUID()}`, authorId: voterId, subjectId: subject!.id });
+        const [resource] = await db
+          .insert(resources)
+          .values({ title: "Resource", body: "Body", userId: author, subjectId: subject!.id, status: "published" })
+          .returning({ id: resources.id });
+        const terms = resourceTerms({ profileOrigin: PROFILE_ORIGIN, resourceId: resource!.id, authorId: author });
+        infra.terms.add(terms.claim.id.toLowerCase());
+        infra.terms.add(terms.againstId.toLowerCase());
+        return { id: resource!.id, terms };
+      }
+
+      async function vote(userId: string, resourceId: string, payload: Record<string, unknown> | null) {
+        const res = await app.inject({
+          method: payload ? "PUT" : "DELETE",
+          url: `/resources/${resourceId}/vote`,
+          headers: auth(userId),
+          ...(payload ? { payload } : {}),
+        });
+        expect(res.statusCode).toBe(payload ? 200 : 204);
+      }
+
+      /** The calls of the last operation sent, as `action:termId`. */
+      function lastCalls() {
+        return decodeKernelExecute(infra.sent.at(-1)!.callData).map((call) => {
+          const decoded = decodeMultiVaultCall(call.data!);
+          return `${decoded.functionName}:${decoded.termId.toLowerCase()}`;
+        });
+      }
+
+      async function sign(userId: string, device: ReturnType<typeof privateKeyToAccount>, id: string) {
+        const { prepared, submitted } = await signWithDevice(userId, device, id);
+        expect(prepared).toMatchObject({ status: "ready", signer: "session_key" });
+        expect(submitted).toMatchObject({ status: 200 });
+        infra.mine();
+        await trackMemberOperations(db, infra.bundler, { userId });
+      }
+
+      it("votes, switches in one operation and withdraws from the member's account", async () => {
+        const { userId, passkey } = await member("voter", 0);
+        const { device, id } = await approvedDevice(userId, passkey);
+        const resource = await votableResource(userId);
+        const claim = resource.terms.claim.id.toLowerCase();
+        const against = resource.terms.againstId.toLowerCase();
+
+        await vote(userId, resource.id, { value: 1 });
+        await sign(userId, device, id);
+        expect(lastCalls()).toEqual([`deposit:${claim}`]);
+        const [account] = await db.select().from(memberAccounts).where(eq(memberAccounts.userId, userId));
+        const position = (term: string) => infra.shares.get(`${getAddress(account!.address)}:${term}`) ?? 0n;
+        expect(position(claim)).toBeGreaterThan(0n);
+
+        const votes = await app.inject({ method: "GET", url: `/resources/${resource.id}/votes`, headers: auth(userId) });
+        expect((JSON.parse(votes.payload) as ResourceVotesResponse).viewer.vote?.signature).toEqual({
+          status: "confirmed",
+          account: account!.address,
+          txHash: `0x${"ab".repeat(32)}`,
+        });
+
+        // Switch: redeem the +1, then deposit against, in one operation.
+        await vote(userId, resource.id, { value: -1, reason: "outdated" });
+        await sign(userId, device, id);
+        expect(lastCalls()).toEqual([`redeem:${claim}`, `deposit:${against}`]);
+        expect(position(claim)).toBe(0n);
+        expect(position(against)).toBeGreaterThan(0n);
+
+        // Withdraw: redeem what is held.
+        await vote(userId, resource.id, null);
+        await sign(userId, device, id);
+        expect(lastCalls()).toEqual([`redeem:${against}`]);
+        expect(position(against)).toBe(0n);
+      });
+
+      it("drops unsigned steps when the vote changes again, and keeps a matching one", async () => {
+        const { userId } = await member("flipper", 0);
+        const resource = await votableResource(userId);
+        const rows = async () => {
+          const [voteRow] = await db
+            .select({ id: resourceVotes.id })
+            .from(resourceVotes)
+            .where(eq(resourceVotes.resourceId, resource.id));
+          return db
+            .select({ action: memberAttestations.action, status: memberAttestations.status, termId: memberAttestations.termId })
+            .from(memberAttestations)
+            .where(eq(memberAttestations.sourceId, voteRow!.id));
+        };
+
+        await vote(userId, resource.id, { value: 1 });
+        await vote(userId, resource.id, { value: -1, reason: "incorrect" });
+        await vote(userId, resource.id, { value: -1, reason: "outdated" });
+        const live = (await rows()).filter((row) => row.status === "pending");
+        // Nothing was signed: one deposit against, nothing to redeem.
+        expect(live).toEqual([{ action: "deposit", status: "pending", termId: resource.terms.againstId }]);
+
+        await vote(userId, resource.id, null);
+        expect((await rows()).filter((row) => row.status === "pending")).toEqual([]);
+      });
+
+      it("waits for the redeem to land before depositing on the other side", async () => {
+        const { userId, passkey } = await member("patient", 0);
+        const { device, id } = await approvedDevice(userId, passkey);
+        const resource = await votableResource(userId);
+
+        await vote(userId, resource.id, { value: 1 });
+        await signWithDevice(userId, device, id);
+        // The +1 is sent, not mined: the switch must not deposit against yet.
+        await vote(userId, resource.id, { value: -1, reason: "off_topic" });
+        const early = await signWithDevice(userId, device, id);
+        expect(early.prepared.status).toBe("nothing_to_sign");
+
+        infra.mine();
+        await trackMemberOperations(db, infra.bundler, { userId });
+        await sign(userId, device, id);
+        expect(lastCalls()).toEqual([
+          `redeem:${resource.terms.claim.id.toLowerCase()}`,
+          `deposit:${resource.terms.againstId.toLowerCase()}`,
+        ]);
+      });
+
+      it("cancels unsigned votes when the resource is deleted", async () => {
+        const { userId } = await member("orphan-vote", 0);
+        const resource = await votableResource(userId);
+        await vote(userId, resource.id, { value: 1 });
+        const [resourceRow] = await db.select().from(resources).where(eq(resources.id, resource.id));
+        const res = await app.inject({
+          method: "DELETE",
+          url: `/resources/${resource.id}`,
+          headers: { authorization: `Bearer ${app.jwt.sign({ sub: resourceRow!.userId, role: "admin" })}` },
+        });
+        expect(res.statusCode).toBe(204);
+        const pending = await db
+          .select({ id: memberAttestations.id })
+          .from(memberAttestations)
+          .where(and(eq(memberAttestations.userId, userId), eq(memberAttestations.status, "pending")));
+        expect(pending).toEqual([]);
+      });
+    });
+
     it("stops listing the devices of an account whose owner passkey was deleted", async () => {
       const { userId, passkey, recipients } = await member("rotate", 1);
       const { device, id } = await approvedDevice(userId, passkey);
@@ -503,6 +651,32 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(
         (JSON.parse(after.payload) as MemberSessionKeyListResponse).items.map((item) => item.id),
       ).toEqual([fresh.id]);
+
+      // Withdrawing the +1 signed by the old account queues a redeem nobody can
+      // sign any more: the next prepare drops it, so the prompt does not wait forever.
+      const [cert] = await db
+        .select({ id: certifications.id, recipientId: certifications.recipientId })
+        .from(certifications)
+        .where(eq(certifications.attesterId, userId));
+      const withdrawn = await app.inject({
+        method: "DELETE",
+        url: `/users/${cert!.recipientId}/certifications/${cert!.id}`,
+        headers: auth(userId),
+      });
+      expect(withdrawn.statusCode).toBe(204);
+      const prepared = await post<PrepareMemberOperationResponse>(userId, "/me/member-signing/prepare", {
+        sessionKeyId: fresh.id,
+      });
+      expect(prepared.body).toMatchObject({ status: "nothing_to_sign", pending: 1 });
+      const stale = await db
+        .select({ status: memberAttestations.status, error: memberAttestations.error })
+        .from(memberAttestations)
+        .where(and(eq(memberAttestations.sourceId, cert!.id), eq(memberAttestations.action, "redeem")));
+      expect(stale).toEqual([{ status: "cancelled", error: "previous account" }]);
+      const again = await post<PrepareMemberOperationResponse>(userId, "/me/member-signing/prepare", {
+        sessionKeyId: fresh.id,
+      });
+      expect(again.body).toMatchObject({ pending: 0 });
     });
   },
 );

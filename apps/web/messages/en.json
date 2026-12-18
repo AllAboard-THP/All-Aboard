@@ -213,7 +213,10 @@
       "commentHint": "{max} characters at most. The comment is moderated.",
       "submitDown": "Send the -1",
       "submitPending": "Sending…",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "voteOnChain": "Your vote on Intuition ↗",
+      "proofNote": "Votes are published on Intuition (testnet): each one is a deposit from the voter's own account. The reason and comment of a -1 stay in All-Aboard.",
+      "proofLink": "Resource on Intuition ↗"
     }
   },
   "subjectRequests": {
