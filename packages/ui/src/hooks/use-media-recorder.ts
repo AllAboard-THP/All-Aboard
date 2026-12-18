@@ -51,6 +51,12 @@ export type UseMediaRecorderOptions = {
   tickMs?: number;
   /** Builds the screen recording stream and mixes its audio. Browser default. */
   captureStreamFactory?: CaptureStreamFactory;
+  /**
+   * Monotonic clock in ms, used for the countdown and the recorded duration.
+   * Defaults to `performance.now()`: the wall clock (`Date.now()`) can jump
+   * when the system resyncs its time, and the stored duration with it.
+   */
+  now?: () => number;
 };
 
 export type UseMediaRecorderResult = {
@@ -89,6 +95,10 @@ function readServerScreenCaptureSupport(): boolean {
 
 function readDefaultSecureContext(): boolean {
   return typeof window !== "undefined" && window.isSecureContext;
+}
+
+function defaultNow(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
 function defaultIsTypeSupported(mimeType: string): boolean {
@@ -257,7 +267,7 @@ export function useMediaRecorder(
     const blob = new Blob(chunks, { type: mime });
 
     const durationMs = clampRecordedDurationMs(
-      Date.now() - startedAtRef.current,
+      (optionsRef.current.now ?? defaultNow)() - startedAtRef.current,
       maxDurationMsForRecorderMode(activeMode),
     );
     const createUrl = optionsRef.current.createObjectUrl ?? defaultCreateObjectUrl;
@@ -294,7 +304,8 @@ export function useMediaRecorder(
       const tickMs = optionsRef.current.tickMs ?? DEFAULT_TICK_MS;
       const maxDuration = maxDurationMsForRecorderMode(activeMode);
       timerRef.current = setInterval(() => {
-        const elapsed = Date.now() - startedAtRef.current;
+        const elapsed =
+          (optionsRef.current.now ?? defaultNow)() - startedAtRef.current;
         if (elapsed >= maxDuration) {
           setElapsedMs(maxDuration);
           stop();
@@ -458,12 +469,18 @@ export function useMediaRecorder(
       stopIntentRef.current = "save";
       streamRef.current = stream;
       recorderRef.current = recorder;
-      startedAtRef.current = Date.now();
+      const now = optionsRef.current.now ?? defaultNow;
+      startedAtRef.current = now();
 
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
           chunksRef.current.push(event.data);
         }
+      };
+      // The recorder starts capturing a little after `start()`; count from
+      // its own start event when the browser sends one.
+      recorder.onstart = () => {
+        startedAtRef.current = now();
       };
       recorder.onstop = () => {
         finalize();
