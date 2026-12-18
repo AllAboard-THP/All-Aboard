@@ -232,6 +232,19 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (lot 1). 
 
 A deleted message stays in `GET …/messages` and as the inbox `lastMessage`, with `deletedAt` set and no `body`, `attachment` or annotation counts: render it as "Message deleted". It no longer counts as unread. Its media object and annotations are gone; annotation routes on it answer **409** `message_deleted`. The conversation WebSocket pushes `{ type: "message.deleted", conversationId, messageId, deletedAt }`.
 
+### Reports and blocks (#241)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 1.4). OpenAPI 0.15.0.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `POST /conversations/:id/reports` | Participant | `{ messageId?, reason, details?, block? }`, `reason` in `spam`, `harassment`, `inappropriate`, `other`. No `messageId`: the other person is reported. **400** `cannot_report_own_message`; **409** `message_deleted`, `already_reported` |
+| `POST /users/:id/block`, `DELETE /users/:id/block` | Any user | `{ blocked }`. Idempotent. Only the blocker lifts a block |
+| `GET /admin/chat-reports?status=open\|resolved\|dismissed\|all` | Admin | Reporter, reported user, reason, details, the message as reported (`deletedSince` when its author deleted it; media link while open) |
+| `PATCH /admin/chat-reports/:id` | Admin | `{ status, deleteMessage? }`; `deleteMessage` only with `resolved`, deletes the message for both and pushes `message.deleted` |
+
+While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
+
 ---
 
 ## BFF Next (`apps/web` — same-origin)

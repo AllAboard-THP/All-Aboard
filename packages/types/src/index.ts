@@ -786,6 +786,10 @@ export type ConversationInboxItem = {
   otherParticipant: ConversationParticipantSummary;
   lastMessage?: ChatMessage;
   unreadCount: number;
+  /** #241: the viewer blocked the other participant. */
+  blockedByMe?: boolean;
+  /** #241: false while a block holds in either direction. */
+  canSend?: boolean;
 };
 
 export type ConversationSummary = {
@@ -811,6 +815,78 @@ export type CreateConversationResponse = {
 export type MessagesListResponse = {
   items: ChatMessage[];
   pagination: FeedPagination;
+  /** #241: the viewer blocked the other participant. */
+  blockedByMe?: boolean;
+  /** #241: false while a block holds in either direction. */
+  canSend?: boolean;
+};
+
+/** #241 — reports and blocks in the chat. */
+export type ChatReportReason = "spam" | "harassment" | "inappropriate" | "other";
+export type ChatReportStatus = "open" | "resolved" | "dismissed";
+
+/** `POST /conversations/:id/reports`. No `messageId`: the other person is reported. */
+export type CreateChatReportBody = {
+  messageId?: string;
+  reason: ChatReportReason;
+  details?: string;
+  /** Also block the reported person. */
+  block?: boolean;
+};
+
+export type CreateChatReportResponse = {
+  item: { id: string; status: ChatReportStatus; createdAt: string };
+  blocked: boolean;
+};
+
+/** `POST /users/:id/block`, `DELETE /users/:id/block`. */
+export type UserBlockResponse = {
+  blocked: boolean;
+};
+
+export type AdminChatReportUser = {
+  id: string;
+  displayName: string;
+  email: string;
+};
+
+export type AdminChatReport = {
+  id: string;
+  reason: ChatReportReason;
+  details?: string;
+  status: ChatReportStatus;
+  createdAt: string;
+  handledAt?: string;
+  handledBy?: AdminChatReportUser;
+  reporter: AdminChatReportUser;
+  reportedUser: AdminChatReportUser;
+  conversationId: string;
+  /** The reported message as it was when reported. Absent when a person is reported. */
+  message?: {
+    id?: string;
+    kind: MessageKind;
+    body?: string;
+    createdAt: string;
+    /** Media of the message, kept while the report is open. */
+    attachment?: { url: string; mimeType: string };
+    /** The author deleted it after the report. */
+    deletedSince: boolean;
+  };
+};
+
+export type AdminChatReportsResponse = {
+  items: AdminChatReport[];
+};
+
+/** `PATCH /admin/chat-reports/:id`. */
+export type UpdateAdminChatReportBody = {
+  status: ChatReportStatus;
+  /** Delete the reported message for both participants (resolving only). */
+  deleteMessage?: boolean;
+};
+
+export type UpdateAdminChatReportResponse = {
+  item: AdminChatReport;
 };
 
 export type CreateMessageBody = {
