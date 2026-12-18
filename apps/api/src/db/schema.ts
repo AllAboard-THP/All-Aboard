@@ -383,6 +383,8 @@ export const messages = pgTable("messages", {
   attachmentSizeBytes: integer("attachment_size_bytes"),
   attachmentDurationMs: integer("attachment_duration_ms"),
   attachmentSource: attachmentSourceEnum("attachment_source"),
+  /** #241: set when the author deletes the message; body and attachment are cleared. */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
