@@ -1,6 +1,6 @@
 # Chat essentials: reliability, safety and everyday features
 
-**Status:** product decisions, 2026-12-18. **In progress:** video durations (1.1, web, #243); message deletion and media cleanup (1.2, 1.3) built in the API, web UI to come. Issue: [#241](https://github.com/AllAboard-THP/All-Aboard/issues/241).  
+**Status:** product decisions, 2026-12-18. **In progress:** video durations (1.1, web, #243); message deletion and media cleanup (1.2, 1.3) and reports and blocks (1.4) built in the API, web UI to come. Issue: [#241](https://github.com/AllAboard-THP/All-Aboard/issues/241).  
 **Builds on:** text chat and WebSocket ([phase 5](../tasks/api-rails-parity-phase5/README.md), [5b](../tasks/api-rails-parity-phase5b/README.md)), async media messages ([ADR 0008](../adr/0008-message-media-object-storage.md), [message-media-storage.md](../deployment/message-media-storage.md)), [video annotations](video-annotations.md).
 
 This page is the product source of truth for the gaps and debts in the chat after the media and annotation work:
@@ -46,6 +46,8 @@ Defaults taken with these decisions (change them here if needed):
 | Reactions per person | A person can add several of the 6, one of each, and remove them |
 | Block | Either person can block the other. The conversation stays readable for both, nobody can send in it while the block holds. The blocked person sees "You cannot reply to this conversation", not who blocked whom. Only the blocker can unblock |
 | What an admin sees of a report | The reported message as it was when reported (text snapshot, media link), the reason and the details. Not the rest of the conversation |
+| Reported media | Kept as evidence while the report is open, even if the author deletes the message. Released when the report is resolved or dismissed |
+| Reporting twice | One open report per reporter and message (`already_reported`) |
 | "Seen" | Shown under the last own message the other person has read, from their `last_read_at` |
 | "Typing" | Sent over the socket, never stored, shown for 5 s after the last keystroke |
 | Push content | Sender name and "sent you a message", no message text (lock screens) |
@@ -84,7 +86,7 @@ Run daily by a Dokploy schedule on each environment's API. The storage doc gets 
 
 ### 1.4 Report and block (API + web)
 
-**`message_reports`**
+**`chat_reports`**
 
 | Column | Notes |
 | --- | --- |
@@ -93,13 +95,13 @@ Run daily by a Dokploy schedule on each environment's API. The storage doc gets 
 | `reported_user_id` | FK `users` |
 | `conversation_id` | FK `conversations` |
 | `message_id` | Nullable FK `messages` (set null). Null when a person is reported without a message |
-| `message_snapshot` | Text of the message when reported, and its kind and media key |
+| `snapshot_kind`, `snapshot_body`, `snapshot_attachment_key`, `snapshot_attachment_mime`, `snapshot_created_at` | The message as it was when reported |
 | `reason` | `spam`, `harassment`, `inappropriate`, `other` |
 | `details` | Optional, up to 1000 characters |
 | `status` | `open`, `resolved`, `dismissed` |
 | `handled_by`, `handled_at`, `created_at` | |
 
-**`user_blocks`**: `(blocker_id, blocked_id)` unique, `created_at`.
+**`user_blocks`**: primary key `(blocker_id, blocked_id)`, `created_at`.
 
 | Route | Purpose |
 | --- | --- |

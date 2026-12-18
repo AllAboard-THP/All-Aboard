@@ -24,6 +24,7 @@ import {
   listS3MediaObjects,
 } from "../lib/media-storage/gc.js";
 import { createS3Client } from "../lib/media-storage/s3-provider.js";
+import { loadOpenReportMediaKeys } from "../services/chat-safety.js";
 
 async function loadReferencedKeys(): Promise<Set<string>> {
   const pool = createPool();
@@ -38,7 +39,10 @@ async function loadReferencedKeys(): Promise<Set<string>> {
       .select({ key: messages.attachmentKey })
       .from(messages)
       .where(isNotNull(messages.attachmentKey));
-    return new Set(rows.map((r) => r.key!).filter(Boolean));
+    const keys = new Set(rows.map((r) => r.key!).filter(Boolean));
+    // #241: media of a reported message stays while the report is open.
+    for (const key of await loadOpenReportMediaKeys(db)) keys.add(key);
+    return keys;
   } finally {
     await pool.end();
   }

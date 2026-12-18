@@ -10,6 +10,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -483,6 +484,83 @@ export const messageAnnotationReads = pgTable(
       table.messageId,
       table.userId,
     ),
+  ],
+);
+
+export const chatReportReasonEnum = pgEnum("chat_report_reason", [
+  "spam",
+  "harassment",
+  "inappropriate",
+  "other",
+]);
+
+export const chatReportStatusEnum = pgEnum("chat_report_status", [
+  "open",
+  "resolved",
+  "dismissed",
+]);
+
+/**
+ * #241: a participant reports a message, or the other person. The snapshot
+ * keeps what the message said when reported; while the report is open its
+ * media object is kept even if the author deletes the message.
+ */
+export const chatReports = pgTable(
+  "chat_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reportedUserId: uuid("reported_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    messageId: uuid("message_id").references(() => messages.id, {
+      onDelete: "set null",
+    }),
+    snapshotKind: messageKindEnum("snapshot_kind"),
+    snapshotBody: text("snapshot_body"),
+    snapshotAttachmentKey: text("snapshot_attachment_key"),
+    snapshotAttachmentMime: text("snapshot_attachment_mime"),
+    snapshotCreatedAt: timestamp("snapshot_created_at", { withTimezone: true }),
+    reason: chatReportReasonEnum("reason").notNull(),
+    details: text("details"),
+    status: chatReportStatusEnum("status").notNull().default("open"),
+    handledBy: uuid("handled_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("chat_reports_status_created_idx").on(table.status, table.createdAt),
+    check("chat_reports_not_self", sql`${table.reporterId} <> ${table.reportedUserId}`),
+  ],
+);
+
+/** #241: nobody can send in a conversation between two people while a block holds. */
+export const userBlocks = pgTable(
+  "user_blocks",
+  {
+    blockerId: uuid("blocker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedId: uuid("blocked_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "user_blocks_pkey", columns: [table.blockerId, table.blockedId] }),
+    index("user_blocks_blocked_idx").on(table.blockedId),
+    check("user_blocks_not_self", sql`${table.blockerId} <> ${table.blockedId}`),
   ],
 );
 

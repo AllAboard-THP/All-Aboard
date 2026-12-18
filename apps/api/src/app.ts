@@ -48,6 +48,7 @@ import { registerMeRoutes } from "./routes/me.js";
 import { registerConversationRoutes } from "./routes/conversations.js";
 import { registerConversationWsRoutes } from "./routes/conversations-ws.js";
 import { registerMessageAnnotationRoutes } from "./routes/message-annotations.js";
+import { registerChatSafetyRoutes } from "./routes/chat-safety.js";
 import { registerMentorRoutes } from "./routes/mentor.js";
 import { registerResourceRoutes } from "./routes/resources.js";
 import { registerSocialRoutes } from "./routes/social.js";
@@ -181,6 +182,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerMentorRoutes(app, db);
   registerConversationRoutes(app, db);
   registerMessageAnnotationRoutes(app, db);
+  registerChatSafetyRoutes(app, db);
   await registerConversationWsRoutes(app, db);
   registerAdminRoutes(app, db);
 

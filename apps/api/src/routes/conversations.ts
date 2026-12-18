@@ -9,7 +9,7 @@ import type {
   MessagesListResponse,
 } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
-import { helpRequests } from "../db/schema.js";
+import { conversations, helpRequests } from "../db/schema.js";
 import { eq } from "drizzle-orm";
 import { getJwtUser } from "../lib/auth-helpers.js";
 import {
@@ -25,6 +25,7 @@ import {
 } from "../services/chat-broadcast.js";
 import {
   deleteMessage,
+  directKeyFor,
   findOrCreateDirectConversation,
   isConversationParticipant,
   insertMessage,
@@ -37,6 +38,10 @@ import {
   resolveHelpRequestTopic,
 } from "../services/conversations.js";
 import { findMessageInConversation } from "../services/message-annotations.js";
+import {
+  canSendWith,
+  loadBlockState,
+} from "../services/chat-safety.js";
 import {
   createMediaMessage,
   isMultipartMessageRequest,
@@ -106,6 +111,18 @@ export function registerConversationRoutes(
         topic = await resolveHelpRequestTopic(db, helpRequestId);
       }
 
+      // #241: a block forbids starting a conversation; an existing one stays readable.
+      if (!canSendWith(await loadBlockState(db, sender.id, recipient.id))) {
+        const existing = await db
+          .select({ id: conversations.id })
+          .from(conversations)
+          .where(eq(conversations.directKey, directKeyFor(sender.id, recipient.id)))
+          .limit(1);
+        if (existing.length === 0) {
+          return reply.code(403).send({ error: "blocked" });
+        }
+      }
+
       const { conversation, created } = await findOrCreateDirectConversation(
         db,
         sender.id,
@@ -172,6 +189,10 @@ export function registerConversationRoutes(
         params.limit,
         viewer.id,
       );
+      const other = await loadOtherParticipant(db, conversationId, viewer.id);
+      const blocks = other
+        ? await loadBlockState(db, viewer.id, other.id)
+        : { blockedByMe: false, blockedByOther: false };
 
       return {
         items,
@@ -180,6 +201,8 @@ export function registerConversationRoutes(
           limit: params.limit,
           total,
         },
+        blockedByMe: blocks.blockedByMe,
+        canSend: canSendWith(blocks),
       };
     },
   );
@@ -206,6 +229,12 @@ export function registerConversationRoutes(
       );
       if (!allowed) {
         return reply.code(403).send({ error: "forbidden" });
+      }
+
+      // #241: nobody sends while a block holds in either direction.
+      const other = await loadOtherParticipant(db, conversationId, sender.id);
+      if (other && !canSendWith(await loadBlockState(db, sender.id, other.id))) {
+        return reply.code(403).send({ error: "blocked" });
       }
 
       const contentType = request.headers["content-type"];
@@ -288,7 +317,7 @@ export function registerConversationRoutes(
         }
         throw error;
       }
-      await removeMessageMedia(result.attachmentKey, request.log);
+      await removeMessageMedia(db, result.attachmentKey, request.log);
 
       broadcastChatEvent(conversationId, {
         type: "message.deleted",
