@@ -88,6 +88,8 @@ The authorship of a resource is created by the operator when the resource is pub
 
 ### 2b. Resource terms (decided 2026-12-18, #216)
 
+**Built, off by default (2026-12-18).** No app reads these votes on-chain yet, and each resource costs the operator about 0.3 tTRUST, so `INTUITION_RESOURCE_VOTES_ENABLED` is off: votes stay in Postgres, as in slice 1. Turn it on when another app or a proof page needs them. The shape below stays the decided one.
+
 Members vote on resources (resource-votes.md) with a for / against pair of vaults. The spec named the claim `(resource) isUseful`, but a triple needs an object, and neither `isUseful` nor `authored` is in the `@0xintuition/predicates` registry.
 
 | Product object | Atom / triple | Bytes or predicate |

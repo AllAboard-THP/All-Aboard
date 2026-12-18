@@ -19,6 +19,17 @@ export type IntuitionConfig = {
   publisherPollMs: number;
 };
 
+/**
+ * Resource votes on Intuition (ADR 0011 §2b, #216): the operator creates each
+ * published resource's terms and members' votes become deposits. Off by
+ * default (decided 2026-12-18): nothing reads these votes on-chain yet, and
+ * each resource costs the operator about 0.3 tTRUST. Votes keep working in
+ * Postgres either way. `INTUITION_RESOURCE_VOTES_ENABLED=true` turns it on.
+ */
+export function resourceVotesOnChainEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.INTUITION_RESOURCE_VOTES_ENABLED?.trim() === "true";
+}
+
 export function loadIntuitionConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): IntuitionConfig {

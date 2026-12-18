@@ -1661,7 +1661,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         item: { status: string };
       };
       expect(approved.item.status).toBe("published");
-      // Its terms go on Intuition (ADR 0011 §2b).
+      // Resource votes on-chain are off by default (ADR 0011 §2b): no terms queued.
       const termsEvents = await db
         .select({ id: outboxEvents.id })
         .from(outboxEvents)
@@ -1671,7 +1671,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
             eq(outboxEvents.aggregateId, created.item.id),
           ),
         );
-      expect(termsEvents).toHaveLength(1);
+      expect(termsEvents).toHaveLength(0);
 
       const listRes = await app.inject({
         method: "GET",
