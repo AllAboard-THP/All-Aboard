@@ -116,6 +116,7 @@ These variables concern **Phase 2** (API auth); see [ADR 0001](../adr/0001-authe
 | `INTUITION_MULTIVAULT_ADDRESS` |  | x |  |  | MultiVault override. Default `0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91`, the one the hosted testnet indexer tracks. Do not use the address from `@0xintuition/deployments` (retired) |
 | `INTUITION_PUBLISHER_ENABLED` |  | x |  |  | Default `true`; `false` to disable poll |
 | `INTUITION_PUBLISHER_POLL_MS` |  | x |  |  | Default `5000` |
+| `INTUITION_PROJECT_VOTES_ENABLED` |  | x |  |  | Project +1s on Intuition ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)): the operator creates a project's terms at its first +1 and +1s become member deposits. Default **on**; `false` keeps +1s in Postgres only. Needs member signing (`AA_*`) and the operator publisher to do anything |
 | `INTUITION_RESOURCE_VOTES_ENABLED` |  | x |  |  | Resource votes on Intuition ([ADR 0011 §2b](../adr/0011-member-smart-accounts.md)): the operator creates each published resource's terms and votes become member deposits. Default off; `true` to turn on. Off: votes stay in Postgres only |
 | `AA_BUNDLER_URL` |  | x |  |  | Member accounts ([ADR 0011](../adr/0011-member-smart-accounts.md)): Alto JSON-RPC, internal URL, e.g. `http://<alto-service>:4337/rpc`. Unset: member accounts stay off |
 | `AA_PAYMASTER_ADDRESS` |  | x |  |  | Verifying paymaster deployed with `pnpm --filter api aa:paymaster deploy` |

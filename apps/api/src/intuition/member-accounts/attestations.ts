@@ -20,8 +20,8 @@ import { loadMemberAccountsConfig } from "./config.js";
 
 export type MemberAttestationRow = typeof memberAttestations.$inferSelect;
 
-/** Product rows a member can sign for: skill +1s, and resource votes (#216). */
-export type MemberAttestationSource = "certification" | "resource_vote";
+/** Product rows a member can sign for: skill +1s, resource votes (#216), project +1s. */
+export type MemberAttestationSource = "certification" | "resource_vote" | "project_vote";
 
 /**
  * Member signing is on when the bundler and paymaster are configured and the

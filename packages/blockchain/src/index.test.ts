@@ -20,6 +20,9 @@ import {
   resourceAtom,
   resourceAtoms,
   resourceTerms,
+  projectAtom,
+  projectAtoms,
+  projectTerms,
   skillAtom,
   USEFUL_TAG,
   type Hex,
@@ -272,5 +275,41 @@ describe("resource terms (ADR 0011 §2b)", () => {
     });
     expect(other.useful.id).toBe(USEFUL_TAG.id);
     expect(other.claim.id).not.toBe(resourceTerms(input).claim.id);
+  });
+});
+
+/**
+ * Project +1s (ADR 0011 §2c). Ids checked against the MultiVault on testnet
+ * (`calculateAtomId`, `calculateTripleId`, 2026-12-19).
+ */
+describe("project terms (ADR 0011 §2c)", () => {
+  const input = {
+    profileOrigin: "https://dev.allaboard.fr",
+    projectId: "7C2E9A10-4B6D-4E8F-9A1B-2C3D4E5F6A7B",
+    ownerId: "3e08ba07-bc82-4d47-a3f8-bca99c378c80",
+  };
+
+  it("project atom is only the /p/<uuid> URL", () => {
+    const project = projectAtom("https://dev.allaboard.fr/", input.projectId);
+    expect(project.data).toBe("https://dev.allaboard.fr/p/7c2e9a10-4b6d-4e8f-9a1b-2c3d4e5f6a7b");
+    expect(project.id).toBe(
+      "0x0a43b00a1b46a4d7282fa172125b60ce001a4f255a05ddb20281602ee1c6c989",
+    );
+    expect(() => projectAtom("https://dev.allaboard.fr", "p-1")).toThrow();
+  });
+
+  it("members +1 (owner) contributedTo (project), like a mission experience", () => {
+    const terms = projectTerms(input);
+    expect(terms.claim.subjectId).toBe(personAtom(input.profileOrigin, input.ownerId).id);
+    expect(terms.claim.predicateId).toBe(PREDICATES.contributedTo.id);
+    expect(terms.claim.objectId).toBe(terms.project.id);
+    expect(terms.claim.id).toBe(
+      "0x5bf8b818bbbd7e026ddc8e1fb4b2b34bc686521ed2e38eee455987f7f2b91fb0",
+    );
+    expect(projectAtoms(terms).map((a) => a.id)).toEqual([
+      PREDICATES.contributedTo.id,
+      terms.owner.id,
+      terms.project.id,
+    ]);
   });
 });

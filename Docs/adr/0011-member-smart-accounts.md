@@ -4,7 +4,7 @@
 
 Accepted — 2026-12-01. Proposed 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29; Android phone with a synced passkey done on 2026-11-30. Profile-link predicate and mainnet deployment path settled on 2026-12-01 (sections 2a and 9). The Safari (iCloud Keychain) test, first deferred to the beta, passed on a real iPhone (reported 2026-12-17, [#232](../tasks/232-signing-ux/README.md#iphone-checklist-manual-dev)); adding a passkey from a Google-only account is still to test. Nothing on-chain blocks acceptance any more.
 
-Revises the signer decision of [ADR 0009](0009-certifications-intuition.md) §1 ("Users sign nothing"). The rest of ADR 0009 (graph shape, comment off-chain, Postgres as product source of truth, outbox) stays. Applies to skill +1s ([certifications.md](../product/certifications.md)), mission validations ([ADR 0010](0010-experience-certifications-missions.md)) and resource votes ([resource-votes.md](../product/resource-votes.md)).
+Revises the signer decision of [ADR 0009](0009-certifications-intuition.md) §1 ("Users sign nothing"). The rest of ADR 0009 (graph shape, comment off-chain, Postgres as product source of truth, outbox) stays. Applies to skill +1s ([certifications.md](../product/certifications.md)), mission validations ([ADR 0010](0010-experience-certifications-missions.md)), resource votes ([resource-votes.md](../product/resource-votes.md)) and project +1s ([projects.md](../product/projects.md), section 2c).
 
 ## Context
 
@@ -109,6 +109,28 @@ Rejected:
 - `(All-Aboard) recommend (resource)`: the operator would be the subject of what members vote on.
 - `like`, `endorse`, `vouchFor`: the voter would be the subject, one triple per voter, and the against vault would no longer mean "not useful".
 - `createdBy` (`enshrined`): "originally created or brought into existence", meant for artefacts more than written content.
+
+### 2c. Project terms (decided 2026-12-19)
+
+Members give a +1 to another member's project ([projects.md](../product/projects.md)). Only a +1, no -1, so one vault is enough.
+
+| Product object | Atom / triple | Bytes or predicate |
+| --- | --- | --- |
+| Project | Atom | `<origin>/p/<project uuid>`, nothing else. The web app redirects it (308) to the project page, as `/u`, `/m` and `/r` |
+| Owner | Atom | Person atom of ADR 0009 (`<origin>/u/<uuid>`) |
+| What members +1 | Triple | `(owner) contributedTo (project)`. A +1 deposits in its vault; a withdrawal redeems it |
+
+- **`contributedTo`** is the predicate of mission experiences (ADR 0010 §2): "The subject actor made a meaningful contribution to the object project, work, or entity". A project and a mission then read the same way on the graph, and co-contributors can later get their own claim on the same project atom.
+- **When:** the operator creates the project atom and the claim at the **first +1** (outbox event `project.terms_requested`), not when the project is created: any member can create projects, so creating terms up front would let anyone spend operator funds. About 0.2 tTRUST per project on testnet (the project atom and the claim), plus the owner's person atom the first time.
+- **On by default** (decided 2026-12-19), unlike resource votes: a project +1 is part of the profile CV, like a skill +1. `INTUITION_PROJECT_VOTES_ENABLED=false` keeps them in Postgres only.
+- **Session keys** sign project +1s (`project_vote`), with the same cap as skill +1s and resource votes.
+- **Checked on testnet (2026-12-19, read-only):** `projectAtom` and the claim id equal the MultiVault's `calculateAtomId` and `calculateTripleId`.
+
+Rejected:
+
+- `(project) hasTag (useful)`, as for resources: a project +1 vouches for the person's work, not for a document. `contributedTo` keeps the person as subject, so a reader goes from the person to their projects.
+- `createdBy` (`enshrined`): says "sole creator", which co-contributors would contradict.
+- `(voter) endorse (project)`: one triple per voter, and the claim no longer links the project to its owner.
 
 ### 3. Signing flow (API prepares, browser signs, API submits)
 

@@ -1147,6 +1147,13 @@ export const projects = pgTable(
     readmeImportedAt: timestamp("readme_imported_at", { withTimezone: true }),
     /** Owner or admin deletion. Reads ignore deleted projects. */
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** `(owner) contributedTo (project)` on Intuition, created at the first +1 (ADR 0011 §2c). */
+    claimTripleId: text("claim_triple_id"),
+    termsTxHash: text("terms_tx_hash"),
+    termsPublishedAt: timestamp("terms_published_at", { withTimezone: true }),
+    publishAttempts: integer("publish_attempts").notNull().default(0),
+    publishError: text("publish_error"),
+    nextPublishAt: timestamp("next_publish_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

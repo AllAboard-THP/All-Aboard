@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.19.0
+  version: 0.20.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -7600,6 +7600,38 @@ components:
           type: integer
         viewerHasVoted:
           type: boolean
+        viewerVoteSignature:
+          $ref: "#/components/schemas/ProjectVoteSignature"
+
+    ProjectVoteSignature:
+      type: object
+      description: Dépôt du +1 depuis le compte du membre (ADR 0011 §2c). Absent si la signature membre est coupée.
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending, submitted, confirmed]
+        account:
+          type: string
+        txHash:
+          type: string
+
+    ProjectProof:
+      type: object
+      description: Termes du projet sur Intuition, créés au premier +1 (ADR 0011 §2c)
+      required: [network, claimTripleId, publishedAt]
+      properties:
+        network:
+          type: string
+          enum: [intuition-testnet]
+        claimTripleId:
+          type: string
+          description: "`(owner) contributedTo (project)`"
+        txHash:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
 
     Project:
       type: object
@@ -7611,6 +7643,10 @@ components:
         viewerHasVoted:
           type: boolean
           description: Présent sur `GET /projects/{id}` pour la personne connectée
+        viewerVoteSignature:
+          $ref: "#/components/schemas/ProjectVoteSignature"
+        proof:
+          $ref: "#/components/schemas/ProjectProof"
         id:
           type: string
           format: uuid
