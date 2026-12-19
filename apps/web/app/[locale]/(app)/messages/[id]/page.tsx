@@ -20,10 +20,25 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ id: string }>;
+  /** #241 lot 3: `?message=<id>` opens the thread on a search hit. */
+  searchParams: Promise<{ message?: string }>;
 };
 
-export default async function MessagesThreadPage({ params }: Props) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Opens on the hit when it still exists, otherwise on the latest messages. */
+async function loadThread(id: string, token: string, focusMessageId: string | undefined) {
+  if (focusMessageId) {
+    const around = await fetchConversationMessages(id, token, { around: focusMessageId });
+    if (around.ok || around.status !== 404) return { result: around, focused: around.ok };
+  }
+  return { result: await fetchConversationMessages(id, token), focused: false };
+}
+
+export default async function MessagesThreadPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { message } = await searchParams;
+  const focusMessageId = message && UUID.test(message) ? message : undefined;
   const t = await getTranslations("messages");
   const locale = (await getLocale()) as AppLocale;
   const cookieStore = await cookies();
@@ -63,10 +78,12 @@ export default async function MessagesThreadPage({ params }: Props) {
     );
   }
 
-  const [inboxResult, messagesResult] = await Promise.all([
+  const [inboxResult, thread] = await Promise.all([
     fetchConversations(token),
-    fetchConversationMessages(id, token),
+    loadThread(id, token, focusMessageId),
   ]);
+  const messagesResult = thread.result;
+  const messagesFocused = thread.focused;
 
   const currentUser = {
     userId: meResult.data.userId,
@@ -86,6 +103,7 @@ export default async function MessagesThreadPage({ params }: Props) {
       messages={messagesResult.ok ? messagesResult.data : null}
       messagesError={messagesResult.ok ? null : messagesResult.error}
       currentUser={currentUser}
+      focusMessageId={messagesFocused ? focusMessageId : undefined}
     />
   );
 }

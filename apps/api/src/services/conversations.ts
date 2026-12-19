@@ -1,11 +1,13 @@
 import {
   and,
+  asc,
   count,
   desc,
   eq,
   gt,
   isNull,
   ne,
+  sql,
 } from "drizzle-orm";
 import type {
   AttachmentSource,
@@ -322,31 +324,30 @@ export async function countMessagesInConversation(
   return Number(rows[0]?.total ?? 0);
 }
 
-export async function loadMessagesPage(
-  db: AppDatabase,
-  conversationId: string,
-  offset: number,
-  limit: number,
-  viewerId?: string,
-): Promise<{ items: ChatMessage[]; total: number }> {
-  const total = await countMessagesInConversation(db, conversationId);
-  const rows = await db
-    .select({ message: messages, user: users })
-    .from(messages)
-    .innerJoin(users, eq(messages.userId, users.id))
-    .where(eq(messages.conversationId, conversationId))
-    .orderBy(desc(messages.createdAt))
-    .limit(limit)
-    .offset(offset);
+type MessageWithAuthor = {
+  message: typeof messages.$inferSelect;
+  user: typeof users.$inferSelect;
+};
 
-  const items = (
-    await Promise.all(rows.map((r) => rowToChatMessage(r.message, r.user)))
-  ).reverse();
+/** Rows (any order) to chronological ChatMessages with reactions, quotes, counts. */
+async function rowsToChatMessages(
+  db: AppDatabase,
+  rows: MessageWithAuthor[],
+  viewerId?: string,
+): Promise<ChatMessage[]> {
+  const sorted = [...rows].sort(
+    (a, b) =>
+      a.message.createdAt.getTime() - b.message.createdAt.getTime() ||
+      a.message.id.localeCompare(b.message.id),
+  );
+  const items = await Promise.all(
+    sorted.map((r) => rowToChatMessage(r.message, r.user)),
+  );
   // #241 lot 2: quoted message excerpts and reactions.
   await enrichChatMessages(
     db,
     items,
-    rows.map((r) => r.message),
+    sorted.map((r) => r.message),
     viewerId,
   );
 
@@ -364,7 +365,163 @@ export async function loadMessagesPage(
       }
     }
   }
-  return { items, total };
+  return items;
+}
+
+/**
+ * Thread order is (created_at, id). Compared in SQL against the anchor row:
+ * a JS Date keeps milliseconds only, Postgres keeps microseconds, so messages
+ * sent within the same millisecond would land on the wrong side.
+ */
+function olderThan(anchorId: string) {
+  return sql`(${messages.createdAt}, ${messages.id}) < (SELECT a.created_at, a.id FROM messages a WHERE a.id = ${anchorId})`;
+}
+
+function newerThan(anchorId: string) {
+  return sql`(${messages.createdAt}, ${messages.id}) > (SELECT a.created_at, a.id FROM messages a WHERE a.id = ${anchorId})`;
+}
+
+async function hasMessagesOlderThan(
+  db: AppDatabase,
+  conversationId: string,
+  oldest: ChatMessage | undefined,
+): Promise<boolean> {
+  if (!oldest) return false;
+  const rows = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        olderThan(oldest.id),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+export type MessagesWindow = {
+  items: ChatMessage[];
+  total: number;
+  /** Older messages exist before the first item ("load older"). */
+  hasOlder: boolean;
+  /** Newer messages exist after the last item (only `around`). */
+  hasNewer: boolean;
+};
+
+export async function loadMessagesPage(
+  db: AppDatabase,
+  conversationId: string,
+  offset: number,
+  limit: number,
+  viewerId?: string,
+): Promise<MessagesWindow> {
+  const total = await countMessagesInConversation(db, conversationId);
+  const rows = await db
+    .select({ message: messages, user: users })
+    .from(messages)
+    .innerJoin(users, eq(messages.userId, users.id))
+    .where(eq(messages.conversationId, conversationId))
+    .orderBy(desc(messages.createdAt), desc(messages.id))
+    .limit(limit)
+    .offset(offset);
+  const items = await rowsToChatMessages(db, rows, viewerId);
+  return {
+    items,
+    total,
+    hasOlder: offset + rows.length < total,
+    hasNewer: offset > 0,
+  };
+}
+
+async function findMessageRow(
+  db: AppDatabase,
+  conversationId: string,
+  messageId: string,
+) {
+  const rows = await db
+    .select({ createdAt: messages.createdAt, id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.id, messageId), eq(messages.conversationId, conversationId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * #241 lot 3: `limit` messages just before `messageId` ("load older"), in
+ * chronological order. Null when the message is not in the conversation.
+ */
+export async function loadMessagesBefore(
+  db: AppDatabase,
+  conversationId: string,
+  messageId: string,
+  limit: number,
+  viewerId?: string,
+): Promise<MessagesWindow | null> {
+  const anchor = await findMessageRow(db, conversationId, messageId);
+  if (!anchor) return null;
+  const total = await countMessagesInConversation(db, conversationId);
+  const rows = await db
+    .select({ message: messages, user: users })
+    .from(messages)
+    .innerJoin(users, eq(messages.userId, users.id))
+    .where(and(eq(messages.conversationId, conversationId), olderThan(anchor.id)))
+    .orderBy(desc(messages.createdAt), desc(messages.id))
+    .limit(limit + 1);
+  const hasOlder = rows.length > limit;
+  const items = await rowsToChatMessages(db, rows.slice(0, limit), viewerId);
+  return { items, total, hasOlder, hasNewer: true };
+}
+
+/** Newer messages shown with a search hit before the window stops (#241 lot 3). */
+export const MESSAGES_AROUND_NEWER_MAX = 990;
+/** Older messages shown before the target. */
+export const MESSAGES_AROUND_CONTEXT = 10;
+
+/**
+ * Opens the thread on `messageId` (search hit): 10 older messages, the
+ * target, and the newer ones up to 990. When more are newer, the window
+ * stops there and `hasNewer` is true. Null when the message is not in the
+ * conversation.
+ */
+export async function loadMessagesAround(
+  db: AppDatabase,
+  conversationId: string,
+  messageId: string,
+  viewerId: string,
+  newerMax = MESSAGES_AROUND_NEWER_MAX,
+): Promise<MessagesWindow | null> {
+  const anchor = await findMessageRow(db, conversationId, messageId);
+  if (!anchor) return null;
+  const total = await countMessagesInConversation(db, conversationId);
+  const base = () =>
+    db
+      .select({ message: messages, user: users })
+      .from(messages)
+      .innerJoin(users, eq(messages.userId, users.id));
+  const [older, target, newer] = await Promise.all([
+    base()
+      .where(and(eq(messages.conversationId, conversationId), olderThan(anchor.id)))
+      .orderBy(desc(messages.createdAt), desc(messages.id))
+      .limit(MESSAGES_AROUND_CONTEXT),
+    base().where(eq(messages.id, anchor.id)).limit(1),
+    base()
+      .where(and(eq(messages.conversationId, conversationId), newerThan(anchor.id)))
+      .orderBy(asc(messages.createdAt), asc(messages.id))
+      .limit(newerMax + 1),
+  ]);
+  const hasNewer = newer.length > newerMax;
+  const items = await rowsToChatMessages(
+    db,
+    [...older, ...target, ...newer.slice(0, newerMax)],
+    viewerId,
+  );
+  return {
+    items,
+    total,
+    hasOlder: await hasMessagesOlderThan(db, conversationId, items[0]),
+    hasNewer,
+  };
 }
 
 export type InsertMessageInput =

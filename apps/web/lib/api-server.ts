@@ -739,6 +739,9 @@ export function parseMessagesListResponse(data: unknown): MessagesListResponse {
     ...(typeof o.canSend === "boolean" ? { canSend: o.canSend } : {}),
     // #241 lot 2: "Seen".
     ...(typeof o.peerLastReadAt === "string" ? { peerLastReadAt: o.peerLastReadAt } : {}),
+    // #241 lot 3: older or newer messages outside this window.
+    ...(typeof o.hasOlder === "boolean" ? { hasOlder: o.hasOlder } : {}),
+    ...(typeof o.hasNewer === "boolean" ? { hasNewer: o.hasNewer } : {}),
   };
 }
 
@@ -843,6 +846,8 @@ export type FetchConversationMessagesResult =
 export type MessagesPageParams = {
   page?: number;
   limit?: number;
+  /** #241 lot 3: open the thread on this message (newest down to it). */
+  around?: string;
 };
 
 export const MESSAGES_DEFAULT_LIMIT = 50;
@@ -851,6 +856,7 @@ function buildMessagesQueryString(params: MessagesPageParams): string {
   const sp = new URLSearchParams();
   if (params.page !== undefined) sp.set("page", String(params.page));
   if (params.limit !== undefined) sp.set("limit", String(params.limit));
+  if (params.around !== undefined) sp.set("around", params.around);
   const qs = sp.toString();
   return qs.length > 0 ? `?${qs}` : "";
 }

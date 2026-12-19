@@ -5,6 +5,7 @@ import type {
   CreateConversationResponse,
   CreateMessageResponse,
   DeleteMessageResponse,
+  ConversationSearchResponse,
   MarkConversationReadResponse,
   MessageReactionsResponse,
   UpdateMessageResponse,
@@ -32,6 +33,8 @@ import {
   isConversationParticipant,
   insertMessage,
   loadInboxForUser,
+  loadMessagesAround,
+  loadMessagesBefore,
   loadMessagesPage,
   loadOtherParticipant,
   loadParticipantForUser,
@@ -41,6 +44,11 @@ import {
   rowToChatMessage,
 } from "../services/conversations.js";
 import { findMessageInConversation } from "../services/message-annotations.js";
+import {
+  SEARCH_PAGE_SIZE,
+  parseSearchQuery,
+  searchConversations,
+} from "../services/chat-search.js";
 import {
   editTextMessage,
   enrichChatMessages,
@@ -167,6 +175,29 @@ export function registerConversationRoutes(
     },
   );
 
+  /** #241 lot 3: search message text, annotations and replies in my conversations. */
+  app.get(
+    "/conversations/search",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<ConversationSearchResponse | void> => {
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const viewer = await loadUserFromJwtSub(db, getJwtUser(request).sub);
+      if (!viewer) {
+        return reply.code(404).send({ error: "user_not_found" });
+      }
+      const query = request.query as { q?: unknown; page?: unknown };
+      const q = parseSearchQuery(query.q);
+      if (!q) {
+        return reply.code(400).send({ error: "invalid_query" });
+      }
+      const page = Math.min(50, Math.max(1, Number.parseInt(String(query.page ?? "1"), 10) || 1));
+      const { items, hasMore } = await searchConversations(db, viewer.id, q, page);
+      return { items, pagination: { page, limit: SEARCH_PAGE_SIZE, hasMore } };
+    },
+  );
+
   app.get(
     "/conversations/:id/messages",
     { preHandler: [app.authenticate] },
@@ -193,13 +224,39 @@ export function registerConversationRoutes(
       const params = parseMessagesListQuery(
         request.query as Record<string, unknown>,
       );
-      const { items, total } = await loadMessagesPage(
-        db,
-        conversationId,
-        params.offset,
-        params.limit,
-        viewer.id,
-      );
+      // #241 lot 3: `around=<messageId>` opens the thread on a search hit,
+      // `before=<messageId>` loads the page of older messages ("load older").
+      const { around, before } = request.query as { around?: unknown; before?: unknown };
+      let page = params.page;
+      let limit = params.limit;
+      let loaded;
+      if (typeof around === "string" && around) {
+        loaded = isUuid(around)
+          ? await loadMessagesAround(db, conversationId, around, viewer.id)
+          : null;
+        if (!loaded) {
+          return reply.code(404).send({ error: "message_not_found" });
+        }
+        page = 1;
+        limit = loaded.items.length;
+      } else if (typeof before === "string" && before) {
+        loaded = isUuid(before)
+          ? await loadMessagesBefore(db, conversationId, before, params.limit, viewer.id)
+          : null;
+        if (!loaded) {
+          return reply.code(404).send({ error: "message_not_found" });
+        }
+        page = 1;
+      } else {
+        loaded = await loadMessagesPage(
+          db,
+          conversationId,
+          params.offset,
+          params.limit,
+          viewer.id,
+        );
+      }
+      const { items, total, hasOlder, hasNewer } = loaded;
       const other = await loadOtherParticipant(db, conversationId, viewer.id);
       const blocks = other
         ? await loadBlockState(db, viewer.id, other.id)
@@ -211,10 +268,12 @@ export function registerConversationRoutes(
       return {
         items,
         pagination: {
-          page: params.page,
-          limit: params.limit,
+          page,
+          limit,
           total,
         },
+        hasOlder,
+        hasNewer,
         blockedByMe: blocks.blockedByMe,
         canSend: canSendWith(blocks),
         ...(peerRead ? { peerLastReadAt: peerRead.toISOString() } : {}),

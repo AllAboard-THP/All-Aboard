@@ -262,6 +262,22 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 
 While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
 
+### Search (#241 lot 3)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.2). OpenAPI 0.22.0.
+
+| Route | Notes |
+| --- | --- |
+| `GET /conversations/search?q=&page=` | Viewer's conversations only. Message text and captions, annotations, annotation replies. French full text, case and accents ignored ("echoue" finds "échoué", "erreur" finds "erreurs"). Newest first, 20 per page, `pagination.hasMore`. **400** `invalid_query` under 2 or over 200 characters. Deleted content is left out |
+| `GET /conversations/:id/messages?around=<messageId>` | 10 older messages, that one, and up to 990 newer; `hasNewer` when the window stops before the newest. **404** `message_not_found` |
+| `GET /conversations/:id/messages?before=<messageId>&limit=` | "Load older": the page just before that message, chronological, with `hasOlder`. **404** `message_not_found` |
+
+Each hit: `conversationId`, `otherParticipant`, `messageId` (the annotated video for annotation hits), `source`, `annotationId?`, author, `messageKind`, `createdAt`, plain-text `excerpt` and `highlights` (`[start, end)` ranges). Render the excerpt as text and wrap the ranges, never as HTML. The web opens a hit at `/messages/<conversationId>?message=<messageId>`.
+
+Every messages page carries `hasOlder` (and `hasNewer` for an `around` window): the web shows "Load earlier messages" at the top of the thread, and, in a search window, a bar to go to the latest messages (live messages are not appended after the gap).
+
+Index: generated `search_vector` columns (migration `0032_chat_search`), `to_tsvector('french', …)` over lowercased text with accents folded by `translate()` and the ligatures œ / æ expanded to oe / ae (no extension needed), GIN indexes. The character lists live in the migration and in `apps/api/src/services/chat-search.ts`.
+
 ### Images and PDF (#241 lot 3)
 
 Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.1). OpenAPI 0.21.0.

@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.21.0
+  version: 0.22.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -2241,6 +2241,55 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /conversations/search:
+    get:
+      operationId: searchConversations
+      tags: [conversations]
+      summary: Search my conversations (#241 lot 3)
+      description: >
+        French full text over message text and captions, annotations and
+        annotation replies, in the viewer's conversations only, accents and
+        case ignored, newest first, 20 per page. Deleted messages,
+        annotations and replies are left out. Web-search syntax: quotes for a
+        phrase, `-word` to exclude. `excerpt` is plain text;
+        `highlights` gives `[start, end)` ranges to mark.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 200
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 1
+      responses:
+        "200":
+          description: Hits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSearchResponse"
+        "400":
+          description: "`invalid_query` (under 2 or over 200 characters)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /conversations/{id}/messages:
     get:
       operationId: listConversationMessages
@@ -2268,6 +2317,25 @@ paths:
             minimum: 1
             maximum: 100
             default: 50
+        - name: around
+          in: query
+          description: >
+            #241 lot 3. Open the thread on this message: 10 older messages,
+            the message, and up to 990 newer ones (`hasNewer` when the window
+            stops before the newest), ignoring `page` and `limit`. 404
+            `message_not_found` when it is not in the conversation.
+          schema:
+            type: string
+            format: uuid
+        - name: before
+          in: query
+          description: >
+            #241 lot 3. "Load older": the `limit` messages just before this
+            one, chronological, with `hasOlder`. Ignores `page`. 404
+            `message_not_found` when it is not in the conversation.
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Messages (ordre chronologique)
@@ -6141,6 +6209,12 @@ components:
           type: string
           format: date-time
           description: "#241 lot 2. When the other participant last read the conversation (Seen)"
+        hasOlder:
+          type: boolean
+          description: "#241 lot 3. Older messages exist before the first item"
+        hasNewer:
+          type: boolean
+          description: "#241 lot 3. Newer messages exist after the last item (an `around` window)"
 
     CreateMessageBody:
       type: object
@@ -6722,6 +6796,67 @@ components:
       properties:
         item:
           $ref: "#/components/schemas/AdminChatReport"
+
+    ConversationSearchHit:
+      type: object
+      required: [conversationId, otherParticipant, messageId, source, authorId, authorName, messageKind, createdAt, excerpt, highlights]
+      properties:
+        conversationId:
+          type: string
+          format: uuid
+        otherParticipant:
+          $ref: "#/components/schemas/ConversationParticipantSummary"
+        messageId:
+          type: string
+          format: uuid
+          description: The message to open; for annotation hits, the annotated video message
+        source:
+          type: string
+          enum: [message, annotation, annotation_reply]
+        annotationId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+        authorName:
+          type: string
+        messageKind:
+          type: string
+          enum: [text, audio, video, image, file]
+        createdAt:
+          type: string
+          format: date-time
+        excerpt:
+          type: string
+          description: Plain text around the first match, about 200 characters, `…` when cut
+        highlights:
+          type: array
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: integer
+
+    ConversationSearchResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversationSearchHit"
+        pagination:
+          type: object
+          required: [page, limit, hasMore]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            hasMore:
+              type: boolean
 
     DenylistPattern:
       type: object

@@ -900,6 +900,35 @@ export type MessagesListResponse = {
   canSend?: boolean;
   /** #241 lot 2: when the other participant last read the conversation ("Seen"). */
   peerLastReadAt?: string;
+  /** #241 lot 3: older messages exist before the first item (`before=` loads them). */
+  hasOlder?: boolean;
+  /** #241 lot 3: newer messages exist after the last item (an `around` window). */
+  hasNewer?: boolean;
+};
+
+/** #241 lot 3 — `GET /conversations/search?q=&page=`. */
+export type ConversationSearchHitSource = "message" | "annotation" | "annotation_reply";
+
+export type ConversationSearchHit = {
+  conversationId: string;
+  otherParticipant: ConversationParticipantSummary;
+  /** The message to open; for annotation hits, the annotated video message. */
+  messageId: string;
+  source: ConversationSearchHitSource;
+  annotationId?: string;
+  authorId: string;
+  authorName: string;
+  messageKind: MessageKind;
+  createdAt: string;
+  /** Plain text around the first match, at most ~200 characters. */
+  excerpt: string;
+  /** `[start, end)` offsets of matched words in `excerpt`. */
+  highlights: Array<[number, number]>;
+};
+
+export type ConversationSearchResponse = {
+  items: ConversationSearchHit[];
+  pagination: { page: number; limit: number; hasMore: boolean };
 };
 
 /** #241 — reports and blocks in the chat. */

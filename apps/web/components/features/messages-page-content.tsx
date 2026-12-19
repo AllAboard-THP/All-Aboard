@@ -30,6 +30,8 @@ type Props = {
   messages: MessagesListResponse | null;
   messagesError: string | null;
   currentUser: CurrentUser;
+  /** #241 lot 3: scroll to and highlight this message (search hit). */
+  focusMessageId?: string;
 };
 
 export async function MessagesPageContent({
@@ -40,6 +42,7 @@ export async function MessagesPageContent({
   messages,
   messagesError,
   currentUser,
+  focusMessageId,
 }: Props) {
   const t = await getTranslations("messages");
 
@@ -125,6 +128,9 @@ export async function MessagesPageContent({
                 blockedByMe={messages?.blockedByMe ?? selectedItem?.blockedByMe ?? false}
                 canSend={messages?.canSend ?? selectedItem?.canSend ?? true}
                 peerLastReadAt={messages?.peerLastReadAt}
+                focusMessageId={focusMessageId}
+                hasOlder={messages?.hasOlder ?? false}
+                hasNewer={messages?.hasNewer ?? false}
               />
             </div>
           : <div

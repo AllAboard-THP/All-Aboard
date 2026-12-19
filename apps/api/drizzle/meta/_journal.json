@@ -232,6 +232,13 @@
       "when": 1749916800000,
       "tag": "0031_message_images_files",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1750003200000,
+      "tag": "0032_chat_search",
+      "breakpoints": true
     }
   ]
 }
