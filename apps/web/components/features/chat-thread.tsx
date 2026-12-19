@@ -90,6 +90,8 @@ type Props = {
   canSend?: boolean;
   /** #241 lot 2: the other participant's read marker, for "Seen". */
   peerLastReadAt?: string;
+  /** #241 lot 3: open on this message (search hit) instead of the bottom. */
+  focusMessageId?: string;
 };
 
 /** How long "typing…" stays after the last event (#241 lot 2). */
@@ -175,6 +177,7 @@ export function ChatThread({
   blockedByMe: initialBlockedByMe = false,
   canSend: initialCanSend = true,
   peerLastReadAt: initialPeerLastReadAt,
+  focusMessageId,
 }: Props) {
   const t = useTranslations("messages");
   const tErrors = useTranslations("errors");
@@ -340,7 +343,26 @@ export function ChatThread({
 
   useEffect(() => () => clearTimeout(typingTimerRef.current), []);
 
+  // #241 lot 3: a search hit opens on its message; later messages still
+  // scroll to the bottom.
+  const focusPendingRef = useRef(focusMessageId);
   useEffect(() => {
+    focusPendingRef.current = focusMessageId;
+  }, [conversationId, focusMessageId]);
+  useEffect(() => {
+    const focus = focusPendingRef.current;
+    if (focus) {
+      focusPendingRef.current = undefined;
+      const element = document.getElementById(`chat-message-${focus}`);
+      if (element) {
+        element.scrollIntoView({ behavior: "auto", block: "center" });
+        element.dataset.highlight = "true";
+        setTimeout(() => {
+          delete element.dataset.highlight;
+        }, 2_500);
+        return;
+      }
+    }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 

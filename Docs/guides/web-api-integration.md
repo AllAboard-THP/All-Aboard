@@ -262,6 +262,19 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 
 While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
 
+### Search (#241 lot 3)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.2). OpenAPI 0.22.0.
+
+| Route | Notes |
+| --- | --- |
+| `GET /conversations/search?q=&page=` | Viewer's conversations only. Message text and captions, annotations, annotation replies. French full text, case and accents ignored ("echoue" finds "échoué", "erreur" finds "erreurs"). Newest first, 20 per page, `pagination.hasMore`. **400** `invalid_query` under 2 or over 200 characters. Deleted content is left out |
+| `GET /conversations/:id/messages?around=<messageId>` | Newest messages down to that one plus 10 older (1000 at most). **404** `message_not_found` |
+
+Each hit: `conversationId`, `otherParticipant`, `messageId` (the annotated video for annotation hits), `source`, `annotationId?`, author, `messageKind`, `createdAt`, plain-text `excerpt` and `highlights` (`[start, end)` ranges). Render the excerpt as text and wrap the ranges, never as HTML. The web opens a hit at `/messages/<conversationId>?message=<messageId>`.
+
+Index: generated `search_vector` columns (migration `0032_chat_search`), `to_tsvector('french', …)` over lowercased text with accents folded by `translate()` (no extension needed), GIN indexes. The character lists live in the migration and in `apps/api/src/services/chat-search.ts`.
+
 ### Images and PDF (#241 lot 3)
 
 Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.1). OpenAPI 0.21.0.

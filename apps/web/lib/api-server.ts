@@ -843,6 +843,8 @@ export type FetchConversationMessagesResult =
 export type MessagesPageParams = {
   page?: number;
   limit?: number;
+  /** #241 lot 3: open the thread on this message (newest down to it). */
+  around?: string;
 };
 
 export const MESSAGES_DEFAULT_LIMIT = 50;
@@ -851,6 +853,7 @@ function buildMessagesQueryString(params: MessagesPageParams): string {
   const sp = new URLSearchParams();
   if (params.page !== undefined) sp.set("page", String(params.page));
   if (params.limit !== undefined) sp.set("limit", String(params.limit));
+  if (params.around !== undefined) sp.set("around", params.around);
   const qs = sp.toString();
   return qs.length > 0 ? `?${qs}` : "";
 }

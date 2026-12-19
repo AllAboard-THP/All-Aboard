@@ -2,6 +2,7 @@
 
 import type { ConversationInboxItem } from "@allaboard/types";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { Badge } from "@allaboard/ui/components/badge";
 import { cn } from "@allaboard/ui/lib/utils";
@@ -9,6 +10,11 @@ import { cn } from "@allaboard/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
+import {
+  MessagesSearchField,
+  MessagesSearchResults,
+  useConversationSearch,
+} from "@/components/features/messages-search";
 
 type Props = {
   items: ConversationInboxItem[];
@@ -87,6 +93,8 @@ function InboxKindIcon({ kind }: { kind: "audio" | "video" }) {
 
 export function MessagesInbox({ items, selectedId, locale }: Props) {
   const t = useTranslations("messages");
+  const [query, setQuery] = useState("");
+  const search = useConversationSearch(query);
 
   return (
     <div className="flex min-h-0 flex-col" data-testid="messages-inbox">
@@ -94,12 +102,19 @@ export function MessagesInbox({ items, selectedId, locale }: Props) {
         <h1 className="m-0 text-xl font-semibold text-foreground">
           {t("title")}
         </h1>
+        <MessagesSearchField value={query} onChange={setQuery} />
       </div>
       <div
         className="flex-1 overflow-y-auto"
         aria-label={t("inboxAria")}
       >
-        {items.length === 0 ? (
+        {search.active ? (
+          <MessagesSearchResults
+            state={search.state}
+            locale={locale}
+            onLoadMore={() => void search.loadMore()}
+          />
+        ) : items.length === 0 ? (
           <p className="m-0 p-4 text-sm text-muted-foreground">
             {t("emptyInbox")}
           </p>

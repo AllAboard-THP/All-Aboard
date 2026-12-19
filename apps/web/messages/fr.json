@@ -858,7 +858,16 @@
     "attachInvalidType": "Seuls les images (PNG, JPEG, WebP, GIF) et les PDF sont acceptés.",
     "attachTooLarge": "Le fichier dépasse 10 Mo.",
     "attachDropHint": "Déposez l'image ou le PDF ici",
-    "attachPreviewImage": "Aperçu de l'image"
+    "attachPreviewImage": "Aperçu de l'image",
+    "searchPlaceholder": "Rechercher dans mes messages",
+    "searchLabel": "Rechercher dans mes conversations",
+    "searchClear": "Effacer la recherche",
+    "searchLoading": "Recherche…",
+    "searchError": "La recherche a échoué. Réessayez.",
+    "searchEmpty": "Aucun message ne correspond.",
+    "searchMore": "Plus de résultats",
+    "searchInAnnotation": "Annotation de {name}",
+    "searchInReply": "Réponse de {name} à une annotation"
   },
   "admin": {
     "loginRequiredTitle": "Connexion requise",

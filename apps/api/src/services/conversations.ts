@@ -367,6 +367,44 @@ export async function loadMessagesPage(
   return { items, total };
 }
 
+/** Most messages `around` may return (#241 lot 3, open a search hit). */
+export const MESSAGES_AROUND_MAX = 1_000;
+/** Older messages shown before the target. */
+export const MESSAGES_AROUND_CONTEXT = 10;
+
+/**
+ * The newest messages down to `messageId` and a few older ones, so the thread
+ * can open on a search hit with everything after it. Null when the message is
+ * not in the conversation.
+ */
+export async function loadMessagesAround(
+  db: AppDatabase,
+  conversationId: string,
+  messageId: string,
+  viewerId: string,
+): Promise<{ items: ChatMessage[]; total: number } | null> {
+  const target = await db
+    .select({ createdAt: messages.createdAt })
+    .from(messages)
+    .where(and(eq(messages.id, messageId), eq(messages.conversationId, conversationId)))
+    .limit(1);
+  if (!target[0]) return null;
+  const newer = await db
+    .select({ total: count() })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        gt(messages.createdAt, target[0].createdAt),
+      ),
+    );
+  const limit = Math.min(
+    Number(newer[0]?.total ?? 0) + 1 + MESSAGES_AROUND_CONTEXT,
+    MESSAGES_AROUND_MAX,
+  );
+  return loadMessagesPage(db, conversationId, 0, limit, viewerId);
+}
+
 export type InsertMessageInput =
   | { kind: "text"; body: string; replyToMessageId?: string }
   | {

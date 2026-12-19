@@ -1,6 +1,6 @@
 # Chat essentials: reliability, safety and everyday features
 
-**Status:** product decisions, 2026-12-18. **Built:** lot 1 — video durations (#243), message deletion and media cleanup (#244), reports and blocks (#246), and their web UI. Lot 2 built (API #249 and web). Lot 3: images and PDF built; search and web push not built. Issue: [#241](https://github.com/AllAboard-THP/All-Aboard/issues/241).  
+**Status:** product decisions, 2026-12-18. **Built:** lot 1 — video durations (#243), message deletion and media cleanup (#244), reports and blocks (#246), and their web UI. Lot 2 built (API #249 and web). Lot 3: images and PDF, and search built; web push not built. Issue: [#241](https://github.com/AllAboard-THP/All-Aboard/issues/241).  
 **Builds on:** text chat and WebSocket ([phase 5](../tasks/api-rails-parity-phase5/README.md), [5b](../tasks/api-rails-parity-phase5b/README.md)), async media messages ([ADR 0008](../adr/0008-message-media-object-storage.md), [message-media-storage.md](../deployment/message-media-storage.md)), [video annotations](video-annotations.md).
 
 This page is the product source of truth for the gaps and debts in the chat after the media and annotation work:
@@ -151,7 +151,7 @@ Run daily by a Dokploy schedule on each environment's API. The storage doc gets 
 
 ### 3.2 Search
 
-- Generated `tsvector` columns (config `french`, with `unaccent`) on `messages.body` and on annotation and reply bodies, GIN indexes.
+- Generated `tsvector` columns (config `french`, accents folded with `translate()` because `unaccent` is not immutable and needs an extension) on `messages.body` and on annotation and reply bodies, GIN indexes.
 - `GET /conversations/search?q=&page=`: hits in the viewer's conversations, newest first, with conversation, other participant, message id, date and a highlighted excerpt (`ts_headline`). Deleted messages are excluded.
 - `GET /conversations/:id/messages?around=<messageId>` returns the page that contains that message, so the thread can open on it.
 - Web: a search field above the inbox; results replace the list; a hit opens the thread on the message and highlights it.

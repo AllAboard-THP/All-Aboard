@@ -858,7 +858,16 @@
     "attachInvalidType": "Only images (PNG, JPEG, WebP, GIF) and PDF files are accepted.",
     "attachTooLarge": "The file is larger than 10 MB.",
     "attachDropHint": "Drop the image or PDF here",
-    "attachPreviewImage": "Image preview"
+    "attachPreviewImage": "Image preview",
+    "searchPlaceholder": "Search my messages",
+    "searchLabel": "Search my conversations",
+    "searchClear": "Clear the search",
+    "searchLoading": "Searching…",
+    "searchError": "The search failed. Try again.",
+    "searchEmpty": "No message matches.",
+    "searchMore": "More results",
+    "searchInAnnotation": "Annotation by {name}",
+    "searchInReply": "Reply by {name} to an annotation"
   },
   "admin": {
     "loginRequiredTitle": "Sign-in required",

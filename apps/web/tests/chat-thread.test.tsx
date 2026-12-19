@@ -223,4 +223,36 @@ describe("ChatThread WebSocket", () => {
     send({ type: "conversation.typing", conversationId: "conv-1", userId: "peer" });
     expect((await screen.findByTestId("chat-typing")).textContent).toContain("Alice Mentor écrit");
   });
+
+  it("opens on a search hit and highlights it instead of scrolling to the bottom (#241 lot 3)", () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id || this.tagName);
+    };
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
+    const message = (id: string, body: string) => ({
+      id,
+      kind: "text" as const,
+      body,
+      userId: "peer",
+      userName: "Alice Mentor",
+      createdAt: "2026-07-07T10:00:00.000Z",
+      type: "message" as const,
+    });
+
+    renderWithI18n(
+      <ChatThread
+        conversationId="conv-1"
+        initialMessages={[message("m-1", "Le message trouvé"), message("m-2", "Plus récent")]}
+        currentUser={{ userId: "me", displayName: "Bob Dev" }}
+        locale="fr"
+        peerDisplayName="Alice Mentor"
+        focusMessageId="m-1"
+      />,
+    );
+
+    expect(scrolled[0]).toBe("chat-message-m-1");
+    expect(document.getElementById("chat-message-m-1")?.dataset.highlight).toBe("true");
+  });
 });
