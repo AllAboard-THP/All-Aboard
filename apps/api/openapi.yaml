@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.17.0
+  version: 0.18.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -2323,7 +2323,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/CreateMessageResponse"
         "400":
-          description: Corps invalide
+          description: "Corps invalide, ou `invalid_reply_to` (#241) : le message cité n'est pas dans cette conversation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted` (#241): the quoted message was deleted"
           content:
             application/json:
               schema:
@@ -2388,6 +2394,65 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 
   /conversations/{id}/messages/{messageId}:
+    patch:
+      operationId: updateConversationMessage
+      tags: [conversations]
+      summary: Edit one of your text messages (#241 lot 2)
+      description: >
+        Sets the new text and `editedAt`. Pushed as `message.updated` (without
+        `reactions`, which are per viewer) on the conversation WebSocket.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMessageBody"
+      responses:
+        "200":
+          description: Message edited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateMessageResponse"
+        "400":
+          description: "`invalid_body` or `not_a_text_message`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden`, `not_author` or `blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`message_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     delete:
       operationId: deleteConversationMessage
       tags: [conversations]
@@ -2446,6 +2511,105 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /conversations/{id}/messages/{messageId}/reactions/{emoji}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: emoji
+        in: path
+        required: true
+        description: URL-encoded. `❤️` is U+2764 U+FE0F (`%E2%9D%A4%EF%B8%8F`)
+        schema:
+          $ref: "#/components/schemas/ChatReactionEmoji"
+    put:
+      operationId: addMessageReaction
+      tags: [conversations]
+      summary: React to a message (#241 lot 2)
+      description: >
+        Idempotent. When it changes something it pushes `message.reactions`
+        with the new counts.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Reactions of the message, `mine` for the viewer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageReactionsResponse"
+        "400":
+          description: "`invalid_emoji` (not one of the six)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden` or `blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`message_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: removeMessageReaction
+      tags: [conversations]
+      summary: Remove your reaction (#241 lot 2)
+      description: Idempotent. Pushes `message.reactions` when it changes something.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Reactions of the message, `mine` for the viewer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageReactionsResponse"
+        "400":
+          description: "`invalid_emoji`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden` or `blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`message_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted`"
           content:
             application/json:
               schema:
@@ -3060,7 +3224,13 @@ paths:
         Since 0.13.0 (#197) it also pushes annotation events, told apart by `type`
         (`ChatSocketEvent`): `annotation.created|updated|deleted` and
         `annotation_reply.created|updated|deleted`. Since 0.14.0 (#241) it pushes
-        `message.deleted` when a message is deleted. Clients ignore unknown `type` values.
+        `message.deleted` when a message is deleted. Since 0.18.0 (#241 lot 2):
+        `message.updated` (edited text), `message.reactions` (new counts),
+        `conversation.read` (a participant's read marker, for "Seen") and
+        `conversation.typing`. The client may send `{"type":"typing"}`: it is
+        relayed to the other participant at most every 3 s, never stored, and
+        dropped while a block holds; other frames are ignored.
+        Clients ignore unknown `type` values.
         Fermeture : `4401` non authentifié, `4403` non participant, `4503` base indisponible.
         Hub en mémoire — une instance API (mono-replica).
       parameters:
@@ -5802,6 +5972,19 @@ components:
             #241. Set when the author deleted the message. A deleted message
             keeps its place, author, kind and time, with no `body`, no
             `attachment` and no annotation counts
+        editedAt:
+          type: string
+          format: date-time
+          description: "#241 lot 2. Last edit of a text message by its author"
+        replyTo:
+          $ref: "#/components/schemas/ChatMessageReplyExcerpt"
+        reactions:
+          type: array
+          description: >
+            #241 lot 2. Present in REST responses, in picker order, with `mine`
+            for the viewer. Absent on the WebSocket (use `message.reactions`)
+          items:
+            $ref: "#/components/schemas/ChatMessageReaction"
 
     ConversationInboxItem:
       type: object
@@ -5892,6 +6075,10 @@ components:
         canSend:
           type: boolean
           description: "#241. False while a block holds in either direction"
+        peerLastReadAt:
+          type: string
+          format: date-time
+          description: "#241 lot 2. When the other participant last read the conversation (Seen)"
 
     CreateMessageBody:
       type: object
@@ -5901,6 +6088,148 @@ components:
           type: string
           minLength: 1
           maxLength: 10000
+        replyToMessageId:
+          type: string
+          format: uuid
+          description: "#241 lot 2. A live message of the same conversation"
+
+    UpdateMessageBody:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+
+    UpdateMessageResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/ChatMessage"
+
+    ChatReactionEmoji:
+      type: string
+      enum: ["👍", "❤️", "😂", "😮", "🙏", "✅"]
+
+    ChatMessageReaction:
+      type: object
+      required: [emoji, count, mine]
+      properties:
+        emoji:
+          $ref: "#/components/schemas/ChatReactionEmoji"
+        count:
+          type: integer
+          minimum: 1
+        mine:
+          type: boolean
+
+    MessageReactionsResponse:
+      type: object
+      required: [reactions]
+      properties:
+        reactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessageReaction"
+
+    ChatMessageReplyExcerpt:
+      type: object
+      required: [id, userId, userName, kind, deleted]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+        kind:
+          type: string
+          enum: [text, audio, video]
+        excerpt:
+          type: string
+          description: First 140 characters of the text or caption, `…` when cut. Absent once deleted
+        deleted:
+          type: boolean
+
+    MessageUpdatedSocketEvent:
+      type: object
+      required: [type, conversationId, item]
+      properties:
+        type:
+          type: string
+          const: message.updated
+        conversationId:
+          type: string
+          format: uuid
+        item:
+          $ref: "#/components/schemas/ChatMessage"
+
+    MessageReactionsSocketEvent:
+      type: object
+      required: [type, conversationId, messageId, userId, emoji, added, counts]
+      properties:
+        type:
+          type: string
+          const: message.reactions
+        conversationId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        emoji:
+          $ref: "#/components/schemas/ChatReactionEmoji"
+        added:
+          type: boolean
+        counts:
+          type: array
+          items:
+            type: object
+            required: [emoji, count]
+            properties:
+              emoji:
+                $ref: "#/components/schemas/ChatReactionEmoji"
+              count:
+                type: integer
+
+    ConversationReadSocketEvent:
+      type: object
+      required: [type, conversationId, userId, lastReadAt]
+      properties:
+        type:
+          type: string
+          const: conversation.read
+        conversationId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        lastReadAt:
+          type: string
+          format: date-time
+
+    ConversationTypingSocketEvent:
+      type: object
+      required: [type, conversationId, userId]
+      properties:
+        type:
+          type: string
+          const: conversation.typing
+        conversationId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
 
     CreateMediaMessageForm:
       type: object
@@ -5925,6 +6254,10 @@ components:
           type: string
           maxLength: 10000
           description: Optional caption
+        replyToMessageId:
+          type: string
+          format: uuid
+          description: "#241 lot 2. A live message of the same conversation"
 
     CreateMessageResponse:
       type: object
@@ -6169,6 +6502,10 @@ components:
       oneOf:
         - $ref: "#/components/schemas/ChatMessage"
         - $ref: "#/components/schemas/MessageDeletedSocketEvent"
+        - $ref: "#/components/schemas/MessageUpdatedSocketEvent"
+        - $ref: "#/components/schemas/MessageReactionsSocketEvent"
+        - $ref: "#/components/schemas/ConversationReadSocketEvent"
+        - $ref: "#/components/schemas/ConversationTypingSocketEvent"
         - $ref: "#/components/schemas/MessageAnnotationSocketEvent"
         - $ref: "#/components/schemas/MessageAnnotationReplySocketEvent"
 

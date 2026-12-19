@@ -764,6 +764,81 @@ export type ChatMessage = {
    * place, author, kind and time, with no `body` and no `attachment`.
    */
   deletedAt?: string;
+  /** #241 lot 2: last edit of a text message by its author. */
+  editedAt?: string;
+  /** #241 lot 2: excerpt of the message this one replies to. */
+  replyTo?: ChatMessageReplyExcerpt;
+  /** #241 lot 2: reactions, from the viewer's point of view (`mine`). */
+  reactions?: ChatMessageReaction[];
+};
+
+/** The six reactions offered on a message (#241). `❤️` includes U+FE0F. */
+export type ChatReactionEmoji = "👍" | "❤️" | "😂" | "😮" | "🙏" | "✅";
+
+export type ChatMessageReaction = {
+  emoji: ChatReactionEmoji;
+  count: number;
+  /** The viewer reacted with this emoji. */
+  mine: boolean;
+};
+
+export type ChatMessageReplyExcerpt = {
+  id: string;
+  userId: string;
+  userName: string;
+  kind: MessageKind;
+  /** First 140 characters of the text or caption. */
+  excerpt?: string;
+  /** The quoted message was deleted. */
+  deleted: boolean;
+};
+
+/** `PATCH /conversations/:id/messages/:messageId` (#241 lot 2). */
+export type UpdateMessageBody = {
+  body: string;
+};
+
+export type UpdateMessageResponse = {
+  item: ChatMessage;
+};
+
+/** `PUT|DELETE /conversations/:id/messages/:messageId/reactions/:emoji`. */
+export type MessageReactionsResponse = {
+  reactions: ChatMessageReaction[];
+};
+
+/** Socket: a text message was edited. `item` carries no `reactions`. */
+export type MessageUpdatedSocketEvent = {
+  type: "message.updated";
+  conversationId: string;
+  item: ChatMessage;
+};
+
+/** Socket: reaction counts changed. Clients keep their own `mine`. */
+export type MessageReactionsSocketEvent = {
+  type: "message.reactions";
+  conversationId: string;
+  messageId: string;
+  /** Who reacted or removed a reaction, and what. */
+  userId: string;
+  emoji: ChatReactionEmoji;
+  added: boolean;
+  counts: Array<{ emoji: ChatReactionEmoji; count: number }>;
+};
+
+/** Socket: a participant read the conversation up to `lastReadAt`. */
+export type ConversationReadSocketEvent = {
+  type: "conversation.read";
+  conversationId: string;
+  userId: string;
+  lastReadAt: string;
+};
+
+/** Socket: the other participant is typing (relayed, never stored). */
+export type ConversationTypingSocketEvent = {
+  type: "conversation.typing";
+  conversationId: string;
+  userId: string;
 };
 
 /** `DELETE /conversations/:id/messages/:messageId` (#241). */
@@ -819,6 +894,8 @@ export type MessagesListResponse = {
   blockedByMe?: boolean;
   /** #241: false while a block holds in either direction. */
   canSend?: boolean;
+  /** #241 lot 2: when the other participant last read the conversation ("Seen"). */
+  peerLastReadAt?: string;
 };
 
 /** #241 — reports and blocks in the chat. */
@@ -891,6 +968,8 @@ export type UpdateAdminChatReportResponse = {
 
 export type CreateMessageBody = {
   body: string;
+  /** #241 lot 2: reply to a message of the same conversation. */
+  replyToMessageId?: string;
 };
 
 export type CreateMessageResponse = {
@@ -991,6 +1070,10 @@ export type MessageAnnotationReplySocketEvent = {
 export type ChatSocketEvent =
   | ChatMessage
   | MessageDeletedSocketEvent
+  | MessageUpdatedSocketEvent
+  | MessageReactionsSocketEvent
+  | ConversationReadSocketEvent
+  | ConversationTypingSocketEvent
   | MessageAnnotationSocketEvent
   | MessageAnnotationReplySocketEvent;
 

@@ -21,6 +21,7 @@ import {
   helpRequests,
   messageAnnotationReads,
   messageAnnotations,
+  messageReactions,
   messages,
   users,
 } from "../db/schema.js";
@@ -31,6 +32,7 @@ import {
   loadOpenReportMediaKeys,
 } from "./chat-safety.js";
 import { loadAnnotationCounts } from "./message-annotations.js";
+import { enrichChatMessages } from "./message-features.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
 
 export function directKeyFor(userAId: string, userBId: string): string {
@@ -59,6 +61,9 @@ export async function rowToChatMessage(
 
   if (row.body?.trim()) {
     message.body = row.body.trim();
+  }
+  if (row.editedAt) {
+    message.editedAt = row.editedAt.toISOString();
   }
 
   if (
@@ -336,6 +341,13 @@ export async function loadMessagesPage(
   const items = (
     await Promise.all(rows.map((r) => rowToChatMessage(r.message, r.user)))
   ).reverse();
+  // #241 lot 2: quoted message excerpts and reactions.
+  await enrichChatMessages(
+    db,
+    items,
+    rows.map((r) => r.message),
+    viewerId,
+  );
 
   // #197: annotation counts on video messages, for the viewer.
   if (viewerId) {
@@ -355,10 +367,11 @@ export async function loadMessagesPage(
 }
 
 export type InsertMessageInput =
-  | { kind: "text"; body: string }
+  | { kind: "text"; body: string; replyToMessageId?: string }
   | {
       kind: "audio" | "video";
       body?: string;
+      replyToMessageId?: string;
       attachment: {
         key: string;
         mimeType: string;
@@ -392,6 +405,7 @@ export async function insertMessage(
       userId: senderId,
       messageKind: "text",
       body,
+      replyToMessageId: input.replyToMessageId ?? null,
     };
   } else {
     const { attachment, body } = input;
@@ -406,6 +420,7 @@ export async function insertMessage(
       attachmentSizeBytes: attachment.sizeBytes,
       attachmentDurationMs: attachment.durationMs ?? null,
       attachmentSource: attachment.source,
+      replyToMessageId: input.replyToMessageId ?? null,
     };
   }
 
@@ -430,6 +445,7 @@ export async function insertMessage(
     throw new Error("message_author_not_found");
   }
   const chatMessage = await rowToChatMessage(message, author);
+  await enrichChatMessages(db, [chatMessage], [message], senderId);
   if (chatMessage.kind === "video") {
     chatMessage.annotationCount = 0;
     chatMessage.unreadAnnotationCount = 0;
@@ -472,6 +488,9 @@ export async function deleteMessage(
     await tx
       .delete(messageAnnotations)
       .where(eq(messageAnnotations.messageId, row.id));
+    await tx
+      .delete(messageReactions)
+      .where(eq(messageReactions.messageId, row.id));
     await tx
       .delete(messageAnnotationReads)
       .where(eq(messageAnnotationReads.messageId, row.id));

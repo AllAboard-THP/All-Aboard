@@ -1,6 +1,6 @@
 # Chat essentials: reliability, safety and everyday features
 
-**Status:** product decisions, 2026-12-18. **Built:** lot 1 — video durations (#243), message deletion and media cleanup (#244), reports and blocks (#246), and their web UI. Lots 2 and 3 not built. Issue: [#241](https://github.com/AllAboard-THP/All-Aboard/issues/241).  
+**Status:** product decisions, 2026-12-18. **Built:** lot 1 — video durations (#243), message deletion and media cleanup (#244), reports and blocks (#246), and their web UI. Lot 2 built in the API, web UI to come. Lot 3 not built. Issue: [#241](https://github.com/AllAboard-THP/All-Aboard/issues/241).  
 **Builds on:** text chat and WebSocket ([phase 5](../tasks/api-rails-parity-phase5/README.md), [5b](../tasks/api-rails-parity-phase5b/README.md)), async media messages ([ADR 0008](../adr/0008-message-media-object-storage.md), [message-media-storage.md](../deployment/message-media-storage.md)), [video annotations](video-annotations.md).
 
 This page is the product source of truth for the gaps and debts in the chat after the media and annotation work:
@@ -120,7 +120,7 @@ Run daily by a Dokploy schedule on each environment's API. The storage doc gets 
 
 ### 2.1 Edit (API + web)
 
-`PATCH /conversations/:id/messages/:messageId` `{ body }`, text messages, author only. Sets `edited_at`. WebSocket `message.updated` with the full `ChatMessage`. "Edited" mark in the bubble.
+`PATCH /conversations/:id/messages/:messageId` `{ body }`, text messages, author only. Sets `edited_at`. WebSocket `message.updated` `{ conversationId, item }` (the `ChatMessage` without `reactions`). "Edited" mark in the bubble.
 
 ### 2.2 Reply to a message
 
@@ -130,7 +130,7 @@ Run daily by a Dokploy schedule on each environment's API. The storage doc gets 
 
 **`message_reactions`**: `(message_id, user_id, emoji)` unique, `emoji` in the fixed set, cascade with the message.
 
-`PUT` and `DELETE /conversations/:id/messages/:messageId/reactions/:emoji`. `ChatMessage.reactions`: `[{ emoji, count, mine }]`. WebSocket `message.reactions` `{ type, messageId, reactions }` (counts only; each client derives `mine` from its own state).
+`PUT` and `DELETE /conversations/:id/messages/:messageId/reactions/:emoji`. `ChatMessage.reactions`: `[{ emoji, count, mine }]`. WebSocket `message.reactions` `{ type, conversationId, messageId, userId, emoji, added, counts }` (counts only; each client keeps its own `mine` and flips it when `userId` is itself).
 
 ### 2.4 "Seen" and "typing"
 
