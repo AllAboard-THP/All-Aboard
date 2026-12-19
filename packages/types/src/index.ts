@@ -900,6 +900,10 @@ export type MessagesListResponse = {
   canSend?: boolean;
   /** #241 lot 2: when the other participant last read the conversation ("Seen"). */
   peerLastReadAt?: string;
+  /** #241 lot 3: older messages exist before the first item (`before=` loads them). */
+  hasOlder?: boolean;
+  /** #241 lot 3: newer messages exist after the last item (an `around` window). */
+  hasNewer?: boolean;
 };
 
 /** #241 lot 3 — `GET /conversations/search?q=&page=`. */

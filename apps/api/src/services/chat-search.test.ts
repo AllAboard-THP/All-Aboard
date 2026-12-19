@@ -10,10 +10,15 @@ import {
 } from "./chat-search.js";
 
 describe("chat search helpers (#241 lot 3)", () => {
-  it("folds case and accents, keeping the length", () => {
+  it("folds case, accents and the œ / æ ligatures", () => {
     expect(ACCENTED).toHaveLength(UNACCENTED.length);
     expect(foldText("Élève À l'École")).toBe("eleve a l'ecole");
-    expect(foldText("Ça déborde")).toHaveLength("Ça déborde".length);
+    expect(foldText("Œuvre, cœur et ex æquo")).toBe("oeuvre, coeur et ex aequo");
+  });
+
+  it("highlights words written with a ligature when searched without", () => {
+    const { excerpt, highlights } = buildExcerpt("Mon cœur de métier", queryTerms("coeur"));
+    expect(highlights.map(([s, e]) => excerpt.slice(s, e))).toEqual(["cœur"]);
   });
 
   it("accepts queries of 2 to 200 characters", () => {

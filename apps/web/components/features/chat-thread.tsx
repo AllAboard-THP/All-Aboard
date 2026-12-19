@@ -2,6 +2,7 @@
 
 import type { ChatMessage } from "@allaboard/types";
 import type { RecordedMedia } from "@allaboard/ui/hooks/media-recorder";
+import { Button } from "@allaboard/ui/components/button";
 import { cn } from "@allaboard/ui/lib/utils";
 import { withWebmDuration } from "@allaboard/ui/lib/webm-duration";
 import { attachmentKindFor, formatFileSize } from "@allaboard/ui/lib/chat-attachments";
@@ -69,6 +70,8 @@ import {
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { buildConversationWsUrl } from "@/lib/public-api-url";
 import { stripImageMetadata } from "@/lib/chat-image-upload";
+import { fetchOlderMessages, prependOlder } from "@/lib/chat-search-client";
+import { Link } from "@/i18n/navigation";
 import { useRouter } from "@/i18n/navigation";
 
 type CurrentUser = {
@@ -92,6 +95,10 @@ type Props = {
   peerLastReadAt?: string;
   /** #241 lot 3: open on this message (search hit) instead of the bottom. */
   focusMessageId?: string;
+  /** #241 lot 3: older messages can be loaded above. */
+  hasOlder?: boolean;
+  /** #241 lot 3: a search window that stops before the newest messages. */
+  hasNewer?: boolean;
 };
 
 /** How long "typing…" stays after the last event (#241 lot 2). */
@@ -178,6 +185,8 @@ export function ChatThread({
   canSend: initialCanSend = true,
   peerLastReadAt: initialPeerLastReadAt,
   focusMessageId,
+  hasOlder: initialHasOlder = false,
+  hasNewer: initialHasNewer = false,
 }: Props) {
   const t = useTranslations("messages");
   const tErrors = useTranslations("errors");
@@ -346,10 +355,31 @@ export function ChatThread({
   // #241 lot 3: a search hit opens on its message; later messages still
   // scroll to the bottom.
   const focusPendingRef = useRef(focusMessageId);
+  const [hasOlder, setHasOlder] = useState(initialHasOlder);
+  const [hasNewer, setHasNewer] = useState(initialHasNewer);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  /** Set while prepending: keep the reader's place instead of scrolling down. */
+  const keepScrollRef = useRef<number | null>(null);
+  const hasNewerRef = useRef(initialHasNewer);
+  hasNewerRef.current = hasNewer;
+  useEffect(() => {
+    setHasOlder(initialHasOlder);
+    setHasNewer(initialHasNewer);
+    setOlderError(false);
+  }, [conversationId, initialHasOlder, initialHasNewer]);
   useEffect(() => {
     focusPendingRef.current = focusMessageId;
   }, [conversationId, focusMessageId]);
   useEffect(() => {
+    if (keepScrollRef.current !== null && listRef.current) {
+      // Older messages were added above: stay on the same message.
+      const list = listRef.current;
+      list.scrollTop = list.scrollHeight - keepScrollRef.current;
+      keepScrollRef.current = null;
+      return;
+    }
     const focus = focusPendingRef.current;
     if (focus) {
       focusPendingRef.current = undefined;
@@ -391,7 +421,11 @@ export function ChatThread({
             const payload: unknown = JSON.parse(String(event.data));
             const message = parseChatWsMessage(payload);
             if (message) {
-              setMessages((prev) => upsertMessage(prev, message));
+              // A search window that stops before the newest messages: do not
+              // append after a gap, the banner points to the latest instead.
+              if (!hasNewerRef.current) {
+                setMessages((prev) => upsertMessage(prev, message));
+              }
               // A new message from the other person ends their typing, and
               // while the thread is open it counts as read (#241 "Seen").
               if (message.userId !== currentUserIdRef.current) {
@@ -516,6 +550,8 @@ export function ChatThread({
         const { item } = await sendChatMessage(conversationId, body, quoted?.id);
         if (conversationIdRef.current !== requestConversationId) return;
         setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+        // Sent from a search window: show it with the latest messages.
+        if (hasNewerRef.current) router.push(`/messages/${requestConversationId}`);
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
@@ -525,7 +561,7 @@ export function ChatThread({
         throw error;
       }
     },
-    [conversationId, currentUser, peerDisplayName, replyTo],
+    [conversationId, currentUser, peerDisplayName, replyTo, router],
   );
 
   const sendMedia = useCallback(
@@ -573,6 +609,8 @@ export function ChatThread({
         );
         if (conversationIdRef.current !== requestConversationId) return;
         setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+        // Sent from a search window: show it with the latest messages.
+        if (hasNewerRef.current) router.push(`/messages/${requestConversationId}`);
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
@@ -582,7 +620,7 @@ export function ChatThread({
         throw error;
       }
     },
-    [conversationId, currentUser, peerDisplayName, replyTo],
+    [conversationId, currentUser, peerDisplayName, replyTo, router],
   );
 
   /** #241 lot 3: an image (metadata stripped first) or a PDF. */
@@ -637,6 +675,8 @@ export function ChatThread({
         );
         if (conversationIdRef.current !== requestConversationId) return;
         setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+        // Sent from a search window: show it with the latest messages.
+        if (hasNewerRef.current) router.push(`/messages/${requestConversationId}`);
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
@@ -648,7 +688,7 @@ export function ChatThread({
         if (localUrl) URL.revokeObjectURL(localUrl);
       }
     },
-    [conversationId, currentUser, peerDisplayName, replyTo],
+    [conversationId, currentUser, peerDisplayName, replyTo, router],
   );
 
   const sendTyping = useCallback(() => {
@@ -684,6 +724,25 @@ export function ChatThread({
     } catch (error) {
       toast.error(errorText(error));
       if (isBlockedError(error)) setCanSend(false);
+    }
+  }
+
+  async function loadOlder() {
+    const oldest = messages.find((m) => !m.optimistic);
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderError(false);
+    try {
+      const page = await fetchOlderMessages(conversationId, oldest.id);
+      if (listRef.current) {
+        keepScrollRef.current = listRef.current.scrollHeight - listRef.current.scrollTop;
+      }
+      setMessages((prev) => prependOlder(prev, page.items));
+      setHasOlder(Boolean(page.hasOlder));
+    } catch {
+      setOlderError(true);
+    } finally {
+      setLoadingOlder(false);
     }
   }
 
@@ -821,9 +880,29 @@ export function ChatThread({
       </header>
 
       <div
+        ref={listRef}
         className="flex-1 overflow-y-auto p-4 space-y-4"
         aria-label={t("threadMessagesAria")}
       >
+        {hasOlder ? (
+          <div className="flex flex-col items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void loadOlder()}
+              disabled={loadingOlder}
+              data-testid="chat-load-older"
+            >
+              {loadingOlder ? t("loadingOlder") : t("loadOlder")}
+            </Button>
+            {olderError ? (
+              <p role="alert" className="m-0 text-xs text-destructive">
+                {t("loadOlderError")}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {messages.map((msg) => {
           const isMine = msg.userId === currentUser.userId;
           const avatar = isMine
@@ -990,6 +1069,23 @@ export function ChatThread({
         })}
         <div ref={bottomRef} />
       </div>
+
+      {hasNewer ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground"
+          data-testid="chat-newer-hidden"
+        >
+          <span>{t("newerHidden")}</span>
+          <Link
+            href={`/messages/${conversationId}`}
+            className="font-medium text-primary hover:underline"
+            data-testid="chat-go-latest"
+          >
+            {t("goToLatest")}
+          </Link>
+        </div>
+      ) : null}
 
       {peerTyping ? (
         <ChatTypingIndicator name={peerDisplayName} labels={extrasLabels} />

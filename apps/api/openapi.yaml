@@ -2320,10 +2320,19 @@ paths:
         - name: around
           in: query
           description: >
-            #241 lot 3. Open the thread on this message: returns the newest
-            messages down to it plus 10 older ones (1000 at most), ignoring
-            `page` and `limit`. 404 `message_not_found` when it is not in the
-            conversation.
+            #241 lot 3. Open the thread on this message: 10 older messages,
+            the message, and up to 990 newer ones (`hasNewer` when the window
+            stops before the newest), ignoring `page` and `limit`. 404
+            `message_not_found` when it is not in the conversation.
+          schema:
+            type: string
+            format: uuid
+        - name: before
+          in: query
+          description: >
+            #241 lot 3. "Load older": the `limit` messages just before this
+            one, chronological, with `hasOlder`. Ignores `page`. 404
+            `message_not_found` when it is not in the conversation.
           schema:
             type: string
             format: uuid
@@ -6200,6 +6209,12 @@ components:
           type: string
           format: date-time
           description: "#241 lot 2. When the other participant last read the conversation (Seen)"
+        hasOlder:
+          type: boolean
+          description: "#241 lot 3. Older messages exist before the first item"
+        hasNewer:
+          type: boolean
+          description: "#241 lot 3. Newer messages exist after the last item (an `around` window)"
 
     CreateMessageBody:
       type: object

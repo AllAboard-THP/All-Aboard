@@ -1,11 +1,16 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatThread } from "@/components/features/chat-thread";
 import { renderWithI18n } from "./i18n-test-utils";
 
 vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  Link: ({ children, href, ...props }: { children: React.ReactNode; href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
 }));
 
 class MockWebSocket {
@@ -254,5 +259,92 @@ describe("ChatThread WebSocket", () => {
 
     expect(scrolled[0]).toBe("chat-message-m-1");
     expect(document.getElementById("chat-message-m-1")?.dataset.highlight).toBe("true");
+  });
+
+  it("loads earlier messages above without losing the place (#241 lot 3)", async () => {
+    Element.prototype.scrollIntoView = () => {};
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    const message = (id: string, body: string) => ({
+      id,
+      kind: "text" as const,
+      body,
+      userId: "peer",
+      userName: "Alice Mentor",
+      createdAt: "2026-07-07T10:00:00.000Z",
+      type: "message" as const,
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("before=m-3")) {
+        return new Response(
+          JSON.stringify({
+            items: [message("m-1", "Le tout premier"), message("m-2", "Le deuxième")],
+            pagination: { page: 1, limit: 50, total: 4 },
+            hasOlder: false,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderWithI18n(
+      <ChatThread
+        conversationId="conv-1"
+        initialMessages={[message("m-3", "Troisième"), message("m-4", "Quatrième")]}
+        currentUser={{ userId: "me", displayName: "Bob Dev" }}
+        locale="fr"
+        peerDisplayName="Alice Mentor"
+        hasOlder
+      />,
+    );
+    fireEvent.click(screen.getByTestId("chat-load-older"));
+    expect(await screen.findByText("Le tout premier")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/api/conversations/conv-1/messages?before=m-3&limit=50"))).toBe(true);
+    const bodies = screen.getAllByTestId("chat-message").map((row) => row.textContent ?? "");
+    expect(bodies[0]).toContain("Le tout premier");
+    expect(bodies[3]).toContain("Quatrième");
+    expect(screen.queryByTestId("chat-load-older")).toBeNull();
+  });
+
+  it("keeps a search window apart from live messages and points to the latest (#241 lot 3)", async () => {
+    Element.prototype.scrollIntoView = () => {};
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/ws-token")
+          ? new Response(JSON.stringify({ token: "tok", expiresIn: 60 }), { status: 200 })
+          : new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      ),
+    );
+    renderWithI18n(
+      <ChatThread
+        conversationId="conv-1"
+        initialMessages={[]}
+        currentUser={{ userId: "me", displayName: "Bob Dev" }}
+        locale="fr"
+        peerDisplayName="Alice Mentor"
+        hasNewer
+      />,
+    );
+    expect(screen.getByTestId("chat-go-latest").getAttribute("href")).toBe("/messages/conv-1");
+    await waitFor(() => {
+      expect(MockWebSocket.latest?.onmessage).toBeTypeOf("function");
+    });
+    MockWebSocket.latest!.onmessage?.({
+      data: JSON.stringify({
+        type: "message",
+        id: "live-1",
+        kind: "text",
+        body: "Arrivé pendant la lecture",
+        userId: "peer",
+        userName: "Alice Mentor",
+        createdAt: "2026-07-07T11:00:00.000Z",
+      }),
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Arrivé pendant la lecture")).toBeNull();
   });
 });

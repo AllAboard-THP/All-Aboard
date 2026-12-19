@@ -739,6 +739,9 @@ export function parseMessagesListResponse(data: unknown): MessagesListResponse {
     ...(typeof o.canSend === "boolean" ? { canSend: o.canSend } : {}),
     // #241 lot 2: "Seen".
     ...(typeof o.peerLastReadAt === "string" ? { peerLastReadAt: o.peerLastReadAt } : {}),
+    // #241 lot 3: older or newer messages outside this window.
+    ...(typeof o.hasOlder === "boolean" ? { hasOlder: o.hasOlder } : {}),
+    ...(typeof o.hasNewer === "boolean" ? { hasNewer: o.hasNewer } : {}),
   };
 }
 

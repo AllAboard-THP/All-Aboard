@@ -867,7 +867,12 @@
     "searchEmpty": "No message matches.",
     "searchMore": "More results",
     "searchInAnnotation": "Annotation by {name}",
-    "searchInReply": "Reply by {name} to an annotation"
+    "searchInReply": "Reply by {name} to an annotation",
+    "loadOlder": "Load earlier messages",
+    "loadingOlder": "Loading…",
+    "loadOlderError": "Earlier messages could not be loaded.",
+    "newerHidden": "Newer messages are not shown.",
+    "goToLatest": "Go to the latest messages"
   },
   "admin": {
     "loginRequiredTitle": "Sign-in required",

@@ -13,7 +13,7 @@ import type {
 import { buildApp } from "../app";
 import { seedUsers } from "../db/seed";
 import { users } from "../db/schema";
-import { insertMessage } from "../services/conversations";
+import { insertMessage, loadMessagesAround } from "../services/conversations";
 import { ensureMigrated } from "../test/ensure-migrated.js";
 
 const seedPassword =
@@ -178,6 +178,62 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         headers: auth(alice),
       });
       expect(elsewhere.statusCode).toBe(404);
+    });
+
+    it("finds words written with œ or æ when typed without (#241)", async () => {
+      await insertMessage(db as never, withBob, bob.id, { kind: "text", body: `Mon cœur de métier ${word}x` });
+      const hits = (await search(alice, `coeur ${word}x`)).body.items;
+      expect(hits).toHaveLength(1);
+      expect(hits[0]!.highlights.map(([s, e]) => hits[0]!.excerpt.slice(s, e))).toContain("cœur");
+    });
+
+    it("loads older pages with a cursor and says when there are more", async () => {
+      const conv = JSON.parse(
+        (await app.inject({ method: "POST", url: "/conversations", headers: auth(bob), payload: { recipientId: carol.id } })).payload,
+      ) as { item: { id: string } };
+      const base = `/conversations/${conv.item.id}/messages`;
+      for (let i = 0; i < 25; i += 1) {
+        await insertMessage(db as never, conv.item.id, bob.id, { kind: "text", body: `ancien ${i}` });
+      }
+      const get = async (query: string) =>
+        JSON.parse((await app.inject({ method: "GET", url: `${base}?${query}`, headers: auth(carol) })).payload) as MessagesListResponse;
+
+      const latest = await get("limit=10");
+      expect(latest.items.map((m) => m.body)).toEqual(Array.from({ length: 10 }, (_, i) => `ancien ${15 + i}`));
+      expect(latest.hasOlder).toBe(true);
+
+      const older = await get(`before=${latest.items[0]!.id}&limit=10`);
+      expect(older.items.map((m) => m.body)).toEqual(Array.from({ length: 10 }, (_, i) => `ancien ${5 + i}`));
+      expect(older.hasOlder).toBe(true);
+
+      const oldest = await get(`before=${older.items[0]!.id}&limit=10`);
+      expect(oldest.items.map((m) => m.body)).toEqual(Array.from({ length: 5 }, (_, i) => `ancien ${i}`));
+      expect(oldest.hasOlder).toBe(false);
+
+      const unknown = await app.inject({ method: "GET", url: `${base}?before=${randomUUID()}`, headers: auth(carol) });
+      expect(unknown.statusCode).toBe(404);
+    });
+
+    it("stops an around window before the newest messages when there are too many", async () => {
+      const dave = await createUser("dave");
+      const conv = JSON.parse(
+        (await app.inject({ method: "POST", url: "/conversations", headers: auth(carol), payload: { recipientId: dave.id } })).payload,
+      ) as { item: { id: string } };
+      const ids: string[] = [];
+      for (let i = 0; i < 20; i += 1) {
+        ids.push((await insertMessage(db as never, conv.item.id, carol.id, { kind: "text", body: `fenêtre ${i}` })).id);
+      }
+      const window = await loadMessagesAround(db as never, conv.item.id, ids[8]!, dave.id, 5);
+      expect(window!.items.map((m) => m.body)).toEqual(
+        Array.from({ length: 14 }, (_, i) => `fenêtre ${i}`),
+      );
+      expect(window!.hasNewer).toBe(true);
+      expect(window!.hasOlder).toBe(false);
+
+      const full = await loadMessagesAround(db as never, conv.item.id, ids[15]!, dave.id);
+      expect(full!.hasNewer).toBe(false);
+      expect(full!.hasOlder).toBe(true);
+      expect(full!.items.at(-1)?.body).toBe("fenêtre 19");
     });
   },
 );

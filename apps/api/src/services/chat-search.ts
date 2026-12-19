@@ -16,7 +16,7 @@ import { displayNameFromUser } from "../lib/user-mappers.js";
  * Spec: Docs/product/messaging-essentials.md (section 3.2).
  */
 
-/** Same lists as the generated columns in drizzle/0032_chat_search.sql. */
+/** Same lists as the generated columns in drizzle/0032_chat_search.sql (plus LIGATURES). */
 export const ACCENTED = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿ";
 export const UNACCENTED = "aaaaaaceeeeiiiinooooouuuuyy";
 
@@ -25,12 +25,15 @@ export const SEARCH_QUERY_MAX = 200;
 export const SEARCH_PAGE_SIZE = 20;
 export const SEARCH_EXCERPT_LENGTH = 200;
 
-/** Lowercase, accents folded, same length as the input for these letters. */
+/** Ligatures expanded after the accents, like the migration. */
+export const LIGATURES: Readonly<Record<string, string>> = { "œ": "oe", "æ": "ae" };
+
+/** Lowercase, accents folded, ligatures expanded ("Œuvre" → "oeuvre"). */
 export function foldText(text: string): string {
   let out = "";
   for (const char of text.toLowerCase()) {
     const at = ACCENTED.indexOf(char);
-    out += at >= 0 ? UNACCENTED[at] : char;
+    out += at >= 0 ? UNACCENTED[at] : (LIGATURES[char] ?? char);
   }
   return out;
 }

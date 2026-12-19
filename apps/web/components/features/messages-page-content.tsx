@@ -129,6 +129,8 @@ export async function MessagesPageContent({
                 canSend={messages?.canSend ?? selectedItem?.canSend ?? true}
                 peerLastReadAt={messages?.peerLastReadAt}
                 focusMessageId={focusMessageId}
+                hasOlder={messages?.hasOlder ?? false}
+                hasNewer={messages?.hasNewer ?? false}
               />
             </div>
           : <div

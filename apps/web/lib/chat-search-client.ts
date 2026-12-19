@@ -2,7 +2,11 @@
  * #241 lot 3 — search my conversations from the browser (BFF), and split an
  * excerpt into plain and highlighted parts without rendering HTML.
  */
-import type { ConversationSearchHit, ConversationSearchResponse } from "@allaboard/types";
+import type {
+  ConversationSearchHit,
+  ConversationSearchResponse,
+  MessagesListResponse,
+} from "@allaboard/types";
 
 import { throwFromApiResponse } from "@/lib/map-api-error";
 
@@ -46,4 +50,26 @@ export function excerptParts(hit: Pick<ConversationSearchHit, "excerpt" | "highl
 /** Thread link that opens on the hit. */
 export function hitHref(hit: Pick<ConversationSearchHit, "conversationId" | "messageId">): string {
   return `/messages/${hit.conversationId}?message=${encodeURIComponent(hit.messageId)}`;
+}
+
+/** #241 lot 3: the page of messages just before `beforeId` ("load older"). */
+export async function fetchOlderMessages(
+  conversationId: string,
+  beforeId: string,
+  limit = 50,
+): Promise<MessagesListResponse> {
+  const params = new URLSearchParams({ before: beforeId, limit: String(limit) });
+  const res = await fetch(
+    `/api/conversations/${encodeURIComponent(conversationId)}/messages?${params}`,
+    { credentials: "include", cache: "no-store" },
+  );
+  const text = await res.text();
+  if (!res.ok) throwFromApiResponse(res.status, text);
+  return JSON.parse(text) as MessagesListResponse;
+}
+
+/** Older page first, without the messages already shown. */
+export function prependOlder<T extends { id: string }>(current: T[], older: T[]): T[] {
+  const shown = new Set(current.map((m) => m.id));
+  return [...older.filter((m) => !shown.has(m.id)), ...current];
 }

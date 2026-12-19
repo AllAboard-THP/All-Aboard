@@ -34,6 +34,7 @@ import {
   insertMessage,
   loadInboxForUser,
   loadMessagesAround,
+  loadMessagesBefore,
   loadMessagesPage,
   loadOtherParticipant,
   loadParticipantForUser,
@@ -223,8 +224,9 @@ export function registerConversationRoutes(
       const params = parseMessagesListQuery(
         request.query as Record<string, unknown>,
       );
-      // #241 lot 3: `around=<messageId>` opens the thread on a search hit.
-      const around = (request.query as { around?: unknown }).around;
+      // #241 lot 3: `around=<messageId>` opens the thread on a search hit,
+      // `before=<messageId>` loads the page of older messages ("load older").
+      const { around, before } = request.query as { around?: unknown; before?: unknown };
       let page = params.page;
       let limit = params.limit;
       let loaded;
@@ -237,6 +239,14 @@ export function registerConversationRoutes(
         }
         page = 1;
         limit = loaded.items.length;
+      } else if (typeof before === "string" && before) {
+        loaded = isUuid(before)
+          ? await loadMessagesBefore(db, conversationId, before, params.limit, viewer.id)
+          : null;
+        if (!loaded) {
+          return reply.code(404).send({ error: "message_not_found" });
+        }
+        page = 1;
       } else {
         loaded = await loadMessagesPage(
           db,
@@ -246,7 +256,7 @@ export function registerConversationRoutes(
           viewer.id,
         );
       }
-      const { items, total } = loaded;
+      const { items, total, hasOlder, hasNewer } = loaded;
       const other = await loadOtherParticipant(db, conversationId, viewer.id);
       const blocks = other
         ? await loadBlockState(db, viewer.id, other.id)
@@ -262,6 +272,8 @@ export function registerConversationRoutes(
           limit,
           total,
         },
+        hasOlder,
+        hasNewer,
         blockedByMe: blocks.blockedByMe,
         canSend: canSendWith(blocks),
         ...(peerRead ? { peerLastReadAt: peerRead.toISOString() } : {}),

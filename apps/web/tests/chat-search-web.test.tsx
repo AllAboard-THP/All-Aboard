@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 
 import { GET as searchGet } from "@/app/api/conversations/search/route";
 import { MessagesInbox } from "@/components/features/messages-inbox";
-import { excerptParts, hitHref } from "@/lib/chat-search-client";
+import { excerptParts, hitHref, prependOlder } from "@/lib/chat-search-client";
 import { renderWithI18n } from "./i18n-test-utils";
 
 vi.mock("@/i18n/navigation", () => ({
@@ -57,6 +57,16 @@ describe("chat search on the web (#241 lot 3)", () => {
       { text: "bc", match: false },
     ]);
     expect(hitHref(hit)).toBe("/messages/conv-1?message=msg-1");
+  });
+
+  it("prepends an older page without duplicates", () => {
+    const current = [{ id: "m3" }, { id: "m4" }];
+    expect(prependOlder(current, [{ id: "m1" }, { id: "m2" }, { id: "m3" }]).map((m) => m.id)).toEqual([
+      "m1",
+      "m2",
+      "m3",
+      "m4",
+    ]);
   });
 
   it("relays the search with its query string", async () => {
