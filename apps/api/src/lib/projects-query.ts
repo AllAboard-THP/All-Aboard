@@ -1,0 +1,111 @@
+/**
+ * Read side of projects (Docs/product/projects.md): rows to API shapes, with
+ * owner and skills loaded in batched queries. Deleted projects are never read.
+ */
+import { and, asc, count, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import type { Project, Skill } from "@allaboard/types";
+import type { AppDatabase } from "../db/client.js";
+import { projects, projectSkills, projectVotes, skills, users } from "../db/schema.js";
+import { rowToPerson } from "./missions-query.js";
+
+export type ProjectRow = typeof projects.$inferSelect;
+
+/** Active +1s per project. */
+export async function countProjectVotes(
+  db: AppDatabase,
+  projectIds: string[],
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (projectIds.length === 0) return counts;
+  const rows = await db
+    .select({ projectId: projectVotes.projectId, value: count() })
+    .from(projectVotes)
+    .where(and(inArray(projectVotes.projectId, projectIds), isNull(projectVotes.revokedAt)))
+    .groupBy(projectVotes.projectId);
+  for (const row of rows) counts.set(row.projectId, row.value);
+  return counts;
+}
+
+/** Projects with owner, skills and +1 count, newest first. */
+export async function loadProjects(
+  db: AppDatabase,
+  options: { where?: SQL; limit?: number; viewerId?: string } = {},
+): Promise<Project[]> {
+  const rows = await db
+    .select({
+      project: projects,
+      owner: {
+        id: users.id,
+        fullName: users.fullName,
+        email: users.email,
+        avatarUrl: users.avatarUrl,
+      },
+    })
+    .from(projects)
+    .innerJoin(users, eq(projects.ownerId, users.id))
+    .where(and(isNull(projects.deletedAt), options.where))
+    .orderBy(desc(projects.createdAt))
+    .limit(options.limit ?? 100);
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((row) => row.project.id);
+  const skillRows = await db
+    .select({ projectId: projectSkills.projectId, skill: skills })
+    .from(projectSkills)
+    .innerJoin(skills, eq(projectSkills.skillId, skills.id))
+    .where(inArray(projectSkills.projectId, ids))
+    .orderBy(asc(skills.label));
+  const skillsByProject = new Map<string, Skill[]>();
+  for (const row of skillRows) {
+    const list = skillsByProject.get(row.projectId) ?? [];
+    list.push({
+      id: row.skill.id,
+      slug: row.skill.slug,
+      label: row.skill.label,
+      active: row.skill.active,
+    });
+    skillsByProject.set(row.projectId, list);
+  }
+
+  const votes = await countProjectVotes(db, ids);
+  const viewerVoted = new Set<string>();
+  if (options.viewerId) {
+    const own = await db
+      .select({ projectId: projectVotes.projectId })
+      .from(projectVotes)
+      .where(
+        and(
+          inArray(projectVotes.projectId, ids),
+          eq(projectVotes.voterId, options.viewerId),
+          isNull(projectVotes.revokedAt),
+        ),
+      );
+    for (const row of own) viewerVoted.add(row.projectId);
+  }
+
+  return rows.map(({ project, owner }) => ({
+    id: project.id,
+    title: project.title,
+    summary: project.summary,
+    ...(project.bodyMarkdown ? { bodyMarkdown: project.bodyMarkdown } : {}),
+    ...(project.githubRepoUrl ? { githubRepoUrl: project.githubRepoUrl } : {}),
+    ...(project.readmeImportedAt
+      ? { readmeImportedAt: project.readmeImportedAt.toISOString() }
+      : {}),
+    skills: skillsByProject.get(project.id) ?? [],
+    owner: rowToPerson(owner),
+    voteCount: votes.get(project.id) ?? 0,
+    ...(options.viewerId ? { viewerHasVoted: viewerVoted.has(project.id) } : {}),
+    createdAt: project.createdAt.toISOString(),
+    updatedAt: project.updatedAt.toISOString(),
+  }));
+}
+
+export async function loadProject(
+  db: AppDatabase,
+  id: string,
+  viewerId?: string,
+): Promise<Project | null> {
+  const [item] = await loadProjects(db, { where: eq(projects.id, id), limit: 1, viewerId });
+  return item ?? null;
+}
