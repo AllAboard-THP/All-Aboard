@@ -3,12 +3,58 @@
  * owner and skills loaded in batched queries. Deleted projects are never read.
  */
 import { and, asc, count, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
-import type { Project, Skill } from "@allaboard/types";
+import type { Project, ProjectVoteSignature, Skill } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
-import { projects, projectSkills, projectVotes, skills, users } from "../db/schema.js";
+import {
+  memberAccounts,
+  memberAttestations,
+  memberUserOperations,
+  projects,
+  projectSkills,
+  projectVotes,
+  skills,
+  users,
+} from "../db/schema.js";
 import { rowToPerson } from "./missions-query.js";
 
 export type ProjectRow = typeof projects.$inferSelect;
+
+const BYTES32 = /^0x[0-9a-f]{64}$/i;
+
+/**
+ * The voter's deposit for an active +1 (ADR 0011 §2c): the latest live
+ * deposit row of this vote, with its account and transaction once signed.
+ */
+export async function projectVoteSignature(
+  db: AppDatabase,
+  voteId: string,
+): Promise<ProjectVoteSignature | null> {
+  const [row] = await db
+    .select({
+      action: memberAttestations.action,
+      status: memberAttestations.status,
+      account: memberAccounts.address,
+      txHash: memberUserOperations.txHash,
+    })
+    .from(memberAttestations)
+    .leftJoin(memberAccounts, eq(memberAttestations.accountId, memberAccounts.id))
+    .leftJoin(memberUserOperations, eq(memberAttestations.operationId, memberUserOperations.id))
+    .where(
+      and(
+        eq(memberAttestations.sourceType, "project_vote"),
+        eq(memberAttestations.sourceId, voteId),
+        inArray(memberAttestations.status, ["pending", "submitted", "confirmed"]),
+      ),
+    )
+    .orderBy(desc(memberAttestations.createdAt))
+    .limit(1);
+  if (!row || row.action !== "deposit") return null;
+  return {
+    status: row.status as ProjectVoteSignature["status"],
+    ...(row.account ? { account: row.account } : {}),
+    ...(row.status === "confirmed" && row.txHash ? { txHash: row.txHash } : {}),
+  };
+}
 
 /** Active +1s per project. */
 export async function countProjectVotes(
@@ -68,10 +114,10 @@ export async function loadProjects(
   }
 
   const votes = await countProjectVotes(db, ids);
-  const viewerVoted = new Set<string>();
+  const viewerVoted = new Map<string, string>();
   if (options.viewerId) {
     const own = await db
-      .select({ projectId: projectVotes.projectId })
+      .select({ projectId: projectVotes.projectId, id: projectVotes.id })
       .from(projectVotes)
       .where(
         and(
@@ -80,7 +126,15 @@ export async function loadProjects(
           isNull(projectVotes.revokedAt),
         ),
       );
-    for (const row of own) viewerVoted.add(row.projectId);
+    for (const row of own) viewerVoted.set(row.projectId, row.id);
+  }
+  // Only the single-project page needs the viewer's deposit.
+  const signatures = new Map<string, ProjectVoteSignature>();
+  if (rows.length === 1) {
+    for (const [projectId, voteId] of viewerVoted) {
+      const signature = await projectVoteSignature(db, voteId);
+      if (signature) signatures.set(projectId, signature);
+    }
   }
 
   return rows.map(({ project, owner }) => ({
@@ -96,6 +150,17 @@ export async function loadProjects(
     owner: rowToPerson(owner),
     voteCount: votes.get(project.id) ?? 0,
     ...(options.viewerId ? { viewerHasVoted: viewerVoted.has(project.id) } : {}),
+    ...(signatures.has(project.id) ? { viewerVoteSignature: signatures.get(project.id)! } : {}),
+    ...(project.termsPublishedAt && project.claimTripleId && BYTES32.test(project.claimTripleId)
+      ? {
+          proof: {
+            network: "intuition-testnet" as const,
+            claimTripleId: project.claimTripleId,
+            ...(project.termsTxHash ? { txHash: project.termsTxHash } : {}),
+            publishedAt: project.termsPublishedAt.toISOString(),
+          },
+        }
+      : {}),
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
   }));

@@ -1,8 +1,8 @@
 # Projects — member work, endorsed on Intuition
 
-**Status:** product decisions, 2026-12-18. **Slices 1 to 3 built** (Postgres, pages, sidebar entry, profile card, `/p/[id]` alias, README import, +1 in Postgres; API contract in [web-api-integration.md](../guides/web-api-integration.md#projects-slices-13)). The on-chain +1 (slice 4) is not built.  
+**Status:** product decisions, 2026-12-18. **All four slices built** (pages, sidebar entry, profile card, `/p/[id]` alias, README import, +1; API contract in [web-api-integration.md](../guides/web-api-integration.md#projects-slices-14)). The +1 goes on Intuition testnet as a member deposit, **on by default** (decided 2026-12-19).  
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
-**Needs:** an ADR 0011 section (2c) freezing the project terms before the on-chain slice.
+**On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
 This page is the product source of truth for projects: work a member shows on their profile, outside of any mission.
 
@@ -114,10 +114,11 @@ Same split as ADR 0011 §2: the operator creates the terms, the member deposits.
 | Project | Atom | **Only** the stable URL `<origin>/p/<project uuid>`, like missions and resources. No title, text or repository on-chain |
 | What members +1 | Triple | `(person) contributedTo (project)`, the predicate missions already use ([ADR 0010](../adr/0010-experience-certifications-missions.md) §2). A +1 deposits in its vault |
 
-- **Why `contributedTo`**: a project and a mission then read the same way on the graph ("this person worked on this"), and the predicate allows co-contributors later, each with their own claim. `createdBy` (enshrined) was considered; it says "sole creator", which co-contributors would contradict. To freeze in ADR 0011 §2c with golden-id tests.
+- **Why `contributedTo`**: a project and a mission then read the same way on the graph ("this person worked on this"), and the predicate allows co-contributors later, each with their own claim. `createdBy` (enshrined) was considered; it says "sole creator", which co-contributors would contradict. Frozen in ADR 0011 §2c with golden-id tests, checked on testnet.
 - **Why only the URL**: the text is long, editable and moderated; nothing on-chain can be edited or erased. The URL resolves to the page, so a reader of the proof still sees the project.
-- **When the terms are created**: proposed **at the first +1**, not at creation. Any member can create projects, so creating terms at creation would let anyone spend operator funds (about 0.2 tTRUST per project, plus the person atom the first time).
-- **Flag**: like resource votes, an env flag (`INTUITION_PROJECT_VOTES_ENABLED`) gates the terms and the deposits. Off, +1s count in Postgres only.
+- **When the terms are created**: **at the first +1** (outbox event `project.terms_requested`), not at creation. Any member can create projects, so creating terms at creation would let anyone spend operator funds (about 0.2 tTRUST per project, plus the person atom the first time).
+- **Flag**: `INTUITION_PROJECT_VOTES_ENABLED` gates the terms and the deposits. **On by default** (decided 2026-12-19), unlike resource votes: a project +1 is part of the profile CV. `false` keeps +1s in Postgres only.
+- **Deletion**: unsigned deposits of the project's +1s are cancelled; signed positions stay on-chain as history.
 
 ---
 
@@ -128,7 +129,7 @@ Same split as ADR 0011 §2: the operator creates the terms, the member deposits.
 | 1 — Projects in Postgres (**built**) | `projects`, `project_skills`, CRUD API with moderation, `/projects` (title only), sidebar entry, project page with Markdown, form, profile card, `/p/[id]` alias | None |
 | 2 — README import (**built**) | API route reading the README from GitHub, button in the form, relative link rewriting, optional `GITHUB_TOKEN` for the rate limit | None |
 | 3 — +1 in Postgres (**built**) | `project_votes`, rate limit, outbox events, count on the page and the profile card | None |
-| 4 — On-chain +1 | ADR 0011 §2c, project atom and claim by the operator, `project_vote` member deposits and redeems, session keys, proof links, flag | Testnet |
+| 4 — On-chain +1 (**built**) | ADR 0011 §2c, project atom and claim by the operator, `project_vote` member deposits and redeems, session keys, proof links, flag | Testnet |
 
 Slices 1 to 3 do not depend on the chain. Slice 1 can be split into an API PR and a web PR, as missions were.
 
@@ -136,7 +137,7 @@ Slices 1 to 3 do not depend on the chain. Slice 1 can be split into an API PR an
 
 ## Open questions
 
-1. **Turn the on-chain +1 on or keep it off by default?** Resource votes ship off because no app reads them yet. Projects are on the profile CV, like skill +1s, which are on.
+1. ~~Turn the on-chain +1 on or keep it off by default?~~ **On by default** (decided 2026-12-19).
 2. **Unauthenticated GitHub API**: 60 requests per hour per server IP. A token (`GITHUB_TOKEN`, no scope) raises it to 5,000. The API reads it when set (slice 2); to decide whether dev and production get one.
 3. **Co-contributors**: other members listed on a project, each with their own `contributedTo` claim. Out of scope for now; the graph shape allows it.
 4. **Contents of `/projects`**: list, search, most endorsed? Decided later (decision 9).

@@ -1575,14 +1575,39 @@ export type Project = {
   voteCount: number;
   /** Set on `GET /projects/:id` for a signed-in viewer. */
   viewerHasVoted?: boolean;
+  /** The viewer's +1 on-chain, from their own account (ADR 0011 §2c). */
+  viewerVoteSignature?: ProjectVoteSignature;
+  /** Set once the project's terms are on Intuition. */
+  proof?: ProjectProof;
   createdAt: string;
   updatedAt: string;
+};
+
+/** A member's +1 deposit: absent when member signing is off or nothing is queued. */
+export type ProjectVoteSignature = {
+  /** `pending`: not signed yet; `submitted`: on its way; `confirmed`: on-chain. */
+  status: "pending" | "submitted" | "confirmed";
+  /** Set once signed. */
+  account?: string;
+  /** Transaction of the deposit, once on-chain. */
+  txHash?: string;
+};
+
+/** The project's terms on Intuition (ADR 0011 §2c), created at its first +1. */
+export type ProjectProof = {
+  network: "intuition-testnet";
+  /** `(owner) contributedTo (project)`: +1s deposit in its vault. */
+  claimTripleId: string;
+  /** Transaction that created the claim; absent if it already existed. */
+  txHash?: string;
+  publishedAt: string;
 };
 
 /** `PUT /projects/:id/vote`: state after the +1. */
 export type ProjectVoteResponse = {
   voteCount: number;
   viewerHasVoted: boolean;
+  viewerVoteSignature?: ProjectVoteSignature;
 };
 
 export type ProjectResponse = {

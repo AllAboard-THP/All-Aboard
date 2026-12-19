@@ -30,6 +30,16 @@ export function resourceVotesOnChainEnabled(env: NodeJS.ProcessEnv = process.env
   return env.INTUITION_RESOURCE_VOTES_ENABLED?.trim() === "true";
 }
 
+/**
+ * Project +1s on Intuition (ADR 0011 §2c): the operator creates a project's
+ * terms at its first +1 and members' +1s become deposits. On by default
+ * (decided 2026-12-19): a project +1 is part of the profile CV, like a skill
+ * +1. `INTUITION_PROJECT_VOTES_ENABLED=false` keeps them in Postgres only.
+ */
+export function projectVotesOnChainEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.INTUITION_PROJECT_VOTES_ENABLED?.trim() !== "false";
+}
+
 export function loadIntuitionConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): IntuitionConfig {

@@ -1151,7 +1151,10 @@
     "vote": {
       "count": "{count, plural, =0 {Aucun +1} one {# +1} other {# +1}}",
       "cta": "+1",
-      "withdraw": "Retirer mon +1"
+      "withdraw": "Retirer mon +1",
+      "voteOnChain": "Mon +1 sur Intuition ↗",
+      "proofNote": "Les +1 sont publiés sur Intuition (testnet) : chacun est un dépôt depuis le compte de la personne qui le donne.",
+      "proofLink": "Projet sur Intuition ↗"
     }
   }
 }

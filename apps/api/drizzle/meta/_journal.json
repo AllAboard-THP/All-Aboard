@@ -218,6 +218,13 @@
       "when": 1749744000000,
       "tag": "0029_project_votes",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1749830400000,
+      "tag": "0030_project_terms",
+      "breakpoints": true
     }
   ]
 }

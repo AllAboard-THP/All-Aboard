@@ -7,12 +7,14 @@ import { processCertificationEvents } from "./certification-publisher.js";
 import { processExperienceEvents } from "./experience-publisher.js";
 import { processMemberAccountEvents } from "./member-account-publisher.js";
 import { processResourceEvents } from "./resource-publisher.js";
+import { processProjectEvents } from "./project-publisher.js";
 import { loadMemberAccountsConfig } from "./member-accounts/config.js";
 import { getMemberAccountsInfra } from "./member-accounts/index.js";
 import { trackMemberOperations } from "./member-accounts/signing.js";
 import { loadTopUpConfig, topUpMemberAccounts } from "./member-accounts/top-ups.js";
 import {
   loadIntuitionConfig,
+  projectVotesOnChainEnabled,
   resourceVotesOnChainEnabled,
   type IntuitionConfig,
 } from "./config.js";
@@ -327,6 +329,12 @@ export function startIntuitionPublisher(
         // Off: events queued before stay in the outbox and cost nothing.
         if (resourceVotesOnChainEnabled()) {
           await processResourceEvents(db, chain, {
+            profileOrigin: config.profileOrigin,
+            log,
+          });
+        }
+        if (projectVotesOnChainEnabled()) {
+          await processProjectEvents(db, chain, {
             profileOrigin: config.profileOrigin,
             log,
           });

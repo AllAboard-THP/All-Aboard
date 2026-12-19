@@ -13,7 +13,16 @@ import type {
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
-import { outboxEvents, projects, projectSkills, projectVotes, skills } from "../db/schema.js";
+import {
+  memberAttestations,
+  outboxEvents,
+  projects,
+  projectSkills,
+  projectVotes,
+  skills,
+} from "../db/schema.js";
+import { enqueueProjectTerms } from "../intuition/project-publisher.js";
+import { syncProjectVotePosition } from "../intuition/project-vote-positions.js";
 import {
   getJwtUser,
   resolveAuthenticatedUser,
@@ -27,6 +36,7 @@ import {
 import {
   countProjectVotes,
   loadProject,
+  projectVoteSignature,
   loadProjects,
   type ProjectRow,
 } from "../lib/projects-query.js";
@@ -330,9 +340,12 @@ export function registerProjectRoutes(
 
   async function voteState(projectId: string, viewerId: string): Promise<ProjectVoteResponse> {
     const counts = await countProjectVotes(db!, [projectId]);
+    const own = await activeVote(projectId, viewerId);
+    const signature = own ? await projectVoteSignature(db!, own.id) : null;
     return {
       voteCount: counts.get(projectId) ?? 0,
-      viewerHasVoted: (await activeVote(projectId, viewerId)) !== null,
+      viewerHasVoted: own !== null,
+      ...(signature ? { viewerVoteSignature: signature } : {}),
     };
   }
 
@@ -381,6 +394,14 @@ export function registerProjectRoutes(
           })
           .returning();
         await writeVoteEvent(tx, row!);
+        await syncProjectVotePosition(tx, {
+          voteId: row!.id,
+          voterId: viewer.id,
+          project,
+          voted: true,
+        });
+        // The project's terms go on Intuition with its first +1 (ADR 0011 §2c).
+        if (!project.termsPublishedAt) await enqueueProjectTerms(tx, project.id);
       });
       return voteState(project.id, viewer.id);
     },
@@ -412,6 +433,12 @@ export function registerProjectRoutes(
           .where(eq(projectVotes.id, current.id))
           .returning();
         await writeVoteEvent(tx, row!);
+        await syncProjectVotePosition(tx, {
+          voteId: row!.id,
+          voterId: viewer.id,
+          project,
+          voted: false,
+        });
       });
       return reply.code(204).send();
     },
@@ -433,10 +460,28 @@ export function registerProjectRoutes(
         return reply.code(403).send({ error: "forbidden" });
       }
       const now = new Date();
-      await db!
-        .update(projects)
-        .set({ deletedAt: now, updatedAt: now })
-        .where(eq(projects.id, project.id));
+      await db!.transaction(async (tx) => {
+        // +1s go with the project: drop what their voters had not signed yet.
+        // Signed positions stay on-chain as history.
+        const votes = tx
+          .select({ id: projectVotes.id })
+          .from(projectVotes)
+          .where(eq(projectVotes.projectId, project.id));
+        await tx
+          .update(memberAttestations)
+          .set({ status: "cancelled", updatedAt: now })
+          .where(
+            and(
+              eq(memberAttestations.sourceType, "project_vote"),
+              inArray(memberAttestations.sourceId, votes),
+              eq(memberAttestations.status, "pending"),
+            ),
+          );
+        await tx
+          .update(projects)
+          .set({ deletedAt: now, updatedAt: now })
+          .where(eq(projects.id, project.id));
+      });
       void reply.code(204);
       return;
     },

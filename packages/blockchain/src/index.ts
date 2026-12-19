@@ -333,5 +333,48 @@ export function resourceAtoms(terms: ResourceTerms): AtomTerm[] {
   ];
 }
 
+/**
+ * Project atom: the stable public URL `<origin>/p/<project uuid>`, nothing
+ * else. No title, text or repository on-chain (projects.md, ADR 0011 §2c).
+ */
+export function projectAtom(origin: string, projectId: string): AtomTerm {
+  if (!UUID_RE.test(projectId)) {
+    throw new Error(`Project atom needs a project uuid, got: ${projectId}`);
+  }
+  return atom(`${normalizeProfileOrigin(origin)}/p/${projectId.toLowerCase()}`);
+}
+
+export type ProjectTermsInput = {
+  /** Web origin of the environment, e.g. `https://dev.allaboard.fr`. */
+  profileOrigin: string;
+  projectId: string;
+  ownerId: string;
+};
+
+export type ProjectTerms = {
+  owner: AtomTerm;
+  project: AtomTerm;
+  predicates: typeof PREDICATES;
+  /** `(owner) contributedTo (project)`: a member's +1 deposits in its vault. */
+  claim: TripleTerm;
+};
+
+/** Terms of a project: the claim members +1 (ADR 0011 §2c). */
+export function projectTerms(input: ProjectTermsInput): ProjectTerms {
+  const owner = personAtom(input.profileOrigin, input.ownerId);
+  const project = projectAtom(input.profileOrigin, input.projectId);
+  return {
+    owner,
+    project,
+    predicates: PREDICATES,
+    claim: triple(owner.id, PREDICATES.contributedTo.id, project.id),
+  };
+}
+
+/** Atoms of a project, in the order the publisher creates them. */
+export function projectAtoms(terms: ProjectTerms): AtomTerm[] {
+  return [terms.predicates.contributedTo, terms.owner, terms.project];
+}
+
 export * from "./account.js";
 export * from "./session-keys.js";
