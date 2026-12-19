@@ -577,9 +577,15 @@ export function ChatComposerSession({
   labels,
   onSendText,
   onSendMedia,
+  header,
+  onTyping,
   className,
 }: {
   labels: ChatComposerLabels;
+  /** Shown above the composer, e.g. the message being replied to (#241). */
+  header?: ReactNode;
+  /** Called on each keystroke in the text field (#241 "typing"). */
+  onTyping?: () => void;
   onSendText: (body: string) => Promise<void>;
   onSendMedia: (
     recording: RecordedMedia,
@@ -647,6 +653,8 @@ export function ChatComposerSession({
   }
 
   return (
+    <>
+    {header}
     <ChatComposer
       labels={labels}
       phase={phase}
@@ -664,7 +672,10 @@ export function ChatComposerSession({
       uploadError={uploadError}
       textError={textError}
       sendingText={sendingText}
-      onInputChange={setInput}
+      onInputChange={(value) => {
+        setInput(value);
+        if (value.trim()) onTyping?.();
+      }}
       onCaptionChange={setCaption}
       onSubmitText={() => {
         void submitText();
@@ -698,5 +709,6 @@ export function ChatComposerSession({
       }}
       className={className}
     />
+    </>
   );
 }

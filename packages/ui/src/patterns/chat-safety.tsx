@@ -115,28 +115,82 @@ function MenuTrigger({ label, testId }: { label: string; testId: string }) {
   );
 }
 
-/** Menu next to a message: Delete on your own, Report on the other person's. */
+/** Lot 2 entries of the message menu (#241): react, reply, edit. */
+export type ChatMessageMenuExtras = {
+  reactLabel: string;
+  replyLabel: string;
+  editLabel: string;
+  /** Picker order. */
+  reactions: readonly string[];
+  /** Emoji the viewer already used on this message. */
+  myReactions?: readonly string[];
+  onReact?: (emoji: string, on: boolean) => void;
+  onReply?: () => void;
+  /** Own text messages only. */
+  onEdit?: () => void;
+};
+
+/**
+ * Menu next to a message: reactions, Reply, Edit (own text), then Delete on
+ * your own or Report on the other person's.
+ */
 export function ChatMessageMenu({
   mine,
   labels,
   onDelete,
   onReport,
+  extras,
   className,
 }: {
   mine: boolean;
   labels: ChatSafetyLabels;
   onDelete?: () => void;
   onReport?: () => void;
+  extras?: ChatMessageMenuExtras;
   className?: string;
 }) {
   const action = mine ? onDelete : onReport;
-  if (!action) return null;
+  if (!action && !extras) return null;
+  const used = new Set(extras?.myReactions ?? []);
   return (
     <div className={cn("shrink-0", className)} data-slot="chat-message-menu">
       <DropdownMenu>
         <MenuTrigger label={labels.messageActions} testId="chat-message-menu" />
         <DropdownMenuContent align={mine ? "end" : "start"}>
-          {mine ? (
+          {extras?.onReact ? (
+            <div
+              role="group"
+              aria-label={extras.reactLabel}
+              className="flex gap-0.5 px-1 pb-1"
+            >
+              {extras.reactions.map((emoji) => (
+                <DropdownMenuItem
+                  key={emoji}
+                  aria-pressed={used.has(emoji)}
+                  onSelect={() => extras.onReact?.(emoji, !used.has(emoji))}
+                  data-testid="chat-message-react"
+                  data-emoji={emoji}
+                  className={cn(
+                    "justify-center px-1.5 text-base",
+                    used.has(emoji) && "bg-primary/15",
+                  )}
+                >
+                  {emoji}
+                </DropdownMenuItem>
+              ))}
+            </div>
+          ) : null}
+          {extras?.onReply ? (
+            <DropdownMenuItem onSelect={extras.onReply} data-testid="chat-message-reply">
+              {extras.replyLabel}
+            </DropdownMenuItem>
+          ) : null}
+          {mine && extras?.onEdit ? (
+            <DropdownMenuItem onSelect={extras.onEdit} data-testid="chat-message-edit">
+              {extras.editLabel}
+            </DropdownMenuItem>
+          ) : null}
+          {mine && onDelete ? (
             <DropdownMenuItem
               variant="destructive"
               onSelect={onDelete}
@@ -144,11 +198,12 @@ export function ChatMessageMenu({
             >
               {labels.deleteMessage}
             </DropdownMenuItem>
-          ) : (
+          ) : null}
+          {!mine && onReport ? (
             <DropdownMenuItem onSelect={onReport} data-testid="chat-message-report">
               {labels.reportMessage}
             </DropdownMenuItem>
-          )}
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

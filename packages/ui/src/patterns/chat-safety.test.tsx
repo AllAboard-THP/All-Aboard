@@ -151,4 +151,38 @@ describe("chat safety controls (#241)", () => {
     );
     expect(screen.queryByTestId("chat-blocked-unblock")).toBeNull();
   });
+
+  it("adds reactions, Reply and Edit (own text only) to the message menu (#241 lot 2)", () => {
+    const onReact = vi.fn();
+    const onReply = vi.fn();
+    const onEdit = vi.fn();
+    const extras = {
+      reactLabel: "Réagir",
+      replyLabel: "Répondre",
+      editLabel: "Modifier",
+      reactions: ["👍", "❤️"],
+      myReactions: ["❤️"],
+      onReact,
+      onReply,
+      onEdit,
+    };
+    const { unmount } = render(
+      <ChatMessageMenu mine labels={labels} onDelete={vi.fn()} extras={extras} />,
+    );
+    openMenu("chat-message-menu");
+    const [thumb, heart] = screen.getAllByTestId("chat-message-react");
+    expect(heart!.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(thumb!);
+    expect(onReact).toHaveBeenCalledWith("👍", true);
+    openMenu("chat-message-menu");
+    fireEvent.click(screen.getByTestId("chat-message-edit"));
+    expect(onEdit).toHaveBeenCalledOnce();
+    unmount();
+
+    render(<ChatMessageMenu mine={false} labels={labels} onReport={vi.fn()} extras={extras} />);
+    openMenu("chat-message-menu");
+    expect(screen.queryByTestId("chat-message-edit")).toBeNull();
+    fireEvent.click(screen.getByTestId("chat-message-reply"));
+    expect(onReply).toHaveBeenCalledOnce();
+  });
 });

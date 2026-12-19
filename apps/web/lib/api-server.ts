@@ -731,6 +731,8 @@ export function parseMessagesListResponse(data: unknown): MessagesListResponse {
     // #241: block state toward the other participant.
     ...(typeof o.blockedByMe === "boolean" ? { blockedByMe: o.blockedByMe } : {}),
     ...(typeof o.canSend === "boolean" ? { canSend: o.canSend } : {}),
+    // #241 lot 2: "Seen".
+    ...(typeof o.peerLastReadAt === "string" ? { peerLastReadAt: o.peerLastReadAt } : {}),
   };
 }
 

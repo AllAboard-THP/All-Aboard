@@ -837,7 +837,19 @@
     "safetyReportSubmit": "Envoyer le signalement",
     "safetyReportSent": "Signalement envoyé. Merci.",
     "safetyBlockedByMe": "Vous avez bloqué {name} : aucun de vous deux ne peut écrire ici.",
-    "safetyBlockedByOther": "Vous ne pouvez pas répondre à cette conversation."
+    "safetyBlockedByOther": "Vous ne pouvez pas répondre à cette conversation.",
+    "extrasReact": "Réagir",
+    "extrasReactionCount": "{emoji} {count}",
+    "extrasReply": "Répondre",
+    "extrasReplyingTo": "Réponse à {name}",
+    "extrasCancelReply": "Annuler la réponse",
+    "extrasEdit": "Modifier",
+    "extrasEdited": "modifié",
+    "extrasEditSave": "Enregistrer",
+    "extrasEditCancel": "Annuler",
+    "extrasEditLabel": "Modifier le message",
+    "extrasSeen": "Vu",
+    "extrasTyping": "{name} écrit…"
   },
   "admin": {
     "loginRequiredTitle": "Connexion requise",
