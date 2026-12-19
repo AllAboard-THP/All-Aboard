@@ -124,6 +124,7 @@ export async function MessagesPageContent({
                 peerId={selectedItem?.otherParticipant.id ?? peerFromMessages?.userId}
                 blockedByMe={messages?.blockedByMe ?? selectedItem?.blockedByMe ?? false}
                 canSend={messages?.canSend ?? selectedItem?.canSend ?? true}
+                peerLastReadAt={messages?.peerLastReadAt}
               />
             </div>
           : <div

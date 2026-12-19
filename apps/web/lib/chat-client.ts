@@ -2,6 +2,7 @@ import type {
   AttachmentSource,
   ChatMessage,
   ChatMessageAttachment,
+  ChatMessageReplyExcerpt,
   CreateConversationBody,
   CreateConversationResponse,
   CreateMessageResponse,
@@ -29,6 +30,7 @@ export async function createConversation(
 export async function sendChatMessage(
   conversationId: string,
   body: string,
+  replyToMessageId?: string,
 ): Promise<CreateMessageResponse> {
   const res = await fetch(
     `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
@@ -36,7 +38,7 @@ export async function sendChatMessage(
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ body }),
+      body: JSON.stringify(replyToMessageId ? { body, replyToMessageId } : { body }),
     },
   );
   const text = await res.text();
@@ -52,6 +54,8 @@ export type ChatMediaUpload = {
   mimeType: string;
   durationMs: number;
   source: "microphone" | "camera" | "screen";
+  /** #241 lot 2: reply to a message of the conversation. */
+  replyToMessageId?: string;
 };
 
 const MEDIA_FILE_EXTENSION: Record<string, string> = {
@@ -71,6 +75,9 @@ export function buildChatMediaFormData(
   formData.append("kind", recording.kind);
   formData.append("durationMs", String(recording.durationMs));
   formData.append("source", recording.source);
+  if (recording.replyToMessageId) {
+    formData.append("replyToMessageId", recording.replyToMessageId);
+  }
   const extension = MEDIA_FILE_EXTENSION[recording.mimeType] ?? "webm";
   const file =
     recording.blob.type === recording.mimeType
@@ -193,6 +200,28 @@ function isAttachmentSource(value: unknown): value is AttachmentSource {
   );
 }
 
+function parseReplyExcerpt(value: unknown): ChatMessageReplyExcerpt | null {
+  if (typeof value !== "object" || value === null) return null;
+  const o = value as Record<string, unknown>;
+  if (
+    typeof o.id !== "string" ||
+    typeof o.userId !== "string" ||
+    typeof o.userName !== "string" ||
+    !isMessageKind(o.kind) ||
+    typeof o.deleted !== "boolean"
+  ) {
+    return null;
+  }
+  return {
+    id: o.id,
+    userId: o.userId,
+    userName: o.userName,
+    kind: o.kind,
+    deleted: o.deleted,
+    ...(typeof o.excerpt === "string" ? { excerpt: o.excerpt } : {}),
+  };
+}
+
 function parseChatAttachment(value: unknown): ChatMessageAttachment | null {
   if (typeof value !== "object" || value === null) return null;
   const attachment = value as Record<string, unknown>;
@@ -276,6 +305,9 @@ export function parseChatWsMessage(value: unknown): ChatMessage | null {
     ...(typeof message.body === "string" && message.body.length > 0
       ? { body: message.body }
       : {}),
+    // #241 lot 2: edit mark and quoted message.
+    ...(typeof message.editedAt === "string" ? { editedAt: message.editedAt } : {}),
+    ...(parseReplyExcerpt(message.replyTo) ? { replyTo: parseReplyExcerpt(message.replyTo)! } : {}),
   };
 
   if (message.kind === "text") {

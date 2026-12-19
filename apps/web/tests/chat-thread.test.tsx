@@ -169,4 +169,58 @@ describe("ChatThread WebSocket", () => {
     );
     expect(screen.queryByTestId("chat-blocked-unblock")).toBeNull();
   });
+
+  it("shows edits, Seen and typing from the socket (#241 lot 2)", async () => {
+    Element.prototype.scrollIntoView = () => {};
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/ws-token")
+          ? new Response(JSON.stringify({ token: "tok", expiresIn: 60 }), { status: 200 })
+          : new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      ),
+    );
+
+    renderWithI18n(
+      <ChatThread
+        conversationId="conv-1"
+        initialMessages={[
+          {
+            id: "m-1",
+            kind: "text",
+            body: "Rendez-vous à 14h",
+            userId: "me",
+            userName: "Bob Dev",
+            createdAt: "2026-07-07T10:00:00.000Z",
+            type: "message",
+          },
+        ]}
+        currentUser={{ userId: "me", displayName: "Bob Dev" }}
+        locale="fr"
+        peerDisplayName="Alice Mentor"
+        peerId="peer"
+      />,
+    );
+    await waitFor(() => {
+      expect(MockWebSocket.latest?.onmessage).toBeTypeOf("function");
+    });
+    expect(screen.queryByTestId("chat-message-seen")).toBeNull();
+    const send = (event: unknown) =>
+      MockWebSocket.latest!.onmessage?.({ data: JSON.stringify(event) });
+
+    send({
+      type: "message.updated",
+      conversationId: "conv-1",
+      item: { id: "m-1", body: "Rendez-vous à 15h", editedAt: "2026-07-07T10:01:00.000Z" },
+    });
+    expect(await screen.findByText("Rendez-vous à 15h")).toBeTruthy();
+    expect(screen.getByTestId("chat-message-edited").textContent).toContain("modifié");
+
+    send({ type: "conversation.read", conversationId: "conv-1", userId: "peer", lastReadAt: "2026-07-07T10:02:00.000Z" });
+    expect((await screen.findByTestId("chat-message-seen")).textContent).toContain("Vu");
+
+    send({ type: "conversation.typing", conversationId: "conv-1", userId: "peer" });
+    expect((await screen.findByTestId("chat-typing")).textContent).toContain("Alice Mentor écrit");
+  });
 });

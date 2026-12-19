@@ -835,7 +835,19 @@
     "safetyReportSubmit": "Send report",
     "safetyReportSent": "Report sent. Thank you.",
     "safetyBlockedByMe": "You blocked {name}: neither of you can write here.",
-    "safetyBlockedByOther": "You cannot reply to this conversation."
+    "safetyBlockedByOther": "You cannot reply to this conversation.",
+    "extrasReact": "React",
+    "extrasReactionCount": "{emoji} {count}",
+    "extrasReply": "Reply",
+    "extrasReplyingTo": "Replying to {name}",
+    "extrasCancelReply": "Cancel reply",
+    "extrasEdit": "Edit",
+    "extrasEdited": "edited",
+    "extrasEditSave": "Save",
+    "extrasEditCancel": "Cancel",
+    "extrasEditLabel": "Edit the message",
+    "extrasSeen": "Seen",
+    "extrasTyping": "{name} is typing…"
   },
   "admin": {
     "loginRequiredTitle": "Sign-in required",
