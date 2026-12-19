@@ -51,7 +51,23 @@ function ReportedMessage({
           <Badge variant="outline">{t("deletedSince")}</Badge>
         ) : null}
       </div>
-      {message.attachment?.mimeType.startsWith("video/") ? (
+      {message.attachment?.mimeType.startsWith("image/") ? (
+        // eslint-disable-next-line @next/next/no-img-element -- signed media URL
+        <img
+          src={message.attachment.url}
+          alt={t("kind.image")}
+          className="max-h-72 w-auto max-w-md rounded-md object-contain"
+        />
+      ) : message.attachment?.mimeType === "application/pdf" ? (
+        <a
+          href={message.attachment.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm text-primary underline"
+        >
+          {t("openPdf")}
+        </a>
+      ) : message.attachment?.mimeType.startsWith("video/") ? (
         <video
           controls
           preload="metadata"

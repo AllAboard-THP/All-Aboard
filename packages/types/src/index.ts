@@ -732,9 +732,11 @@ export type ConversationParticipantSummary = {
   avatarUrl?: string;
 };
 
-export type MessageKind = "text" | "audio" | "video";
+/** `image` and `file` (PDF) since #241 lot 3. */
+export type MessageKind = "text" | "audio" | "video" | "image" | "file";
 
-export type AttachmentSource = "microphone" | "camera" | "screen";
+/** `upload`: an image or PDF picked from the device (#241 lot 3). */
+export type AttachmentSource = "microphone" | "camera" | "screen" | "upload";
 
 export type ChatMessageAttachment = {
   url: string;
@@ -742,6 +744,8 @@ export type ChatMessageAttachment = {
   sizeBytes: number;
   durationMs?: number;
   source?: AttachmentSource;
+  /** #241 lot 3: original file name of an image or PDF. */
+  name?: string;
 };
 
 /** Message temps réel / REST — aligné Rails `Message#as_chat_json`. */

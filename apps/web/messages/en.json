@@ -849,7 +849,16 @@
     "extrasEditCancel": "Cancel",
     "extrasEditLabel": "Edit the message",
     "extrasSeen": "Seen",
-    "extrasTyping": "{name} is typing…"
+    "extrasTyping": "{name} is typing…",
+    "previewImage": "Image",
+    "previewFile": "PDF",
+    "openImage": "Open the image full size",
+    "openFile": "Open the PDF",
+    "attach": "Attach an image or a PDF",
+    "attachInvalidType": "Only images (PNG, JPEG, WebP, GIF) and PDF files are accepted.",
+    "attachTooLarge": "The file is larger than 10 MB.",
+    "attachDropHint": "Drop the image or PDF here",
+    "attachPreviewImage": "Image preview"
   },
   "admin": {
     "loginRequiredTitle": "Sign-in required",
@@ -970,7 +979,9 @@
       "kind": {
         "text": "Text message",
         "audio": "Voice message",
-        "video": "Video message"
+        "video": "Video message",
+        "image": "Image",
+        "file": "PDF"
       },
       "who": "<strong>{reporter}</strong> reports <strong>{reported}</strong>",
       "personReported": "The person is reported, without a specific message.",
@@ -983,7 +994,8 @@
       "deleteConfirm": "Delete this message for both participants? Its file will be deleted.",
       "dismiss": "Dismiss",
       "reopen": "Reopen",
-      "actionErrorTitle": "Action failed"
+      "actionErrorTitle": "Action failed",
+      "openPdf": "Open the reported PDF"
     }
   },
   "missions": {

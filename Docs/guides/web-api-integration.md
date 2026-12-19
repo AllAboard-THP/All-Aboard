@@ -262,6 +262,14 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 
 While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
 
+### Images and PDF (#241 lot 3)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.1). OpenAPI 0.21.0.
+
+Same route as recordings, `POST /conversations/:id/messages` multipart: `kind` `image` (PNG, JPEG, WebP, GIF) or `file` (PDF), `source=upload`, no `durationMs`, optional `body` (caption) and `replyToMessageId`. 10 MB at most. The API checks the first bytes against the declared type (**400** `invalid_file_type`, also for SVG); a recording kind with `source=upload` or an image with a recording source answers **400** `invalid_media_source`. The multipart file name (last path segment, control characters and quotes removed, 200 characters) comes back as `attachment.name`.
+
+PDF objects are stored with `Content-Disposition: attachment` (R2) or served with it (local disk), so they download instead of rendering on the media host. The web strips image metadata in the browser before upload (canvas re-encode of JPEG, PNG and WebP, longest side 2560 px; GIF unchanged).
+
 ### Edit, reply, reactions, seen, typing (#241 lot 2)
 
 Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 2). OpenAPI 0.18.0.

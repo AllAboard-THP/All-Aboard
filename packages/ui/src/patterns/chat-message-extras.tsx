@@ -25,7 +25,7 @@ export type ChatReplyView = {
   authorName: string;
   /** Text or caption excerpt; absent for a media without caption or a deleted message. */
   excerpt?: string;
-  kind: "text" | "audio" | "video";
+  kind: "text" | "audio" | "video" | "image" | "file";
   deleted: boolean;
 };
 
@@ -44,6 +44,8 @@ export type ChatMessageExtrasLabels = {
   typing: (name: string) => string;
   quoteVoice: string;
   quoteVideo: string;
+  quoteImage: string;
+  quoteFile: string;
   quoteDeleted: string;
 };
 
@@ -62,13 +64,18 @@ export const chatMessageExtrasLabelsFr: ChatMessageExtrasLabels = {
   typing: (name) => `${name} écrit…`,
   quoteVoice: "Message vocal",
   quoteVideo: "Message vidéo",
+  quoteImage: "Image",
+  quoteFile: "PDF",
   quoteDeleted: "Message supprimé",
 };
 
 function quoteText(reply: ChatReplyView, labels: ChatMessageExtrasLabels): string {
   if (reply.deleted) return labels.quoteDeleted;
   if (reply.excerpt) return reply.excerpt;
-  return reply.kind === "audio" ? labels.quoteVoice : labels.quoteVideo;
+  if (reply.kind === "audio") return labels.quoteVoice;
+  if (reply.kind === "image") return labels.quoteImage;
+  if (reply.kind === "file") return labels.quoteFile;
+  return labels.quoteVideo;
 }
 
 /** Reaction chips under a message. A chip toggles the viewer's own reaction. */

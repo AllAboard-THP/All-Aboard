@@ -12,13 +12,19 @@ import {
 import { insertMessage } from "./conversations.js";
 import {
   type MessageMediaValidationError,
+  isRecordedKind,
+  isUploadedKind,
+  sanitizeAttachmentName,
   validateMessageMediaUpload,
 } from "./message-media-upload-rules.js";
 
 export type ParsedMessageMediaUpload = {
-  kind: "audio" | "video";
+  kind: "audio" | "video" | "image" | "file";
   body?: string;
-  durationMs: number;
+  /** Recordings only; absent for images and PDF. */
+  durationMs?: number;
+  /** #241 lot 3: sanitized original name of an image or PDF. */
+  fileName?: string;
   source: AttachmentSource;
   mimeType: string;
   buffer: Buffer;
@@ -65,6 +71,7 @@ export async function parseMessageMediaMultipart(
   let replyToRaw: unknown;
   let fileBuffer: Buffer | undefined;
   let fileMime: string | undefined;
+  let fileNameRaw: string | undefined;
 
   try {
     const parts = request.parts();
@@ -75,6 +82,7 @@ export async function parseMessageMediaMultipart(
         }
         fileBuffer = await part.toBuffer();
         fileMime = part.mimetype;
+        fileNameRaw = part.filename;
         continue;
       }
 
@@ -112,10 +120,7 @@ export async function parseMessageMediaMultipart(
   }
 
   const kindParsed = messageKindSchema.safeParse(kindRaw);
-  if (
-    !kindParsed.success ||
-    (kindParsed.data !== "audio" && kindParsed.data !== "video")
-  ) {
+  if (!kindParsed.success || kindParsed.data === "text") {
     return { ok: false, error: "invalid_body" };
   }
 
@@ -139,7 +144,7 @@ export async function parseMessageMediaMultipart(
     replyToMessageId = parsedReply.data;
   }
 
-  const kind = kindParsed.data as "audio" | "video";
+  const kind = kindParsed.data;
   const validationError = validateMessageMediaUpload({
     kind,
     mimeType: fileMime,
@@ -157,7 +162,10 @@ export async function parseMessageMediaMultipart(
     data: {
       kind,
       body,
-      durationMs: durationMs!,
+      ...(isRecordedKind(kind) ? { durationMs: durationMs! } : {}),
+      ...(isUploadedKind(kind) && sanitizeAttachmentName(fileNameRaw)
+        ? { fileName: sanitizeAttachmentName(fileNameRaw) }
+        : {}),
       source: sourceParsed.data,
       mimeType: fileMime!,
       buffer: fileBuffer,
@@ -176,6 +184,7 @@ export async function saveMessageMediaUpload(
     messageId: upload.messageId,
     buffer: upload.buffer,
     mimeType: upload.mimeType,
+    ...(upload.fileName ? { fileName: upload.fileName } : {}),
   });
 }
 
@@ -211,6 +220,7 @@ export async function createMediaMessage(
           sizeBytes: upload.buffer.length,
           durationMs: upload.durationMs,
           source: upload.source,
+          ...(upload.fileName ? { name: upload.fileName } : {}),
         },
       },
       { messageId: upload.messageId },

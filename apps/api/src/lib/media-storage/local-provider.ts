@@ -11,6 +11,11 @@ const MIME_EXTENSIONS: Record<string, string> = {
   "audio/ogg": "ogg",
   "video/webm": "webm",
   "video/mp4": "mp4",
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/pdf": "pdf",
 };
 
 export function extensionForMimeType(mimeType: string): string {

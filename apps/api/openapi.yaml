@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.20.0
+  version: 0.21.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -5985,7 +5985,10 @@ components:
           minimum: 0
         source:
           type: string
-          enum: [microphone, camera, screen]
+          enum: [microphone, camera, screen, upload]
+        name:
+          type: string
+          description: "#241 lot 3. Original name of an image or PDF (sanitized, 200 characters max)"
 
     ChatMessage:
       type: object
@@ -5996,7 +5999,7 @@ components:
           format: uuid
         kind:
           type: string
-          enum: [text, audio, video]
+          enum: [text, audio, video, image, file]
         body:
           type: string
         attachment:
@@ -6208,7 +6211,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [text, audio, video]
+          enum: [text, audio, video, image, file]
         excerpt:
           type: string
           description: First 140 characters of the text or caption, `…` when cut. Absent once deleted
@@ -6292,11 +6295,18 @@ components:
 
     CreateMediaMessageForm:
       type: object
-      required: [kind, file, durationMs, source]
+      required: [kind, file, source]
+      description: >
+        Recordings (`audio`, `video`) need `durationMs`. Since 0.21.0 (#241
+        lot 3) `image` (PNG, JPEG, WebP, GIF) and `file` (PDF) are sent with
+        `source: upload`, no duration, 10 MB at most; the first bytes must
+        match the declared type (`invalid_file_type`). The multipart file
+        name is kept as `attachment.name`. A PDF is always served as a
+        download (`Content-Disposition: attachment`).
       properties:
         kind:
           type: string
-          enum: [audio, video]
+          enum: [audio, video, image, file]
         file:
           type: string
           format: binary
@@ -6304,11 +6314,11 @@ components:
           type: integer
           minimum: 1
           description: >
-            Recorded duration in milliseconds. Limits by source: microphone
+            Recordings only. Recorded duration in milliseconds. Limits by source: microphone
             300000 ms / 10 MB, camera 180000 ms / 50 MB, screen 300000 ms / 100 MB.
         source:
           type: string
-          enum: [microphone, camera, screen]
+          enum: [microphone, camera, screen, upload]
         body:
           type: string
           maxLength: 10000
@@ -6668,7 +6678,7 @@ components:
               format: uuid
             kind:
               type: string
-              enum: [text, audio, video]
+              enum: [text, audio, video, image, file]
             body:
               type: string
             createdAt:

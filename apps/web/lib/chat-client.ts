@@ -49,11 +49,14 @@ export async function sendChatMessage(
 }
 
 export type ChatMediaUpload = {
-  kind: "audio" | "video";
+  kind: "audio" | "video" | "image" | "file";
   blob: Blob;
   mimeType: string;
-  durationMs: number;
-  source: "microphone" | "camera" | "screen";
+  /** Recordings only. */
+  durationMs?: number;
+  source: "microphone" | "camera" | "screen" | "upload";
+  /** #241 lot 3: original name of an image or PDF. */
+  fileName?: string;
   /** #241 lot 2: reply to a message of the conversation. */
   replyToMessageId?: string;
 };
@@ -64,6 +67,11 @@ const MEDIA_FILE_EXTENSION: Record<string, string> = {
   "audio/mp4": "m4a",
   "video/webm": "webm",
   "video/mp4": "mp4",
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/pdf": "pdf",
 };
 
 /** Multipart body expected by `POST /conversations/:id/messages`. */
@@ -73,7 +81,9 @@ export function buildChatMediaFormData(
 ): FormData {
   const formData = new FormData();
   formData.append("kind", recording.kind);
-  formData.append("durationMs", String(recording.durationMs));
+  if (recording.durationMs !== undefined) {
+    formData.append("durationMs", String(recording.durationMs));
+  }
   formData.append("source", recording.source);
   if (recording.replyToMessageId) {
     formData.append("replyToMessageId", recording.replyToMessageId);
@@ -83,7 +93,7 @@ export function buildChatMediaFormData(
     recording.blob.type === recording.mimeType
       ? recording.blob
       : new Blob([recording.blob], { type: recording.mimeType });
-  formData.append("file", file, `message.${extension}`);
+  formData.append("file", file, recording.fileName ?? `message.${extension}`);
   const trimmed = caption?.trim();
   if (trimmed) {
     formData.append("body", trimmed);
@@ -187,10 +197,17 @@ const ATTACHMENT_SOURCES: readonly AttachmentSource[] = [
   "microphone",
   "camera",
   "screen",
+  "upload",
 ];
 
 function isMessageKind(value: unknown): value is MessageKind {
-  return value === "text" || value === "audio" || value === "video";
+  return (
+    value === "text" ||
+    value === "audio" ||
+    value === "video" ||
+    value === "image" ||
+    value === "file"
+  );
 }
 
 function isAttachmentSource(value: unknown): value is AttachmentSource {
@@ -265,6 +282,9 @@ function parseChatAttachment(value: unknown): ChatMessageAttachment | null {
       : {}),
     ...(isAttachmentSource(attachment.source)
       ? { source: attachment.source }
+      : {}),
+    ...(typeof attachment.name === "string" && attachment.name
+      ? { name: attachment.name }
       : {}),
   };
 }
