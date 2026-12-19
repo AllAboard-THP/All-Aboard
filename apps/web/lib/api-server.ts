@@ -612,7 +612,9 @@ function isChatMessageAttachment(
     (o.source === undefined ||
       o.source === "microphone" ||
       o.source === "camera" ||
-      o.source === "screen")
+      o.source === "screen" ||
+      o.source === "upload") &&
+    (o.name === undefined || typeof o.name === "string")
   );
 }
 
@@ -621,7 +623,11 @@ function isChatMessage(value: unknown): value is ChatMessage {
   const o = value as Record<string, unknown>;
   return (
     typeof o.id === "string" &&
-    (o.kind === "text" || o.kind === "audio" || o.kind === "video") &&
+    (o.kind === "text" ||
+      o.kind === "audio" ||
+      o.kind === "video" ||
+      o.kind === "image" ||
+      o.kind === "file") &&
     (o.body === undefined || typeof o.body === "string") &&
     (o.attachment === undefined || isChatMessageAttachment(o.attachment)) &&
     typeof o.userId === "string" &&

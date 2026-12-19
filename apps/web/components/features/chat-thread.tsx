@@ -4,6 +4,7 @@ import type { ChatMessage } from "@allaboard/types";
 import type { RecordedMedia } from "@allaboard/ui/hooks/media-recorder";
 import { cn } from "@allaboard/ui/lib/utils";
 import { withWebmDuration } from "@allaboard/ui/lib/webm-duration";
+import { attachmentKindFor, formatFileSize } from "@allaboard/ui/lib/chat-attachments";
 import {
   ChatComposerSession,
   type ChatComposerLabels,
@@ -67,6 +68,7 @@ import {
 } from "@/lib/chat-safety-client";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { buildConversationWsUrl } from "@/lib/public-api-url";
+import { stripImageMetadata } from "@/lib/chat-image-upload";
 import { useRouter } from "@/i18n/navigation";
 
 type CurrentUser = {
@@ -205,6 +207,11 @@ export function ChatThread({
     sending: t("sendPending"),
     duration: t("duration"),
     deleted: t("messageDeleted"),
+    image: t("previewImage"),
+    file: t("previewFile"),
+    openImage: t("openImage"),
+    openFile: t("openFile"),
+    fileSize: (bytes) => formatFileSize(bytes, locale === "fr" ? "fr-FR" : "en-US"),
   };
 
   const safetyLabels: ChatSafetyLabels = {
@@ -253,6 +260,8 @@ export function ChatThread({
     typing: (name) => t("extrasTyping", { name }),
     quoteVoice: t("previewVoice"),
     quoteVideo: t("previewVideo"),
+    quoteImage: t("previewImage"),
+    quoteFile: t("previewFile"),
     quoteDeleted: t("messageDeleted"),
   };
 
@@ -306,6 +315,11 @@ export function ChatThread({
     audioMicrophoneUnavailable: t("recorderAudioMicrophoneUnavailable"),
     audioScreenUnavailable: t("recorderAudioScreenUnavailable"),
     audioSilent: t("recorderAudioSilent"),
+    attach: t("attach"),
+    attachInvalidType: t("attachInvalidType"),
+    attachTooLarge: t("attachTooLarge"),
+    attachDropHint: t("attachDropHint"),
+    attachPreviewImage: t("attachPreviewImage"),
   };
 
   useEffect(() => {
@@ -544,6 +558,72 @@ export function ChatThread({
           if (quoted) setReplyTo(quoted);
         }
         throw error;
+      }
+    },
+    [conversationId, currentUser, peerDisplayName, replyTo],
+  );
+
+  /** #241 lot 3: an image (metadata stripped first) or a PDF. */
+  const sendFile = useCallback(
+    async (file: File, caption: string, onProgress: (percent: number) => void) => {
+      const kind = attachmentKindFor(file.type);
+      if (!kind) throw new Error("invalid_type");
+      const requestConversationId = conversationId;
+      const quoted = replyTo;
+      const localUrl =
+        kind === "image" && typeof URL.createObjectURL === "function"
+          ? URL.createObjectURL(file)
+          : undefined;
+      const optimistic: DisplayMessage = {
+        id: `opt-${Date.now()}`,
+        kind,
+        ...(quoted ? { replyTo: optimisticReply(quoted, currentUser, peerDisplayName) } : {}),
+        body: caption || undefined,
+        attachment: {
+          url: localUrl ?? "#",
+          mimeType: file.type,
+          sizeBytes: file.size,
+          source: "upload",
+          name: file.name,
+        },
+        userId: currentUser.userId,
+        userName: currentUser.displayName,
+        avatarUrl: currentUser.avatarUrl,
+        createdAt: new Date().toISOString(),
+        type: "message",
+        optimistic: true,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+
+      try {
+        setReplyTo(null);
+        const upload = kind === "image" ? await stripImageMetadata(file) : file;
+        const { item } = await sendChatMediaMessage(
+          conversationId,
+          buildChatMediaFormData(
+            {
+              kind,
+              blob: upload,
+              mimeType: upload.type,
+              source: "upload",
+              fileName: file.name,
+              ...(quoted ? { replyToMessageId: quoted.id } : {}),
+            },
+            caption,
+          ),
+          { onProgress },
+        );
+        if (conversationIdRef.current !== requestConversationId) return;
+        setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+      } catch (error) {
+        if (conversationIdRef.current === requestConversationId) {
+          setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+          if (isBlockedError(error)) setCanSend(false);
+          if (quoted) setReplyTo(quoted);
+        }
+        throw error;
+      } finally {
+        if (localUrl) URL.revokeObjectURL(localUrl);
       }
     },
     [conversationId, currentUser, peerDisplayName, replyTo],
@@ -800,6 +880,8 @@ export function ChatThread({
                     body: msg.body,
                     attachmentUrl: msg.attachment?.url,
                     durationMs: msg.attachment?.durationMs,
+                    attachmentName: msg.attachment?.name,
+                    sizeBytes: msg.attachment?.sizeBytes,
                     pending: msg.optimistic,
                     deleted,
                   }}
@@ -897,6 +979,7 @@ export function ChatThread({
           labels={composerLabels}
           onSendText={sendText}
           onSendMedia={sendMedia}
+          onSendFile={sendFile}
           onTyping={sendTyping}
           header={
             replyTo ? (

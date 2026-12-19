@@ -81,6 +81,7 @@ export async function rowToChatMessage(
       ...(row.attachmentSource ?
         { source: row.attachmentSource as AttachmentSource }
       : {}),
+      ...(row.attachmentName ? { name: row.attachmentName } : {}),
     };
   }
 
@@ -369,7 +370,7 @@ export async function loadMessagesPage(
 export type InsertMessageInput =
   | { kind: "text"; body: string; replyToMessageId?: string }
   | {
-      kind: "audio" | "video";
+      kind: "audio" | "video" | "image" | "file";
       body?: string;
       replyToMessageId?: string;
       attachment: {
@@ -378,6 +379,8 @@ export type InsertMessageInput =
         sizeBytes: number;
         durationMs?: number;
         source: AttachmentSource;
+        /** Images and PDF (#241 lot 3). */
+        name?: string;
       };
     };
 
@@ -420,6 +423,7 @@ export async function insertMessage(
       attachmentSizeBytes: attachment.sizeBytes,
       attachmentDurationMs: attachment.durationMs ?? null,
       attachmentSource: attachment.source,
+      attachmentName: attachment.name ?? null,
       replyToMessageId: input.replyToMessageId ?? null,
     };
   }
@@ -504,6 +508,7 @@ export async function deleteMessage(
         attachmentSizeBytes: null,
         attachmentDurationMs: null,
         attachmentSource: null,
+        attachmentName: null,
         updatedAt: now,
       })
       .where(and(eq(messages.id, row.id), isNull(messages.deletedAt)))

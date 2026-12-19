@@ -26,11 +26,19 @@ function participantInitials(name: string): string {
 
 function inboxPreview(
   item: ConversationInboxItem,
-  t: (key: "previewVoice" | "previewVideo" | "messageDeleted") => string,
+  t: (
+    key: "previewVoice" | "previewVideo" | "previewImage" | "previewFile" | "messageDeleted",
+  ) => string,
 ): string {
   const lastMessage = item.lastMessage;
   if (lastMessage?.deletedAt) {
     return t("messageDeleted");
+  }
+  if (lastMessage?.kind === "image" && !lastMessage.body) {
+    return t("previewImage");
+  }
+  if (lastMessage?.kind === "file" && !lastMessage.body) {
+    return lastMessage.attachment?.name ?? t("previewFile");
   }
   if (lastMessage?.kind === "audio" && !lastMessage.body) {
     return t("previewVoice");

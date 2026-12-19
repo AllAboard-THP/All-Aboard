@@ -849,7 +849,16 @@
     "extrasEditCancel": "Annuler",
     "extrasEditLabel": "Modifier le message",
     "extrasSeen": "Vu",
-    "extrasTyping": "{name} écrit…"
+    "extrasTyping": "{name} écrit…",
+    "previewImage": "Image",
+    "previewFile": "PDF",
+    "openImage": "Ouvrir l'image en grand",
+    "openFile": "Ouvrir le PDF",
+    "attach": "Joindre une image ou un PDF",
+    "attachInvalidType": "Seuls les images (PNG, JPEG, WebP, GIF) et les PDF sont acceptés.",
+    "attachTooLarge": "Le fichier dépasse 10 Mo.",
+    "attachDropHint": "Déposez l'image ou le PDF ici",
+    "attachPreviewImage": "Aperçu de l'image"
   },
   "admin": {
     "loginRequiredTitle": "Connexion requise",
@@ -970,7 +979,9 @@
       "kind": {
         "text": "Message texte",
         "audio": "Message vocal",
-        "video": "Message vidéo"
+        "video": "Message vidéo",
+        "image": "Image",
+        "file": "PDF"
       },
       "who": "<strong>{reporter}</strong> signale <strong>{reported}</strong>",
       "personReported": "La personne est signalée, sans message précis.",
@@ -983,7 +994,8 @@
       "deleteConfirm": "Supprimer ce message pour les deux participants ? Son fichier sera supprimé.",
       "dismiss": "Classer sans suite",
       "reopen": "Rouvrir",
-      "actionErrorTitle": "Action impossible"
+      "actionErrorTitle": "Action impossible",
+      "openPdf": "Ouvrir le PDF signalé"
     }
   },
   "missions": {

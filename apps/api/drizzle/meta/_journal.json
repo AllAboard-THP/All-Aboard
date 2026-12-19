@@ -225,6 +225,13 @@
       "when": 1749830400000,
       "tag": "0030_project_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1749916800000,
+      "tag": "0031_message_images_files",
+      "breakpoints": true
     }
   ]
 }

@@ -244,12 +244,15 @@ export const messageKindEnum = pgEnum("message_kind", [
   "text",
   "audio",
   "video",
+  "image",
+  "file",
 ]);
 
 export const attachmentSourceEnum = pgEnum("attachment_source", [
   "camera",
   "screen",
   "microphone",
+  "upload",
 ]);
 
 export const subjectRequestStatusEnum = pgEnum("subject_request_status", [
@@ -385,6 +388,8 @@ export const messages = pgTable("messages", {
   attachmentSizeBytes: integer("attachment_size_bytes"),
   attachmentDurationMs: integer("attachment_duration_ms"),
   attachmentSource: attachmentSourceEnum("attachment_source"),
+  /** #241 lot 3: original name of an uploaded image or PDF. */
+  attachmentName: text("attachment_name"),
   /** #241: set when the author deletes the message; body and attachment are cleared. */
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   /** #241 lot 2: last edit of a text message by its author. */

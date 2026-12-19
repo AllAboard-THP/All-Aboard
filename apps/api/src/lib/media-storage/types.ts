@@ -3,6 +3,8 @@ export type SaveMessageMediaParams = {
   messageId: string;
   buffer: Buffer;
   mimeType: string;
+  /** #241 lot 3: original name; a PDF is served as a download with it. */
+  fileName?: string;
 };
 
 export interface MediaStorageProvider {

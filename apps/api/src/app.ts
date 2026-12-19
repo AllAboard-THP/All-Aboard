@@ -179,6 +179,13 @@ export async function buildApp(options?: BuildAppOptions) {
       root: getMessageMediaStorageDir(),
       prefix: "/uploads/messages/",
       decorateReply: false,
+      // #241 lot 3: PDFs download instead of rendering in the API origin.
+      setHeaders: (res, filePath) => {
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        if (filePath.endsWith(".pdf")) {
+          res.setHeader("Content-Disposition", "attachment");
+        }
+      },
     });
   }
   await registerAvatarRoutes(app, db);

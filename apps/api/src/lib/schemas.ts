@@ -138,9 +138,9 @@ export const createMessageBodySchema = z.object({
   replyToMessageId: z.string().uuid().optional(),
 });
 
-export const messageKindSchema = z.enum(["text", "audio", "video"]);
+export const messageKindSchema = z.enum(["text", "audio", "video", "image", "file"]);
 
-export const attachmentSourceSchema = z.enum(["microphone", "camera", "screen"]);
+export const attachmentSourceSchema = z.enum(["microphone", "camera", "screen", "upload"]);
 
 export type MessagesListQueryParams = {
   page: number;
