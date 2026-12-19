@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@allaboard/ui/componen
 
 import { ProjectDeleteButton } from "@/components/features/project-delete-button";
 import { ProjectMarkdown } from "@/components/features/project-markdown";
+import { ProjectVotePanel } from "@/components/features/project-vote-panel";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format-datetime";
@@ -52,6 +53,12 @@ export async function ProjectDetailContent({ project, viewerId, viewerIsAdmin }:
             })}
           </p>
           <p className="m-0 text-base text-foreground">{project.summary}</p>
+          <ProjectVotePanel
+            projectId={project.id}
+            initialCount={project.voteCount}
+            initialVoted={project.viewerHasVoted ?? false}
+            isOwner={isOwner}
+          />
           {project.skills.length > 0 ?
             <div className="flex flex-wrap gap-1">
               {project.skills.map((skill) => (

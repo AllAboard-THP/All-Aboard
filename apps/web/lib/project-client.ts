@@ -6,6 +6,7 @@ import type {
   CreateProjectBody,
   ProjectReadmeResponse,
   ProjectResponse,
+  ProjectVoteResponse,
   UpdateProjectBody,
 } from "@allaboard/types";
 
@@ -47,6 +48,26 @@ export async function fetchProjectReadme(repoUrl: string): Promise<ProjectReadme
     throwFromApiResponse(res.status, text);
   }
   return JSON.parse(text) as ProjectReadmeResponse;
+}
+
+/** +1 on a project. Repeating it changes nothing. */
+export async function voteForProject(id: string): Promise<ProjectVoteResponse> {
+  const res = await fetch(`${projectPath(id)}/vote`, { method: "PUT", credentials: "include" });
+  const text = await res.text();
+  if (!res.ok) {
+    throwFromApiResponse(res.status, text);
+  }
+  return JSON.parse(text) as ProjectVoteResponse;
+}
+
+export async function withdrawProjectVote(id: string): Promise<void> {
+  const res = await fetch(`${projectPath(id)}/vote`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
 }
 
 export async function deleteProject(id: string): Promise<void> {

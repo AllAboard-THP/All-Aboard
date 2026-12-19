@@ -1178,3 +1178,32 @@ export const projectSkills = pgTable(
     index("project_skills_skill_idx").on(table.skillId),
   ],
 );
+
+/**
+ * A member's +1 on a project (Docs/product/projects.md, slice 3). One row per
+ * voter and project; a withdrawal sets `revoked_at`, a new +1 clears it.
+ */
+export const projectVotes = pgTable(
+  "project_votes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("project_votes_project_voter_unique").on(table.projectId, table.voterId),
+    index("project_votes_project_revoked_idx").on(table.projectId, table.revokedAt),
+    index("project_votes_voter_updated_idx").on(table.voterId, table.updatedAt),
+  ],
+);

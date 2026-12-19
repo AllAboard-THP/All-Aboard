@@ -1,6 +1,6 @@
 # Projects — member work, endorsed on Intuition
 
-**Status:** product decisions, 2026-12-18. **Slices 1 and 2 built** (Postgres, pages, sidebar entry, profile card, `/p/[id]` alias, README import; API contract in [web-api-integration.md](../guides/web-api-integration.md#projects-slices-12)). +1 and on-chain not built.  
+**Status:** product decisions, 2026-12-18. **Slices 1 to 3 built** (Postgres, pages, sidebar entry, profile card, `/p/[id]` alias, README import, +1 in Postgres; API contract in [web-api-integration.md](../guides/web-api-integration.md#projects-slices-13)). The on-chain +1 (slice 4) is not built.  
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **Needs:** an ADR 0011 section (2c) freezing the project terms before the on-chain slice.
 
@@ -127,7 +127,7 @@ Same split as ADR 0011 §2: the operator creates the terms, the member deposits.
 | --- | --- | --- |
 | 1 — Projects in Postgres (**built**) | `projects`, `project_skills`, CRUD API with moderation, `/projects` (title only), sidebar entry, project page with Markdown, form, profile card, `/p/[id]` alias | None |
 | 2 — README import (**built**) | API route reading the README from GitHub, button in the form, relative link rewriting, optional `GITHUB_TOKEN` for the rate limit | None |
-| 3 — +1 in Postgres | `project_votes`, rate limit, outbox events, count on the page and the profile card | None |
+| 3 — +1 in Postgres (**built**) | `project_votes`, rate limit, outbox events, count on the page and the profile card | None |
 | 4 — On-chain +1 | ADR 0011 §2c, project atom and claim by the operator, `project_vote` member deposits and redeems, session keys, proof links, flag | Testnet |
 
 Slices 1 to 3 do not depend on the chain. Slice 1 can be split into an API PR and a web PR, as missions were.
