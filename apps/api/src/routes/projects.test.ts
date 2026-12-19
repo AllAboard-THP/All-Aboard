@@ -1,18 +1,19 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type {
   ProjectReadmeResponse,
   ProjectResponse,
+  ProjectVoteResponse,
   UserProjectsResponse,
 } from "@allaboard/types";
 import { buildApp } from "../app";
 import { defaultSeedSkills, seedSkills, seedUsers } from "../db/seed";
-import { projects, skills, users } from "../db/schema";
+import { outboxEvents, projects, skills, users } from "../db/schema";
 import { ensureMigrated } from "../test/ensure-migrated.js";
-import { PROJECTS_PER_DAY } from "./projects";
+import { PROJECT_VOTE_CHANGED, PROJECT_VOTES_PER_DAY, PROJECTS_PER_DAY } from "./projects";
 import type { GithubFetch } from "../lib/github-readme";
 
 const seedPassword =
@@ -256,6 +257,92 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(JSON.parse(large.payload)).toEqual({ error: "readme_too_large" });
 
       expect((await call(null, "GET", `/projects/readme?repo=${repo}`)).statusCode).toBe(401);
+    });
+
+    it("counts +1s: vote once, no self vote, withdraw, vote again", async () => {
+      const owner = await createUser("voted");
+      const bob = await createUser("voter-bob");
+      const carol = await createUser("voter-carol");
+      const project = await createProject(owner, { skillIds: [] });
+      expect(project.voteCount).toBe(0);
+
+      const self = await call(owner, "PUT", `/projects/${project.id}/vote`);
+      expect(self.statusCode).toBe(400);
+      expect(JSON.parse(self.payload)).toEqual({ error: "self_vote" });
+
+      const first = await call(bob, "PUT", `/projects/${project.id}/vote`);
+      expect(first.statusCode).toBe(200);
+      expect(JSON.parse(first.payload) as ProjectVoteResponse).toEqual({
+        voteCount: 1,
+        viewerHasVoted: true,
+      });
+      const again = await call(bob, "PUT", `/projects/${project.id}/vote`);
+      expect((JSON.parse(again.payload) as ProjectVoteResponse).voteCount).toBe(1);
+      await call(carol, "PUT", `/projects/${project.id}/vote`);
+
+      const asBob = await call(bob, "GET", `/projects/${project.id}`);
+      const item = (JSON.parse(asBob.payload) as ProjectResponse).item;
+      expect(item.voteCount).toBe(2);
+      expect(item.viewerHasVoted).toBe(true);
+      const asOwner = await call(owner, "GET", `/projects/${project.id}`);
+      expect((JSON.parse(asOwner.payload) as ProjectResponse).item.viewerHasVoted).toBe(false);
+
+      const profile = await call(null, "GET", `/users/${owner.id}/projects`);
+      const card = (JSON.parse(profile.payload) as UserProjectsResponse).items[0]!;
+      expect(card.voteCount).toBe(2);
+      expect(card.viewerHasVoted).toBeUndefined();
+
+      expect((await call(bob, "DELETE", `/projects/${project.id}/vote`)).statusCode).toBe(204);
+      const missing = await call(bob, "DELETE", `/projects/${project.id}/vote`);
+      expect(missing.statusCode).toBe(404);
+      expect(JSON.parse(missing.payload)).toEqual({ error: "vote_not_found" });
+
+      const events = await db
+        .select()
+        .from(outboxEvents)
+        .where(eq(outboxEvents.eventType, PROJECT_VOTE_CHANGED));
+      const bobEvent = events.find(
+        (e) => (e.payload as { voterId: string; projectId: string }).voterId === bob.id &&
+          (e.payload as { projectId: string }).projectId === project.id,
+      );
+      expect(bobEvent?.payload).toMatchObject({ value: null, projectId: project.id });
+
+      const back = await call(bob, "PUT", `/projects/${project.id}/vote`);
+      expect(JSON.parse(back.payload)).toEqual({ voteCount: 2, viewerHasVoted: true });
+      const [reopened] = await db
+        .select()
+        .from(outboxEvents)
+        .where(
+          and(
+            eq(outboxEvents.eventType, PROJECT_VOTE_CHANGED),
+            eq(outboxEvents.aggregateId, bobEvent!.aggregateId),
+          ),
+        );
+      expect(reopened?.payload).toMatchObject({ value: 1 });
+      expect(reopened?.processedAt).toBeNull();
+
+      expect((await call(owner, "DELETE", `/projects/${project.id}`)).statusCode).toBe(204);
+      expect((await call(carol, "PUT", `/projects/${project.id}/vote`)).statusCode).toBe(404);
+    });
+
+    it("limits +1 actions per member in a day", async () => {
+      const voter = await createUser("busy-voter");
+      const owners = await Promise.all(
+        [0, 1].map((i) => createUser(`busy-owner-${i}`)),
+      );
+      const targets = [];
+      for (let i = 0; i < PROJECT_VOTES_PER_DAY; i += 1) {
+        targets.push(
+          await createProject(owners[i % 2]!, { title: `Target ${i} ${run}`, skillIds: [] }),
+        );
+      }
+      for (const target of targets) {
+        expect((await call(voter, "PUT", `/projects/${target.id}/vote`)).statusCode).toBe(200);
+      }
+      const extra = await createUser("busy-owner-extra");
+      const last = await createProject(extra, { title: `Last ${run}`, skillIds: [] });
+      const res = await call(voter, "PUT", `/projects/${last.id}/vote`);
+      expect(res.statusCode).toBe(429);
     });
   },
 );

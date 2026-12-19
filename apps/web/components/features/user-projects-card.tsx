@@ -47,12 +47,19 @@ export async function UserProjectsCard({ items, isOwnProfile }: Props) {
         : <ul className="m-0 flex list-none flex-col gap-4 p-0">
             {items.map((item) => (
               <li key={item.id} className="border-l border-border pl-3" data-testid="project-item">
-                <Link
-                  href={`/projects/${item.id}`}
-                  className="font-medium text-foreground hover:text-primary hover:underline"
-                >
-                  {item.title}
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/projects/${item.id}`}
+                    className="font-medium text-foreground hover:text-primary hover:underline"
+                  >
+                    {item.title}
+                  </Link>
+                  {item.voteCount > 0 ?
+                    <Badge variant="secondary" data-testid="project-item-votes">
+                      {t("votes", { count: item.voteCount })}
+                    </Badge>
+                  : null}
+                </div>
                 <p className="mt-1 mb-0 text-sm leading-relaxed text-muted-foreground">
                   {item.summary}
                 </p>

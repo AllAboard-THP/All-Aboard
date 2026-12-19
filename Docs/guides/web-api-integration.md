@@ -204,9 +204,9 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 
 Application messages are only returned to the mission's author and to the applicant.
 
-### Projects (slices 1–2)
+### Projects (slices 1–3)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.17.0. Postgres only: no +1 and nothing on-chain yet.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.19.0. Postgres only: the +1 is not on-chain yet.
 
 | Route | Who | Notes |
 | --- | --- | --- |
@@ -215,6 +215,8 @@ Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.
 | `GET /projects/:id` | Signed in | **404** `project_not_found` once deleted |
 | `PATCH /projects/:id` | Owner | `null` or empty clears `bodyMarkdown` and `githubRepoUrl`; `skillIds` replaces the list |
 | `DELETE /projects/:id` | Owner or admin | Soft delete (`deleted_at`) |
+| `PUT /projects/:id/vote` | Anyone but the owner | +1; repeating it changes nothing. **400** `self_vote`, **429** `rate_limited` (20 actions per day, withdrawals included). Returns `{ voteCount, viewerHasVoted }`. Writes `project_vote.changed` |
+| `DELETE /projects/:id/vote` | Voter | **404** `vote_not_found` |
 | `GET /users/:id/projects` | Public | Profile "Projects" card, newest first |
 
 Web: `/projects` (title only for now), `/projects/new`, `/projects/[id]`, `/projects/[id]/edit`, and the `/p/[id]` alias (308 to the page). The page renders `bodyMarkdown` with `react-markdown` + `remark-gfm`, without raw HTML.

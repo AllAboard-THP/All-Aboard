@@ -29,6 +29,7 @@ export type ApiErrorMessageKey =
   | "rateLimited"
   | "selfCertification"
   | "projectNotFound"
+  | "voteNotFound"
   | "invalidRepo"
   | "readmeNotFound"
   | "readmeTooLarge"
@@ -112,6 +113,7 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   content_rejected: "contentModeration",
   mission_not_found: "missionNotFound",
   project_not_found: "projectNotFound",
+  vote_not_found: "voteNotFound",
   invalid_repo: "invalidRepo",
   readme_not_found: "readmeNotFound",
   readme_too_large: "readmeTooLarge",
