@@ -44,6 +44,7 @@ import {
   rowToChatMessage,
 } from "../services/conversations.js";
 import { findMessageInConversation } from "../services/message-annotations.js";
+import { notifyChatActivity } from "../services/push.js";
 import {
   SEARCH_PAGE_SIZE,
   parseSearchQuery,
@@ -362,6 +363,16 @@ export function registerConversationRoutes(
       await markConversationReadForUser(db, conversationId, sender.id);
       broadcastChatMessage(conversationId, message);
       await broadcastRead(conversationId, sender.id);
+      // #241 lot 3: web push to the other participant (never blocks the reply).
+      void notifyChatActivity(db, {
+        conversationId,
+        senderId: sender.id,
+        senderName: displayNameFromUser(sender),
+        activity: "message",
+        messageKind: message.kind,
+      }).catch((error: unknown) =>
+        request.log.warn({ err: error instanceof Error ? error.message : String(error) }, "push failed"),
+      );
 
       return reply.code(201).send({ item: message });
     },

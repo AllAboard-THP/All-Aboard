@@ -70,7 +70,7 @@ export async function registerConversationWsRoutes(
           return;
         }
 
-        subscribeToConversation(conversationId, socket);
+        subscribeToConversation(conversationId, socket, user.id);
         socket.on("close", () => {
           unsubscribeFromConversation(conversationId, socket);
         });

@@ -10,6 +10,7 @@ import { cn } from "@allaboard/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
+import { PushToggle } from "@/components/features/push-toggle";
 import {
   MessagesSearchField,
   MessagesSearchResults,
@@ -99,9 +100,12 @@ export function MessagesInbox({ items, selectedId, locale }: Props) {
   return (
     <div className="flex min-h-0 flex-col" data-testid="messages-inbox">
       <div className="border-b border-border p-4">
-        <h1 className="m-0 text-xl font-semibold text-foreground">
-          {t("title")}
-        </h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="m-0 text-xl font-semibold text-foreground">
+            {t("title")}
+          </h1>
+          <PushToggle />
+        </div>
         <MessagesSearchField value={query} onChange={setQuery} />
       </div>
       <div
