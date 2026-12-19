@@ -62,7 +62,8 @@
     "readmeNotFound": "No README found: the repository is private, does not exist or has no README.",
     "readmeTooLarge": "This README is over 20,000 characters: paste a shorter version.",
     "githubRateLimited": "GitHub is limiting requests for now. Try again in a few minutes.",
-    "githubUnavailable": "GitHub is not responding. Try again later."
+    "githubUnavailable": "GitHub is not responding. Try again later.",
+    "voteNotFound": "You have no active +1 on this project."
   },
   "auth": {
     "loginEyebrow": "Sign in",
@@ -694,7 +695,8 @@
         "description": "Work the member shows, outside of missions.",
         "empty": "No project yet.",
         "emptyOwn": "Add your first project: a GitHub repository, a school project, a side project.",
-        "addCta": "Add a project"
+        "addCta": "Add a project",
+        "votes": "{count, plural, one {# +1} other {# +1s}}"
       },
       "resourceScore": {
         "title": "Resources",
@@ -1145,6 +1147,11 @@
       "imported": "{path} imported. Review it, then save.",
       "importReplaceConfirm": "Replace the current description with the repository’s README?"
     },
-    "importedFromGithub": "Imported from the GitHub README on {date}."
+    "importedFromGithub": "Imported from the GitHub README on {date}.",
+    "vote": {
+      "count": "{count, plural, =0 {No +1 yet} one {# +1} other {# +1s}}",
+      "cta": "+1",
+      "withdraw": "Withdraw my +1"
+    }
   }
 }

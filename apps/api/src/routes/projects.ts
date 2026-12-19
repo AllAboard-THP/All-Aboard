@@ -3,16 +3,17 @@
  * with a README-like page and an optional GitHub repository. Postgres only.
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { and, count, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type {
   ProjectReadmeResponse,
   ProjectResponse,
+  ProjectVoteResponse,
   UserProjectsResponse,
 } from "@allaboard/types";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
-import { projects, projectSkills, skills } from "../db/schema.js";
+import { outboxEvents, projects, projectSkills, projectVotes, skills } from "../db/schema.js";
 import {
   getJwtUser,
   resolveAuthenticatedUser,
@@ -23,7 +24,12 @@ import {
   parseGithubRepoUrl,
   type GithubFetch,
 } from "../lib/github-readme.js";
-import { loadProject, loadProjects, type ProjectRow } from "../lib/projects-query.js";
+import {
+  countProjectVotes,
+  loadProject,
+  loadProjects,
+  type ProjectRow,
+} from "../lib/projects-query.js";
 import {
   createProjectBodySchema,
   PROJECT_BODY_MAX,
@@ -38,6 +44,36 @@ import { loadUserById } from "../services/user-profile.js";
 
 /** Projects one member can create in a rolling 24 hours. */
 export const PROJECTS_PER_DAY = 10;
+
+/**
+ * One event per vote row, overwritten on every change: the payload is the
+ * current state (`value: null` once withdrawn), as `resource_vote.changed`.
+ * Slice 4 reconciles the member's on-chain deposit with it.
+ */
+export const PROJECT_VOTE_CHANGED = "project_vote.changed";
+
+/** +1 actions (vote or withdrawal) per member in a rolling 24 hours. */
+export const PROJECT_VOTES_PER_DAY = 20;
+
+type ProjectVoteRow = typeof projectVotes.$inferSelect;
+type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+
+async function writeVoteEvent(tx: Tx, row: ProjectVoteRow) {
+  const payload = {
+    voteId: row.id,
+    projectId: row.projectId,
+    voterId: row.voterId,
+    value: row.revokedAt ? null : 1,
+    at: (row.revokedAt ?? row.updatedAt).toISOString(),
+  };
+  await tx
+    .insert(outboxEvents)
+    .values({ eventType: PROJECT_VOTE_CHANGED, aggregateId: row.id, payload })
+    .onConflictDoUpdate({
+      target: [outboxEvents.eventType, outboxEvents.aggregateId],
+      set: { payload, processedAt: null, createdAt: sql`now()` },
+    });
+}
 
 /** README imports one member can run in a rolling hour (GitHub quota). */
 export const README_IMPORTS_PER_HOUR = 30;
@@ -154,7 +190,7 @@ export function registerProjectRoutes(
       const viewer = await viewerOrReply(request, reply);
       if (!viewer) return;
       const { id } = request.params as { id: string };
-      const item = isUuid(id) ? await loadProject(db!, id) : null;
+      const item = isUuid(id) ? await loadProject(db!, id, viewer.id) : null;
       if (!item) {
         return reply.code(404).send({ error: "project_not_found" });
       }
@@ -274,6 +310,110 @@ export function registerProjectRoutes(
       });
 
       return { item: (await loadProject(db!, project.id))! };
+    },
+  );
+
+  async function activeVote(projectId: string, voterId: string) {
+    const [row] = await db!
+      .select()
+      .from(projectVotes)
+      .where(
+        and(
+          eq(projectVotes.projectId, projectId),
+          eq(projectVotes.voterId, voterId),
+          isNull(projectVotes.revokedAt),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  async function voteState(projectId: string, viewerId: string): Promise<ProjectVoteResponse> {
+    const counts = await countProjectVotes(db!, [projectId]);
+    return {
+      voteCount: counts.get(projectId) ?? 0,
+      viewerHasVoted: (await activeVote(projectId, viewerId)) !== null,
+    };
+  }
+
+  async function underVoteLimit(voterId: string): Promise<boolean> {
+    const [recent] = await db!
+      .select({ value: count() })
+      .from(projectVotes)
+      .where(
+        and(
+          eq(projectVotes.voterId, voterId),
+          gt(projectVotes.updatedAt, new Date(Date.now() - DAY_MS)),
+        ),
+      );
+    return (recent?.value ?? 0) < PROJECT_VOTES_PER_DAY;
+  }
+
+  /** +1. Repeating it changes nothing and does not count against the limit. */
+  app.put(
+    "/projects/:id/vote",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<ProjectVoteResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      const { id } = request.params as { id: string };
+      const project = await findProject(id);
+      if (!project) {
+        return reply.code(404).send({ error: "project_not_found" });
+      }
+      if (project.ownerId === viewer.id) {
+        return reply.code(400).send({ error: "self_vote" });
+      }
+      if (await activeVote(project.id, viewer.id)) {
+        return voteState(project.id, viewer.id);
+      }
+      if (!(await underVoteLimit(viewer.id))) {
+        return reply.code(429).send({ error: "rate_limited" });
+      }
+      await db!.transaction(async (tx) => {
+        const now = new Date();
+        const [row] = await tx
+          .insert(projectVotes)
+          .values({ projectId: project.id, voterId: viewer.id })
+          .onConflictDoUpdate({
+            target: [projectVotes.projectId, projectVotes.voterId],
+            set: { updatedAt: now, revokedAt: null },
+          })
+          .returning();
+        await writeVoteEvent(tx, row!);
+      });
+      return voteState(project.id, viewer.id);
+    },
+  );
+
+  app.delete(
+    "/projects/:id/vote",
+    { preHandler: [app.authenticate] },
+    async (request, reply) => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      const { id } = request.params as { id: string };
+      const project = await findProject(id);
+      if (!project) {
+        return reply.code(404).send({ error: "project_not_found" });
+      }
+      const current = await activeVote(project.id, viewer.id);
+      if (!current) {
+        return reply.code(404).send({ error: "vote_not_found" });
+      }
+      if (!(await underVoteLimit(viewer.id))) {
+        return reply.code(429).send({ error: "rate_limited" });
+      }
+      await db!.transaction(async (tx) => {
+        const now = new Date();
+        const [row] = await tx
+          .update(projectVotes)
+          .set({ revokedAt: now, updatedAt: now })
+          .where(eq(projectVotes.id, current.id))
+          .returning();
+        await writeVoteEvent(tx, row!);
+      });
+      return reply.code(204).send();
     },
   );
 

@@ -1571,8 +1571,18 @@ export type Project = {
   readmeImportedAt?: string;
   skills: Skill[];
   owner: MissionPerson;
+  /** Active +1s (withdrawn ones excluded). */
+  voteCount: number;
+  /** Set on `GET /projects/:id` for a signed-in viewer. */
+  viewerHasVoted?: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+/** `PUT /projects/:id/vote`: state after the +1. */
+export type ProjectVoteResponse = {
+  voteCount: number;
+  viewerHasVoted: boolean;
 };
 
 export type ProjectResponse = {
