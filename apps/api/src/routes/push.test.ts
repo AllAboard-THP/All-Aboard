@@ -140,6 +140,15 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)("chat web push (data
     expect(rows).toHaveLength(1);
     expect(rows[0]!.userId).toBe(bob.id);
 
+    // Exactly what Chrome's `PushSubscription.toJSON()` sends.
+    const fromBrowser = await app.inject({
+      method: "POST",
+      url: "/me/push-subscriptions",
+      headers: auth(alice),
+      payload: { endpoint: endpoint(), expirationTime: null, keys: { p256dh: "BPub", auth: "secret" } },
+    });
+    expect(fromBrowser.statusCode).toBe(201);
+
     const ssrf = await app.inject({
       method: "POST",
       url: "/me/push-subscriptions",

@@ -271,7 +271,7 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 | Route | Notes |
 | --- | --- |
 | `GET /push/config` | Public. `{ enabled, publicKey? }`; `enabled` false without VAPID keys |
-| `POST /me/push-subscriptions` | `PushSubscription.toJSON()` (`{ endpoint, keys: { p256dh, auth } }`). One row per endpoint, moved to the latest account that subscribes from that browser. **400** `push_endpoint_not_allowed` unless the endpoint is `https` on a known push service (FCM, Mozilla, Windows, Apple), so the API never posts to arbitrary URLs; **503** `push_disabled` |
+| `POST /me/push-subscriptions` | `PushSubscription.toJSON()` (`{ endpoint, expirationTime, keys: { p256dh, auth } }`; `expirationTime` is accepted and ignored). One row per endpoint, moved to the latest account that subscribes from that browser. **400** `push_endpoint_not_allowed` unless the endpoint is `https` on a known push service (FCM, Mozilla, Windows, Apple), so the API never posts to arbitrary URLs; **503** `push_disabled` |
 | `DELETE /me/push-subscriptions` | `{ endpoint }`, the viewer's own only. **204** |
 
 When a message, an annotation or a reply is created, the API pushes to the other participant's browsers unless: push is off, a block holds, they have that conversation open (a live socket on this API instance), or they got a push for that conversation less than 2 minutes ago. The payload is `{ type: "chat", conversationId, senderName, activity, messageKind, url }`, **never the text**. Subscriptions answered 404 or 410 by the push service are deleted.

@@ -941,6 +941,8 @@ export type PushConfigResponse = {
 /** `POST /me/push-subscriptions`: `PushSubscription.toJSON()` from the browser. */
 export type PushSubscriptionBody = {
   endpoint: string;
+  /** Always sent by browsers (usually null); ignored by the API. */
+  expirationTime?: number | null;
   keys: { p256dh: string; auth: string };
 };
 

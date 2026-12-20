@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.26.0
+  version: 0.26.1
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -7033,6 +7033,10 @@ components:
           type: string
           format: uri
           maxLength: 2048
+        expirationTime:
+          type: number
+          nullable: true
+          description: Sent by `PushSubscription.toJSON()`; accepted and ignored
         keys:
           type: object
           additionalProperties: false
