@@ -372,6 +372,13 @@ export const updateProjectBodySchema = z.object({
   summary: projectFields.summary.optional(),
 });
 
+/** `GET /projects`: hub list (projects.md, slice 6). */
+export const projectsListQuerySchema = z.object({
+  sort: z.enum(["recent", "top"]).default("recent"),
+  skill: z.string().trim().min(1).max(100).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+
 /** `GET /projects/readme?repo=` */
 export const projectReadmeQuerySchema = z.object({
   repo: githubRepoUrlSchema,

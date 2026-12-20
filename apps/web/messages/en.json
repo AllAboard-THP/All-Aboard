@@ -1200,6 +1200,28 @@
       "viewCta": "View",
       "profileLink": "View my profile",
       "loadError": "Your projects cannot be loaded right now."
+    },
+    "hub": {
+      "title": "Projects",
+      "description": "What members build outside of missions. Open a project to read it and give it a +1.",
+      "myProjects": "My projects",
+      "addCta": "Add a project",
+      "sortAria": "Sort projects",
+      "skillsAria": "Filter by skill",
+      "sort": {
+        "recent": "Recent",
+        "top": "Most endorsed"
+      },
+      "allSkills": "All skills",
+      "githubBadge": "GitHub",
+      "loadErrorTitle": "Projects cannot be loaded",
+      "emptyTitle": "No project yet",
+      "emptySkillTitle": "No {skill} project yet",
+      "emptyDescription": "Be the first: add a GitHub repository, a school project or a side project.",
+      "pagesAria": "Pages",
+      "previous": "← Previous",
+      "next": "Next →",
+      "pageLabel": "Page {page}"
     }
   }
 }

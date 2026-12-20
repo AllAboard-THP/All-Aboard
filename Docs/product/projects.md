@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 to 7 (public page, hub, +1 by skill) are specified, not built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page) and 6 (hub) are built; slice 7 (+1 by skill) is specified, not built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)).
 
 ---
 
@@ -94,7 +94,7 @@ Each +1 and withdrawal writes a `project_vote.changed` outbox event in the same 
 
 | Route | Who | Content |
 | --- | --- | --- |
-| `/projects` | Everyone signed in | Title "Projects" only (decision 9). Sidebar entry next to Missions |
+| `/projects` | Everyone signed in | Hub (slice 6): cards with owner, summary, skills, +1s and GitHub badge; sort "Recent" / "Most endorsed", skill filter, 24 per page, "Add a project" and "My projects". Sidebar entry next to Missions |
 | `/projects/[id]` | Public (slice 5) | Title, owner, summary, skills, Markdown text, +1 panel, "Continue on GitHub" at the bottom when a repository is linked. Logged out: "Sign in to give a +1" instead of the button; share metadata, `noindex` |
 | `/projects/new`, `/projects/[id]/edit` | Owner | Form with the "Import README from GitHub" button |
 | `/dashboard/projects` | Signed in | "My projects": the viewer's projects with edit and view links, and "Add a project" (added 2026-12-20). Linked from the dashboard's context panel, next to "My missions" |
@@ -138,8 +138,8 @@ Next slices, specified 2026-12-20 in [Next slices](#next-slices-5-to-7-specified
 
 | Slice | Scope | Migration | Web3 |
 | --- | --- | --- | --- |
-| 5 — Public project page | `GET /projects/:id` without a session, page readable logged out, share metadata, `/p/<id>` resolves for anyone | None | None |
-| 6 — Projects hub | `GET /projects` (sort, skill filter, pages), `/projects` list replaces the title-only page | None | None |
+| 5 — Public project page (**built**, #261) | `GET /projects/:id` without a session, page readable logged out, share metadata, `/p/<id>` resolves for anyone | None | None |
+| 6 — Projects hub (**built**) | `GET /projects` (sort, skill filter, pages), `/projects` list replaces the title-only page | None | None |
 | 7 — +1 by skill | `project_vote_skills`, skills picked with the +1, per-skill counts on the page, "Recognised through their projects" on the profile | Yes | None (on-chain deposit unchanged) |
 
 Order: 5, then 6, then 7. Each is one PR.
