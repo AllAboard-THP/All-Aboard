@@ -8,11 +8,19 @@ import type {
   ProjectResponse,
   ProjectsResponse,
   ProjectVoteResponse,
+  UserProjectSkillVouchesResponse,
   UserProjectsResponse,
 } from "@allaboard/types";
 import { buildApp } from "../app";
 import { defaultSeedSkills, seedSkills, seedUsers } from "../db/seed";
-import { outboxEvents, projects, projectSkills, skills, users } from "../db/schema";
+import {
+  outboxEvents,
+  projects,
+  projectSkills,
+  projectVoteSkills,
+  skills,
+  users,
+} from "../db/schema";
 import { ensureMigrated } from "../test/ensure-migrated.js";
 import {
   PROJECT_VOTE_CHANGED,
@@ -292,6 +300,8 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(JSON.parse(first.payload) as ProjectVoteResponse).toEqual({
         voteCount: 1,
         viewerHasVoted: true,
+        skillVouches: [],
+        viewerVouchedSkillIds: [],
       });
       const again = await call(bob, "PUT", `/projects/${project.id}/vote`);
       expect((JSON.parse(again.payload) as ProjectVoteResponse).voteCount).toBe(1);
@@ -325,7 +335,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(bobEvent?.payload).toMatchObject({ value: null, projectId: project.id });
 
       const back = await call(bob, "PUT", `/projects/${project.id}/vote`);
-      expect(JSON.parse(back.payload)).toEqual({ voteCount: 2, viewerHasVoted: true });
+      expect(JSON.parse(back.payload)).toMatchObject({ voteCount: 2, viewerHasVoted: true });
       const [reopened] = await db
         .select()
         .from(outboxEvents)
@@ -430,6 +440,96 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(unknown.items).toEqual([]);
       expect((await call(owner, "GET", "/projects?sort=random")).statusCode).toBe(400);
       expect((await call(null, "GET", "/projects")).statusCode).toBe(401);
+    });
+
+    it("+1 by skill: vouch, change, withdraw, and the profile line", async () => {
+      const label = (name: string) => `${name} ${run}`;
+      const [ts, sqlSkill, other] = await db
+        .insert(skills)
+        .values([
+          { slug: `vouch-ts-${run}`, label: label("Vouch TS"), active: false },
+          { slug: `vouch-sql-${run}`, label: label("Vouch SQL"), active: false },
+          { slug: `vouch-other-${run}`, label: label("Vouch other"), active: false },
+        ])
+        .returning({ id: skills.id });
+      const owner = await createUser("vouch-owner");
+      const [ann, ben] = await Promise.all([createUser("vouch-ann"), createUser("vouch-ben")]);
+      // Direct inserts: the API only accepts active skills on projects.
+      const [project] = await db
+        .insert(projects)
+        .values({ ownerId: owner.id, title: `Vouched ${run}`, summary: "A project with skills." })
+        .returning({ id: projects.id });
+      await db.insert(projectSkills).values([
+        { projectId: project!.id, skillId: ts!.id },
+        { projectId: project!.id, skillId: sqlSkill!.id },
+      ]);
+      const url = `/projects/${project!.id}/vote`;
+
+      const notOnProject = await call(ann, "PUT", url, { skillIds: [other!.id] });
+      expect(notOnProject.statusCode).toBe(400);
+      expect(JSON.parse(notOnProject.payload)).toEqual({ error: "skill_not_on_project" });
+
+      const annVote = JSON.parse(
+        (await call(ann, "PUT", url, { skillIds: [ts!.id, sqlSkill!.id] })).payload,
+      ) as ProjectVoteResponse;
+      expect(annVote.viewerVouchedSkillIds).toEqual([ts!.id, sqlSkill!.id].sort());
+      const benVote = JSON.parse(
+        (await call(ben, "PUT", url, { skillIds: [ts!.id] })).payload,
+      ) as ProjectVoteResponse;
+      const byId = (vouches: ProjectVoteResponse["skillVouches"]) =>
+        Object.fromEntries(vouches.map((v) => [v.skillId, v.count]));
+      expect(byId(benVote.skillVouches)).toEqual({ [ts!.id]: 2, [sqlSkill!.id]: 1 });
+
+      // Without skillIds, an active +1 keeps its skills.
+      const kept = JSON.parse((await call(ann, "PUT", url)).payload) as ProjectVoteResponse;
+      expect(kept.viewerVouchedSkillIds).toHaveLength(2);
+
+      const changed = JSON.parse(
+        (await call(ann, "PUT", url, { skillIds: [] })).payload,
+      ) as ProjectVoteResponse;
+      expect(changed.viewerVouchedSkillIds).toEqual([]);
+      expect(changed.voteCount).toBe(2);
+      expect(byId(changed.skillVouches)).toEqual({ [ts!.id]: 1 });
+
+      const page = JSON.parse(
+        (await call(ben, "GET", `/projects/${project!.id}`)).payload,
+      ) as ProjectResponse;
+      expect(page.item.viewerVouchedSkillIds).toEqual([ts!.id]);
+      expect(byId(page.item.skillVouches)).toEqual({ [ts!.id]: 1 });
+
+      const profile = JSON.parse(
+        (await call(null, "GET", `/users/${owner.id}/project-skill-vouches`)).payload,
+      ) as UserProjectSkillVouchesResponse;
+      expect(profile.items.map((i) => [i.skill.id, i.voters])).toEqual([[ts!.id, 1]]);
+
+      // A skill removed from the project stops counting; its rows stay.
+      await db.delete(projectSkills).where(eq(projectSkills.skillId, ts!.id));
+      const removed = JSON.parse(
+        (await call(ben, "GET", `/projects/${project!.id}`)).payload,
+      ) as ProjectResponse;
+      expect(removed.item.skillVouches).toEqual([]);
+      expect(removed.item.viewerVouchedSkillIds).toEqual([]);
+      const rows = await db.select().from(projectVoteSkills).where(eq(projectVoteSkills.skillId, ts!.id));
+      expect(rows).toHaveLength(1);
+
+      // Withdrawing takes the skills with it; a new +1 starts empty.
+      await db.insert(projectSkills).values({ projectId: project!.id, skillId: ts!.id });
+      expect((await call(ben, "DELETE", url)).statusCode).toBe(204);
+      const again = JSON.parse((await call(ben, "PUT", url)).payload) as ProjectVoteResponse;
+      expect(again.viewerVouchedSkillIds).toEqual([]);
+      const event = await db
+        .select()
+        .from(outboxEvents)
+        .where(eq(outboxEvents.eventType, PROJECT_VOTE_CHANGED));
+      expect(
+        event.some(
+          (e) =>
+            (e.payload as { voterId: string; skillIds?: string[] }).voterId === ann.id &&
+            Array.isArray((e.payload as { skillIds?: string[] }).skillIds),
+        ),
+      ).toBe(true);
+
+      expect((await call(owner, "GET", "/users/not-a-uuid/project-skill-vouches")).statusCode).toBe(404);
     });
   },
 );

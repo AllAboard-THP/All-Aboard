@@ -65,6 +65,9 @@ export async function ProjectDetailContent({
             initialCount={project.voteCount}
             initialVoted={project.viewerHasVoted ?? false}
             initialSignature={project.viewerVoteSignature}
+            skills={project.skills}
+            initialVouches={project.skillVouches}
+            initialViewerSkillIds={project.viewerVouchedSkillIds ?? []}
             proof={project.proof}
             isOwner={isOwner}
             signedIn={signedIn}

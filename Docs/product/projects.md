@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page) and 6 (hub) are built; slice 7 (+1 by skill) is specified, not built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)).
 
 ---
 
@@ -140,7 +140,7 @@ Next slices, specified 2026-12-20 in [Next slices](#next-slices-5-to-7-specified
 | --- | --- | --- | --- |
 | 5 — Public project page (**built**, #261) | `GET /projects/:id` without a session, page readable logged out, share metadata, `/p/<id>` resolves for anyone | None | None |
 | 6 — Projects hub (**built**) | `GET /projects` (sort, skill filter, pages), `/projects` list replaces the title-only page | None | None |
-| 7 — +1 by skill | `project_vote_skills`, skills picked with the +1, per-skill counts on the page, "Recognised through their projects" on the profile | Yes | None (on-chain deposit unchanged) |
+| 7 — +1 by skill (**built**) | `project_vote_skills`, skills picked with the +1, per-skill counts on the page, "Recognised through their projects" on the profile | Yes | None (on-chain deposit unchanged) |
 
 Order: 5, then 6, then 7. Each is one PR.
 

@@ -50,9 +50,20 @@ export async function fetchProjectReadme(repoUrl: string): Promise<ProjectReadme
   return JSON.parse(text) as ProjectReadmeResponse;
 }
 
-/** +1 on a project. Repeating it changes nothing. */
-export async function voteForProject(id: string): Promise<ProjectVoteResponse> {
-  const res = await fetch(`${projectPath(id)}/vote`, { method: "PUT", credentials: "include" });
+/**
+ * +1 on a project, with the skills the voter vouches for. Repeating it with
+ * the same skills changes nothing.
+ */
+export async function voteForProject(
+  id: string,
+  skillIds?: string[],
+): Promise<ProjectVoteResponse> {
+  const res = await fetch(`${projectPath(id)}/vote`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify(skillIds ? { skillIds } : {}),
+  });
   const text = await res.text();
   if (!res.ok) {
     throwFromApiResponse(res.status, text);

@@ -63,7 +63,8 @@
     "readmeTooLarge": "Ce README dépasse 20 000 caractères : colle une version plus courte.",
     "githubRateLimited": "GitHub limite les requêtes pour le moment. Réessaie dans quelques minutes.",
     "githubUnavailable": "GitHub ne répond pas. Réessaie plus tard.",
-    "voteNotFound": "Tu n’as pas de +1 actif sur ce projet."
+    "voteNotFound": "Tu n’as pas de +1 actif sur ce projet.",
+    "skillNotOnProject": "Cette compétence n’est pas liée au projet."
   },
   "auth": {
     "loginEyebrow": "Connexion",
@@ -678,7 +679,9 @@
         "proofDisclosure": "Ces +1 sont publiés sur Intuition (testnet). All-Aboard les enregistre au nom de la personne qui les donne : elle ne les signe pas elle-même. Un +1 retiré disparaît du profil, mais reste sur la chaîne comme historique.",
         "proofDisclosureSigned": "Ces +1 sont publiés sur Intuition (testnet). Chaque personne les confirme depuis son propre compte, avec sa passkey ; All-Aboard n'en paie que les frais. Un +1 retiré disparaît du profil, mais reste sur la chaîne comme historique.",
         "proofDisclosureMixed": "Ces +1 sont publiés sur Intuition (testnet). Certains sont confirmés par la personne qui les donne, depuis son propre compte ; les autres ont été enregistrés par All-Aboard en son nom. Un +1 retiré disparaît du profil, mais reste sur la chaîne comme historique.",
-        "withdrawConfirmPublished": "Retirer ce +1 ? Il disparaîtra du profil, mais restera sur la chaîne."
+        "withdrawConfirmPublished": "Retirer ce +1 ? Il disparaîtra du profil, mais restera sur la chaîne.",
+        "projectVouches": "{count, plural, one {Reconnu via ses projets : # membre} other {Reconnu via ses projets : # membres}}",
+        "projectVouchesNote": "Membres qui confirment cette compétence en donnant un +1 à ses projets. Compté à part des +1 de pairs."
       },
       "experiences": {
         "title": "Expérience",
@@ -1189,7 +1192,9 @@
       "voteOnChain": "Mon +1 sur Intuition ↗",
       "proofNote": "Les +1 sont publiés sur Intuition (testnet) : chacun est un dépôt depuis le compte de la personne qui le donne.",
       "proofLink": "Projet sur Intuition ↗",
-      "signInToVote": "Se connecter pour donner un +1"
+      "signInToVote": "Se connecter pour donner un +1",
+      "skillsBefore": "Tu confirmes certaines compétences ? Coche-les avant ton +1.",
+      "skillsVoted": "Compétences que tu confirmes (enregistré à chaque clic) :"
     },
     "dashboard": {
       "title": "Mes projets",

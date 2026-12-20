@@ -372,6 +372,11 @@ export const updateProjectBodySchema = z.object({
   summary: projectFields.summary.optional(),
 });
 
+/** `PUT /projects/:id/vote`: skills the voter vouches for (slice 7). */
+export const projectVoteBodySchema = z
+  .object({ skillIds: z.array(z.string().uuid()).max(10).optional() })
+  .strict();
+
 /** `GET /projects`: hub list (projects.md, slice 6). */
 export const projectsListQuerySchema = z.object({
   sort: z.enum(["recent", "top"]).default("recent"),
