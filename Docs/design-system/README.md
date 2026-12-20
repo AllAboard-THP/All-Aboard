@@ -78,7 +78,7 @@ git remote set-url origin git@github.com:AllAboard-THP/All-Aboard.git
 3. **Storybook** → config in `apps/storybook`; stories in `packages/ui`.
 4. **`@allaboard/ui`** must not depend on `@allaboard/types`.
 5. **ESLint:** no `apps/storybook` import from `web`, no `apps/*` import from `ui`.
-6. After UI/SB/MVP doc change: `./scripts/graphify-update.sh` (CLI: `uv tool install graphifyy`).
+6. Graphify: regenerated only on `Dev` after merges, never in a feature branch (see [verification-and-ci.md](verification-and-ci.md#graphify-codebase-map)).
 
 ---
 

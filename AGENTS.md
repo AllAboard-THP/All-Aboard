@@ -121,11 +121,16 @@ Knowledge graph at the root: `graphify-out/` (`GRAPH_REPORT.md`, `graph.json`, `
 
 - **Corpus**: `apps/web`, `apps/api`, `packages`, `Docs` — **not** `apps/thp-final` (historical Rails, outside MVP).
 - **Before** an architecture question: read `graphify-out/GRAPH_REPORT.md`.
-- **After** code/doc changes in the MVP corpus:
+- **Regenerate only on `Dev`, after merges** — never in a feature branch. `graphify-out/` is rewritten as a whole on each run, so regenerating it in several branches causes recurring merge conflicts. Feature branches and PRs do not touch `graphify-out/`; the graph may lag behind `Dev` between two regenerations.
+- When needed (e.g. after a batch of merged PRs), on an up-to-date `Dev`:
 
   ```bash
+  git checkout Dev && git pull
   ./scripts/graphify-update.sh
+  git add graphify-out && git commit -m "chore: regenerate Graphify"
   ```
+
+  The script refuses to run outside `Dev` (override: `GRAPHIFY_ALLOW_BRANCH=1`, only with an explicit human decision).
 
   CLI prerequisite: `uv tool install graphifyy` (PyPI `graphifyy`, binary `graphify` on `PATH`, typically `~/.local/bin`).
 

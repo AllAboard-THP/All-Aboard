@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Rebuild the MVP knowledge graph (AST-only, no LLM). Excludes apps/thp-final (legacy Rails).
+# Run on Dev only, after merges (see AGENTS.md § Graphify).
 # Install CLI once: uv tool install graphifyy  (PyPI package graphifyy → command graphify)
 set -euo pipefail
 
@@ -10,6 +11,15 @@ fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+
+# Regenerate only on Dev, after merges: graphify-out/ is rewritten as a whole,
+# so regenerating it in feature branches causes recurring merge conflicts.
+BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+if [[ "$BRANCH" != "Dev" && "${GRAPHIFY_ALLOW_BRANCH:-}" != "1" ]]; then
+  echo "error: Graphify is regenerated on Dev only, after merges (current branch: $BRANCH)." >&2
+  echo "       Leave graphify-out/ untouched in feature branches. Override: GRAPHIFY_ALLOW_BRANCH=1" >&2
+  exit 1
+fi
 
 # packages/ includes @allaboard/ui (primitives, stories) and @allaboard/types
 PATHS=(apps/web apps/api packages Docs)
