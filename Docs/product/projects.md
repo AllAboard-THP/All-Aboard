@@ -95,7 +95,7 @@ Each +1 and withdrawal writes a `project_vote.changed` outbox event in the same 
 | Route | Who | Content |
 | --- | --- | --- |
 | `/projects` | Everyone signed in | Title "Projects" only (decision 9). Sidebar entry next to Missions |
-| `/projects/[id]` | Everyone signed in | Title, owner, summary, skills, Markdown text, +1 panel, "Continue on GitHub" at the bottom when a repository is linked |
+| `/projects/[id]` | Public (slice 5) | Title, owner, summary, skills, Markdown text, +1 panel, "Continue on GitHub" at the bottom when a repository is linked. Logged out: "Sign in to give a +1" instead of the button; share metadata, `noindex` |
 | `/projects/new`, `/projects/[id]/edit` | Owner | Form with the "Import README from GitHub" button |
 | `/dashboard/projects` | Signed in | "My projects": the viewer's projects with edit and view links, and "Add a project" (added 2026-12-20). Linked from the dashboard's context panel, next to "My missions" |
 | `/p/[id]` | Public | Alias that redirects (308) to `/projects/[id]`. The stable URL of the project atom, like `/m/[id]` and `/r/[id]` |

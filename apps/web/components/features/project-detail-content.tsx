@@ -16,10 +16,17 @@ type Props = {
   project: Project;
   viewerId: string;
   viewerIsAdmin: boolean;
+  /** Logged-out visitors read the page and get "Sign in to give a +1". */
+  signedIn: boolean;
 };
 
 /** `/projects/[id]`: reads like a README, then "Continue on GitHub". */
-export async function ProjectDetailContent({ project, viewerId, viewerIsAdmin }: Props) {
+export async function ProjectDetailContent({
+  project,
+  viewerId,
+  viewerIsAdmin,
+  signedIn,
+}: Props) {
   const t = await getTranslations("projects");
   const locale = (await getLocale()) as AppLocale;
   const isOwner = project.owner.id === viewerId;
@@ -60,6 +67,7 @@ export async function ProjectDetailContent({ project, viewerId, viewerIsAdmin }:
             initialSignature={project.viewerVoteSignature}
             proof={project.proof}
             isOwner={isOwner}
+            signedIn={signedIn}
           />
           {project.skills.length > 0 ?
             <div className="flex flex-wrap gap-1">

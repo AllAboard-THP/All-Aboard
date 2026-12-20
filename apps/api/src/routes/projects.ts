@@ -2,7 +2,7 @@
  * Projects (Docs/product/projects.md, slice 1): any member shows their work,
  * with a README-like page and an optional GitHub repository. Postgres only.
  */
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type {
   ProjectReadmeResponse,
@@ -140,6 +140,17 @@ export function registerProjectRoutes(
     return viewer;
   }
 
+  /** Viewer for public routes: null without a valid token. */
+  async function optionalViewer(request: FastifyRequest): Promise<AuthenticatedUser | null> {
+    try {
+      await request.jwtVerify();
+    } catch {
+      return null;
+    }
+    const jwtUser = getJwtUser(request);
+    return resolveAuthenticatedUser(db!, jwtUser.sub, jwtUser.role);
+  }
+
   async function findProject(id: string): Promise<ProjectRow | null> {
     if (!isUuid(id)) return null;
     const [row] = await db!
@@ -195,12 +206,15 @@ export function registerProjectRoutes(
 
   app.get(
     "/projects/:id",
-    { preHandler: [app.authenticate] },
     async (request, reply): Promise<ProjectResponse | void> => {
-      const viewer = await viewerOrReply(request, reply);
-      if (!viewer) return;
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      // Public (projects.md, slice 5): `/p/<id>` on Intuition must resolve for
+      // anyone. A valid session adds the viewer fields.
+      const viewer = await optionalViewer(request);
       const { id } = request.params as { id: string };
-      const item = isUuid(id) ? await loadProject(db!, id, viewer.id) : null;
+      const item = isUuid(id) ? await loadProject(db, id, viewer?.id) : null;
       if (!item) {
         return reply.code(404).send({ error: "project_not_found" });
       }

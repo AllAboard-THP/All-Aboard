@@ -206,13 +206,13 @@ Application messages are only returned to the mission's author and to the applic
 
 ### Projects (slices 1–4)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.20.0. With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)` ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.24.0. Single project pages are public (slice 5). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)` ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
 
 | Route | Who | Notes |
 | --- | --- | --- |
 | `POST /projects` | Signed in | `title` (3–120), `summary` (10–280), optional `bodyMarkdown` (20,000), `githubRepoUrl` (GitHub repository only), `skillIds`, `readmeImported` (sets `readmeImportedAt`); **422** `content_rejected`; **429** after 10 per day |
 | `GET /projects/readme?repo=` | Signed in | README of a public repository, relative links made absolute; nothing saved. **400** `invalid_repo`, **404** `readme_not_found`, **422** `readme_too_large`, **429** `rate_limited` (30 per hour) or `github_rate_limited`, **502** `github_unavailable` |
-| `GET /projects/:id` | Signed in | **404** `project_not_found` once deleted |
+| `GET /projects/:id` | Public | Viewer fields only with a valid session; an invalid token is ignored. **404** `project_not_found` once deleted |
 | `PATCH /projects/:id` | Owner | `null` or empty clears `bodyMarkdown` and `githubRepoUrl`; `skillIds` replaces the list |
 | `DELETE /projects/:id` | Owner or admin | Soft delete (`deleted_at`) |
 | `PUT /projects/:id/vote` | Anyone but the owner | +1; repeating it changes nothing. **400** `self_vote`, **429** `rate_limited` (20 actions per day, withdrawals included). Returns `{ voteCount, viewerHasVoted, viewerVoteSignature? }`. Writes `project_vote.changed`; queues the deposit, and the project's terms at its first +1 |

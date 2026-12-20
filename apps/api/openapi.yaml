@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.23.0
+  version: 0.24.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -4715,8 +4715,12 @@ paths:
     get:
       operationId: getProject
       tags: [projects]
-      summary: Détail d'un projet (non supprimé)
+      summary: Détail d'un projet (non supprimé), public
+      description: |
+        Public (projects.md, tranche 5) : `/p/<id>` sur Intuition doit s'afficher pour tout le monde.
+        Avec une session valide, ajoute `viewerHasVoted` et `viewerVoteSignature` ; un jeton invalide est ignoré.
       security:
+        - {}
         - bearerAuth: []
       responses:
         "200":
@@ -4725,8 +4729,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProjectResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
     patch:
