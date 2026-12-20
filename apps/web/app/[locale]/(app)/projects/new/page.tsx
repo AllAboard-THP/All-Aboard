@@ -18,6 +18,5 @@ export default async function NewProjectPage() {
   if (!me.ok) {
     redirect({ href: "/login?returnTo=%2Fprojects%2Fnew", locale });
   }
-  const ownerId = me.ok ? (me.data.id ?? me.data.userId) : "";
-  return <ProjectFormPage skills={skills.ok ? skills.data.items : []} ownerId={ownerId} />;
+  return <ProjectFormPage skills={skills.ok ? skills.data.items : []} />;
 }

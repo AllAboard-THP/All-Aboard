@@ -71,6 +71,7 @@ function useStudentDashboardLabels(): StudentDashboardLabels {
           inbox: t("sidebar.context.dashboard.inbox"),
           myRequests: t("sidebar.context.dashboard.myRequests"),
           missions: t("sidebar.context.dashboard.missions"),
+          projects: t("sidebar.context.dashboard.projects"),
         },
         subjects: {
           title: t("sidebar.context.subjects.title"),

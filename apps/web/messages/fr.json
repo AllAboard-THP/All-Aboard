@@ -414,7 +414,8 @@
           "browseFeed": "Parcourir le fil",
           "inbox": "Messages non lus",
           "myRequests": "Mes demandes en cours",
-          "missions": "Mes missions"
+          "missions": "Mes missions",
+          "projects": "Mes projets"
         },
         "subjects": {
           "title": "Matières",
@@ -1181,6 +1182,16 @@
       "voteOnChain": "Mon +1 sur Intuition ↗",
       "proofNote": "Les +1 sont publiés sur Intuition (testnet) : chacun est un dépôt depuis le compte de la personne qui le donne.",
       "proofLink": "Projet sur Intuition ↗"
+    },
+    "dashboard": {
+      "title": "Mes projets",
+      "description": "Les projets que tu montres sur ton profil. Les autres membres peuvent leur donner un +1.",
+      "addCta": "Ajouter un projet",
+      "empty": "Tu n’as pas encore de projet. Ajoute un dépôt GitHub, un projet d’école ou un side project.",
+      "editCta": "Modifier",
+      "viewCta": "Voir",
+      "profileLink": "Voir mon profil",
+      "loadError": "Impossible de charger tes projets pour le moment."
     }
   }
 }

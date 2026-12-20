@@ -71,6 +71,7 @@ function useSidebarContextSource() {
         inbox: t("dashboard.inbox"),
         myRequests: t("dashboard.myRequests"),
         missions: t("dashboard.missions"),
+        projects: t("dashboard.projects"),
       },
       subjects: {
         title: t("subjects.title"),

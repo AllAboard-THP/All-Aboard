@@ -12,10 +12,10 @@ import {
 import { ProjectForm } from "@/components/features/project-form";
 import { Link } from "@/i18n/navigation";
 
-type Props = { skills: Skill[]; initial?: Project; ownerId: string };
+type Props = { skills: Skill[]; initial?: Project };
 
 /** Shell of `/projects/new` and `/projects/[id]/edit`. */
-export async function ProjectFormPage({ skills, initial, ownerId }: Props) {
+export async function ProjectFormPage({ skills, initial }: Props) {
   const t = await getTranslations("projects.form");
   return (
     <div className="mx-auto w-full max-w-3xl p-6">
@@ -28,7 +28,7 @@ export async function ProjectFormPage({ skills, initial, ownerId }: Props) {
           <ProjectForm skills={skills} initial={initial} />
           <p className="mt-5">
             <Link
-              href={initial ? `/projects/${initial.id}` : `/users/${ownerId}`}
+              href={initial ? `/projects/${initial.id}` : "/dashboard/projects"}
               className="text-sm font-semibold text-primary hover:underline"
             >
               {t("cancel")}

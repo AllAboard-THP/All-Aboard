@@ -134,6 +134,7 @@ describe("app-sidebar-nav", () => {
         inbox: "Unread messages",
         myRequests: "My requests",
         missions: "My missions",
+        projects: "My projects",
       },
       subjects: { title: "Subjects", explore: "Explore" },
       resources: { title: "Resources", all: "All" },
@@ -164,8 +165,10 @@ describe("app-sidebar-nav", () => {
 
     const panel = resolveAppSidebarContextPanel("dashboard", labels);
     expect(panel?.title).toBe("On this page");
-    expect(panel?.links).toHaveLength(5);
+    expect(panel?.links).toHaveLength(6);
     expect(panel?.links[0]?.href).toBe("/help/new");
     expect(panel?.links[3]?.href).toBe("/me/posts");
+    expect(panel?.links[4]?.href).toBe("/dashboard/missions");
+    expect(panel?.links[5]?.href).toBe("/dashboard/projects");
   });
 });
