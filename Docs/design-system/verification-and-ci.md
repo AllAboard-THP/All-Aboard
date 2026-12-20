@@ -83,9 +83,13 @@ File: `packages/config-eslint/design-system-boundaries.mjs`.
 
 ## Graphify (codebase map)
 
+Regenerated **only on `Dev`, after merges** — never in a feature branch or PR. Each run rewrites `graphify-out/` as a whole, so regenerating it in parallel branches caused recurring merge conflicts.
+
 ```bash
 uv tool install graphifyy    # once — graphify binary
-./scripts/graphify-update.sh
+git checkout Dev && git pull
+./scripts/graphify-update.sh # refuses other branches (override: GRAPHIFY_ALLOW_BRANCH=1)
+git add graphify-out && git commit -m "chore: regenerate Graphify"
 ```
 
 Corpus: `packages/`, `apps/web`, `apps/api`, `Docs/` — not `thp-final`.  
