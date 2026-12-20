@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission.
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 to 7 (public page, hub, +1 by skill) are specified, not built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)).
 
 ---
 
@@ -134,6 +134,75 @@ Same split as ADR 0011 §2: the operator creates the terms, the member deposits.
 
 Slices 1 to 3 do not depend on the chain. Slice 1 can be split into an API PR and a web PR, as missions were.
 
+Next slices, specified 2026-12-20 in [Next slices](#next-slices-5-to-7-specified-2026-12-20):
+
+| Slice | Scope | Migration | Web3 |
+| --- | --- | --- | --- |
+| 5 — Public project page | `GET /projects/:id` without a session, page readable logged out, share metadata, `/p/<id>` resolves for anyone | None | None |
+| 6 — Projects hub | `GET /projects` (sort, skill filter, pages), `/projects` list replaces the title-only page | None | None |
+| 7 — +1 by skill | `project_vote_skills`, skills picked with the +1, per-skill counts on the page, "Recognised through their projects" on the profile | Yes | None (on-chain deposit unchanged) |
+
+Order: 5, then 6, then 7. Each is one PR.
+
+---
+
+## Next slices (5 to 7), specified 2026-12-20
+
+Today a project is a static card with a counter, and its stable URL `/p/<id>`, published on Intuition, leads anyone outside All-Aboard to the login page. These three slices make projects visible, discoverable and meaningful. Decisions marked **proposed** wait for product confirmation; the rest follows rules already decided above.
+
+### Slice 5 — Public project page
+
+**Why.** The project atom on Intuition is only a URL (ADR 0011 §2c), chosen so that a reader of the proof "still sees the project, from All-Aboard". Behind a login wall it shows nothing. A public page also lets members share their work outside the app, which recruiting and schools need ([monetization-ideas.md](../vision/monetization-ideas.md)).
+
+**Rules**
+
+- `GET /projects/:id` answers without a session, like `GET /users/:id/projects` and the public profile. With a session it adds the viewer fields (`viewerHasVoted`, `viewerVoteSignature`).
+- `/projects/[id]` renders for a logged-out visitor: title, owner (display name and avatar, as on the public profile), summary, skills, Markdown text, +1 count, "Continue on GitHub", proof link. No edit, delete or +1 button; instead "Sign in to give a +1", which returns to the page after login.
+- `/p/<id>` keeps redirecting (308) to `/projects/<id>`, which now resolves for everyone.
+- Deleted project: 404 for everyone, as today.
+- Share metadata (`generateMetadata`): page title = project title, description = summary, Open Graph `type: article`, the default All-Aboard image. A generated image per project is out of scope.
+- **Proposed:** `noindex` on project pages for now. Profiles and projects of students (some may be minors in schools) should not appear in search engines until members get a visibility setting. Sharing a link still works.
+- Images inside the Markdown keep loading with `referrerPolicy="no-referrer"`, https only (slice 1).
+
+**Changes:** API route without `preHandler: authenticate` and an optional viewer (pattern of `GET /resources/:id/votes`); web page without the login redirect; `generateMetadata`; strings. No migration.
+
+### Slice 6 — Projects hub (`/projects`)
+
+**Why.** The sidebar entry leads to a page with a title only (decision 9). Members have no way to discover each other's work.
+
+**Rules**
+
+- `GET /projects?sort=recent|top&skill=<slug or id>&page=<n>`, signed in (the hub is a community page, like `/missions`; single project pages are public, slice 5).
+  - `recent` (default): newest first.
+  - `top`: most active +1s first, ties by newest.
+  - `skill`: projects linked to that skill.
+  - 24 per page; `page` starts at 1. Deleted projects never appear; the viewer's own projects do.
+- Card: title, owner (avatar, name), summary (two lines), skills, +1 count, a "GitHub" badge when a repository is linked.
+- Header: sort switch ("Recent" / "Most endorsed"), skill filter (same control as missions), "Add a project" (to `/projects/new`) and "My projects" (to `/dashboard/projects`).
+- Empty state: "No project yet" with "Add a project"; with a filter, "No project for this skill".
+- Search by text, "trending" (+1s of the last 30 days) and featured projects are out of scope.
+
+**Changes:** API list route (reuses `loadProjects`, which already batches owners, skills and counts; `top` needs an ordered count subquery); web page, filters in the URL like missions; strings. No migration.
+
+### Slice 7 — +1 by skill
+
+**Why.** A +1 says "I like this project" and nothing else. Letting the voter say which skills of the project they vouch for turns project +1s into skill evidence on the profile, the CV promise of the product. This answers open question 5.
+
+**Rules**
+
+- When giving a +1, the voter can tick any of the project's skills they vouch for. Ticking none gives a plain +1, as today.
+- `PUT /projects/:id/vote` takes an optional body `{ skillIds?: string[] }`. Every id must be one of the project's skills, otherwise **400** `skill_not_on_project`. The list replaces the previous one. Sending the same +1 with the same skills changes nothing; changing the skills of an active +1 counts as an action for the daily limit (20).
+- Withdrawing the +1 withdraws its skills with it.
+- A skill removed from the project stops counting for votes that named it; the rows stay, so the skill counts again if it is added back.
+- Project page: under the +1 count, one line per skill with at least one vouch, for example « TypeScript · 3 ». The voter sees their own ticked skills and can change them.
+- Profile: on the validated skills card, for each skill, a separate line "Recognised through their projects: N members" (distinct voters across the owner's projects that are not deleted). Never added to peer +1 counts, the same rule as resources (decision 15 of [resource-votes.md](resource-votes.md)). A skill with project vouches but no peer +1 still appears, with only that line.
+- Anyone but the owner can vouch for any skill of the project, as for the +1 itself.
+- The `project_vote.changed` outbox payload gains `skillIds`, for a later on-chain use.
+
+**Data model:** `project_vote_skills (vote_id, skill_id)`, unique together, cascade on the vote.
+
+**On Intuition:** unchanged. The deposit stays on `(owner) contributedTo (project)`; the skills stay in Postgres, like the reason of a resource -1. Publishing them is an open question below.
+
 ---
 
 ## Open questions
@@ -141,8 +210,11 @@ Slices 1 to 3 do not depend on the chain. Slice 1 can be split into an API PR an
 1. ~~Turn the on-chain +1 on or keep it off by default?~~ **On by default** (decided 2026-12-19).
 2. **Unauthenticated GitHub API**: 60 requests per hour per server IP. A token (`GITHUB_TOKEN`, no scope) raises it to 5,000. The API reads it when set (slice 2); to decide whether dev and production get one.
 3. **Co-contributors**: other members listed on a project, each with their own `contributedTo` claim. Out of scope for now; the graph shape allows it.
-4. **Contents of `/projects`**: list, search, most endorsed? Decided later (decision 9).
-5. **Skills evidence**: should +1s on a project tagged « Ruby on Rails » show under that skill on the profile, like "Recognised through their resources"?
+4. ~~Contents of `/projects`~~: list with sort and skill filter, slice 6 (specified 2026-12-20).
+5. ~~Skills evidence~~: yes, through the +1 by skill, slice 7 (specified 2026-12-20).
+6. **Indexing of public project pages** (slice 5): `noindex` proposed until members have a visibility setting. Confirm, or allow indexing now?
+7. **Who can vouch for a skill** (slice 7): anyone but the owner (proposed), or only members who hold that skill themselves (a peer +1 on it, or mentors)? The second is stronger evidence but leaves most projects with few vouches early on.
+8. **Skill vouches on-chain** (slice 7): keep them in Postgres (proposed), or later publish `(project) hasTag (skill)` claims that voters also deposit on? That would cost the operator one triple per project and skill.
 
 ---
 
@@ -154,3 +226,4 @@ Slices 1 to 3 do not depend on the chain. Slice 1 can be split into an API PR an
 - Syncing the README automatically after the import.
 - -1 or reasons on projects.
 - Comments on projects.
+- Generated share images per project, text search, "trending" sort (slices 5 and 6).
