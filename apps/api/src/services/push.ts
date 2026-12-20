@@ -61,6 +61,8 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
 export const pushSubscriptionBodySchema = z
   .object({
     endpoint: z.string().max(2048).refine(isAllowedPushEndpoint, "push_endpoint_not_allowed"),
+    // `PushSubscription.toJSON()` always includes it (null in Chrome and Firefox). Not stored.
+    expirationTime: z.number().nullable().optional(),
     keys: z
       .object({
         p256dh: z.string().min(1).max(256),
