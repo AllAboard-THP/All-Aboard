@@ -2,6 +2,51 @@ import type { Components } from "react-markdown";
 import Markdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+type HastNode = {
+  type: string;
+  tagName?: string;
+  value?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+};
+
+/** GitHub's heading anchor: lower case, punctuation dropped, each space a hyphen. */
+export function githubHeadingSlug(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M} _-]/gu, "")
+    .replace(/ /g, "-");
+}
+
+function textOf(node: HastNode): string {
+  if (node.type === "text") return node.value ?? "";
+  return (node.children ?? []).map(textOf).join("");
+}
+
+/**
+ * Gives every heading the id GitHub gives it, so a README table of contents
+ * (`[Installation](#installation)`) jumps within the page. Repeated headings
+ * get `-1`, `-2`… as on GitHub.
+ */
+function rehypeHeadingIds() {
+  return (tree: HastNode) => {
+    const used = new Map<string, number>();
+    const walk = (node: HastNode) => {
+      if (node.type === "element" && /^h[1-6]$/.test(node.tagName ?? "")) {
+        const base = githubHeadingSlug(textOf(node));
+        if (base) {
+          const seen = used.get(base) ?? 0;
+          used.set(base, seen + 1);
+          node.properties = { ...node.properties, id: seen ? `${base}-${seen}` : base };
+        }
+      }
+      node.children?.forEach(walk);
+    };
+    walk(tree);
+  };
+}
+
 /** react-markdown passes its hast `node`; it must not reach the DOM. */
 function omitNode<P extends { node?: unknown }>(props: P): Omit<P, "node"> {
   const rest = { ...props };
@@ -29,15 +74,20 @@ const components: Components = {
     <h6 className="mt-4 mb-2 text-sm font-semibold text-muted-foreground first:mt-0" {...omitNode(props)} />
   ),
   p: (props) => <p className="my-3 leading-relaxed" {...omitNode(props)} />,
-  a: ({ href, ...props }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-      className="font-medium text-primary underline-offset-2 hover:underline"
-      {...omitNode(props)}
-    />
-  ),
+  a: ({ href, ...props }) =>
+    href?.startsWith("#") ?
+      <a
+        href={href}
+        className="font-medium text-primary underline-offset-2 hover:underline"
+        {...omitNode(props)}
+      />
+    : <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="font-medium text-primary underline-offset-2 hover:underline"
+        {...omitNode(props)}
+      />,
   ul: (props) => <ul className="my-3 list-disc pl-6" {...omitNode(props)} />,
   ol: (props) => <ol className="my-3 list-decimal pl-6" {...omitNode(props)} />,
   li: (props) => <li className="my-1" {...omitNode(props)} />,
@@ -84,14 +134,18 @@ const components: Components = {
 
 /**
  * README-like text of a project (Docs/product/projects.md, Rendering rules).
- * Raw HTML is never rendered (react-markdown escapes it); unsafe URL schemes
- * are dropped by `defaultUrlTransform`; images load over https only.
+ * Raw HTML is left out (`skipHtml`): READMEs often open with an HTML logo
+ * block, which would otherwise show as escaped tags. Unsafe URL schemes are
+ * dropped by `defaultUrlTransform`; images load over https only; links to
+ * `#anchors` stay in the page and land on GitHub-style heading ids.
  */
 export function ProjectMarkdown({ source }: { source: string }) {
   return (
-    <div className="text-base text-foreground" data-testid="project-markdown">
+    <div className="text-base break-words text-foreground" data-testid="project-markdown">
       <Markdown
+        skipHtml
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeHeadingIds]}
         components={components}
         urlTransform={defaultUrlTransform}
       >

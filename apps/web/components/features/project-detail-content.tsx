@@ -43,8 +43,10 @@ export async function ProjectDetailContent({
       </p>
       <Card>
         <CardHeader className="gap-2">
-          <CardTitle className="text-2xl" data-testid="project-title">
-            {project.title}
+          <CardTitle>
+            <h1 className="m-0 text-2xl font-semibold" data-testid="project-title">
+              {project.title}
+            </h1>
           </CardTitle>
           <p className="m-0 text-sm text-muted-foreground">
             {t.rich("byOwner", {
