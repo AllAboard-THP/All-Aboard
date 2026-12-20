@@ -217,6 +217,15 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)("chat web push (data
 
     setPushSenderForTests(null);
     expect(await notifyChatActivity(db as never, input)).toBe("off");
+
+    // A broken sender never reaches the route that sent the message.
+    await subscribe(bob);
+    setPushSenderForTests({
+      send: async () => {
+        throw new Error("boom");
+      },
+    });
+    expect(await notifyChatActivity(db as never, input, t0 + 40 * PUSH_INTERVAL_MS)).toBe("error");
   });
 
   it("pushes annotations and replies on a video", async () => {

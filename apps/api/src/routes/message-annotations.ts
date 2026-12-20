@@ -211,9 +211,7 @@ export function registerMessageAnnotationRoutes(
         senderName: item.author.displayName,
         activity: "annotation",
         messageKind: "video",
-      }).catch((error: unknown) =>
-        request.log.warn({ err: error instanceof Error ? error.message : String(error) }, "push failed"),
-      );
+      }); // Never throws; logs its outcome.
       return reply.code(201).send({ item });
     },
   );
@@ -318,9 +316,7 @@ export function registerMessageAnnotationRoutes(
         senderName: item.author.displayName,
         activity: "reply",
         messageKind: "video",
-      }).catch((error: unknown) =>
-        request.log.warn({ err: error instanceof Error ? error.message : String(error) }, "push failed"),
-      );
+      }); // Never throws; logs its outcome.
       return reply.code(201).send({ item });
     },
   );

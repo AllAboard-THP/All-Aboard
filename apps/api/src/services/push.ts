@@ -88,6 +88,7 @@ export async function savePushSubscription(
     auth: body.keys.auth,
     userAgent: userAgent?.slice(0, 300) ?? null,
   };
+  pushLog(`subscribed user=${userId} host=${safeHost(body.endpoint)}`);
   await db
     .insert(pushSubscriptions)
     .values(values)
@@ -102,6 +103,15 @@ export async function deletePushSubscription(
   await db
     .delete(pushSubscriptions)
     .where(and(eq(pushSubscriptions.userId, userId), eq(pushSubscriptions.endpoint, endpoint)));
+}
+
+/**
+ * One line per push decision in the API logs (Fastify runs with logger off).
+ * Ids and status codes only: never the message text or the endpoint token.
+ */
+function pushLog(line: string): void {
+  if (process.env.VITEST) return;
+  console.info(`push: ${line}`);
 }
 
 export type PushTarget = { endpoint: string; keys: { p256dh: string; auth: string } };
@@ -128,11 +138,24 @@ export function createWebPushSender(config: PushConfig): PushSender {
         });
         return "sent";
       } catch (error) {
-        const status = (error as { statusCode?: number }).statusCode;
-        return status === 404 || status === 410 ? "gone" : "failed";
+        const { statusCode: status, body } = error as { statusCode?: number; body?: unknown };
+        if (status === 404 || status === 410) return "gone";
+        const host = safeHost(target.endpoint);
+        const detail = typeof body === "string" ? body.slice(0, 200).replace(/\s+/g, " ") : "";
+        const reason = status ?? (error instanceof Error ? error.message : String(error));
+        pushLog(`send failed host=${host} status=${reason} ${detail}`.trim());
+        return "failed";
       }
     },
   };
+}
+
+function safeHost(endpoint: string): string {
+  try {
+    return new URL(endpoint).hostname;
+  } catch {
+    return "invalid";
+  }
 }
 
 let sender: PushSender | null | undefined;
@@ -158,8 +181,17 @@ const lastPushAt = new Map<string, number>();
 
 export type ChatActivity = "message" | "annotation" | "reply";
 
+export type ChatActivityInput = {
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  activity: ChatActivity;
+  messageKind: MessageKind;
+};
+
 export type PushOutcome =
   | "sent"
+  | "error"
   | "off"
   | "no_recipient"
   | "blocked"
@@ -175,30 +207,39 @@ export type PushOutcome =
  */
 export async function notifyChatActivity(
   db: AppDatabase,
-  input: {
-    conversationId: string;
-    senderId: string;
-    senderName: string;
-    activity: ChatActivity;
-    messageKind: MessageKind;
-  },
+  input: ChatActivityInput,
   now = Date.now(),
 ): Promise<PushOutcome> {
+  try {
+    const { outcome, detail } = await decideAndSend(db, input, now);
+    pushLog(`${input.activity} conversation=${input.conversationId} outcome=${outcome}${detail ? ` ${detail}` : ""}`);
+    return outcome;
+  } catch (error) {
+    pushLog(`${input.activity} conversation=${input.conversationId} error=${error instanceof Error ? error.message : String(error)}`);
+    return "error";
+  }
+}
+
+async function decideAndSend(
+  db: AppDatabase,
+  input: ChatActivityInput,
+  now = Date.now(),
+): Promise<{ outcome: PushOutcome; detail?: string }> {
   const push = getPushSender();
-  if (!push) return "off";
+  if (!push) return { outcome: "off" };
   const recipient = await loadOtherParticipant(db, input.conversationId, input.senderId);
-  if (!recipient) return "no_recipient";
-  if (!canSendWith(await loadBlockState(db, input.senderId, recipient.id))) return "blocked";
-  if (isUserWatchingConversation(input.conversationId, recipient.id)) return "watching";
+  if (!recipient) return { outcome: "no_recipient" };
+  if (!canSendWith(await loadBlockState(db, input.senderId, recipient.id))) return { outcome: "blocked" };
+  if (isUserWatchingConversation(input.conversationId, recipient.id)) return { outcome: "watching" };
   const key = `${recipient.id}:${input.conversationId}`;
   const last = lastPushAt.get(key);
-  if (last !== undefined && now - last < PUSH_INTERVAL_MS) return "throttled";
+  if (last !== undefined && now - last < PUSH_INTERVAL_MS) return { outcome: "throttled" };
 
   const targets = await db
     .select()
     .from(pushSubscriptions)
     .where(eq(pushSubscriptions.userId, recipient.id));
-  if (targets.length === 0) return "no_subscription";
+  if (targets.length === 0) return { outcome: "no_subscription" };
   lastPushAt.set(key, now);
 
   const payload: PushNotificationPayload = {
@@ -227,5 +268,9 @@ export async function notifyChatActivity(
       .set({ lastUsedAt: new Date(now) })
       .where(inArray(pushSubscriptions.id, sent));
   }
-  return "sent";
+  const failed = results.length - sent.length - gone.length;
+  return {
+    outcome: "sent",
+    detail: `targets=${results.length} delivered=${sent.length} gone=${gone.length} failed=${failed}`,
+  };
 }

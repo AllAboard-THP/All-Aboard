@@ -119,9 +119,13 @@ export function PushToggle() {
             } else {
               setState("hidden");
             }
-          } catch {
+          } catch (error) {
+            console.error("push toggle failed", error);
             setState(wasOn ? "on" : "off");
-            toast.error(t("pushError"));
+            // Chrome's "Registration failed - push service error": the browser cannot reach
+            // its push service (Brave default, VPN, DNS blocker), not something to retry.
+            const blocked = error instanceof DOMException && error.name === "AbortError";
+            toast.error(t(blocked ? "pushServiceBlocked" : "pushError"));
           }
         })();
       }}

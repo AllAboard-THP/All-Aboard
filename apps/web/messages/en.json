@@ -883,7 +883,8 @@
     "pushDisabled": "Notifications are off for this browser.",
     "pushDenied": "Notifications are blocked for this site in the browser settings.",
     "pushNeedsHomeScreen": "On iPhone, add All-Aboard to the home screen (Share → Add to Home Screen) to get notifications.",
-    "pushError": "Notifications could not be changed. Try again."
+    "pushError": "Notifications could not be changed. Try again.",
+    "pushServiceBlocked": "Your browser cannot reach its notification service (browser setting, VPN or blocker). Try another browser."
   },
   "admin": {
     "loginRequiredTitle": "Sign-in required",
