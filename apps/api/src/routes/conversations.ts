@@ -370,9 +370,7 @@ export function registerConversationRoutes(
         senderName: displayNameFromUser(sender),
         activity: "message",
         messageKind: message.kind,
-      }).catch((error: unknown) =>
-        request.log.warn({ err: error instanceof Error ? error.message : String(error) }, "push failed"),
-      );
+      }); // Never throws; logs its outcome.
 
       return reply.code(201).send({ item: message });
     },

@@ -89,6 +89,8 @@ Off unless all three are set; the API logs `push: on` or `push: off` at startup 
 | `VAPID_PRIVATE_KEY` | For push | — | **Secret.** Signs the push requests |
 | `VAPID_SUBJECT` | For push | — | Contact for push services: `mailto:…` or an `https://` URL of the site |
 
+**Diagnosing.** Each chat activity logs one line, for example `push: message conversation=<id> outcome=sent targets=1 delivered=1 gone=0 failed=0`. Outcomes: `sent`, `watching` (the recipient has the conversation open), `throttled` (one push per recipient and conversation every 2 minutes), `no_subscription` (the recipient never turned the bell on, or did it as another account in that browser), `blocked`, `off`, `error`. A refused push logs `push: send failed host=… status=…` with the push service's answer. `push: subscribed user=<id> host=…` confirms a browser was saved. In the browser, the bell logs `push toggle failed` to the console; Chrome's `AbortError: Registration failed - push service error` means the browser cannot reach its push service (Brave's default setting, a VPN or a DNS blocker).
+
 ### Projects (API)
 
 README import on project forms ([projects.md](../product/projects.md)).

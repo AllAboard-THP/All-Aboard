@@ -883,7 +883,8 @@
     "pushDisabled": "Notifications coupées sur ce navigateur.",
     "pushDenied": "Les notifications sont bloquées pour ce site dans les réglages du navigateur.",
     "pushNeedsHomeScreen": "Sur iPhone, ajoutez All-Aboard à l'écran d'accueil (Partager → Sur l'écran d'accueil) pour recevoir les notifications.",
-    "pushError": "Les notifications n'ont pas pu être modifiées. Réessayez."
+    "pushError": "Les notifications n'ont pas pu être modifiées. Réessayez.",
+    "pushServiceBlocked": "Votre navigateur n'arrive pas à joindre son service de notifications (réglage du navigateur, VPN ou bloqueur). Essayez un autre navigateur."
   },
   "admin": {
     "loginRequiredTitle": "Connexion requise",
