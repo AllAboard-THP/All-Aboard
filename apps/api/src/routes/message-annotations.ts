@@ -17,6 +17,7 @@ import {
   loadOtherParticipant,
 } from "../services/conversations.js";
 import { canSendWith, loadBlockState } from "../services/chat-safety.js";
+import { notifyChatActivity } from "../services/push.js";
 import {
   createAnnotationBodySchema,
   findAnnotationWithMessage,
@@ -203,6 +204,16 @@ export function registerMessageAnnotationRoutes(
       });
       const item = (await loadAnnotation(db!, annotationId))!;
       broadcastAnnotation(message.conversationId, "annotation.created", item);
+      // #241 lot 3: web push to the other participant.
+      void notifyChatActivity(db!, {
+        conversationId: message.conversationId,
+        senderId: viewer.id,
+        senderName: item.author.displayName,
+        activity: "annotation",
+        messageKind: "video",
+      }).catch((error: unknown) =>
+        request.log.warn({ err: error instanceof Error ? error.message : String(error) }, "push failed"),
+      );
       return reply.code(201).send({ item });
     },
   );
@@ -300,6 +311,15 @@ export function registerMessageAnnotationRoutes(
         found.message.id,
         "annotation_reply.created",
         item,
+      );
+      void notifyChatActivity(db!, {
+        conversationId: found.message.conversationId,
+        senderId: viewer.id,
+        senderName: item.author.displayName,
+        activity: "reply",
+        messageKind: "video",
+      }).catch((error: unknown) =>
+        request.log.warn({ err: error instanceof Error ? error.message : String(error) }, "push failed"),
       );
       return reply.code(201).send({ item });
     },

@@ -1,6 +1,6 @@
 # Chat essentials: reliability, safety and everyday features
 
-**Status:** product decisions, 2026-12-18. **Built:** lot 1 — video durations (#243), message deletion and media cleanup (#244), reports and blocks (#246), and their web UI. Lot 2 built (API #249 and web). Lot 3: images and PDF, and search built; web push not built. Issue: [#241](https://github.com/AllAboard-THP/All-Aboard/issues/241).  
+**Status:** product decisions, 2026-12-18. **Built:** lot 1 — video durations (#243), message deletion and media cleanup (#244), reports and blocks (#246), and their web UI. Lot 2 built (API #249 and web). Lot 3 built: images and PDF, search, web push. All lots done. Issue: [#241](https://github.com/AllAboard-THP/All-Aboard/issues/241).  
 **Builds on:** text chat and WebSocket ([phase 5](../tasks/api-rails-parity-phase5/README.md), [5b](../tasks/api-rails-parity-phase5b/README.md)), async media messages ([ADR 0008](../adr/0008-message-media-object-storage.md), [message-media-storage.md](../deployment/message-media-storage.md)), [video annotations](video-annotations.md).
 
 This page is the product source of truth for the gaps and debts in the chat after the media and annotation work:
@@ -162,7 +162,8 @@ Run daily by a Dokploy schedule on each environment's API. The storage doc gets 
 - `POST /me/push-subscriptions`, `DELETE /me/push-subscriptions` (by endpoint). `GET /push/vapid-public-key`.
 - The API sends with the `web-push` package. Keys in `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, stored in Vaultwarden, one pair per environment. Without keys, push is off and the API says so at startup, like the certification publisher.
 - Sent on a new message (any kind) and on a new annotation or reply, under the frequency rule above. Clicking the notification opens the conversation.
-- Web: a service worker (`/sw.js`) and a web manifest (needed for push on iPhone, from the home screen only). The messages page offers to turn notifications on, once, after the user's first sent message; a switch in the profile turns them off.
+- Web: a service worker (`/sw.js`) and a web manifest (needed for push on iPhone, from the home screen only). A bell in the inbox header turns notifications on or off for this browser (built instead of the first-message prompt and the profile switch: one control, where the messages are).
+- Endpoints are limited to the browsers' push services (FCM, Mozilla, Windows, Apple): the URL comes from the browser, so an open list would let anyone make the API post anywhere.
 
 ---
 

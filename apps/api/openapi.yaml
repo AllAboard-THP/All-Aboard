@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.22.0
+  version: 0.23.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -2236,6 +2236,87 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Base indisponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /push/config:
+    get:
+      operationId: getPushConfig
+      tags: [conversations]
+      summary: Is chat web push on, and its VAPID public key (#241 lot 3)
+      responses:
+        "200":
+          description: Push configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushConfigResponse"
+
+  /me/push-subscriptions:
+    post:
+      operationId: savePushSubscription
+      tags: [conversations]
+      summary: Save this browser's push subscription (#241 lot 3)
+      description: >
+        Body is `PushSubscription.toJSON()`. One row per endpoint, moved to
+        the latest account that subscribes from the browser. The endpoint
+        must be https on a known push service (FCM, Mozilla, Windows,
+        Apple). New messages, annotations and replies are then pushed to
+        this browser, without their text, unless the user has the
+        conversation open, a block holds, or a push for that conversation
+        went out less than 2 minutes ago.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionBody"
+      responses:
+        "201":
+          description: Saved
+        "400":
+          description: "`invalid_body` or `push_endpoint_not_allowed`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "`push_disabled` (no VAPID keys) or `database_unavailable`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deletePushSubscription
+      tags: [conversations]
+      summary: Forget this browser's push subscription (#241 lot 3)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint:
+                  type: string
+      responses:
+        "204":
+          description: Removed (or was not the viewer's)
+        "401":
+          description: Missing or invalid token
           content:
             application/json:
               schema:
@@ -6857,6 +6938,57 @@ components:
               type: integer
             hasMore:
               type: boolean
+
+    PushConfigResponse:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+        publicKey:
+          type: string
+          description: VAPID public key, base64url
+
+    PushSubscriptionBody:
+      type: object
+      additionalProperties: false
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2048
+        keys:
+          type: object
+          additionalProperties: false
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+            auth:
+              type: string
+
+    PushNotificationPayload:
+      type: object
+      description: What a push carries (encrypted, aes128gcm). Never the message text
+      required: [type, conversationId, senderName, activity, messageKind, url]
+      properties:
+        type:
+          type: string
+          const: chat
+        conversationId:
+          type: string
+          format: uuid
+        senderName:
+          type: string
+        activity:
+          type: string
+          enum: [message, annotation, reply]
+        messageKind:
+          type: string
+          enum: [text, audio, video, image, file]
+        url:
+          type: string
 
     DenylistPattern:
       type: object

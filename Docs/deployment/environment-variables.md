@@ -79,6 +79,16 @@ Chat audio and video. Local disk is the default for local development. Deployed 
 | `MESSAGE_MEDIA_S3_PUBLIC_READ` | No | `false` | `true` = public URL; `false` = presigned GET |
 | `MESSAGE_MEDIA_SIGNED_URL_TTL_SECONDS` | No | `3600` | Presigned URL lifetime (60–604800) |
 
+### Chat web push (API)
+
+Off unless all three are set; the API logs `push: on` or `push: off` at startup (#241 lot 3, [messaging-essentials.md](../product/messaging-essentials.md)). One key pair **per environment**, generated once and kept in Vaultwarden (never in Git or chat): `npx web-push generate-vapid-keys`. Changing the pair invalidates every browser subscription of that environment.
+
+| Variable | Required | Default | Notes |
+| --- | --- | --- | --- |
+| `VAPID_PUBLIC_KEY` | For push | — | Base64url public key, sent to browsers by `GET /push/config` |
+| `VAPID_PRIVATE_KEY` | For push | — | **Secret.** Signs the push requests |
+| `VAPID_SUBJECT` | For push | — | Contact for push services: `mailto:…` or an `https://` URL of the site |
+
 ### Projects (API)
 
 README import on project forms ([projects.md](../product/projects.md)).
