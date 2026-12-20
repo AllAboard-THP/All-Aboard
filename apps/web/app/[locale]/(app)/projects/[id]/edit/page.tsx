@@ -30,10 +30,6 @@ export default async function EditProjectPage({ params }: Props) {
     redirect({ href: `/projects/${id}`, locale });
   }
   return (
-    <ProjectFormPage
-      skills={skills.ok ? skills.data.items : []}
-      initial={project}
-      ownerId={project.owner.id}
-    />
+    <ProjectFormPage skills={skills.ok ? skills.data.items : []} initial={project} />
   );
 }
