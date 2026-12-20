@@ -8,6 +8,7 @@ import type { ProjectProof, ProjectVoteSignature } from "@allaboard/types";
 import { Button } from "@allaboard/ui/components/button";
 
 import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
+import { Link } from "@/i18n/navigation";
 import { txExplorerUrl } from "@/lib/intuition-proof";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { voteForProject, withdrawProjectVote } from "@/lib/project-client";
@@ -21,6 +22,8 @@ type Props = {
   proof?: ProjectProof;
   /** The owner sees the count, not the button. */
   isOwner: boolean;
+  /** Logged out: a sign-in link replaces the button. */
+  signedIn: boolean;
 };
 
 /**
@@ -34,6 +37,7 @@ export function ProjectVotePanel({
   initialSignature,
   proof,
   isOwner,
+  signedIn,
 }: Props) {
   const t = useTranslations("projects.vote");
   const tErrors = useTranslations("errors");
@@ -73,6 +77,14 @@ export function ProjectVotePanel({
         </p>
         {isOwner ?
           null
+        : !signedIn ?
+          <Link
+            href={`/login?returnTo=${encodeURIComponent(`/projects/${projectId}`)}`}
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            data-testid="project-vote-sign-in"
+          >
+            {t("signInToVote")}
+          </Link>
         : <Button
             type="button"
             size="sm"

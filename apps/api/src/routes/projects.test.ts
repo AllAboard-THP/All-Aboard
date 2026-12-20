@@ -112,8 +112,18 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(read.statusCode).toBe(200);
       expect((JSON.parse(read.payload) as ProjectResponse).item.title).toBe(project.title);
 
+      // Public page (slice 5): readable without a session, no viewer fields.
       const anonymous = await call(null, "GET", `/projects/${project.id}`);
-      expect(anonymous.statusCode).toBe(401);
+      expect(anonymous.statusCode).toBe(200);
+      const publicItem = (JSON.parse(anonymous.payload) as ProjectResponse).item;
+      expect(publicItem.title).toBe(project.title);
+      expect(publicItem.viewerHasVoted).toBeUndefined();
+      const badToken = await app.inject({
+        method: "GET",
+        url: `/projects/${project.id}`,
+        headers: { authorization: "Bearer not-a-jwt" },
+      });
+      expect(badToken.statusCode).toBe(200);
 
       const profile = await call(null, "GET", `/users/${alice.id}/projects`);
       expect(profile.statusCode).toBe(200);
@@ -150,6 +160,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect((await call(other, "DELETE", `/projects/${project.id}`)).statusCode).toBe(403);
       expect((await call(owner, "DELETE", `/projects/${project.id}`)).statusCode).toBe(204);
       expect((await call(owner, "GET", `/projects/${project.id}`)).statusCode).toBe(404);
+      expect((await call(null, "GET", `/projects/${project.id}`)).statusCode).toBe(404);
       expect((await call(owner, "PATCH", `/projects/${project.id}`, { title: "Back" })).statusCode).toBe(404);
       const [row] = await db.select().from(projects).where(eq(projects.id, project.id));
       expect(row?.deletedAt).toBeInstanceOf(Date);

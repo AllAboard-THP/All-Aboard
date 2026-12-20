@@ -1683,11 +1683,12 @@ export function fetchUserExperiences(
 /** Project page (`GET /projects/:id`, Docs/product/projects.md). */
 export function fetchProject(
   id: string,
-  accessToken: string,
+  /** Optional: the page is public (projects.md, slice 5); a token adds viewer fields. */
+  accessToken?: string,
 ): Promise<FetchJsonResult<ProjectResponse>> {
   return fetchTypedJson<ProjectResponse>(
     `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}`,
-    bearer(accessToken),
+    accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Project",
   );
 }
