@@ -7,6 +7,7 @@ import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type {
   ProjectReadmeResponse,
   ProjectResponse,
+  ProjectsResponse,
   ProjectVoteResponse,
   UserProjectsResponse,
 } from "@allaboard/types";
@@ -44,6 +45,7 @@ import {
   createProjectBodySchema,
   PROJECT_BODY_MAX,
   projectReadmeQuerySchema,
+  projectsListQuerySchema,
   updateProjectBodySchema,
 } from "../lib/schemas.js";
 import {
@@ -84,6 +86,9 @@ async function writeVoteEvent(tx: Tx, row: ProjectVoteRow) {
       set: { payload, processedAt: null, createdAt: sql`now()` },
     });
 }
+
+/** Projects per page of the hub. */
+export const PROJECTS_PAGE_SIZE = 24;
 
 /** README imports one member can run in a rolling hour (GitHub quota). */
 export const README_IMPORTS_PER_HOUR = 30;
@@ -170,6 +175,48 @@ export function registerProjectRoutes(
       .where(and(inArray(skills.id, ids), eq(skills.active, true)));
     return rows.length === ids.length;
   }
+
+  /** Projects hub (slice 6): signed in, like `/missions`. */
+  app.get(
+    "/projects",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<ProjectsResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      const parsed = projectsListQuerySchema.safeParse(request.query);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_query" });
+      }
+      const { sort, skill, page } = parsed.data;
+      let where;
+      if (skill) {
+        const [skillRow] = await db!
+          .select({ id: skills.id })
+          .from(skills)
+          .where(isUuid(skill) ? eq(skills.id, skill) : eq(skills.slug, skill.toLowerCase()))
+          .limit(1);
+        if (!skillRow) return { items: [], page, hasMore: false };
+        where = inArray(
+          projects.id,
+          db!
+            .select({ id: projectSkills.projectId })
+            .from(projectSkills)
+            .where(eq(projectSkills.skillId, skillRow.id)),
+        );
+      }
+      const rows = await loadProjects(db!, {
+        where,
+        sort,
+        limit: PROJECTS_PAGE_SIZE + 1,
+        offset: (page - 1) * PROJECTS_PAGE_SIZE,
+      });
+      return {
+        items: rows.slice(0, PROJECTS_PAGE_SIZE),
+        page,
+        hasMore: rows.length > PROJECTS_PAGE_SIZE,
+      };
+    },
+  );
 
   /** Preview only: nothing is saved until the form is submitted. */
   app.get(

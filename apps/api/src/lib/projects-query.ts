@@ -2,7 +2,7 @@
  * Read side of projects (Docs/product/projects.md): rows to API shapes, with
  * owner and skills loaded in batched queries. Deleted projects are never read.
  */
-import { and, asc, count, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import type { Project, ProjectVoteSignature, Skill } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import {
@@ -72,10 +72,23 @@ export async function countProjectVotes(
   return counts;
 }
 
-/** Projects with owner, skills and +1 count, newest first. */
+/** Active +1s of the project in the current row, for ordering. */
+const activeVoteCount = sql<number>`(
+  select count(*) from ${projectVotes}
+  where ${projectVotes.projectId} = ${projects.id} and ${projectVotes.revokedAt} is null
+)`;
+
+/** Projects with owner, skills and +1 count; newest first unless `sort: "top"`. */
 export async function loadProjects(
   db: AppDatabase,
-  options: { where?: SQL; limit?: number; viewerId?: string } = {},
+  options: {
+    where?: SQL;
+    limit?: number;
+    offset?: number;
+    viewerId?: string;
+    /** `top`: most active +1s first, ties by newest. */
+    sort?: "recent" | "top";
+  } = {},
 ): Promise<Project[]> {
   const rows = await db
     .select({
@@ -90,8 +103,13 @@ export async function loadProjects(
     .from(projects)
     .innerJoin(users, eq(projects.ownerId, users.id))
     .where(and(isNull(projects.deletedAt), options.where))
-    .orderBy(desc(projects.createdAt))
-    .limit(options.limit ?? 100);
+    .orderBy(
+      ...(options.sort === "top" ? [desc(activeVoteCount)] : []),
+      desc(projects.createdAt),
+      desc(projects.id),
+    )
+    .limit(options.limit ?? 100)
+    .offset(options.offset ?? 0);
   if (rows.length === 0) return [];
 
   const ids = rows.map((row) => row.project.id);

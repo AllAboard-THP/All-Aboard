@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.24.0
+  version: 0.25.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -4547,6 +4547,49 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
 
   /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: Liste des projets (page /projects, tranche 6)
+      description: |
+        Projets non supprimés, 24 par page. `sort=recent` (défaut) : plus récents d'abord ;
+        `sort=top` : plus de +1 actifs d'abord, puis plus récents. `skill` : slug ou id d'une compétence
+        (inconnue : liste vide).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [recent, top]
+            default: recent
+        - name: skill
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+      responses:
+        "200":
+          description: Une page de projets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectsResponse"
+        "400":
+          description: "`invalid_query`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       operationId: createProject
       tags: [projects]
@@ -7954,6 +7997,19 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    ProjectsResponse:
+      type: object
+      required: [items, page, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+        page:
+          type: integer
+        hasMore:
+          type: boolean
 
     ProjectResponse:
       type: object

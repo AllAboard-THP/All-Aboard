@@ -27,6 +27,7 @@ import type {
   MentorFeedResponse,
   MissionResponse,
   ProjectResponse,
+  ProjectsResponse,
   MissionsResponse,
   MyMissionApplicationsResponse,
   MyMissionsResponse,
@@ -1690,6 +1691,18 @@ export function fetchProject(
     `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}`,
     accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Project",
+  );
+}
+
+/** Projects hub (`GET /projects`, slice 6). `query` starts with `?` or is empty. */
+export function fetchProjects(
+  accessToken: string,
+  query: string,
+): Promise<FetchJsonResult<ProjectsResponse>> {
+  return fetchTypedJson<ProjectsResponse>(
+    `${getApiBaseUrl()}/projects${query}`,
+    bearer(accessToken),
+    "Projects",
   );
 }
 

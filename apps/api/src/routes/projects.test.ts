@@ -6,14 +6,20 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type {
   ProjectReadmeResponse,
   ProjectResponse,
+  ProjectsResponse,
   ProjectVoteResponse,
   UserProjectsResponse,
 } from "@allaboard/types";
 import { buildApp } from "../app";
 import { defaultSeedSkills, seedSkills, seedUsers } from "../db/seed";
-import { outboxEvents, projects, skills, users } from "../db/schema";
+import { outboxEvents, projects, projectSkills, skills, users } from "../db/schema";
 import { ensureMigrated } from "../test/ensure-migrated.js";
-import { PROJECT_VOTE_CHANGED, PROJECT_VOTES_PER_DAY, PROJECTS_PER_DAY } from "./projects";
+import {
+  PROJECT_VOTE_CHANGED,
+  PROJECT_VOTES_PER_DAY,
+  PROJECTS_PAGE_SIZE,
+  PROJECTS_PER_DAY,
+} from "./projects";
 import type { GithubFetch } from "../lib/github-readme";
 
 const seedPassword =
@@ -354,6 +360,76 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       const last = await createProject(extra, { title: `Last ${run}`, skillIds: [] });
       const res = await call(voter, "PUT", `/projects/${last.id}/vote`);
       expect(res.statusCode).toBe(429);
+    });
+
+    it("lists the hub by recent or most endorsed, filtered by skill, in pages", async () => {
+      const slug = `hub-${run}`;
+      const [skill] = await db
+        .insert(skills)
+        .values({ slug, label: `Hub ${run}`, active: false })
+        .returning({ id: skills.id });
+      const owner = await createUser("hub-owner");
+      const voters = await Promise.all([0, 1].map((i) => createUser(`hub-voter-${i}`)));
+
+      // Direct inserts: the hub needs more projects than the daily limit allows.
+      const base = Date.now() - 60 * 60 * 1000;
+      const inserted = [];
+      for (let i = 0; i < PROJECTS_PAGE_SIZE + 2; i += 1) {
+        const [row] = await db
+          .insert(projects)
+          .values({
+            ownerId: owner.id,
+            title: `Hub project ${i} ${run}`,
+            summary: "A project listed in the hub.",
+            createdAt: new Date(base + i * 1000),
+          })
+          .returning({ id: projects.id });
+        await db.insert(projectSkills).values({ projectId: row!.id, skillId: skill!.id });
+        inserted.push(row!.id);
+      }
+      const oldest = inserted[0]!;
+      const second = inserted[1]!;
+      const newest = inserted[inserted.length - 1]!;
+      for (const voter of voters) {
+        expect((await call(voter, "PUT", `/projects/${oldest}/vote`)).statusCode).toBe(200);
+      }
+      await call(voters[0]!, "PUT", `/projects/${second}/vote`);
+
+      const recent = await call(owner, "GET", `/projects?skill=${slug}`);
+      expect(recent.statusCode).toBe(200);
+      const first = JSON.parse(recent.payload) as ProjectsResponse;
+      expect(first.page).toBe(1);
+      expect(first.hasMore).toBe(true);
+      expect(first.items).toHaveLength(PROJECTS_PAGE_SIZE);
+      expect(first.items[0]!.id).toBe(newest);
+
+      const next = JSON.parse(
+        (await call(owner, "GET", `/projects?skill=${slug}&page=2`)).payload,
+      ) as ProjectsResponse;
+      expect(next.items.map((p) => p.id)).toEqual([second, oldest]);
+      expect(next.hasMore).toBe(false);
+
+      const top = JSON.parse(
+        (await call(owner, "GET", `/projects?skill=${skill!.id}&sort=top`)).payload,
+      ) as ProjectsResponse;
+      expect(top.items.slice(0, 3).map((p) => [p.id, p.voteCount])).toEqual([
+        [oldest, 2],
+        [second, 1],
+        [newest, 0],
+      ]);
+
+      await call(owner, "DELETE", `/projects/${newest}`);
+      const afterDelete = JSON.parse(
+        (await call(owner, "GET", `/projects?skill=${slug}`)).payload,
+      ) as ProjectsResponse;
+      expect(afterDelete.items.some((p) => p.id === newest)).toBe(false);
+
+      const unknown = JSON.parse(
+        (await call(owner, "GET", "/projects?skill=no-such-skill")).payload,
+      ) as ProjectsResponse;
+      expect(unknown.items).toEqual([]);
+      expect((await call(owner, "GET", "/projects?sort=random")).statusCode).toBe(400);
+      expect((await call(null, "GET", "/projects")).statusCode).toBe(401);
     });
   },
 );

@@ -1671,6 +1671,13 @@ export type ProjectResponse = {
   item: Project;
 };
 
+/** `GET /projects`: one page of the projects hub. */
+export type ProjectsResponse = {
+  items: Project[];
+  page: number;
+  hasMore: boolean;
+};
+
 /** `GET /users/:id/projects`: the profile "Projects" card. */
 export type UserProjectsResponse = {
   items: Project[];

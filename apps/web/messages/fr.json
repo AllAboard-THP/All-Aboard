@@ -1200,6 +1200,28 @@
       "viewCta": "Voir",
       "profileLink": "Voir mon profil",
       "loadError": "Impossible de charger tes projets pour le moment."
+    },
+    "hub": {
+      "title": "Projets",
+      "description": "Ce que les membres construisent en dehors des missions. Ouvre un projet pour le lire et lui donner un +1.",
+      "myProjects": "Mes projets",
+      "addCta": "Ajouter un projet",
+      "sortAria": "Trier les projets",
+      "skillsAria": "Filtrer par compétence",
+      "sort": {
+        "recent": "Récents",
+        "top": "Les plus soutenus"
+      },
+      "allSkills": "Toutes les compétences",
+      "githubBadge": "GitHub",
+      "loadErrorTitle": "Impossible de charger les projets",
+      "emptyTitle": "Aucun projet pour l’instant",
+      "emptySkillTitle": "Aucun projet en {skill} pour l’instant",
+      "emptyDescription": "Sois le premier : ajoute un dépôt GitHub, un projet d’école ou un side project.",
+      "pagesAria": "Pages",
+      "previous": "← Précédents",
+      "next": "Suivants →",
+      "pageLabel": "Page {page}"
     }
   }
 }
