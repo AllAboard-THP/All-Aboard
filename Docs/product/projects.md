@@ -148,7 +148,7 @@ Order: 5, then 6, then 7. Each is one PR.
 
 ## Next slices (5 to 7), specified 2026-12-20
 
-Today a project is a static card with a counter, and its stable URL `/p/<id>`, published on Intuition, leads anyone outside All-Aboard to the login page. These three slices make projects visible, discoverable and meaningful. Decisions marked **proposed** wait for product confirmation; the rest follows rules already decided above.
+Today a project is a static card with a counter, and its stable URL `/p/<id>`, published on Intuition, leads anyone outside All-Aboard to the login page. These three slices make projects visible, discoverable and meaningful. The decisions below were confirmed on 2026-12-20; the rest follows rules already decided above.
 
 ### Slice 5 — Public project page
 
@@ -161,7 +161,7 @@ Today a project is a static card with a counter, and its stable URL `/p/<id>`, p
 - `/p/<id>` keeps redirecting (308) to `/projects/<id>`, which now resolves for everyone.
 - Deleted project: 404 for everyone, as today.
 - Share metadata (`generateMetadata`): page title = project title, description = summary, Open Graph `type: article`, the default All-Aboard image. A generated image per project is out of scope.
-- **Proposed:** `noindex` on project pages for now. Profiles and projects of students (some may be minors in schools) should not appear in search engines until members get a visibility setting. Sharing a link still works.
+- **Decided 2026-12-20:** `noindex` on project pages for now. Profiles and projects of students (some may be minors in schools) should not appear in search engines until members get a visibility setting. Sharing a link still works.
 - Images inside the Markdown keep loading with `referrerPolicy="no-referrer"`, https only (slice 1).
 
 **Changes:** API route without `preHandler: authenticate` and an optional viewer (pattern of `GET /resources/:id/votes`); web page without the login redirect; `generateMetadata`; strings. No migration.
@@ -196,12 +196,12 @@ Today a project is a static card with a counter, and its stable URL `/p/<id>`, p
 - A skill removed from the project stops counting for votes that named it; the rows stay, so the skill counts again if it is added back.
 - Project page: under the +1 count, one line per skill with at least one vouch, for example « TypeScript · 3 ». The voter sees their own ticked skills and can change them.
 - Profile: on the validated skills card, for each skill, a separate line "Recognised through their projects: N members" (distinct voters across the owner's projects that are not deleted). Never added to peer +1 counts, the same rule as resources (decision 15 of [resource-votes.md](resource-votes.md)). A skill with project vouches but no peer +1 still appears, with only that line.
-- Anyone but the owner can vouch for any skill of the project, as for the +1 itself.
+- Anyone but the owner can vouch for any skill of the project, as for the +1 itself (decided 2026-12-20).
 - The `project_vote.changed` outbox payload gains `skillIds`, for a later on-chain use.
 
 **Data model:** `project_vote_skills (vote_id, skill_id)`, unique together, cascade on the vote.
 
-**On Intuition:** unchanged. The deposit stays on `(owner) contributedTo (project)`; the skills stay in Postgres, like the reason of a resource -1. Publishing them is an open question below.
+**On Intuition:** unchanged (decided 2026-12-20). The deposit stays on `(owner) contributedTo (project)`; the skills stay in Postgres, like the reason of a resource -1.
 
 ---
 
@@ -212,9 +212,9 @@ Today a project is a static card with a counter, and its stable URL `/p/<id>`, p
 3. **Co-contributors**: other members listed on a project, each with their own `contributedTo` claim. Out of scope for now; the graph shape allows it.
 4. ~~Contents of `/projects`~~: list with sort and skill filter, slice 6 (specified 2026-12-20).
 5. ~~Skills evidence~~: yes, through the +1 by skill, slice 7 (specified 2026-12-20).
-6. **Indexing of public project pages** (slice 5): `noindex` proposed until members have a visibility setting. Confirm, or allow indexing now?
-7. **Who can vouch for a skill** (slice 7): anyone but the owner (proposed), or only members who hold that skill themselves (a peer +1 on it, or mentors)? The second is stronger evidence but leaves most projects with few vouches early on.
-8. **Skill vouches on-chain** (slice 7): keep them in Postgres (proposed), or later publish `(project) hasTag (skill)` claims that voters also deposit on? That would cost the operator one triple per project and skill.
+6. ~~Indexing of public project pages~~: `noindex` until members have a visibility setting (decided 2026-12-20).
+7. ~~Who can vouch for a skill~~: anyone but the owner (decided 2026-12-20). Restricting it to members who hold the skill can come later.
+8. ~~Skill vouches on-chain~~: Postgres only for now (decided 2026-12-20). `(project) hasTag (skill)` claims stay an option for later.
 
 ---
 
