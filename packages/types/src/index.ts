@@ -1634,6 +1634,10 @@ export type Project = {
   viewerHasVoted?: boolean;
   /** The viewer's +1 on-chain, from their own account (ADR 0011 §2c). */
   viewerVoteSignature?: ProjectVoteSignature;
+  /** Members vouching for each skill of the project with their +1 (slice 7). */
+  skillVouches: ProjectSkillVouch[];
+  /** Skills the viewer vouches for, on `GET /projects/:id` with an active +1. */
+  viewerVouchedSkillIds?: string[];
   /** Set once the project's terms are on Intuition. */
   proof?: ProjectProof;
   createdAt: string;
@@ -1660,11 +1664,30 @@ export type ProjectProof = {
   publishedAt: string;
 };
 
+/** One skill of a project and how many active +1s vouch for it. */
+export type ProjectSkillVouch = {
+  skillId: string;
+  count: number;
+};
+
+/** `PUT /projects/:id/vote`: optional skills the voter vouches for. */
+export type ProjectVoteBody = {
+  /** Ids among the project's skills. Omitted: keep the current ones. */
+  skillIds?: string[];
+};
+
 /** `PUT /projects/:id/vote`: state after the +1. */
 export type ProjectVoteResponse = {
   voteCount: number;
   viewerHasVoted: boolean;
   viewerVoteSignature?: ProjectVoteSignature;
+  skillVouches: ProjectSkillVouch[];
+  viewerVouchedSkillIds: string[];
+};
+
+/** `GET /users/:id/project-skill-vouches`: "Recognised through their projects". */
+export type UserProjectSkillVouchesResponse = {
+  items: { skill: Skill; voters: number }[];
 };
 
 export type ProjectResponse = {

@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.25.0
+  version: 0.26.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -4701,10 +4701,18 @@ paths:
       tags: [projects]
       summary: +1 sur un projet (tout membre sauf le propriétaire)
       description: |
-        Répéter le +1 ne change rien. 20 actions (+1 ou retrait) par membre sur 24 h glissantes.
-        Écrit un événement `project_vote.changed` (un par vote, réécrit à chaque changement).
+        Répéter le +1 ne change rien. 20 actions (+1, changement de compétences ou retrait) par membre
+        sur 24 h glissantes. `skillIds` (tranche 7) : compétences du projet que le votant confirme ;
+        remplace la liste ; absent = garder la liste actuelle. Écrit un événement `project_vote.changed`
+        (un par vote, réécrit à chaque changement, avec `skillIds`).
       security:
         - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectVoteBody"
       responses:
         "200":
           description: État après le +1
@@ -4829,6 +4837,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/{id}/project-skill-vouches:
+    get:
+      operationId: listUserProjectSkillVouches
+      tags: [projects]
+      summary: « Reconnu via ses projets » — membres qui confirment chaque compétence (tranche 7)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Compétences, la plus confirmée d'abord
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProjectSkillVouchesResponse"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -7916,14 +7946,60 @@ components:
 
     ProjectVoteResponse:
       type: object
-      required: [voteCount, viewerHasVoted]
+      required: [voteCount, viewerHasVoted, skillVouches, viewerVouchedSkillIds]
       properties:
+        skillVouches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectSkillVouch"
+        viewerVouchedSkillIds:
+          type: array
+          items:
+            type: string
+            format: uuid
         voteCount:
           type: integer
         viewerHasVoted:
           type: boolean
         viewerVoteSignature:
           $ref: "#/components/schemas/ProjectVoteSignature"
+
+    ProjectVoteBody:
+      type: object
+      additionalProperties: false
+      properties:
+        skillIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            format: uuid
+
+    ProjectSkillVouch:
+      type: object
+      required: [skillId, count]
+      properties:
+        skillId:
+          type: string
+          format: uuid
+        count:
+          type: integer
+
+    UserProjectSkillVouchesResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [skill, voters]
+            properties:
+              skill:
+                $ref: "#/components/schemas/Skill"
+              voters:
+                type: integer
+                description: Membres distincts qui confirment la compétence via ses projets
 
     ProjectVoteSignature:
       type: object
@@ -7957,8 +8033,19 @@ components:
 
     Project:
       type: object
-      required: [id, title, summary, skills, owner, voteCount, createdAt, updatedAt]
+      required: [id, title, summary, skills, owner, voteCount, skillVouches, createdAt, updatedAt]
       properties:
+        skillVouches:
+          type: array
+          description: +1 actifs qui confirment chaque compétence du projet (tranche 7)
+          items:
+            $ref: "#/components/schemas/ProjectSkillVouch"
+        viewerVouchedSkillIds:
+          type: array
+          description: Sur `GET /projects/{id}`, compétences confirmées par la personne connectée
+          items:
+            type: string
+            format: uuid
         voteCount:
           type: integer
           description: +1 actifs

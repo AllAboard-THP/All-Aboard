@@ -179,7 +179,8 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         const fay = await createUser("fay");
         const project = await createProject(owner);
         const res = await call(fay, "PUT", `/projects/${project.id}/vote`);
-        expect(JSON.parse(res.payload)).toEqual({ voteCount: 1, viewerHasVoted: true });
+        expect(JSON.parse(res.payload)).toMatchObject({ voteCount: 1, viewerHasVoted: true });
+        expect(JSON.parse(res.payload).viewerVoteSignature).toBeUndefined();
         expect(await attestations(await voteId(project.id, fay.id))).toHaveLength(0);
         expect(await termsEvent(project.id)).toBeNull();
       } finally {

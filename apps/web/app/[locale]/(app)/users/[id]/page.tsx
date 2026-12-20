@@ -18,6 +18,7 @@ import {
   fetchSkills,
   fetchUserCertifications,
   fetchUserExperiences,
+  fetchUserProjectSkillVouches,
   fetchUserProjects,
   fetchUserResourceScore,
 } from "@/lib/api-server";
@@ -37,10 +38,11 @@ async function loadCertifications(
   viewerId: string | null,
 ): Promise<UserCertificationsData | null> {
   const canGive = Boolean(token) && Boolean(viewerId) && viewerId !== userId;
-  const [groupsResult, eligibilityResult, skillsResult] = await Promise.all([
+  const [groupsResult, eligibilityResult, skillsResult, vouchesResult] = await Promise.all([
     fetchUserCertifications(userId),
     canGive ? fetchCertificationEligibility(userId, token!) : null,
     canGive ? fetchSkills() : null,
+    fetchUserProjectSkillVouches(userId),
   ]);
   if (!groupsResult.ok) return null;
   const eligibility = eligibilityResult?.ok ? eligibilityResult.data : null;
@@ -48,6 +50,7 @@ async function loadCertifications(
     groups: groupsResult.data.items,
     eligibility,
     skills: skillsResult?.ok ? skillsResult.data.items : [],
+    projectVouches: vouchesResult.ok ? vouchesResult.data.items : [],
   };
 }
 

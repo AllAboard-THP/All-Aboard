@@ -48,6 +48,7 @@ import type {
   UserCertificationsResponse,
   UserResourceScoreResponse,
   UserExperiencesResponse,
+  UserProjectSkillVouchesResponse,
   UserProjectsResponse,
   UserRole,
 } from "@allaboard/types";
@@ -1703,6 +1704,17 @@ export function fetchProjects(
     `${getApiBaseUrl()}/projects${query}`,
     bearer(accessToken),
     "Projects",
+  );
+}
+
+/** "Recognised through their projects" (`GET /users/:id/project-skill-vouches`, slice 7). */
+export function fetchUserProjectSkillVouches(
+  userId: string,
+): Promise<FetchJsonResult<UserProjectSkillVouchesResponse>> {
+  return fetchTypedJson<UserProjectSkillVouchesResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/project-skill-vouches`,
+    { cache: "no-store" },
+    "Project skill vouches",
   );
 }
 

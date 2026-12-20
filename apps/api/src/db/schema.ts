@@ -1242,3 +1242,24 @@ export const projectVotes = pgTable(
     index("project_votes_voter_updated_idx").on(table.voterId, table.updatedAt),
   ],
 );
+
+/**
+ * Skills a voter vouches for with their project +1 (projects.md, slice 7).
+ * Only skills of the project count; a skill removed from the project stops
+ * counting but its rows stay.
+ */
+export const projectVoteSkills = pgTable(
+  "project_vote_skills",
+  {
+    voteId: uuid("vote_id")
+      .notNull()
+      .references(() => projectVotes.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id),
+  },
+  (table) => [
+    uniqueIndex("project_vote_skills_vote_skill_unique").on(table.voteId, table.skillId),
+    index("project_vote_skills_skill_idx").on(table.skillId),
+  ],
+);
