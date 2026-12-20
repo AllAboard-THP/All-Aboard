@@ -873,7 +873,14 @@
     "loadingOlder": "Loading…",
     "loadOlderError": "Earlier messages could not be loaded.",
     "newerHidden": "Newer messages are not shown.",
-    "goToLatest": "Go to the latest messages"
+    "goToLatest": "Go to the latest messages",
+    "pushOff": "Turn on message notifications",
+    "pushOn": "Notifications on: click to turn them off",
+    "pushEnabled": "Notifications are on for this browser.",
+    "pushDisabled": "Notifications are off for this browser.",
+    "pushDenied": "Notifications are blocked for this site in the browser settings.",
+    "pushNeedsHomeScreen": "On iPhone, add All-Aboard to the home screen (Share → Add to Home Screen) to get notifications.",
+    "pushError": "Notifications could not be changed. Try again."
   },
   "admin": {
     "loginRequiredTitle": "Sign-in required",

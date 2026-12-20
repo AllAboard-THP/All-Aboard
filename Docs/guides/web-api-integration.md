@@ -262,6 +262,20 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 
 While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
 
+### Web push (#241 lot 3)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.3). OpenAPI 0.23.0. Variables: [environment-variables.md](../deployment/environment-variables.md#chat-web-push-api).
+
+| Route | Notes |
+| --- | --- |
+| `GET /push/config` | Public. `{ enabled, publicKey? }`; `enabled` false without VAPID keys |
+| `POST /me/push-subscriptions` | `PushSubscription.toJSON()` (`{ endpoint, keys: { p256dh, auth } }`). One row per endpoint, moved to the latest account that subscribes from that browser. **400** `push_endpoint_not_allowed` unless the endpoint is `https` on a known push service (FCM, Mozilla, Windows, Apple), so the API never posts to arbitrary URLs; **503** `push_disabled` |
+| `DELETE /me/push-subscriptions` | `{ endpoint }`, the viewer's own only. **204** |
+
+When a message, an annotation or a reply is created, the API pushes to the other participant's browsers unless: push is off, a block holds, they have that conversation open (a live socket on this API instance), or they got a push for that conversation less than 2 minutes ago. The payload is `{ type: "chat", conversationId, senderName, activity, messageKind, url }`, **never the text**. Subscriptions answered 404 or 410 by the push service are deleted.
+
+Web: `public/sw.js` shows the notification (French or English from the browser language, one per conversation, click opens or focuses the thread), `app/manifest.ts` lets iPhone users add the site to the home screen (push works there only), and a bell in the inbox header turns notifications on or off for this browser.
+
 ### Search (#241 lot 3)
 
 Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.2). OpenAPI 0.22.0.

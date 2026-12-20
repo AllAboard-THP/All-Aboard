@@ -931,6 +931,30 @@ export type ConversationSearchResponse = {
   pagination: { page: number; limit: number; hasMore: boolean };
 };
 
+/** #241 lot 3 — web push. `GET /push/config`. */
+export type PushConfigResponse = {
+  enabled: boolean;
+  /** VAPID public key (base64url), when enabled. */
+  publicKey?: string;
+};
+
+/** `POST /me/push-subscriptions`: `PushSubscription.toJSON()` from the browser. */
+export type PushSubscriptionBody = {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+};
+
+/** What a push carries. Never the message text: lock screens show notifications. */
+export type PushNotificationPayload = {
+  type: "chat";
+  conversationId: string;
+  senderName: string;
+  activity: "message" | "annotation" | "reply";
+  messageKind: MessageKind;
+  /** Path to open, without locale. */
+  url: string;
+};
+
 /** #241 — reports and blocks in the chat. */
 export type ChatReportReason = "spam" | "harassment" | "inappropriate" | "other";
 export type ChatReportStatus = "open" | "resolved" | "dismissed";

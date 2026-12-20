@@ -4,11 +4,15 @@ import type { WebSocket } from "ws";
 const OPEN = 1;
 
 const subscribersByConversation = new Map<string, Set<WebSocket>>();
+/** #241 lot 3: who is on each socket, to skip pushes to people in the thread. */
+const userBySocket = new WeakMap<WebSocket, string>();
 
 export function subscribeToConversation(
   conversationId: string,
   socket: WebSocket,
+  userId?: string,
 ): void {
+  if (userId) userBySocket.set(socket, userId);
   let sockets = subscribersByConversation.get(conversationId);
   if (!sockets) {
     sockets = new Set();
@@ -65,6 +69,19 @@ export function broadcastChatEventExcept(
       socket.send(payload);
     }
   }
+}
+
+/** The user has this conversation open (a live socket) on this API instance. */
+export function isUserWatchingConversation(
+  conversationId: string,
+  userId: string,
+): boolean {
+  const sockets = subscribersByConversation.get(conversationId);
+  if (!sockets) return false;
+  for (const socket of sockets) {
+    if (socket.readyState === OPEN && userBySocket.get(socket) === userId) return true;
+  }
+  return false;
 }
 
 /** Test helper — reset in-memory hub between tests. */

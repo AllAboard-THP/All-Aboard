@@ -873,7 +873,14 @@
     "loadingOlder": "Chargement…",
     "loadOlderError": "Les messages précédents n'ont pas pu être chargés.",
     "newerHidden": "Des messages plus récents ne sont pas affichés.",
-    "goToLatest": "Aller aux derniers messages"
+    "goToLatest": "Aller aux derniers messages",
+    "pushOff": "Activer les notifications des messages",
+    "pushOn": "Notifications activées : cliquer pour les couper",
+    "pushEnabled": "Notifications activées sur ce navigateur.",
+    "pushDisabled": "Notifications coupées sur ce navigateur.",
+    "pushDenied": "Les notifications sont bloquées pour ce site dans les réglages du navigateur.",
+    "pushNeedsHomeScreen": "Sur iPhone, ajoutez All-Aboard à l'écran d'accueil (Partager → Sur l'écran d'accueil) pour recevoir les notifications.",
+    "pushError": "Les notifications n'ont pas pu être modifiées. Réessayez."
   },
   "admin": {
     "loginRequiredTitle": "Connexion requise",

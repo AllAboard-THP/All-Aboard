@@ -239,6 +239,13 @@
       "when": 1750003200000,
       "tag": "0032_chat_search",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1750089600000,
+      "tag": "0033_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }
