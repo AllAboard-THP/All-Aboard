@@ -25,6 +25,8 @@ Standardize All-Aboard per-service deployment in Dokploy or Coolify with a singl
 
 **Feed flow reminder:** SSR uses **internal** `API_URL`; home client uses Next **BFF** `GET /api/feed` (no `NEXT_PUBLIC_API_URL` or browser CORS → Fastify for this flow). Detail: [web-api-integration.md](../guides/web-api-integration.md).
 
+**Chat WebSocket (web, runtime):** set `PUBLIC_API_URL` on the **Web** app to the public API origin of that environment (`https://api-dev.allaboard.fr`, `https://api-staging.allaboard.fr`, `https://api.allaboard.fr`; see [dokploy-instance.md](dokploy-instance.md)). The ws-token BFF returns it so the browser opens `wss://<api>/conversations/:id/ws`. `NEXT_PUBLIC_API_URL` cannot do this: Next bakes it at `next build` and the Docker build gets no build args, so deployed bundles hold `http://127.0.0.1:4000`. Unset `PUBLIC_API_URL`: live chat (new messages, typing, seen, reactions) does not connect outside local dev.
+
 Items still to harmonize **on the instance** (not in this matrix): Agent/Indexer branches vs Web/API in prod — see instance sheet.
 
 ## Service → deployment matrix

@@ -410,9 +410,9 @@ export function ChatThread({
     async function connect() {
       if (disposed) return;
       try {
-        const { token } = await fetchConversationWsToken(conversationId);
+        const { token, apiBaseUrl } = await fetchConversationWsToken(conversationId);
         if (disposed) return;
-        const url = buildConversationWsUrl(conversationId, token);
+        const url = buildConversationWsUrl(conversationId, token, apiBaseUrl);
         ws = new WebSocket(url);
         wsRef.current = ws;
 

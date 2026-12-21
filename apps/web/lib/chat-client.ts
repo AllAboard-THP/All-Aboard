@@ -349,7 +349,7 @@ export function parseChatWsMessage(value: unknown): ChatMessage | null {
 
 export async function fetchConversationWsToken(
   conversationId: string,
-): Promise<{ token: string; expiresIn: number }> {
+): Promise<{ token: string; expiresIn: number; apiBaseUrl?: string }> {
   const res = await fetch(
     `/api/conversations/${encodeURIComponent(conversationId)}/ws-token`,
     { credentials: "include", cache: "no-store" },
@@ -358,5 +358,5 @@ export async function fetchConversationWsToken(
   if (!res.ok) {
     throwFromApiResponse(res.status, text);
   }
-  return JSON.parse(text) as { token: string; expiresIn: number };
+  return JSON.parse(text) as { token: string; expiresIn: number; apiBaseUrl?: string };
 }
