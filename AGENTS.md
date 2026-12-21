@@ -36,7 +36,7 @@ Presence in the monorepo: **Git subtree** kept as an archive. **Outside** `pnpm 
 
    Equivalent to `pnpm verify:commit` then `pnpm verify:push` (lint, typecheck, tests, build via Turbo, Storybook build).
 
-   **Local DB tests**: if [`.env.local.dev`](.env.local.dev.example) exists at the root (copy of `.env.local.dev.example`) and Postgres is running (`docker compose up -d`), `pnpm test` / `pnpm verify` automatically load the env and run the API suite against the database. Otherwise: unit tests only (message `test-with-db: DATABASE_URL unset`).
+   **Local DB tests**: if [`.env.local.dev`](.env.local.dev.example) exists at the root (copy of `.env.local.dev.example`) and Postgres is running (`docker compose up -d`), `pnpm test` / `pnpm verify` automatically load the env and run the API suite against a **dedicated test database**: same server, database name suffixed `_test` (`allaboard_test`), created and migrated on the fly. Override it with `TEST_DATABASE_URL` (name must end with `_test`). The dev database is never used: the API Vitest run refuses a `DATABASE_URL` that is not a `*_test` database. To start from an empty one: `docker compose exec postgres dropdb -U allaboard allaboard_test`. Otherwise (no env file): unit tests only (message `test-with-db: DATABASE_URL unset`).
 
    **Web ESLint**: `pnpm lint` checks that `next` is installed correctly (`scripts/check-node-modules.sh`). On broken symlink: `pnpm install --frozen-lockfile`.
 

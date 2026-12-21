@@ -13,7 +13,7 @@
 | `pnpm verify` | commit + push | full review / agents |
 | `pnpm lint` | `check-node-modules.sh` + turbo lint, `--filter=!thp-final` | |
 | `pnpm typecheck` | turbo typecheck, `--filter=!thp-final` | |
-| `pnpm test` | `scripts/test-with-db.sh` (auto `.env.local.dev` + migrate if `DATABASE_URL` set) |
+| `pnpm test` | `scripts/test-with-db.sh` (auto `.env.local.dev`; if `DATABASE_URL` is set, creates and migrates a separate `*_test` database) |
 | `pnpm build` | turbo build, `--filter=!thp-final` | |
 | `pnpm build:storybook` | static SB build | included in `verify:push` |
 | `pnpm storybook` | dev SB port 6006 | UI exploration |
