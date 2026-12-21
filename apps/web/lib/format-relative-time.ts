@@ -1,4 +1,5 @@
 import type { AppLocale } from "@/i18n/routing";
+import { APP_TIME_ZONE } from "@/lib/app-time-zone";
 
 const localeToBcp47: Record<AppLocale, string> = {
   fr: "fr-FR",
@@ -32,5 +33,6 @@ export function formatRelativeTime(iso: string, locale: AppLocale): string {
   return new Date(iso).toLocaleDateString(localeToBcp47[locale], {
     day: "numeric",
     month: "short",
+    timeZone: APP_TIME_ZONE,
   });
 }
