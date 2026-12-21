@@ -50,7 +50,7 @@ With projects, the profile reads as a full CV: validated skills, experience from
 - **Repository**: optional. `https://github.com/<owner>/<repo>` only, checked by format, same validation as `missions.github_repo_url`.
 - **Text**: optional Markdown, up to 20,000 characters. Title (3 to 120) and summary (10 to 280) are required plain text. All three go through the existing moderation (`services/profanity.ts`: denylist, then Claude moderation when enabled), imported or typed.
 - **README import**: public repositories only. The API reads the README through the GitHub REST API (`GET /repos/{owner}/{repo}/readme`) and returns it to the form; nothing is saved until the author submits. Relative links point to the repository on GitHub and relative images (by file extension) to `raw.githubusercontent.com`; fenced code is left as is. 30 imports per member per hour. A README larger than the text limit is refused with a clear message. Import can be repeated; it replaces the field content after a confirmation.
-- **Rendering**: Markdown is rendered without raw HTML, sanitized, links open in a new tab with `rel="noopener noreferrer nofollow"`, images over `https` only.
+- **Rendering**: Markdown is rendered without raw HTML (left out, not shown as tags: READMEs often open with an HTML logo block), sanitized, links open in a new tab with `rel="noopener noreferrer nofollow"` except `#anchor` links, which stay in the page; headings get GitHub's ids so a README table of contents works; images over `https` only.
 - **Skills**: optional, from the existing `skills` catalogue, as for missions. Shown on the project page; no on-chain link in the first slices.
 - **+1**: one active +1 per member and project. No reason, no comment in the first slice. Self +1 refused (`self_vote`).
 - **Rate limit**: 20 +1 actions per member in a rolling 24 hours, as for skill +1s and resource votes.
@@ -101,7 +101,7 @@ Each +1 and withdrawal writes a `project_vote.changed` outbox event in the same 
 | `/p/[id]` | Public | Alias that redirects (308) to `/projects/[id]`. The stable URL of the project atom, like `/m/[id]` and `/r/[id]` |
 | Profile | Everyone | "Projects" card next to "Experience": title, summary, +1 count, link. On their own profile, the owner sees "Add a project" |
 
-Strings go in `apps/web/messages/en.json` and `fr.json`. The page renders Markdown with `react-markdown` and `remark-gfm` (slice 1): raw HTML is escaped, unsafe URL schemes are dropped.
+Strings go in `apps/web/messages/en.json` and `fr.json`. The page renders Markdown with `react-markdown` and `remark-gfm` (slice 1): raw HTML is skipped, unsafe URL schemes are dropped.
 
 ---
 
