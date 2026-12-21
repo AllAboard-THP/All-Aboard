@@ -1,6 +1,10 @@
 const DEFAULT_API_URL = "http://127.0.0.1:4000";
 
-/** API origin exposed to browser code (WebSocket handoff). */
+/**
+ * API origin baked into the browser bundle at `next build`. Docker builds get
+ * no build args, so deployed bundles hold the local default: prefer the
+ * runtime value the ws-token BFF returns (`apiBaseUrl`, from `PUBLIC_API_URL`).
+ */
 export function getPublicApiBaseUrl(): string {
   const raw = process.env.NEXT_PUBLIC_API_URL?.trim();
   return raw && raw.length > 0 ? raw.replace(/\/$/, "") : DEFAULT_API_URL;
@@ -9,8 +13,9 @@ export function getPublicApiBaseUrl(): string {
 export function buildConversationWsUrl(
   conversationId: string,
   token: string,
+  apiBaseUrl?: string,
 ): string {
-  const httpBase = getPublicApiBaseUrl();
+  const httpBase = apiBaseUrl?.trim().replace(/\/$/, "") || getPublicApiBaseUrl();
   const wsBase = httpBase.replace(/^http/, "ws");
   return `${wsBase}/conversations/${encodeURIComponent(conversationId)}/ws?token=${encodeURIComponent(token)}`;
 }
