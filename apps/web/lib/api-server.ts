@@ -32,6 +32,7 @@ import type {
   MyMissionApplicationsResponse,
   MyMissionsResponse,
   MessagesListResponse,
+  MeBadgesResponse,
   MyHelpRequestsResponse,
   PublicUserResponse,
   Resource,
@@ -805,6 +806,10 @@ export type FetchMyListResult =
   | { ok: true; data: MyHelpRequestsResponse }
   | { ok: false; error: string; status?: number };
 
+export type FetchMeBadgesResult =
+  | { ok: true; data: MeBadgesResponse }
+  | { ok: false; error: string; status?: number };
+
 export type FetchResourcesResult =
   | { ok: true; data: ResourcesListResponse }
   | { ok: false; error: string };
@@ -1196,6 +1201,45 @@ async function fetchMyList(
       return { ok: true, data: parseMyHelpRequestsResponse(json) };
     } catch (e) {
       const message = e instanceof Error ? e.message : "Invalid my list payload";
+      return { ok: false, error: message, status };
+    }
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Network error";
+    return { ok: false, error: message };
+  }
+}
+
+function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
+  if (typeof json !== "object" || json === null) {
+    throw new Error("Invalid badges payload");
+  }
+  const { unreadMessages, answeredHelpRequests } = json as Record<string, unknown>;
+  if (typeof unreadMessages !== "number" || typeof answeredHelpRequests !== "number") {
+    throw new Error("Invalid badges payload");
+  }
+  return { unreadMessages, answeredHelpRequests };
+}
+
+/** Sidebar counters: two COUNT queries server-side instead of two full lists. */
+export async function fetchMeBadges(
+  accessToken: string,
+): Promise<FetchMeBadgesResult> {
+  const url = `${getApiBaseUrl()}/me/badges`;
+  try {
+    const { ok, status, json } = await fetchJson(url, {
+      headers: { authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    if (status === 401) {
+      return { ok: false, error: "unauthorized", status: 401 };
+    }
+    if (!ok) {
+      return { ok: false, error: `Badges HTTP ${status}`, status };
+    }
+    try {
+      return { ok: true, data: parseMeBadgesResponse(json) };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Invalid badges payload";
       return { ok: false, error: message, status };
     }
   } catch (e) {

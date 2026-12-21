@@ -253,6 +253,13 @@
       "when": 1750176000000,
       "tag": "0034_project_vote_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1750262400000,
+      "tag": "0035_perf_indexes",
+      "breakpoints": true
     }
   ]
 }

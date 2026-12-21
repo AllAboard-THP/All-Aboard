@@ -186,6 +186,14 @@ export type MyHelpRequestsResponse = {
   items: HelpRequest[];
 };
 
+/** Sidebar counters (`GET /me/badges`): two counts, no list to download. */
+export type MeBadgesResponse = {
+  /** Unread messages across all of the viewer's conversations. */
+  unreadMessages: number;
+  /** The viewer's help requests that received at least one response. */
+  answeredHelpRequests: number;
+};
+
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
 export type UserRole = "student" | "mentor" | "admin";
 
