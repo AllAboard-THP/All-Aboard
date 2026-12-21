@@ -30,7 +30,12 @@ export async function AppShell({ children }: AppShellProps) {
   let sidebarBadges = { messageCount: 0, feedCount: 0, dashboardCount: 0 };
 
   if (token) {
-    const meResult = await fetchAuthMe(token);
+    // Both calls only need the token: run them side by side instead of one
+    // after the other. The badges are dropped when the session is not valid.
+    const [meResult, badges] = await Promise.all([
+      fetchAuthMe(token),
+      fetchSidebarBadgeCounts(token),
+    ]);
     if (meResult.ok) {
       if (!meResult.data.cguAcceptedAt) {
         requiresCguAcceptance = true;
@@ -46,7 +51,7 @@ export async function AppShell({ children }: AppShellProps) {
       };
       isMentor = meResult.data.role === "mentor" || meResult.data.role === "admin";
       isAdmin = meResult.data.role === "admin";
-      sidebarBadges = await fetchSidebarBadgeCounts(token);
+      sidebarBadges = badges;
     }
   }
 

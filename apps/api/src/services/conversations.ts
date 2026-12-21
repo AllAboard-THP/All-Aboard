@@ -5,10 +5,12 @@ import {
   desc,
   eq,
   gt,
+  inArray,
   isNull,
   ne,
   sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type {
   AttachmentSource,
   ChatMessage,
@@ -30,7 +32,7 @@ import {
 import { getMediaStorage } from "../lib/media-storage/index.js";
 import {
   canSendWith,
-  loadBlockState,
+  loadBlockStates,
   loadOpenReportMediaKeys,
 } from "./chat-safety.js";
 import { loadAnnotationCounts } from "./message-annotations.js";
@@ -214,24 +216,64 @@ export async function markConversationReadForUser(
     );
 }
 
-export async function countUnreadMessages(
+/**
+ * Messages the viewer has not read yet: written by someone else, not deleted,
+ * and newer than the viewer's `last_read_at` (all of them when never read).
+ */
+function unreadMessagesCondition(viewerId: string) {
+  return and(
+    ne(messages.userId, viewerId),
+    isNull(messages.deletedAt),
+    gt(
+      messages.createdAt,
+      sql`coalesce(${conversationParticipants.lastReadAt}, 'epoch'::timestamptz)`,
+    ),
+  );
+}
+
+/** Unread count per conversation the viewer takes part in, in one query. */
+export async function countUnreadMessagesByConversation(
   db: AppDatabase,
-  conversationId: string,
   viewerId: string,
-  lastReadAt: Date | null,
+  conversationIds: string[],
+): Promise<Map<string, number>> {
+  if (conversationIds.length === 0) return new Map();
+  const rows = await db
+    .select({ conversationId: messages.conversationId, total: count() })
+    .from(messages)
+    .innerJoin(
+      conversationParticipants,
+      and(
+        eq(conversationParticipants.conversationId, messages.conversationId),
+        eq(conversationParticipants.userId, viewerId),
+      ),
+    )
+    .where(
+      and(
+        inArray(messages.conversationId, conversationIds),
+        unreadMessagesCondition(viewerId),
+      ),
+    )
+    .groupBy(messages.conversationId);
+  return new Map(rows.map((r) => [r.conversationId, Number(r.total)]));
+}
+
+/** Unread messages across every conversation of the viewer (sidebar badge). */
+export async function countUnreadMessagesForUser(
+  db: AppDatabase,
+  viewerId: string,
 ): Promise<number> {
-  const threshold = lastReadAt ?? new Date(0);
   const rows = await db
     .select({ total: count() })
     .from(messages)
-    .where(
+    .innerJoin(
+      conversationParticipants,
       and(
-        eq(messages.conversationId, conversationId),
-        ne(messages.userId, viewerId),
-        gt(messages.createdAt, threshold),
-        isNull(messages.deletedAt),
+        eq(conversationParticipants.conversationId, messages.conversationId),
+        eq(conversationParticipants.userId, viewerId),
       ),
-    );
+    )
+    .where(unreadMessagesCondition(viewerId));
   return Number(rows[0]?.total ?? 0);
 }
 
@@ -254,63 +296,91 @@ export async function loadOtherParticipant(
   return rows[0]?.user ?? null;
 }
 
-export async function loadLastMessage(
+/** Latest message of each conversation (deleted ones included), in one query. */
+async function loadLastMessages(
   db: AppDatabase,
-  conversationId: string,
-): Promise<ChatMessage | undefined> {
+  conversationIds: string[],
+): Promise<Map<string, ChatMessage>> {
+  if (conversationIds.length === 0) return new Map();
   const rows = await db
-    .select({ message: messages, user: users })
+    .selectDistinctOn([messages.conversationId], { message: messages, user: users })
     .from(messages)
     .innerJoin(users, eq(messages.userId, users.id))
-    .where(eq(messages.conversationId, conversationId))
-    .orderBy(desc(messages.createdAt))
-    .limit(1);
-  const row = rows[0];
-  if (!row) return undefined;
-  return await rowToChatMessage(row.message, row.user);
+    .where(inArray(messages.conversationId, conversationIds))
+    .orderBy(messages.conversationId, desc(messages.createdAt));
+  const mapped = await Promise.all(
+    rows.map(
+      async (row) =>
+        [row.message.conversationId, await rowToChatMessage(row.message, row.user)] as const,
+    ),
+  );
+  return new Map(mapped);
 }
 
+/**
+ * The viewer's inbox in a fixed number of queries, whatever the number of
+ * conversations: memberships with the other participant, then last messages,
+ * unread counts and block states batched over every conversation.
+ */
 export async function loadInboxForUser(
   db: AppDatabase,
   viewerId: string,
 ): Promise<ConversationInboxItem[]> {
+  const otherParticipant = alias(conversationParticipants, "other_participant");
   const membership = await db
-    .select({
-      conversation: conversations,
-      lastReadAt: conversationParticipants.lastReadAt,
-    })
+    .select({ conversation: conversations, other: users })
     .from(conversationParticipants)
     .innerJoin(
       conversations,
       eq(conversationParticipants.conversationId, conversations.id),
     )
+    .innerJoin(
+      otherParticipant,
+      and(
+        eq(otherParticipant.conversationId, conversations.id),
+        ne(otherParticipant.userId, viewerId),
+      ),
+    )
+    .innerJoin(users, eq(otherParticipant.userId, users.id))
     .where(eq(conversationParticipants.userId, viewerId))
-    .orderBy(desc(conversations.updatedAt));
+    .orderBy(desc(conversations.updatedAt), asc(conversations.id));
 
-  const items: ConversationInboxItem[] = [];
-  for (const row of membership) {
-    const other = await loadOtherParticipant(db, row.conversation.id, viewerId);
-    if (!other) continue;
-    const lastMessage = await loadLastMessage(db, row.conversation.id);
-    const unreadCount = await countUnreadMessages(
+  // A direct conversation has a single other participant: keep the first row.
+  const seen = new Set<string>();
+  const rows = membership.filter((row) => {
+    if (seen.has(row.conversation.id)) return false;
+    seen.add(row.conversation.id);
+    return true;
+  });
+  if (rows.length === 0) return [];
+
+  const conversationIds = rows.map((row) => row.conversation.id);
+  const [lastMessages, unreadCounts, blockStates] = await Promise.all([
+    loadLastMessages(db, conversationIds),
+    countUnreadMessagesByConversation(db, viewerId, conversationIds),
+    loadBlockStates(
       db,
-      row.conversation.id,
       viewerId,
-      row.lastReadAt,
-    );
-    const blocks = await loadBlockState(db, viewerId, other.id);
-    items.push({
+      rows.map((row) => row.other.id),
+    ),
+  ]);
+
+  return rows.map((row) => {
+    const blocks = blockStates.get(row.other.id) ?? {
+      blockedByMe: false,
+      blockedByOther: false,
+    };
+    return {
       id: row.conversation.id,
       topic: row.conversation.topic ?? undefined,
       updatedAt: row.conversation.updatedAt.toISOString(),
-      otherParticipant: rowToParticipantSummary(other),
-      lastMessage,
-      unreadCount,
+      otherParticipant: rowToParticipantSummary(row.other),
+      lastMessage: lastMessages.get(row.conversation.id),
+      unreadCount: unreadCounts.get(row.conversation.id) ?? 0,
       blockedByMe: blocks.blockedByMe,
       canSend: canSendWith(blocks),
-    });
-  }
-  return items;
+    };
+  });
 }
 
 export async function countMessagesInConversation(

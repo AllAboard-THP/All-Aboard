@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import type { HelpRequest } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import { bookmarks, helpRequests, subjects } from "../db/schema.js";
@@ -36,6 +36,23 @@ export async function fetchHelpRequestsForAuthor(
   return rows.map(({ helpRequest, subject }) =>
     rowToHelpRequest(helpRequest, subject),
   );
+}
+
+/** How many of the author's help requests received at least one response. */
+export async function countAnsweredHelpRequestsForAuthor(
+  db: AppDatabase,
+  authorKeys: string[],
+): Promise<number> {
+  const rows = await db
+    .select({ total: count() })
+    .from(helpRequests)
+    .where(
+      and(
+        inArray(helpRequests.authorId, authorKeys),
+        gt(helpRequests.responsesCount, 0),
+      ),
+    );
+  return Number(rows[0]?.total ?? 0);
 }
 
 export async function fetchBookmarkedHelpRequests(
