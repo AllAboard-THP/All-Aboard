@@ -68,6 +68,7 @@ import {
   unblockChatUser,
 } from "@/lib/chat-safety-client";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import { APP_TIME_ZONE } from "@/lib/app-time-zone";
 import { buildConversationWsUrl } from "@/lib/public-api-url";
 import { stripImageMetadata } from "@/lib/chat-image-upload";
 import { fetchOlderMessages, prependOlder } from "@/lib/chat-search-client";
@@ -119,6 +120,7 @@ function formatMessageTime(iso: string, locale: AppLocale): string {
   return new Date(iso).toLocaleTimeString(bcp47, {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
   });
 }
 

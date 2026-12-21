@@ -18,6 +18,7 @@ import type { ProfileAvatarUploadLabels } from "@allaboard/ui/patterns/profile-a
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
 import { formatRelativeTime } from "@/lib/format-relative-time";
+import { APP_TIME_ZONE } from "@/lib/app-time-zone";
 
 export function initialsFromName(name: string): string {
   return name
@@ -36,7 +37,7 @@ export function formatMemberSinceLabel(
 ): string {
   const date = new Date(createdAt).toLocaleDateString(
     locale === "fr" ? "fr-FR" : "en-US",
-    { month: "long", year: "numeric" },
+    { month: "long", year: "numeric", timeZone: APP_TIME_ZONE },
   );
   return t("memberSince", { date });
 }
