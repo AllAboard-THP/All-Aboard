@@ -1,4 +1,81 @@
 {
+  "landingExperience": {
+    "hero": {
+      "lead": "We go further",
+      "accent": "together.",
+      "description": "Real-time support for students. Ask a question, exchange ideas with other students and get recognition for what you learn by helping them.",
+      "discover": "Explore how it works"
+    },
+    "ask": {
+      "title": "It starts with a question.",
+      "description": "Stuck on an exercise, chasing a bug or trying to understand a lesson? Explain where you got stuck and share what you have already tried.",
+      "detail": "Pick a subject so people familiar with it can find your request.",
+      "example": "Example discussion",
+      "views": "Show part of the discussion",
+      "request": {
+        "label": "The request",
+        "title": "Why does my filter throw an error?",
+        "message": "I’m filtering a list from an API, but it throws an error on the first render."
+      },
+      "reply": {
+        "label": "The reply",
+        "title": "Check what the list contains on the first render.",
+        "message": "The data may still be loading. Initialise the list before applying the filter."
+      }
+    },
+    "community": {
+      "title": "Your question can help others.",
+      "description": "Members reply in the discussion. Once you have found the solution, you can mark your request as solved.",
+      "detail": "You can also browse discussions and resources by subject in the community feed.",
+      "example": "Examples from the community feed",
+      "first": {
+        "subject": "JavaScript",
+        "title": "Filtering a list after an API call",
+        "status": "Solved",
+        "result": "Accepted solution: initialise the list before filtering it."
+      },
+      "second": {
+        "subject": "Databases",
+        "title": "Understanding a left join",
+        "status": "Solved"
+      },
+      "third": {
+        "subject": "Web development",
+        "title": "Making a form accessible",
+        "status": "In discussion"
+      }
+    },
+    "mentor": {
+      "title": "A mentor can help you move forward.",
+      "description": "If you are still stuck, you can ask for a mentor’s help from your request.",
+      "detail": "The thread preserves the question and what you have already tried, so you can pick up where you left off.",
+      "example": "Example mentor request",
+      "request": {
+        "title": "Your request",
+        "description": "You explain where you are stuck."
+      },
+      "context": {
+        "title": "What you have tried",
+        "description": "The suggestions already tried stay visible in the thread."
+      },
+      "guidance": {
+        "title": "Mentor guidance",
+        "description": "You can ask for a more experienced perspective."
+      }
+    },
+    "progress": {
+      "title": "What you share counts, too.",
+      "description": "When your answer helps someone, they can give you a +1 for a skill related to the help you gave.",
+      "detail": "These endorsements appear on your profile and show how you have progressed through helping others.",
+      "example": "Example profile entry",
+      "validation": "One +1 for this skill"
+    },
+    "join": {
+      "title": "Help someone take their next step.",
+      "description": "Join All-Aboard to ask your first question or share an idea that helps someone move forward.",
+      "cta": "Join All-Aboard"
+    }
+  },
   "metadata": {
     "title": "All-Aboard"
   },

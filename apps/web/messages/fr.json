@@ -1,4 +1,81 @@
 {
+  "landingExperience": {
+    "hero": {
+      "lead": "On avance mieux",
+      "accent": "à plusieurs.",
+      "description": "Entraide étudiante en temps réel. Pose une question, échange avec d’autres étudiants et fais reconnaître ce que tu apprends en les aidant.",
+      "discover": "Découvrir le parcours"
+    },
+    "ask": {
+      "title": "Tout commence par une question.",
+      "description": "Un exercice qui coince, un bug qui résiste, un cours à éclaircir. Explique où tu bloques et partage ce que tu as déjà essayé.",
+      "detail": "Choisis une matière pour que les personnes qui la connaissent puissent retrouver ta demande.",
+      "example": "Exemple de discussion",
+      "views": "Afficher une partie de la discussion",
+      "request": {
+        "label": "La demande",
+        "title": "Pourquoi mon filtre renvoie-t-il une erreur ?",
+        "message": "Je filtre une liste chargée depuis une API, mais le premier affichage déclenche une erreur."
+      },
+      "reply": {
+        "label": "La réponse",
+        "title": "Vérifie ce que contient ta liste au premier affichage.",
+        "message": "Les données peuvent encore être en cours de chargement. Initialise la liste avant d’appliquer le filtre."
+      }
+    },
+    "community": {
+      "title": "Un blocage peut servir à d’autres.",
+      "description": "Les membres répondent dans la discussion. Quand tu as trouvé la solution, tu peux marquer ta demande comme résolue.",
+      "detail": "Le fil d’entraide te permet aussi de retrouver des discussions et des ressources par sujet.",
+      "example": "Exemples dans le fil d’entraide",
+      "first": {
+        "subject": "JavaScript",
+        "title": "Filtrer une liste après un appel API",
+        "status": "Résolue",
+        "result": "Solution retenue : initialiser la liste avant de la filtrer."
+      },
+      "second": {
+        "subject": "Bases de données",
+        "title": "Comprendre une jointure gauche",
+        "status": "Résolue"
+      },
+      "third": {
+        "subject": "Développement web",
+        "title": "Rendre un formulaire accessible",
+        "status": "En discussion"
+      }
+    },
+    "mentor": {
+      "title": "Un mentor peut débloquer la suite.",
+      "description": "Si le problème persiste, tu peux demander l’aide d’un mentor depuis ta publication.",
+      "detail": "Le fil garde le contexte de la question et les pistes déjà testées, pour reprendre là où tu en es.",
+      "example": "Exemple de demande d’aide à un mentor",
+      "request": {
+        "title": "Ta demande",
+        "description": "Tu précises ce qui te bloque."
+      },
+      "context": {
+        "title": "Les pistes déjà essayées",
+        "description": "Les réponses déjà testées restent visibles dans la discussion."
+      },
+      "guidance": {
+        "title": "L’aide d’un mentor",
+        "description": "Tu peux solliciter un regard plus expérimenté."
+      }
+    },
+    "progress": {
+      "title": "Ce que tu transmets compte aussi.",
+      "description": "Quand ta réponse aide quelqu’un, cette personne peut te donner un +1 sur une compétence liée à ton aide.",
+      "detail": "Ces validations sont visibles sur ton profil et témoignent de ton parcours au fil des échanges.",
+      "example": "Exemple sur un profil",
+      "validation": "Un +1 reçu sur cette compétence"
+    },
+    "join": {
+      "title": "À ton tour de faire avancer l’entraide.",
+      "description": "Rejoins All-Aboard pour poser ta première question ou partager une piste qui aidera quelqu’un à avancer.",
+      "cta": "Rejoindre All-Aboard"
+    }
+  },
   "metadata": {
     "title": "All-Aboard"
   },

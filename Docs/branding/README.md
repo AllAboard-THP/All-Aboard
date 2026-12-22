@@ -1,6 +1,6 @@
 # Branding and visual library
 
-**Last updated:** 2026-11-20
+**Last updated:** 2026-12-19
 
 Start here to find All-Aboard’s approved visual concepts, shipped assets and earlier iterations.
 
@@ -33,7 +33,15 @@ Storybook: **Patterns/Legacy Brand** (`legacy-brand.stories.tsx`).
 
 ## Retained prototypes
 
+- **Miel doré** · `#FFC76B` · Warm accent used by the landing ribbon’s signature filament. Use it sparingly to highlight recognition, such as a **+1** on a skill. Keep mint for the main action. [Color swatch and +1 preview](retained/miel-dore.svg).
+
 - **Torsion en S** · Landing page motion concept. A black-wireframe mesh on white fills the left edge and narrows toward the right. The prototype includes play, pause and a speed control. Open the [standalone HTML prototype](retained/torsion-en-s.html) in a browser.
+
+- **Torsion en S · Parcours serpentin** · Six synchronized left-to-right crossings with offscreen returns, a shared pause control and reduced-motion support. Retained for future use on another page. Open the [standalone preview](retained/torsion-parcours/index.html) or reuse the [React source](retained/torsion-parcours/landing-torsion-mesh.tsx) and its [geometry](retained/torsion-parcours/landing-torsion-geometry.ts). The original placement in the landing is preserved at commit `cc7a412`.
+
+- **Nid d’abeilles en torsion S** · Hexagonal cells wrap a twisting 3D wireframe tube. The [standalone HTML prototype](retained/nid-abeilles-torsion-s.html) includes playback and speed controls. The landing adapts it into one vertical ribbon that curves between sections.
+
+- **Fibre signature** · [Original indigo study](retained/fibre-signature.svg) · [Landing implementation](../../apps/web/components/features/landing-honeycomb-geometry.ts). A single Miel doré (`#FFC76B`) filament spirals around the mesh, fading behind the cylinder and returning to the foreground.
 
 ## Production assets
 
@@ -43,7 +51,8 @@ Production rasters ship in [`packages/ui/src/assets/`](../../packages/ui/src/ass
 
 | ID | File | Usage | Notes |
 |----|------|-------|-------|
-| **landing-hero** | [`LandingNetworkField`](../../packages/ui/src/patterns/landing-network-field.tsx) · [geometry](../../packages/ui/src/patterns/landing-network-geometry.ts) · [styles](../../packages/ui/src/styles/globals.css) | Landing `/` — `LandingConceptBackground` | Hexagonal network on a dark stage, with mint light pulses following the links. |
+| **Reflet de miel** | [Title and hairline animation](../../apps/web/components/features/landing-experience.module.css) · [Entry timing](../../apps/web/components/features/landing-honeycomb-ribbon.tsx) | Landing `/`, introduction and four chapters | A single [Miel doré](retained/miel-dore.svg) reflection crosses the title and chapter rule as the content comes into focus. Text stays fixed. The final registration section keeps its own fade. Disabled for reduced motion and forced colours. |
+| **landing-ribbon** | [Animation](../../apps/web/components/features/landing-honeycomb-ribbon.tsx) · [Three.js shaders](../../apps/web/components/features/landing-honeycomb-webgl.ts) · [geometry](../../apps/web/components/features/landing-honeycomb-geometry.ts) | Landing `/` | Large honeycomb cells twist along a three-dimensional S-curve. Elastic compression, glass junctions and [reflected light](../../apps/web/components/features/landing-honeycomb-reflection.ts) follow the moving mesh. A damped camera dollies toward the crossing between community and mentoring, orbits the tangent (16° desktop, 10° mobile), then pulls back. Macro lighting reveals rounded filaments, a golden helix and soft bokeh. Focus follows a junction while the twist slows briefly. The tube keeps a steady radius there. The [section fades](../../apps/web/components/features/landing-section-fades.ts) follow scroll in either direction. Copy stays still while reading and clears the frame for the close-up. On short screens the explanation and example fade in separately in the same fixed space. On phones, broad S-curves pass behind the fixed sections. [Soft-edged backdrops](../../apps/web/components/features/landing-experience.module.css) use the stage colour and fade with the copy, revealing the full ribbon between chapters. The mobile camera keeps a wider view of the S. Reduced motion keeps the camera still and restores normal document flow. [Scroll inertia and breathing pauses](../../apps/web/components/features/landing-honeycomb-motion.ts) modulate the twist. Pearlescent highlights, selective focus and [glass reflections](../../apps/web/components/features/landing-honeycomb-glass.ts) follow the cells. Selecting the reply sends light to the discussion. Two of six filaments [trace the sails](../../apps/web/components/features/landing-honeycomb-sails.ts) once above registration and fade slowly. Includes chapter pulses, pointer interaction, a Canvas fallback and reduced-motion support. |
 | **feed-hero** | [`concept-feed-hero.png`](../../packages/ui/src/assets/concept-feed-hero.png) | Feed `/feed` — `FeedConceptBackground` | 2704×1520 — morning illustrated scene |
 | **logo-mark** | [PNG](../../packages/ui/src/assets/logo-mark.png) · [SVG](../../packages/ui/src/assets/logo-mark.svg) | App chrome, Storybook, favicon source | PNG immutable per project rule |
 
@@ -99,7 +108,7 @@ node scripts/branding/export-hero-raster-4k.mjs \
   --basename concept-feed-hero
 ```
 
-After a **feed** export: bump the revision constant in `feed-concept-background.tsx`. The landing hero is the geometric network, not a raster — do not reintroduce `concept-landing-hero`.
+After a **feed** export: bump the revision constant in `feed-concept-background.tsx`. The landing page renders its vertical honeycomb ribbon in code. Keep `concept-landing-hero` out of raster exports.
 
 ---
 
@@ -107,4 +116,4 @@ After a **feed** export: bump the revision constant in `feed-concept-background.
 
 - **Format:** 16:9 hero-friendly; top area kept clear for optional headline overlay.
 - **Language:** Illustrations are locale-neutral; user-facing copy remains French in product UI.
-- **Status:** Production landing = **geometric network** (`LandingNetworkField`) ; production feed = **concept-feed-hero**.
+- **Status:** Landing = **vertical honeycomb ribbon** (`LandingHoneycombRibbon`) ; production feed = **concept-feed-hero**.
