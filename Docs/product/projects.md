@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is specified, not built ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)).
 
 ---
 
@@ -144,6 +144,12 @@ Next slices, specified 2026-12-20 in [Next slices](#next-slices-5-to-7-specified
 
 Order: 5, then 6, then 7. Each is one PR.
 
+Specified 2026-12-22 in [Slice 8](#slice-8--looking-for-help-specified-2026-12-22):
+
+| Slice | Scope | Migration | Web3 |
+| --- | --- | --- | --- |
+| 8 — Looking for help (**not built**) | `help_requests.project_id`, "Ask for help" on the project, "Looking for help" badge and hub filter, project link on the request and the feed card | Yes | None |
+
 ---
 
 ## Next slices (5 to 7), specified 2026-12-20
@@ -205,11 +211,96 @@ Today a project is a static card with a counter, and its stable URL `/p/<id>`, p
 
 ---
 
+## Slice 8 — Looking for help, specified 2026-12-22
+
+**Why.** Projects are a showcase: people look, give a +1 and leave. Mutual help is the heart of the app, and nothing connects the two. This slice lets the owner ask for help from the project, and lets members find projects that need them. It is idea 6 of [projects-ideas.md](projects-ideas.md), and it completes the hub (idea 2).
+
+It reuses help requests as they are instead of adding a second help system: answers, "Ask a mentor", "Resolved", moderation and the feed all apply. The loop with the CV comes for free: a member who answers can then receive a skill +1 from the owner, under the existing eligibility rule (`hasHelpedAttester`).
+
+### Decisions (2026-12-22)
+
+| Question | Decision |
+| --- | --- |
+| Scope | **A help request linked to the project.** Contribution spots (places, skills wanted, applications) wait for co-contributors (idea 7) |
+| Who can link a request to a project | **The owner only.** "Looking for help" means the author needs it |
+| How long a project shows as looking for help | **30 days** after the request is created, or until it is resolved if that comes first |
+
+### Journey
+
+1. Alice is stuck on her project. On its page she clicks "Ask for help".
+2. The help request form opens with a "For your project: Bike map" line and the project's skills as tags. She writes a title and explains the problem, or asks for a review.
+3. The request appears in the feed like any other, with a link to the project. The project shows "Looking for help" on its page and in the hub.
+4. Bob filters the hub on "Looking for help", opens the project, then the request, and answers.
+5. Alice marks the request as resolved. The badge goes away. She can give Bob a +1 on a skill, as after any answer.
+
+### Rules
+
+**Active call.** A request counts as an active call for its project when it is `open`, not deleted, not flagged for moderation, and created less than 30 days ago. A project is **looking for help** when it has at least one active call. This is computed on read: no flag on the project, no scheduled job.
+
+**Asking**
+
+- "Ask for help" shows to the owner on the project page and on each row of `/dashboard/projects`. It leads to `/help/new?project=<id>`.
+- The form shows which project the request is for, with a "Remove" control that turns it into an ordinary request. Tags are filled with the slugs of the project's skills, the format mentors' `certificationTags` use, and stay editable. The title stays empty, with a hint ("Review of my login page"): titles are unique across all help requests, so a generated one would be refused the second time.
+- An unknown or deleted project, or one the viewer does not own, is ignored: the plain form opens.
+- Logged out, the login link must keep the query (`returnTo=/help/new?project=<id>`). Today the form hard-codes `/help/new`.
+- `POST /help-requests` takes an optional `projectId`. Unknown or deleted project: **400** `invalid_project`. Project of another member, admins included: **403** `project_not_owned`.
+- The link is set at creation and does not change afterwards. A project can have several requests; there is no new limit.
+
+**Showing**
+
+- **Project page**, public: a "Looking for help" section above the Markdown text, listing the active calls, newest first, 5 at most: title, date, number of answers, "Urgent" when set. Each links to `/requests/<id>`, already readable without a session. No section when there is none.
+- **Hub** (`/projects`): a "Looking for help" badge on the card, and a filter of the same name. `GET /projects?help=1` combines with `sort`, `skill` and `page`. Empty state with the filter: "No project is looking for help right now".
+- **Profile card and `/dashboard/projects`**: the same badge.
+- **Help request page and feed card**: "For the project: Bike map", linking to `/projects/<id>`. It stays after the request is resolved or older than 30 days. It is hidden when the project is deleted.
+
+**Edge cases**
+
+- After 30 days the request stays open in the feed; only the project stops showing it. The owner can open another one. Editing the request does not restart the 30 days.
+- Reopening a resolved request (possible through the API, no button today) makes it an active call again if it is less than 30 days old.
+- Deleting the project does not touch its requests: people may have answered them. Deleting a request removes it from the project.
+- A request flagged for moderation does not count, even for the owner, until an admin approves it.
+
+### Data model
+
+`help_requests.project_id`: uuid, nullable, references `projects(id)` with `ON DELETE SET NULL`. Partial index on `(project_id, created_at)` where `project_id is not null`. Existing requests stay without a project. The journal entry's `when` must be greater than every one on `Dev` when the PR merges ([database-migrations.md](../guides/database-migrations.md)).
+
+### API
+
+| Route | Change |
+| --- | --- |
+| `POST /help-requests` | Optional `projectId`, checks above |
+| `GET /help-requests/:id`, `GET /feed` | The request gains `project?: { id, title }`, absent when there is no project or it is deleted |
+| `GET /projects` | `help=1` filter |
+| `GET /projects`, `GET /users/:id/projects`, `GET /projects/:id` | `Project` gains `lookingForHelp: boolean` |
+| `GET /projects/:id` | The project also gains `helpRequests: { id, title, createdAt, responsesCount, urgent }[]`, active calls only, 5 at most |
+
+`lookingForHelp` is loaded in one batched query, like `countProjectVotes`. The "active call" condition lives in one place, shared by the badge, the filter and the list.
+
+### On Intuition
+
+Nothing. Help requests are not published, and the project's claim does not change.
+
+### Tests
+
+- API: owner links a request; another member and an admin get 403; unknown and deleted projects get 400; a project stops looking for help when the request is resolved, deleted, flagged or 30 days old, and starts again when it is reopened; `help=1` with `skill`, `sort` and `page`; the request loses its `project` when the project is deleted; both reads work without a session.
+- Web: the form fills tags, keeps the project through login, and drops it with "Remove"; the `help` parameter in the hub URL.
+- Browser: the journey above from end to end, in French and English, and at 390 px wide.
+
+### Out of scope
+
+- Contribution spots and applications, invitations: with co-contributors (idea 7).
+- Questions from other members about a project.
+- A stored type ("review" or "help"): the title and text say it.
+- Linking an existing help request to a project, or moving one to another project.
+- Notifying followers or mentors of a new call.
+
+---
+
 ## Open questions
 
 1. ~~Turn the on-chain +1 on or keep it off by default?~~ **On by default** (decided 2026-12-19).
 2. **Unauthenticated GitHub API**: 60 requests per hour per server IP. A token (`GITHUB_TOKEN`, no scope) raises it to 5,000. The API reads it when set (slice 2); to decide whether dev and production get one.
-3. **Co-contributors**: other members listed on a project, each with their own `contributedTo` claim. Out of scope for now; the graph shape allows it.
+3. **Co-contributors**: other members listed on a project, each with their own `contributedTo` claim. Out of scope for now; the graph shape allows it. Contribution spots (places and skills wanted) are to be decided with it (2026-12-22).
 4. ~~Contents of `/projects`~~: list with sort and skill filter, slice 6 (specified 2026-12-20).
 5. ~~Skills evidence~~: yes, through the +1 by skill, slice 7 (specified 2026-12-20).
 6. ~~Indexing of public project pages~~: `noindex` until members have a visibility setting (decided 2026-12-20).
