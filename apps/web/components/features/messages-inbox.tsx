@@ -10,6 +10,7 @@ import { cn } from "@allaboard/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
+import { useLiveInbox } from "@/lib/use-live-inbox";
 import { PushToggle } from "@/components/features/push-toggle";
 import {
   MessagesSearchField,
@@ -92,7 +93,8 @@ function InboxKindIcon({ kind }: { kind: "audio" | "video" }) {
   );
 }
 
-export function MessagesInbox({ items, selectedId, locale }: Props) {
+export function MessagesInbox({ items: initialItems, selectedId, locale }: Props) {
+  const items = useLiveInbox(initialItems);
   const t = useTranslations("messages");
   const [query, setQuery] = useState("");
   const search = useConversationSearch(query);

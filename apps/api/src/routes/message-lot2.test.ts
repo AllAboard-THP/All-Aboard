@@ -279,5 +279,47 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       aliceWs.terminate();
       bobWs.terminate();
     });
+
+    it("tells open inboxes when a conversation changes", async () => {
+      const { alice, bob, conversationId, base } = await setup();
+      const outsider = await createUser("outsider");
+      const open = async (user: { id: string }) => {
+        const res = await call(user as never, "GET", "/me/ws-token");
+        const { token: wsToken } = JSON.parse(res.payload) as { token: string };
+        const ws = await app.injectWS(`/me/ws?token=${encodeURIComponent(wsToken)}`);
+        const events: unknown[] = [];
+        ws.on("message", (data) => events.push(JSON.parse(String(data))));
+        return { ws, events };
+      };
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+      const a = await open(alice);
+      const b = await open(bob);
+      const o = await open(outsider);
+      await settle();
+      const changed = { type: "inbox.changed", conversationId };
+
+      const sent = await call(alice, "POST", base, { body: "Coucou" });
+      const { item } = JSON.parse(sent.payload) as { item: { id: string } };
+      await settle();
+      expect(a.events).toEqual([changed]);
+      expect(b.events).toEqual([changed]);
+
+      // Reading only moves the reader's own unread count.
+      await call(bob, "PATCH", `/conversations/${conversationId}/read`);
+      await settle();
+      expect(a.events).toHaveLength(1);
+      expect(b.events).toHaveLength(2);
+
+      await call(alice, "PATCH", `${base}/${item.id}`, { body: "Coucou !" });
+      await call(alice, "DELETE", `${base}/${item.id}`);
+      await settle();
+      expect(b.events).toHaveLength(4);
+      expect(o.events).toEqual([]);
+
+      const refused = await app.injectWS("/me/ws?token=nope");
+      const code = await new Promise((resolve) => refused.on("close", resolve));
+      expect(code).toBe(4401);
+      for (const { ws } of [a, b, o]) ws.terminate();
+    });
   },
 );

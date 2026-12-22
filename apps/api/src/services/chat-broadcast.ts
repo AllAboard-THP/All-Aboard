@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatSocketEvent } from "@allaboard/types";
+import type { ChatMessage, ChatSocketEvent, InboxChangedSocketEvent } from "@allaboard/types";
 import type { WebSocket } from "ws";
 
 const OPEN = 1;
@@ -84,7 +84,35 @@ export function isUserWatchingConversation(
   return false;
 }
 
+/** `GET /me/ws`: one entry per user, for the inbox. Not presence in a thread. */
+const inboxSocketsByUser = new Map<string, Set<WebSocket>>();
+
+export function subscribeToInbox(userId: string, socket: WebSocket): void {
+  const sockets = inboxSocketsByUser.get(userId) ?? new Set<WebSocket>();
+  sockets.add(socket);
+  inboxSocketsByUser.set(userId, sockets);
+}
+
+export function unsubscribeFromInbox(userId: string, socket: WebSocket): void {
+  const sockets = inboxSocketsByUser.get(userId);
+  if (!sockets) return;
+  sockets.delete(socket);
+  if (sockets.size === 0) inboxSocketsByUser.delete(userId);
+}
+
+/** Tells these users' open inboxes to refetch. */
+export function broadcastInboxChanged(userIds: string[], conversationId: string): void {
+  const event: InboxChangedSocketEvent = { type: "inbox.changed", conversationId };
+  const payload = JSON.stringify(event);
+  for (const userId of userIds) {
+    for (const socket of inboxSocketsByUser.get(userId) ?? []) {
+      if (socket.readyState === OPEN) socket.send(payload);
+    }
+  }
+}
+
 /** Test helper — reset in-memory hub between tests. */
 export function resetChatBroadcastHub(): void {
   subscribersByConversation.clear();
+  inboxSocketsByUser.clear();
 }

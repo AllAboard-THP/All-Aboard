@@ -19,6 +19,8 @@ vi.mock("@/lib/api-server", async (importOriginal) => {
   return { ...actual, getApiBaseUrl: () => "http://api.test:4000" };
 });
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
+// The live channel has its own test (messages-inbox.test.tsx); here only search calls fetch.
+vi.mock("@/lib/use-live-inbox", () => ({ useLiveInbox: (items: unknown) => items }));
 
 const hit = {
   conversationId: "conv-1",
