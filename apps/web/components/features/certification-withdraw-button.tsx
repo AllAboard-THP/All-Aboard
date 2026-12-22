@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -9,6 +9,7 @@ import { Button } from "@allaboard/ui/components/button";
 import { useRouter } from "@/i18n/navigation";
 import { withdrawCertification } from "@/lib/certification-client";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import { MEMBER_SIGNING_QUERY_KEY } from "@/lib/member-signing-client";
 
 type Props = {
   recipientId: string;
@@ -26,6 +27,7 @@ export function CertificationWithdrawButton({
   const t = useTranslations("profile.public.certifications");
   const tErrors = useTranslations("errors");
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
 
   const mutation = useMutation({
@@ -33,6 +35,8 @@ export function CertificationWithdrawButton({
     onSuccess: () => {
       setConfirming(false);
       router.refresh();
+      // A +1 queues a deposit to sign, a withdrawal a redeem (ADR 0011 §2).
+      void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
     },
   });
 

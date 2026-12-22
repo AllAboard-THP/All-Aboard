@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -7,8 +8,11 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
+  primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -140,7 +144,15 @@ export const helpRequests = pgTable("help_requests", {
   intuitionStubAckedAt: timestamp("intuition_stub_acked_at", {
     withTimezone: true,
   }),
-});
+  /** The author's project this request is for (projects.md, slice 8). Set at creation. */
+  projectId: uuid("project_id").references((): AnyPgColumn => projects.id, {
+    onDelete: "set null",
+  }),
+}, (table) => [
+  index("help_requests_project_created_idx")
+    .on(table.projectId, table.createdAt)
+    .where(sql`${table.projectId} is not null`),
+]);
 
 export const outboxEvents = pgTable(
   "outbox_events",
@@ -240,12 +252,15 @@ export const messageKindEnum = pgEnum("message_kind", [
   "text",
   "audio",
   "video",
+  "image",
+  "file",
 ]);
 
 export const attachmentSourceEnum = pgEnum("attachment_source", [
   "camera",
   "screen",
   "microphone",
+  "upload",
 ]);
 
 export const subjectRequestStatusEnum = pgEnum("subject_request_status", [
@@ -265,6 +280,19 @@ export const resources = pgTable("resources", {
     onDelete: "set null",
   }),
   status: resourceStatusEnum("status").notNull().default("pending"),
+  /**
+   * On-chain terms (ADR 0011 §2b, #216), created by the operator once the
+   * resource is published: `(resource) hasTag (useful)` that members vote on,
+   * and `(resource) authoredBy (author)`.
+   */
+  claimTripleId: text("claim_triple_id"),
+  authorshipTripleId: text("authorship_triple_id"),
+  /** Transaction that created the authorship triple; absent if it already existed. */
+  termsTxHash: text("terms_tx_hash"),
+  termsPublishedAt: timestamp("terms_published_at", { withTimezone: true }),
+  publishAttempts: integer("publish_attempts").notNull().default(0),
+  publishError: text("publish_error"),
+  nextPublishAt: timestamp("next_publish_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -368,6 +396,17 @@ export const messages = pgTable("messages", {
   attachmentSizeBytes: integer("attachment_size_bytes"),
   attachmentDurationMs: integer("attachment_duration_ms"),
   attachmentSource: attachmentSourceEnum("attachment_source"),
+  /** #241 lot 3: original name of an uploaded image or PDF. */
+  attachmentName: text("attachment_name"),
+  /** #241: set when the author deletes the message; body and attachment are cleared. */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  /** #241 lot 2: last edit of a text message by its author. */
+  editedAt: timestamp("edited_at", { withTimezone: true }),
+  /** #241 lot 2: the message this one replies to, in the same conversation. */
+  replyToMessageId: uuid("reply_to_message_id").references(
+    (): AnyPgColumn => messages.id,
+    { onDelete: "set null" },
+  ),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -469,6 +508,129 @@ export const messageAnnotationReads = pgTable(
   ],
 );
 
+export const chatReportReasonEnum = pgEnum("chat_report_reason", [
+  "spam",
+  "harassment",
+  "inappropriate",
+  "other",
+]);
+
+export const chatReportStatusEnum = pgEnum("chat_report_status", [
+  "open",
+  "resolved",
+  "dismissed",
+]);
+
+/**
+ * #241: a participant reports a message, or the other person. The snapshot
+ * keeps what the message said when reported; while the report is open its
+ * media object is kept even if the author deletes the message.
+ */
+export const chatReports = pgTable(
+  "chat_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reportedUserId: uuid("reported_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    messageId: uuid("message_id").references(() => messages.id, {
+      onDelete: "set null",
+    }),
+    snapshotKind: messageKindEnum("snapshot_kind"),
+    snapshotBody: text("snapshot_body"),
+    snapshotAttachmentKey: text("snapshot_attachment_key"),
+    snapshotAttachmentMime: text("snapshot_attachment_mime"),
+    snapshotCreatedAt: timestamp("snapshot_created_at", { withTimezone: true }),
+    reason: chatReportReasonEnum("reason").notNull(),
+    details: text("details"),
+    status: chatReportStatusEnum("status").notNull().default("open"),
+    handledBy: uuid("handled_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("chat_reports_status_created_idx").on(table.status, table.createdAt),
+    check("chat_reports_not_self", sql`${table.reporterId} <> ${table.reportedUserId}`),
+  ],
+);
+
+/** #241 lot 2: one row per person and emoji on a message (fixed set of six). */
+export const messageReactions = pgTable(
+  "message_reactions",
+  {
+    messageId: uuid("message_id")
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    emoji: text("emoji").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: "message_reactions_pkey",
+      columns: [table.messageId, table.userId, table.emoji],
+    }),
+  ],
+);
+
+/** #241 lot 3: a browser's web push subscription (one per endpoint). */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("push_subscriptions_endpoint_unique").on(table.endpoint),
+    index("push_subscriptions_user_idx").on(table.userId),
+  ],
+);
+
+/** #241: nobody can send in a conversation between two people while a block holds. */
+export const userBlocks = pgTable(
+  "user_blocks",
+  {
+    blockerId: uuid("blocker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedId: uuid("blocked_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: "user_blocks_pkey", columns: [table.blockerId, table.blockedId] }),
+    index("user_blocks_blocked_idx").on(table.blockedId),
+    check("user_blocks_not_self", sql`${table.blockerId} <> ${table.blockedId}`),
+  ],
+);
+
 export const webauthnCredentials = pgTable(
   "webauthn_credentials",
   {
@@ -490,7 +652,235 @@ export const webauthnCredentials = pgTable(
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex("webauthn_credentials_user_id_idx").on(table.userId),
+    // Several passkeys per member (ADR 0011 §6).
+    index("webauthn_credentials_user_id_idx").on(table.userId),
+  ],
+);
+
+/**
+ * One ERC-4337 account per member and per environment (ADR 0011 §1). The
+ * address is counterfactual: computed from the owner passkey, deployed by the
+ * member's first operation. When the owner passkey is deleted the account is
+ * orphaned (`owner_credential_id` null) and the next P-256 passkey gets a new
+ * account; the old link stays on-chain (§6).
+ */
+export const memberAccounts = pgTable(
+  "member_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    address: text("address").notNull().unique(),
+    ownerCredentialId: uuid("owner_credential_id").references(
+      () => webauthnCredentials.id,
+      { onDelete: "set null" },
+    ),
+    factoryVersion: text("factory_version").notNull(),
+    deployedAt: timestamp("deployed_at", { withTimezone: true }),
+    /** `(person) linkedAccount (account)` (ADR 0011 §2a). */
+    linkTripleId: text("link_triple_id"),
+    linkTxHash: text("link_tx_hash"),
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
+    publishAttempts: integer("publish_attempts").notNull().default(0),
+    publishError: text("publish_error"),
+    nextPublishAt: timestamp("next_publish_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("member_accounts_user_id_idx").on(table.userId)],
+);
+
+/** TRUST sent by the operator to a member account (ADR 0011 §4). */
+export const memberAccountTopUps = pgTable(
+  "member_account_top_ups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => memberAccounts.id, { onDelete: "cascade" }),
+    amountWei: numeric("amount_wei", { precision: 78, scale: 0 }).notNull(),
+    txHash: text("tx_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("member_account_top_ups_account_id_idx").on(table.accountId)],
+);
+
+/**
+ * One user operation built for a member account (ADR 0011 §3): the API
+ * prepares it, the member's passkey signs its hash, the API sends it to the
+ * bundler and the outbox poller writes the receipt.
+ *
+ * `prepared` → `submitting` → `submitted` → `confirmed` | `failed`.
+ * A prepared operation that is replaced or never signed ends `superseded`.
+ */
+export const memberUserOperations = pgTable(
+  "member_user_operations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => memberAccounts.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("prepared"),
+    /** The unsigned operation, bigints as decimal strings. */
+    userOp: jsonb("user_op").notNull(),
+    userOpHash: text("user_op_hash").notNull().unique(),
+    /** `member_attestations` ids the operation carries, in call order. */
+    attestationIds: uuid("attestation_ids").array().notNull(),
+    /** End of the paymaster sponsorship window. */
+    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
+    /** The account that signed (sender), and the passkey that signed for it. */
+    signerAddress: text("signer_address"),
+    signerCredentialId: uuid("signer_credential_id").references(
+      () => webauthnCredentials.id,
+      { onDelete: "set null" },
+    ),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    txHash: text("tx_hash"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    error: text("error"),
+    /** `attest` (rows), or `revoke_session_key` (uninstalls a device's permission, #214). */
+    purpose: text("purpose").notNull().default("attest"),
+    /** Signed by this device's session key instead of the passkey (ADR 0011 §3a). */
+    sessionKeyId: uuid("session_key_id").references(() => memberSessionKeys.id, {
+      onDelete: "set null",
+    }),
+    /** Enable mode: this operation installs the session key on the account. */
+    enablesSessionKey: boolean("enables_session_key").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("member_user_operations_account_status_idx").on(table.accountId, table.status),
+    check(
+      "member_user_operations_purpose",
+      sql`${table.purpose} in ('attest', 'revoke_session_key')`,
+    ),
+    index("member_user_operations_status_idx").on(table.status),
+    check(
+      "member_user_operations_status",
+      sql`${table.status} in ('prepared', 'submitting', 'submitted', 'confirmed', 'failed', 'superseded')`,
+    ),
+  ],
+);
+
+/**
+ * A device session key (ADR 0011 §3a, #214): a secp256k1 key generated in the
+ * browser and kept there, installed on the member's account as a Kernel
+ * permission limited by on-chain policies. The API stores its address and
+ * limits, never the private key.
+ *
+ * `pending_approval` → (passkey prompt) `approved` → (first operation, enable
+ * mode) `active` → (device removed) `revoking` → `revoked`.
+ */
+export const memberSessionKeys = pgTable(
+  "member_session_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => memberAccounts.id, { onDelete: "cascade" }),
+    /** Address of the browser's key. */
+    signerAddress: text("signer_address").notNull(),
+    permissionId: text("permission_id").notNull(),
+    depositCapWei: numeric("deposit_cap_wei", { precision: 78, scale: 0 }).notNull(),
+    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
+    quota: integer("quota").notNull(),
+    /** Operations sent with this key (the on-chain rate limit counts the same). */
+    used: integer("used").notNull().default(0),
+    /** `Kernel.currentNonce()` the approval was signed for. */
+    kernelNonce: integer("kernel_nonce").notNull(),
+    /** EIP-712 `Enable` hash the passkey signs. */
+    enableHash: text("enable_hash").notNull(),
+    /** The passkey's approval, encoded for the validator. Deleted on revocation. */
+    enableSignature: text("enable_signature"),
+    status: text("status").notNull().default("pending_approval"),
+    /** Device name shown in the list (browser and system). */
+    label: text("label"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    installedAt: timestamp("installed_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("member_session_keys_user_status_idx").on(table.userId, table.status),
+    uniqueIndex("member_session_keys_account_permission_unique").on(
+      table.accountId,
+      table.permissionId,
+    ),
+    check(
+      "member_session_keys_status",
+      sql`${table.status} in ('pending_approval', 'approved', 'active', 'revoking', 'revoked')`,
+    ),
+  ],
+);
+
+/**
+ * One MultiVault action a member must sign (ADR 0011 §2, §3): a deposit when
+ * they attest, a redeem when they withdraw. The product row (a +1, a vote)
+ * already counts in the app; this row says whether it is signed on-chain.
+ *
+ * `pending` ("not signed yet") → `submitted` → `confirmed` | `failed`.
+ * `cancelled` when the product action is undone before it was signed.
+ */
+export const memberAttestations = pgTable(
+  "member_attestations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * Account that holds the position. Null for a deposit until it is signed
+     * (the member's current account signs it); set on a redeem from the start.
+     */
+    accountId: uuid("account_id").references(() => memberAccounts.id, {
+      onDelete: "cascade",
+    }),
+    action: text("action").notNull(),
+    sourceType: text("source_type").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    termId: text("term_id").notNull(),
+    curveId: integer("curve_id").notNull().default(1),
+    /** Deposit value, fixed when the row is created. Null for a redeem. */
+    assetsWei: numeric("assets_wei", { precision: 78, scale: 0 }),
+    status: text("status").notNull().default("pending"),
+    operationId: uuid("operation_id").references(() => memberUserOperations.id, {
+      onDelete: "set null",
+    }),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("member_attestations_user_status_idx").on(table.userId, table.status),
+    index("member_attestations_source_idx").on(table.sourceType, table.sourceId),
+    check("member_attestations_action", sql`${table.action} in ('deposit', 'redeem')`),
+    check(
+      "member_attestations_status",
+      sql`${table.status} in ('pending', 'submitted', 'confirmed', 'failed', 'cancelled')`,
+    ),
+    check(
+      "member_attestations_assets",
+      sql`(${table.action} = 'deposit') = (${table.assetsWei} is not null)`,
+    ),
   ],
 );
 
@@ -566,6 +956,60 @@ export const certifications = pgTable(
     check(
       "certifications_not_self",
       sql`${table.recipientId} <> ${table.attesterId}`,
+    ),
+  ],
+);
+
+export const resourceVoteReasonEnum = pgEnum("resource_vote_reason", [
+  "outdated",
+  "incorrect",
+  "off_topic",
+  "low_quality",
+]);
+
+/**
+ * One row per member and resource (resource-votes.md, slice 1). Switching the
+ * vote updates the row; withdrawing sets `revoked_at`. Postgres only for now.
+ */
+export const resourceVotes = pgTable(
+  "resource_votes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    resourceId: uuid("resource_id")
+      .notNull()
+      .references(() => resources.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** +1 or -1. */
+    value: smallint("value").notNull(),
+    reason: resourceVoteReasonEnum("reason"),
+    comment: text("comment"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("resource_votes_resource_voter_unique").on(
+      table.resourceId,
+      table.voterId,
+    ),
+    index("resource_votes_resource_revoked_idx").on(
+      table.resourceId,
+      table.revokedAt,
+    ),
+    index("resource_votes_voter_updated_idx").on(
+      table.voterId,
+      table.updatedAt,
+    ),
+    check("resource_votes_value", sql`${table.value} in (1, -1)`),
+    check(
+      "resource_votes_reason_on_down_only",
+      sql`(${table.value} = -1) = (${table.reason} is not null)`,
     ),
   ],
 );
@@ -714,5 +1158,116 @@ export const experienceCertifications = pgTable(
       "experience_certifications_not_self",
       sql`${table.recipientId} <> ${table.attesterId}`,
     ),
+  ],
+);
+
+// --- Projects (Docs/product/projects.md) ---
+
+/**
+ * Work a member shows on their profile, outside of any mission. Text and
+ * repository stay off-chain; the on-chain columns come with the +1 slice.
+ */
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    /** README-like page, Markdown. Moderated. */
+    bodyMarkdown: text("body_markdown"),
+    githubRepoUrl: text("github_repo_url"),
+    /** Last import of the repository's README (slice 2). */
+    readmeImportedAt: timestamp("readme_imported_at", { withTimezone: true }),
+    /** Owner or admin deletion. Reads ignore deleted projects. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** `(owner) contributedTo (project)` on Intuition, created at the first +1 (ADR 0011 §2c). */
+    claimTripleId: text("claim_triple_id"),
+    termsTxHash: text("terms_tx_hash"),
+    termsPublishedAt: timestamp("terms_published_at", { withTimezone: true }),
+    publishAttempts: integer("publish_attempts").notNull().default(0),
+    publishError: text("publish_error"),
+    nextPublishAt: timestamp("next_publish_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("projects_owner_created_idx").on(table.ownerId, table.createdAt),
+    index("projects_created_idx").on(table.createdAt),
+  ],
+);
+
+export const projectSkills = pgTable(
+  "project_skills",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id),
+  },
+  (table) => [
+    uniqueIndex("project_skills_project_skill_unique").on(
+      table.projectId,
+      table.skillId,
+    ),
+    index("project_skills_skill_idx").on(table.skillId),
+  ],
+);
+
+/**
+ * A member's +1 on a project (Docs/product/projects.md, slice 3). One row per
+ * voter and project; a withdrawal sets `revoked_at`, a new +1 clears it.
+ */
+export const projectVotes = pgTable(
+  "project_votes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("project_votes_project_voter_unique").on(table.projectId, table.voterId),
+    index("project_votes_project_revoked_idx").on(table.projectId, table.revokedAt),
+    index("project_votes_voter_updated_idx").on(table.voterId, table.updatedAt),
+  ],
+);
+
+/**
+ * Skills a voter vouches for with their project +1 (projects.md, slice 7).
+ * Only skills of the project count; a skill removed from the project stops
+ * counting but its rows stay.
+ */
+export const projectVoteSkills = pgTable(
+  "project_vote_skills",
+  {
+    voteId: uuid("vote_id")
+      .notNull()
+      .references(() => projectVotes.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id),
+  },
+  (table) => [
+    uniqueIndex("project_vote_skills_vote_skill_unique").on(table.voteId, table.skillId),
+    index("project_vote_skills_skill_idx").on(table.skillId),
   ],
 );

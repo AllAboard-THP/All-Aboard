@@ -24,6 +24,9 @@ import {
   webauthnRpName,
 } from "./config.js";
 
+/** COSE ES256. */
+export const P256_ALGORITHM_ID = -7;
+
 export const passkeyRegisterOptionsBodySchema = z.object({
   fullName: z.string().min(1).max(200),
   email: z.string().email().max(256).optional(),
@@ -74,6 +77,8 @@ export async function createPasskeyRegistrationOptions(
       residentKey: "required",
       userVerification: "preferred",
     },
+    // ES256 only: P-256 passkeys can own a member account (ADR 0011 §6).
+    supportedAlgorithmIDs: [P256_ALGORITHM_ID],
   });
 
   await saveChallenge(db, {
@@ -132,6 +137,8 @@ export async function createPasskeyRegistrationOptionsForExistingUser(
       residentKey: "required",
       userVerification: "preferred",
     },
+    // ES256 only: P-256 passkeys can own a member account (ADR 0011 §6).
+    supportedAlgorithmIDs: [P256_ALGORITHM_ID],
   });
 
   await saveChallenge(db, {

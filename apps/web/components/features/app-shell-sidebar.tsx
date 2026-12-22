@@ -46,6 +46,7 @@ function useSidebarLabelMap(): AppSidebarLabelMap {
       newRequest: t("newRequest"),
       feed: t("feed"),
       missions: t("missions"),
+      projects: t("projects"),
       messages: t("messages"),
       mentor: t("mentor"),
       profile: t("profile"),
@@ -70,6 +71,7 @@ function useSidebarContextSource() {
         inbox: t("dashboard.inbox"),
         myRequests: t("dashboard.myRequests"),
         missions: t("dashboard.missions"),
+        projects: t("dashboard.projects"),
       },
       subjects: {
         title: t("subjects.title"),

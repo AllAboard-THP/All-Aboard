@@ -9,6 +9,7 @@ export const createHelpRequestBodySchema = z.object({
   subjectId: z.string().uuid().optional(),
   urgent: z.boolean().optional(),
   educationLevel: z.string().max(64).optional(),
+  projectId: z.string().uuid().optional(),
 });
 
 export const updateHelpRequestBodySchema = z
@@ -134,11 +135,13 @@ export const createConversationBodySchema = z.object({
 
 export const createMessageBodySchema = z.object({
   body: z.string().min(1).max(10_000),
+  /** #241 lot 2: reply to a message of the same conversation. */
+  replyToMessageId: z.string().uuid().optional(),
 });
 
-export const messageKindSchema = z.enum(["text", "audio", "video"]);
+export const messageKindSchema = z.enum(["text", "audio", "video", "image", "file"]);
 
-export const attachmentSourceSchema = z.enum(["microphone", "camera", "screen"]);
+export const attachmentSourceSchema = z.enum(["microphone", "camera", "screen", "upload"]);
 
 export type MessagesListQueryParams = {
   page: number;
@@ -240,6 +243,21 @@ export const createCertificationBodySchema = z.object({
   comment: z.string().max(CERTIFICATION_COMMENT_MAX).optional(),
 });
 
+/** Same limit and moderation as skill +1 comments (resource-votes.md, Rules). */
+export const RESOURCE_VOTE_COMMENT_MAX = 280;
+
+export const castResourceVoteBodySchema = z
+  .object({
+    value: z.union([z.literal(1), z.literal(-1)]),
+    reason: z
+      .enum(["outdated", "incorrect", "off_topic", "low_quality"])
+      .optional(),
+    comment: z.string().max(RESOURCE_VOTE_COMMENT_MAX).optional(),
+  })
+  .refine((body) => (body.value === -1) === (body.reason !== undefined), {
+    message: "reason is required on -1 and rejected on +1",
+  });
+
 export const createSkillBodySchema = z.object({
   slug: z
     .string()
@@ -329,4 +347,83 @@ export const updateMissionApplicationBodySchema = z.object({
 
 export const validateMissionApplicationBodySchema = z.object({
   comment: z.string().max(CERTIFICATION_COMMENT_MAX).optional(),
+});
+
+// --- Projects (Docs/product/projects.md) ---
+
+export const PROJECT_TITLE_MAX = 120;
+export const PROJECT_SUMMARY_MAX = 280;
+export const PROJECT_BODY_MAX = 20_000;
+
+const projectFields = {
+  title: z.string().trim().min(3).max(PROJECT_TITLE_MAX),
+  summary: z.string().trim().min(10).max(PROJECT_SUMMARY_MAX),
+  bodyMarkdown: optionalText(PROJECT_BODY_MAX),
+  githubRepoUrl: githubRepoUrlSchema.nullable().optional(),
+  skillIds: z.array(z.string().uuid()).max(10).optional(),
+  /** The body comes from the GitHub README import: sets `readme_imported_at`. */
+  readmeImported: z.boolean().optional(),
+};
+
+export const createProjectBodySchema = z.object(projectFields);
+
+export const updateProjectBodySchema = z.object({
+  ...projectFields,
+  title: projectFields.title.optional(),
+  summary: projectFields.summary.optional(),
+});
+
+/** `PUT /projects/:id/vote`: skills the voter vouches for (slice 7). */
+export const projectVoteBodySchema = z
+  .object({ skillIds: z.array(z.string().uuid()).max(10).optional() })
+  .strict();
+
+/** `GET /projects`: hub list (projects.md, slice 6). */
+export const projectsListQuerySchema = z.object({
+  sort: z.enum(["recent", "top"]).default("recent"),
+  skill: z.string().trim().min(1).max(100).optional(),
+  /** Only projects looking for help (slice 8). */
+  help: z.literal("1").optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+
+/** `GET /projects/readme?repo=` */
+export const projectReadmeQuerySchema = z.object({
+  repo: githubRepoUrlSchema,
+});
+
+/** WebAuthn assertion JSON posted to sign a member operation (ADR 0011 §3). */
+export const memberSigningAssertionSchema = z.object({
+  id: z.string().min(1).max(1024),
+  rawId: z.string().min(1).max(1024),
+  type: z.literal("public-key"),
+  response: z.object({
+    authenticatorData: z.string().min(1).max(4096),
+    clientDataJSON: z.string().min(1).max(8192),
+    signature: z.string().min(1).max(1024),
+    userHandle: z.string().max(1024).optional(),
+  }),
+  clientExtensionResults: z.record(z.string(), z.unknown()).default({}),
+  authenticatorAttachment: z.string().max(64).optional(),
+});
+
+/** `POST /me/member-signing/prepare`: sign with this device's session key (#214). */
+export const prepareMemberOperationBodySchema = z.object({
+  sessionKeyId: z.string().uuid().optional(),
+});
+
+/** 65-byte secp256k1 signature of the digest, from the device's session key. */
+export const memberSessionKeySignatureSchema = z.object({
+  signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/),
+});
+
+export const submitMemberOperationBodySchema = z.union([
+  memberSessionKeySignatureSchema,
+  memberSigningAssertionSchema,
+]);
+
+/** `POST /me/session-keys`: the key stays in the browser, only its address is sent. */
+export const createSessionKeyBodySchema = z.object({
+  address: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  label: z.string().max(200).optional(),
 });

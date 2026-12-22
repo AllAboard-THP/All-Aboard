@@ -21,12 +21,12 @@ import {
   type LandingPublicHeaderProps,
 } from "./landing-public-header";
 
-export type LandingPageShellBackground = "landing" | "app";
+export type LandingPageShellBackground = "landing" | "app" | "none";
 
 export type LandingPageShellProps = {
   children: ReactNode;
   labels?: LegacyLabels;
-  /** `landing` = hero photo; `app` = light abstract bicolor (auth aux pages). */
+  /** Stage preset. Use "none" when the page supplies its own background. */
   background?: LandingPageShellBackground;
   className?: string;
   footerClassName?: string;
@@ -56,11 +56,8 @@ export function LandingPageShell({
         className,
       )}
     >
-      {background === "landing" ? (
-        <LandingConceptBackground />
-      ) : (
-        <AppAbstractBackground />
-      )}
+      {background === "landing" && <LandingConceptBackground />}
+      {background === "app" && <AppAbstractBackground />}
       <LandingPublicHeader
         labels={labels}
         activeAction={activeAction}

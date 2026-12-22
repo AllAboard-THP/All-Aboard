@@ -62,6 +62,7 @@ type FieldsProps = {
   suggestTagsPending?: boolean;
   onSuggestTags?: () => void;
   suggestTagsError?: string | null;
+  titlePlaceholder?: string;
 };
 
 export function HelpRequestFormFields({
@@ -72,6 +73,7 @@ export function HelpRequestFormFields({
   suggestTagsPending = false,
   onSuggestTags,
   suggestTagsError,
+  titlePlaceholder,
 }: FieldsProps) {
   const t = useTranslations("helpForm");
   const tProfile = useTranslations("profile");
@@ -89,6 +91,7 @@ export function HelpRequestFormFields({
           id={`${idPrefix}-title`}
           value={values.title}
           onChange={(e) => onChange({ title: e.target.value })}
+          placeholder={titlePlaceholder}
         />
       </div>
 

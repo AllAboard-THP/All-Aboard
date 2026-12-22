@@ -1,0 +1,22 @@
+# Pimlico Alto bundler for member accounts (ADR 0011 §5), EntryPoint v0.7 on
+# Intuition testnet, with a healthcheck that restarts it when it stops bundling.
+# Configuration comes from ALTO_* variables (see Docs/deployment/runbooks/member-accounts-bundler.md).
+# Pinned by digest: the image the spike #205 ran (2026-08-18 build).
+FROM ghcr.io/pimlicolabs/alto@sha256:f2661042aadefc6a4fc9c5826a14404f574c7ef2de76bdf83fe6a0829137b3c5
+
+ENV ALTO_PORT=4337 \
+    ALTO_ENTRYPOINTS=0x0000000071727De22E5E9d8BAf0edAc6f37da032 \
+    ALTO_RPC_URL=https://testnet.rpc.intuition.systems/http \
+    ALTO_CHAIN_TYPE=arbitrum \
+    ALTO_SAFE_MODE=false \
+    ALTO_DEPLOY_SIMULATIONS_CONTRACT=true
+
+COPY infra/docker/alto-entrypoint.sh /usr/local/bin/alto-entrypoint.sh
+COPY infra/docker/alto-healthcheck.mjs /usr/local/bin/alto-healthcheck.mjs
+
+EXPOSE 4337
+
+HEALTHCHECK --interval=30s --timeout=15s --start-period=90s --retries=2 \
+  CMD ["node", "/usr/local/bin/alto-healthcheck.mjs"]
+
+ENTRYPOINT ["sh", "/usr/local/bin/alto-entrypoint.sh"]

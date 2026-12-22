@@ -2,6 +2,7 @@
 
 import type { ConversationInboxItem } from "@allaboard/types";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { Badge } from "@allaboard/ui/components/badge";
 import { cn } from "@allaboard/ui/lib/utils";
@@ -9,6 +10,13 @@ import { cn } from "@allaboard/ui/lib/utils";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
+import { useLiveInbox } from "@/lib/use-live-inbox";
+import { PushToggle } from "@/components/features/push-toggle";
+import {
+  MessagesSearchField,
+  MessagesSearchResults,
+  useConversationSearch,
+} from "@/components/features/messages-search";
 
 type Props = {
   items: ConversationInboxItem[];
@@ -26,9 +34,20 @@ function participantInitials(name: string): string {
 
 function inboxPreview(
   item: ConversationInboxItem,
-  t: (key: "previewVoice" | "previewVideo") => string,
+  t: (
+    key: "previewVoice" | "previewVideo" | "previewImage" | "previewFile" | "messageDeleted",
+  ) => string,
 ): string {
   const lastMessage = item.lastMessage;
+  if (lastMessage?.deletedAt) {
+    return t("messageDeleted");
+  }
+  if (lastMessage?.kind === "image" && !lastMessage.body) {
+    return t("previewImage");
+  }
+  if (lastMessage?.kind === "file" && !lastMessage.body) {
+    return lastMessage.attachment?.name ?? t("previewFile");
+  }
   if (lastMessage?.kind === "audio" && !lastMessage.body) {
     return t("previewVoice");
   }
@@ -74,21 +93,34 @@ function InboxKindIcon({ kind }: { kind: "audio" | "video" }) {
   );
 }
 
-export function MessagesInbox({ items, selectedId, locale }: Props) {
+export function MessagesInbox({ items: initialItems, selectedId, locale }: Props) {
+  const items = useLiveInbox(initialItems);
   const t = useTranslations("messages");
+  const [query, setQuery] = useState("");
+  const search = useConversationSearch(query);
 
   return (
     <div className="flex min-h-0 flex-col" data-testid="messages-inbox">
       <div className="border-b border-border p-4">
-        <h1 className="m-0 text-xl font-semibold text-foreground">
-          {t("title")}
-        </h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="m-0 text-xl font-semibold text-foreground">
+            {t("title")}
+          </h1>
+          <PushToggle />
+        </div>
+        <MessagesSearchField value={query} onChange={setQuery} />
       </div>
       <div
         className="flex-1 overflow-y-auto"
         aria-label={t("inboxAria")}
       >
-        {items.length === 0 ? (
+        {search.active ? (
+          <MessagesSearchResults
+            state={search.state}
+            locale={locale}
+            onLoadMore={() => void search.loadMore()}
+          />
+        ) : items.length === 0 ? (
           <p className="m-0 p-4 text-sm text-muted-foreground">
             {t("emptyInbox")}
           </p>
@@ -100,8 +132,9 @@ export function MessagesInbox({ items, selectedId, locale }: Props) {
               const avatar = peer.avatarUrl?.trim() || null;
               const preview = inboxPreview(item, t);
               const mediaKind =
-                item.lastMessage?.kind === "audio" ||
-                item.lastMessage?.kind === "video"
+                !item.lastMessage?.deletedAt &&
+                (item.lastMessage?.kind === "audio" ||
+                  item.lastMessage?.kind === "video")
                   ? item.lastMessage.kind
                   : null;
 

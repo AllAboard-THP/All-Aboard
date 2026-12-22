@@ -11,13 +11,14 @@ import {
   type MediaCaptureTrack,
   type MediaRecorderLike,
 } from "./media-recorder";
-import { useMediaRecorder } from "./use-media-recorder";
+import { useMediaRecorder, type UseMediaRecorderOptions } from "./use-media-recorder";
 
 type MockTrack = MediaCaptureTrack & { emitEnded: () => void; stop: ReturnType<typeof vi.fn> };
 
 class MockRecorder implements MediaRecorderLike {
   state: RecordingState = "inactive";
   ondataavailable: ((event: { data: Blob }) => void) | null = null;
+  onstart: (() => void) | null = null;
   onstop: (() => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
 
@@ -88,7 +89,10 @@ function blobWithSize(size: number, type: string): Blob {
   return blob;
 }
 
-function setup(chunk = new Blob(["webm"], { type: "audio/webm" })) {
+function setup(
+  chunk = new Blob(["webm"], { type: "audio/webm" }),
+  extra: Partial<UseMediaRecorderOptions> = {},
+) {
   const created: MockRecorder[] = [];
   const sessions = {
     microphone: createStream(["audio"]),
@@ -121,6 +125,9 @@ function setup(chunk = new Blob(["webm"], { type: "audio/webm" })) {
       isSecureContext: true,
       tickMs: 1_000,
       captureStreamFactory: capture.factory,
+      // Fake timers drive Date, not performance: count on the faked clock.
+      now: () => Date.now(),
+      ...extra,
     }),
   );
 
@@ -182,6 +189,29 @@ describe("useMediaRecorder", () => {
       MESSAGE_AUDIO_MAX_DURATION_MS,
     );
     expect(harness.sessions.microphone.tracks[0]?.stop).toHaveBeenCalled();
+  });
+
+  it("measures the duration on a monotonic clock, from the recorder's start event", async () => {
+    let clock = 10_000;
+    const harness = setup(undefined, { now: () => clock });
+
+    await act(async () => {
+      await harness.result.current.start("screen");
+    });
+    // The recorder reports its start 300 ms after start() was called.
+    clock += 300;
+    act(() => {
+      harness.created[0]?.onstart?.();
+    });
+    clock += 4_000;
+    // A wall clock jump (time resync) must not change the result.
+    vi.setSystemTime(Date.now() - 2_500);
+
+    act(() => {
+      harness.result.current.stop();
+    });
+
+    expect(harness.result.current.recording?.durationMs).toBe(4_000);
   });
 
   it("stops audio automatically at 5 minutes", async () => {

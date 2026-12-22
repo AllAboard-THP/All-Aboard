@@ -10,6 +10,10 @@ vi.mock("@/components/features/passkey-manager", () => ({
   PasskeyManager: () => <div data-testid="passkey-manager-stub" />,
 }));
 
+vi.mock("@/components/features/member-account-card", () => ({
+  MemberAccountCard: () => <div data-testid="member-account-card-stub" />,
+}));
+
 const fetchMock = vi.fn();
 
 function renderProfileForm(profile?: Partial<AuthMeResponse>) {

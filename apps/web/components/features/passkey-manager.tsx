@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import type { PasskeyCredentialSummary } from "@allaboard/types";
 import { Button } from "@allaboard/ui/components/button";
@@ -23,6 +24,7 @@ import {
   revokePasskeyCredential,
 } from "@/lib/passkey-auth";
 import { formatDateTime } from "@/lib/format-datetime";
+import { MEMBER_ACCOUNT_QUERY_KEY } from "@/lib/member-account-client";
 import type { AppLocale } from "@/i18n/routing";
 
 type Props = {
@@ -43,14 +45,21 @@ export function PasskeyManager({ locale }: Props) {
   const addMutation = useMutation({
     mutationFn: addPasskeyToAccount,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["passkey-credentials"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["passkey-credentials"] }),
+        queryClient.invalidateQueries({ queryKey: MEMBER_ACCOUNT_QUERY_KEY }),
+      ]);
     },
   });
 
   const revokeMutation = useMutation({
     mutationFn: revokePasskeyCredential,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["passkey-credentials"] });
+      // Revoking the owner passkey moves the member to a new account (ADR 0011 §6).
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["passkey-credentials"] }),
+        queryClient.invalidateQueries({ queryKey: MEMBER_ACCOUNT_QUERY_KEY }),
+      ]);
     },
   });
 
@@ -150,6 +159,8 @@ function PasskeyCredentialRow({
 }) {
   const t = useTranslations("profile.passkeys");
   const tCommon = useTranslations("common");
+  // Revoking takes two clicks: the first says what the member loses.
+  const [confirming, setConfirming] = useState(false);
 
   const label =
     item.deviceType === "singleDevice"
@@ -175,17 +186,49 @@ function PasskeyCredentialRow({
               })}`
             : null}
           {item.backedUp ? ` · ${t("backedUp")}` : null}
+          {item.ownsAccount ?
+            ` · ${t("ownsAccount")}`
+          : item.signsOnIntuition === false ?
+            ` · ${t("cannotSign")}`
+          : null}
         </p>
       </div>
-      <Button
-        type="button"
-        variant="destructive"
-        size="sm"
-        disabled={revokeDisabled}
-        onClick={onRevoke}
-      >
-        {revoking ? tCommon("updating") : t("revoke")}
-      </Button>
+      {confirming ?
+        <div className="grid w-full gap-2" data-testid="passkey-revoke-confirm">
+          <p className="m-0 text-sm text-destructive">
+            {item.ownsAccount ? t("revokeOwnerWarning") : t("revokeWarning")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={revokeDisabled}
+              onClick={onRevoke}
+            >
+              {revoking ? tCommon("updating") : t("revokeConfirm")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={revoking}
+              onClick={() => setConfirming(false)}
+            >
+              {t("revokeCancel")}
+            </Button>
+          </div>
+        </div>
+      : <Button
+          type="button"
+          variant="destructive"
+          size="sm"
+          disabled={revokeDisabled}
+          onClick={() => setConfirming(true)}
+        >
+          {t("revoke")}
+        </Button>
+      }
     </li>
   );
 }

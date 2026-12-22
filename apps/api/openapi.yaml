@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.13.0
+  version: 0.28.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -42,6 +42,8 @@ tags:
     description: +1 de compétence entre pairs (ADR 0009)
   - name: missions
     description: Missions, candidatures et certifications d'expérience (ADR 0010)
+  - name: projects
+    description: Projets des membres, page type README et dépôt GitHub (Docs/product/projects.md)
   - name: legal
     description: CGU et acceptation légale
   - name: resources
@@ -649,6 +651,279 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /users/{id}/resource-score:
+    get:
+      operationId: getUserResourceScore
+      tags: [resources]
+      summary: Score des ressources publiées d'un membre (+X / -Y)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Votes non retirés sur ses ressources publiées
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResourceScoreResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /me/member-account:
+    get:
+      operationId: getMemberAccount
+      tags: [auth]
+      summary: Compte Intuition du membre (ADR 0011), créé à la lecture s'il a une passkey P-256
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Compte courant, ou `needs_passkey`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberAccountResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /me/member-signing:
+    get:
+      operationId: getMemberSigningSummary
+      tags: [auth]
+      summary: What the member still has to sign on Intuition (ADR 0011 §3)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Counts per status; `pending` rows count in the app but carry no proof yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSigningSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /me/member-signing/prepare:
+    post:
+      operationId: prepareMemberOperation
+      tags: [auth]
+      summary: Builds (or reuses) the user operation that signs the pending rows
+      description: |
+        Without `sessionKeyId`: for the passkey. Call it before the member
+        clicks "Sign": the click then only calls `navigator.credentials.get`
+        with `operation.challenge` (Safari keeps the user gesture).
+
+        With `sessionKeyId` (#214): for this device's session key, no prompt;
+        the browser signs `operation.digest`. The key's first operation
+        installs it on the account (Kernel enable mode). Only rows its policies
+        allow (+1s within the deposit cap); `session_key_unusable` when it is
+        expired, used up, revoked or its approval is stale.
+
+        Batches up to 10 pending rows. The paymaster signs only calls that
+        match these rows (ADR 0011 §4). The browser never gets the operation,
+        only its hash.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sessionKeyId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: "`ready` (with `signer`), `nothing_to_sign` (terms not on-chain yet, balance waiting for a top-up), `needs_passkey` or `session_key_unusable`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrepareMemberOperationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          description: "`member_signing_failed`: chain or bundler unreachable"
+        "503":
+          description: "`member_signing_unavailable`: bundler and paymaster not configured"
+  /me/member-signing/operations/{id}/submit:
+    post:
+      operationId: submitMemberOperation
+      tags: [auth]
+      summary: Sends a prepared operation, signed by the owner passkey or the device's session key
+      description: |
+        Body: the WebAuthn assertion for a passkey operation, or
+        `{ signature }` (65-byte secp256k1 signature of `digest`) for a
+        session-key operation. Also sends the operation that removes a device
+        (`POST /me/session-keys/{id}/revoke`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/MemberSigningAssertion"
+                - $ref: "#/components/schemas/MemberSessionKeySignature"
+      responses:
+        "200":
+          description: Sent to the bundler; the outbox poller writes the receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmitMemberOperationResponse"
+        "400":
+          description: "`invalid_body`, `wrong_passkey` (not the account owner) or `verification_failed` (bad assertion, or a session-key signature from another key)"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`operation_not_found`"
+        "409":
+          description: "`operation_not_pending` or `operation_stale` (a row changed since prepare): prepare again"
+        "410":
+          description: "`operation_expired`: sponsorship window too short, prepare again"
+        "502":
+          description: "`bundler_rejected`: rows stay pending"
+        "503":
+          description: "`member_signing_unavailable`"
+  /me/session-keys:
+    get:
+      operationId: listMemberSessionKeys
+      tags: [auth]
+      summary: Devices allowed to sign on Intuition without a prompt (ADR 0011 §3a)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Approved, active and revoking keys, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSessionKeyListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createMemberSessionKey
+      tags: [auth]
+      summary: Registers this device's key (address only) and returns the hash to approve
+      description: |
+        The key is generated and kept in the browser. The API fixes its
+        policies (MultiVault only, `deposit`/`redeem` only, receiver = the
+        account, value ≤ `AA_ATTESTATION_DEPOSIT`, 30 days,
+        `AA_SESSION_KEY_QUOTA` operations) and returns the EIP-712 `Enable`
+        hash as a WebAuthn challenge. A new request replaces the member's
+        unsigned one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address:
+                  type: string
+                  description: Address of the browser's secp256k1 key
+                label:
+                  type: string
+                  description: Device name, e.g. "Firefox on Linux"
+      responses:
+        "201":
+          description: Pending approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateMemberSessionKeyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: "`needs_passkey`: no P-256 passkey owns an account yet"
+        "429":
+          description: "`session_key_limit`: 10 keys not revoked"
+        "503":
+          description: "`member_signing_unavailable`"
+  /me/session-keys/{id}/approve:
+    post:
+      operationId: approveMemberSessionKey
+      tags: [auth]
+      summary: The one passkey prompt per device and period
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemberSigningAssertion"
+      responses:
+        "200":
+          description: Approved; installed on-chain by its first operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApproveMemberSessionKeyResponse"
+        "400":
+          description: "`invalid_body`, `wrong_passkey` or `verification_failed`"
+        "404":
+          description: "`session_key_not_found`"
+        "409":
+          description: "`operation_not_pending` (already approved or replaced) or `operation_stale`"
+  /me/session-keys/{id}/revoke:
+    post:
+      operationId: revokeMemberSessionKey
+      tags: [auth]
+      summary: Removes a device
+      description: |
+        Never installed on-chain: revoked at once. Installed: returns an
+        operation calling `uninstallValidation` for the passkey to sign (send it
+        with the submit route); the key is revoked when its receipt arrives.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "`revoked`, or a passkey operation to sign"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevokeMemberSessionKeyResponse"
+        "404":
+          description: "`session_key_not_found`"
+        "409":
+          description: "`operation_not_pending` (being removed, or its enabling operation is still in flight) or `needs_passkey`"
   /users/{id}/certifications:
     get:
       operationId: listUserCertifications
@@ -850,6 +1125,7 @@ paths:
       description: |
         Applique la modération (regex + denylist, puis second avis agent si hit).
         Contenu flaggé : masqué du fil public jusqu'à approbation admin.
+        `projectId` : projet de l'auteur pour lequel il demande de l'aide (non modifiable ensuite).
       security:
         - bearerAuth: []
       requestBody:
@@ -873,6 +1149,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`project_not_owned` : le projet appartient à un autre membre"
           content:
             application/json:
               schema:
@@ -1343,6 +1625,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /me/badges:
+    get:
+      operationId: getMyBadges
+      tags: [me]
+      summary: Compteurs de la barre latérale (JWT)
+      description: >-
+        Messages non lus et demandes d'aide ayant reçu une réponse, calculés
+        par deux requêtes COUNT, sans charger les listes.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Compteurs de l'utilisateur
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeBadgesResponse"
+        "401":
+          description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /me/bookmarks:
     get:
       operationId: getMyBookmarks
@@ -1728,6 +2034,117 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /resources/{id}/votes:
+    get:
+      operationId: getResourceVotes
+      tags: [resources]
+      summary: Votes +1 / -1 d'une ressource publiée et droit de vote du lecteur
+      description: |
+        Public. Les compteurs sont des votants (votes non retirés). Avec un jeton, `viewer`
+        indique si le lecteur peut voter et son vote actuel. Ressource non publiée : 404.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Compteurs et état du lecteur
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceVotesResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /resources/{id}/vote:
+    put:
+      operationId: castResourceVote
+      tags: [resources]
+      summary: Voter +1 ou -1, ou changer son vote
+      description: |
+        Réservé aux membres qui ont posté ou répondu à une demande d'aide sur le sujet de la
+        ressource ; pas sur sa propre ressource. Raison obligatoire sur -1, refusée sur +1.
+        Commentaire modéré (280 caractères). Au plus 20 actions de vote par 24 heures.
+        Écrit ou met à jour l'événement outbox `resource_vote.changed` du vote.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CastResourceVoteBody"
+      responses:
+        "200":
+          description: Compteurs à jour
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceVotesResponse"
+        "400":
+          description: "`invalid_body` ou `self_vote`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`not_eligible`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: "`comment_rejected` — commentaire refusé par la modération"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: withdrawResourceVote
+      tags: [resources]
+      summary: Retirer son vote
+      description: Pose `revoked_at` et met à jour l'événement outbox (`value` nul).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Vote retiré
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /subject-requests:
     post:
       operationId: createSubjectRequest
@@ -1836,6 +2253,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`blocked` (#241): no new conversation while a block holds (an existing one is still returned)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Destinataire ou demande d'aide introuvable
           content:
@@ -1844,6 +2267,164 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Base indisponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /push/config:
+    get:
+      operationId: getPushConfig
+      tags: [conversations]
+      summary: Is chat web push on, and its VAPID public key (#241 lot 3)
+      responses:
+        "200":
+          description: Push configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushConfigResponse"
+
+  /me/ws-token:
+    get:
+      operationId: getInboxWsToken
+      tags: [conversations]
+      summary: Token for the inbox WebSocket (#241)
+      description: >
+        Opens `GET /me/ws?token=` (WebSocket), which sends
+        `{ "type": "inbox.changed", "conversationId": "…" }` when a message is
+        sent, edited or deleted in one of the viewer's conversations, or when
+        the viewer reads one. The token is checked on connection only.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Token valid for 60 seconds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expiresIn]
+                properties:
+                  token:
+                    type: string
+                  expiresIn:
+                    type: integer
+        "401":
+          description: Not signed in
+
+  /me/push-subscriptions:
+    post:
+      operationId: savePushSubscription
+      tags: [conversations]
+      summary: Save this browser's push subscription (#241 lot 3)
+      description: >
+        Body is `PushSubscription.toJSON()`. One row per endpoint, moved to
+        the latest account that subscribes from the browser. The endpoint
+        must be https on a known push service (FCM, Mozilla, Windows,
+        Apple). New messages, annotations and replies are then pushed to
+        this browser, without their text, unless the user has the
+        conversation open, a block holds, or a push for that conversation
+        went out less than 2 minutes ago.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionBody"
+      responses:
+        "201":
+          description: Saved
+        "400":
+          description: "`invalid_body` or `push_endpoint_not_allowed`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "`push_disabled` (no VAPID keys) or `database_unavailable`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deletePushSubscription
+      tags: [conversations]
+      summary: Forget this browser's push subscription (#241 lot 3)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint:
+                  type: string
+      responses:
+        "204":
+          description: Removed (or was not the viewer's)
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /conversations/search:
+    get:
+      operationId: searchConversations
+      tags: [conversations]
+      summary: Search my conversations (#241 lot 3)
+      description: >
+        French full text over message text and captions, annotations and
+        annotation replies, in the viewer's conversations only, accents and
+        case ignored, newest first, 20 per page. Deleted messages,
+        annotations and replies are left out. Web-search syntax: quotes for a
+        phrase, `-word` to exclude. `excerpt` is plain text;
+        `highlights` gives `[start, end)` ranges to mark.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 200
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 1
+      responses:
+        "200":
+          description: Hits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationSearchResponse"
+        "400":
+          description: "`invalid_query` (under 2 or over 200 characters)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
           content:
             application/json:
               schema:
@@ -1876,6 +2457,25 @@ paths:
             minimum: 1
             maximum: 100
             default: 50
+        - name: around
+          in: query
+          description: >
+            #241 lot 3. Open the thread on this message: 10 older messages,
+            the message, and up to 990 newer ones (`hasNewer` when the window
+            stops before the newest), ignoring `page` and `limit`. 404
+            `message_not_found` when it is not in the conversation.
+          schema:
+            type: string
+            format: uuid
+        - name: before
+          in: query
+          description: >
+            #241 lot 3. "Load older": the `limit` messages just before this
+            one, chronological, with `hasOlder`. Ignores `page`. 404
+            `message_not_found` when it is not in the conversation.
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Messages (ordre chronologique)
@@ -1931,7 +2531,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/CreateMessageResponse"
         "400":
-          description: Corps invalide
+          description: "Corps invalide, ou `invalid_reply_to` (#241) : le message cité n'est pas dans cette conversation"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted` (#241): the quoted message was deleted"
           content:
             application/json:
               schema:
@@ -1943,7 +2549,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Non participant
+          description: "`forbidden` (non participant) ou `blocked` (#241) : un blocage existe entre les participants"
           content:
             application/json:
               schema:
@@ -1995,6 +2601,228 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /conversations/{id}/messages/{messageId}:
+    patch:
+      operationId: updateConversationMessage
+      tags: [conversations]
+      summary: Edit one of your text messages (#241 lot 2)
+      description: >
+        Sets the new text and `editedAt`. Pushed as `message.updated` (without
+        `reactions`, which are per viewer) on the conversation WebSocket.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMessageBody"
+      responses:
+        "200":
+          description: Message edited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateMessageResponse"
+        "400":
+          description: "`invalid_body` or `not_a_text_message`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden`, `not_author` or `blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`message_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteConversationMessage
+      tags: [conversations]
+      summary: Delete one of your messages (#241)
+      description: >
+        The message stays in the thread for both participants as "Message
+        deleted": `deletedAt` set, no `body`, no `attachment`. Its media
+        object is removed from storage and its annotations (with their
+        replies) are deleted. Pushed as `message.deleted` on the conversation
+        WebSocket.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Message cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteMessageResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden` (not a participant) or `not_author`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`message_not_found` (not in this conversation, or not a uuid)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted` (already deleted)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /conversations/{id}/messages/{messageId}/reactions/{emoji}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: emoji
+        in: path
+        required: true
+        description: URL-encoded. `❤️` is U+2764 U+FE0F (`%E2%9D%A4%EF%B8%8F`)
+        schema:
+          $ref: "#/components/schemas/ChatReactionEmoji"
+    put:
+      operationId: addMessageReaction
+      tags: [conversations]
+      summary: React to a message (#241 lot 2)
+      description: >
+        Idempotent. When it changes something it pushes `message.reactions`
+        with the new counts.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Reactions of the message, `mine` for the viewer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageReactionsResponse"
+        "400":
+          description: "`invalid_emoji` (not one of the six)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden` or `blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`message_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: removeMessageReaction
+      tags: [conversations]
+      summary: Remove your reaction (#241 lot 2)
+      description: Idempotent. Pushes `message.reactions` when it changes something.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Reactions of the message, `mine` for the viewer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageReactionsResponse"
+        "400":
+          description: "`invalid_emoji`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden` or `blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`message_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /conversations/{id}/messages/{messageId}/annotations:
     get:
       operationId: listMessageAnnotations
@@ -2036,6 +2864,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Message not in this conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted` (#241): the message was deleted"
           content:
             application/json:
               schema:
@@ -2091,13 +2925,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: Not a participant
+          description: "`forbidden` (not a participant) or `blocked` (#241)"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Message not in this conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted` (#241): the message was deleted"
           content:
             application/json:
               schema:
@@ -2150,6 +2990,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Message not in this conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted` (#241): the message was deleted"
           content:
             application/json:
               schema:
@@ -2308,6 +3154,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`blocked` (#241): a block holds between the participants"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Not in one of the viewer's conversations
           content:
@@ -2435,6 +3287,140 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /conversations/{id}/reports:
+    post:
+      operationId: createChatReport
+      tags: [conversations]
+      summary: Report a message of the other participant, or the person (#241)
+      description: >
+        Without `messageId` the other participant is reported. The message
+        text, kind and media key are kept in the report as it was; its media
+        object stays while the report is open, even if the author deletes the
+        message. `block: true` also blocks the reported person.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChatReportBody"
+      responses:
+        "201":
+          description: Report recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateChatReportResponse"
+        "400":
+          description: "`invalid_body` or `cannot_report_own_message`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden` (not a participant)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found` or `message_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`message_deleted` or `already_reported` (an open report by the viewer on this message)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/{id}/block:
+    post:
+      operationId: blockUser
+      tags: [conversations]
+      summary: Block a user (#241)
+      description: >
+        While a block holds in either direction, neither person can send a
+        message, an annotation or a reply in their conversation, nor start a
+        new one. The conversation stays readable. Idempotent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Blocked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserBlockResponse"
+        "400":
+          description: "`cannot_block_self`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: unblockUser
+      tags: [conversations]
+      summary: Lift your block on a user (#241)
+      description: Only the blocker can lift a block. Idempotent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Not blocked by the viewer any more
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserBlockResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /conversations/{id}/ws:
     get:
       operationId: subscribeConversationWebSocket
@@ -2445,7 +3431,14 @@ paths:
         Le serveur pousse des payloads `ChatMessage` JSON après chaque `POST …/messages`.
         Since 0.13.0 (#197) it also pushes annotation events, told apart by `type`
         (`ChatSocketEvent`): `annotation.created|updated|deleted` and
-        `annotation_reply.created|updated|deleted`. Clients ignore unknown `type` values.
+        `annotation_reply.created|updated|deleted`. Since 0.14.0 (#241) it pushes
+        `message.deleted` when a message is deleted. Since 0.18.0 (#241 lot 2):
+        `message.updated` (edited text), `message.reactions` (new counts),
+        `conversation.read` (a participant's read marker, for "Seen") and
+        `conversation.typing`. The client may send `{"type":"typing"}`: it is
+        relayed to the other participant at most every 3 s, never stored, and
+        dropped while a block holds; other frames are ignored.
+        Clients ignore unknown `type` values.
         Fermeture : `4401` non authentifié, `4403` non participant, `4503` base indisponible.
         Hub en mémoire — une instance API (mono-replica).
       parameters:
@@ -2489,6 +3482,93 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+
+  /admin/chat-reports:
+    get:
+      operationId: listAdminChatReports
+      tags: [admin]
+      summary: Chat reports (#241)
+      description: Newest first, at most 200. Admin role required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, resolved, dismissed, all]
+            default: open
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminChatReportsResponse"
+        "400":
+          description: "`invalid_status`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/chat-reports/{id}:
+    patch:
+      operationId: updateAdminChatReport
+      tags: [admin]
+      summary: Resolve, dismiss or reopen a chat report (#241)
+      description: >
+        `deleteMessage: true` (with `status: resolved` only) deletes the
+        reported message for both participants, as its author would, and
+        pushes `message.deleted`. Closing the report releases its media
+        evidence: the cleanup job removes it once no message references it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminChatReportBody"
+      responses:
+        "200":
+          description: Report updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateAdminChatReportResponse"
+        "400":
+          description: "`invalid_body` (also `deleteMessage` without `resolved`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`report_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /admin/moderation:
     get:
@@ -3525,6 +4605,351 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: Liste des projets (page /projects, tranche 6)
+      description: |
+        Projets non supprimés, 24 par page. `sort=recent` (défaut) : plus récents d'abord ;
+        `sort=top` : plus de +1 actifs d'abord, puis plus récents. `skill` : slug ou id d'une compétence
+        (inconnue : liste vide). `help=1` : seulement les projets qui cherchent de l'aide (tranche 8).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [recent, top]
+            default: recent
+        - name: skill
+          in: query
+          schema:
+            type: string
+        - name: help
+          in: query
+          schema:
+            type: string
+            enum: ["1"]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+      responses:
+        "200":
+          description: Une page de projets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectsResponse"
+        "400":
+          description: "`invalid_query`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Créer un projet (tout membre connecté)
+      description: |
+        Titre, résumé et texte Markdown passent par la modération (`content_rejected`).
+        10 projets par membre sur 24 h glissantes (`rate_limited`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectBody"
+      responses:
+        "201":
+          description: Projet créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`skill_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/readme:
+    get:
+      operationId: previewProjectReadme
+      tags: [projects]
+      summary: README d'un dépôt GitHub public, pour pré-remplir le formulaire
+      description: |
+        Lit `GET /repos/{owner}/{repo}/readme` sur l'API GitHub (`GITHUB_TOKEN` facultatif côté API).
+        Les liens relatifs deviennent absolus (github.com ; images vers raw.githubusercontent.com).
+        Rien n'est enregistré. 30 imports par membre et par heure (`rate_limited`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: repo
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "`https://github.com/<owner>/<repo>`"
+      responses:
+        "200":
+          description: README, liens rendus absolus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectReadmeResponse"
+        "400":
+          description: "`invalid_repo`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`readme_not_found` — dépôt privé, inexistant ou sans README"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`readme_too_large` — plus de 20 000 caractères"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited` (limite All-Aboard) ou `github_rate_limited` (quota GitHub)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: "`github_unavailable`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/vote:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    put:
+      operationId: voteForProject
+      tags: [projects]
+      summary: +1 sur un projet (tout membre sauf le propriétaire)
+      description: |
+        Répéter le +1 ne change rien. 20 actions (+1, changement de compétences ou retrait) par membre
+        sur 24 h glissantes. `skillIds` (tranche 7) : compétences du projet que le votant confirme ;
+        remplace la liste ; absent = garder la liste actuelle. Écrit un événement `project_vote.changed`
+        (un par vote, réécrit à chaque changement, avec `skillIds`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectVoteBody"
+      responses:
+        "200":
+          description: État après le +1
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectVoteResponse"
+        "400":
+          description: "`self_vote`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: withdrawProjectVote
+      tags: [projects]
+      summary: Retirer son +1
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: +1 retiré
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`project_not_found` ou `vote_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: getProject
+      tags: [projects]
+      summary: Détail d'un projet (non supprimé), public
+      description: |
+        Public (projects.md, tranche 5) : `/p/<id>` sur Intuition doit s'afficher pour tout le monde.
+        Avec une session valide, ajoute `viewerHasVoted` et `viewerVoteSignature` ; un jeton invalide est ignoré.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Projet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateProject
+      tags: [projects]
+      summary: Modifier un projet (propriétaire uniquement)
+      description: "`skillIds` remplace la liste des compétences ; `null` ou chaîne vide efface `bodyMarkdown` et `githubRepoUrl`."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectBody"
+      responses:
+        "200":
+          description: Projet modifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden` — pas le propriétaire"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteProject
+      tags: [projects]
+      summary: Supprimer un projet (propriétaire ou admin, suppression logique)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Projet supprimé
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/{id}/project-skill-vouches:
+    get:
+      operationId: listUserProjectSkillVouches
+      tags: [projects]
+      summary: « Reconnu via ses projets » — membres qui confirment chaque compétence (tranche 7)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Compétences, la plus confirmée d'abord
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProjectSkillVouchesResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/{id}/projects:
+    get:
+      operationId: listUserProjects
+      tags: [projects]
+      summary: Projets d'un profil (non supprimés)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Projets, plus récents d'abord
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProjectsResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3566,6 +4991,13 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
 
   parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     MissionId:
       name: id
       in: path
@@ -3667,6 +5099,16 @@ components:
         deletedAt:
           type: string
           format: date-time
+        project:
+          type: object
+          description: Projet concerné (fil et détail). Absent s'il est supprimé.
+          required: [id, title]
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
 
     SubjectSummary:
       type: object
@@ -4055,6 +5497,10 @@ components:
         educationLevel:
           type: string
           maxLength: 64
+        projectId:
+          type: string
+          format: uuid
+          description: Projet de l'auteur (`invalid_project` 400, `project_not_owned` 403)
 
     UpdateHelpRequestBody:
       type: object
@@ -4188,6 +5634,17 @@ components:
           items:
             $ref: "#/components/schemas/HelpRequest"
 
+    MeBadgesResponse:
+      type: object
+      required: [unreadMessages, answeredHelpRequests]
+      properties:
+        unreadMessages:
+          type: integer
+          minimum: 0
+        answeredHelpRequests:
+          type: integer
+          minimum: 0
+
     LoginBody:
       type: object
       required: [password]
@@ -4291,7 +5748,7 @@ components:
 
     PasskeyCredentialSummary:
       type: object
-      required: [id, credentialId, backedUp, createdAt]
+      required: [id, credentialId, backedUp, createdAt, signsOnIntuition, ownsAccount]
       properties:
         id:
           type: string
@@ -4312,6 +5769,251 @@ components:
         lastUsedAt:
           type: string
           format: date-time
+        signsOnIntuition:
+          type: boolean
+          description: P-256 (ES256) passkey, can own the member account (ADR 0011 §6)
+        ownsAccount:
+          type: boolean
+          description: Owner passkey of the member's current account
+
+    MemberAccountSummary:
+      type: object
+      description: Member smart account (ADR 0011). No balance, never shown as money.
+      required: [address, createdAt]
+      properties:
+        address:
+          type: string
+          description: EIP-55 address on Intuition
+        deployedAt:
+          type: string
+          format: date-time
+        linkTripleId:
+          type: string
+          description: "`(person) linkedAccount (account)` triple id"
+        linkTxHash:
+          type: string
+        linkedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    MemberAccountResponse:
+      type: object
+      required: [status, previousAccounts]
+      properties:
+        status:
+          type: string
+          enum: [needs_passkey, ready]
+          description: "`needs_passkey`: no P-256 passkey yet, one must be added before the first attestation"
+        account:
+          $ref: "#/components/schemas/MemberAccountSummary"
+        previousAccounts:
+          type: array
+          description: Accounts of deleted or lost passkeys; their links stay on-chain
+          items:
+            $ref: "#/components/schemas/MemberAccountSummary"
+
+    MemberSigningSummary:
+      type: object
+      required: [enabled, pending, submitted, confirmed, failed]
+      properties:
+        enabled:
+          type: boolean
+          description: False while the bundler and paymaster are not configured
+        pending:
+          type: integer
+          description: Not signed yet
+        submitted:
+          type: integer
+        confirmed:
+          type: integer
+        failed:
+          type: integer
+
+    PrepareMemberOperationResponse:
+      type: object
+      required: [status, pending]
+      properties:
+        status:
+          type: string
+          enum: [ready, nothing_to_sign, needs_passkey, session_key_unusable]
+        signer:
+          type: string
+          enum: [passkey, session_key]
+          description: With `ready`
+        sessionKeyId:
+          type: string
+          format: uuid
+          description: With `signer` = `session_key`
+        pending:
+          type: integer
+        operation:
+          type: object
+          required: [id, userOpHash, challenge, validUntil, count]
+          properties:
+            id:
+              type: string
+              format: uuid
+            userOpHash:
+              type: string
+            challenge:
+              type: string
+              description: "Passkey: base64url of `userOpHash`, the WebAuthn challenge"
+            digest:
+              type: string
+              description: "Session key: the 32 bytes it signs (EIP-191 of `userOpHash`)"
+            validUntil:
+              type: string
+              format: date-time
+              description: End of the sponsorship window; prepare again before
+            count:
+              type: integer
+        webauthn:
+          type: object
+          required: [rpId, allowCredentials, userVerification]
+          properties:
+            rpId:
+              type: string
+            allowCredentials:
+              type: array
+              description: The account's owner passkey only
+              items:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+                  transports:
+                    type: array
+                    items:
+                      type: string
+            userVerification:
+              type: string
+              enum: [required]
+
+    MemberSigningAssertion:
+      type: object
+      description: "`AuthenticationResponseJSON` from `navigator.credentials.get` (base64url fields)"
+      required: [id, rawId, type, response]
+      properties:
+        id:
+          type: string
+        rawId:
+          type: string
+        type:
+          type: string
+          enum: [public-key]
+        response:
+          type: object
+          required: [authenticatorData, clientDataJSON, signature]
+          properties:
+            authenticatorData:
+              type: string
+            clientDataJSON:
+              type: string
+            signature:
+              type: string
+            userHandle:
+              type: string
+        clientExtensionResults:
+          type: object
+        authenticatorAttachment:
+          type: string
+
+    SubmitMemberOperationResponse:
+      type: object
+      required: [status, userOpHash, count]
+      properties:
+        status:
+          type: string
+          enum: [submitted]
+        userOpHash:
+          type: string
+        count:
+          type: integer
+
+    MemberSessionKeySignature:
+      type: object
+      required: [signature]
+      properties:
+        signature:
+          type: string
+          description: 65-byte secp256k1 signature (r ‖ s ‖ v) of `digest`
+
+    MemberSessionKeySummary:
+      type: object
+      required: [id, address, status, validUntil, quota, used, usable, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        address:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+          enum: [pending_approval, approved, active, revoking, revoked]
+        validUntil:
+          type: string
+          format: date-time
+        quota:
+          type: integer
+        used:
+          type: integer
+        usable:
+          type: boolean
+          description: Approved or active, not about to expire, quota left
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+
+    MemberSessionKeyListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberSessionKeySummary"
+
+    CreateMemberSessionKeyResponse:
+      type: object
+      required: [sessionKey, approval]
+      properties:
+        sessionKey:
+          $ref: "#/components/schemas/MemberSessionKeySummary"
+        approval:
+          type: object
+          required: [challenge, webauthn]
+          properties:
+            challenge:
+              type: string
+              description: base64url of the EIP-712 `Enable` hash
+            webauthn:
+              type: object
+
+    ApproveMemberSessionKeyResponse:
+      type: object
+      required: [sessionKey]
+      properties:
+        sessionKey:
+          $ref: "#/components/schemas/MemberSessionKeySummary"
+
+    RevokeMemberSessionKeyResponse:
+      oneOf:
+        - type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [revoked]
+        - $ref: "#/components/schemas/PrepareMemberOperationResponse"
 
     PasskeyCredentialListResponse:
       type: object
@@ -4596,7 +6298,10 @@ components:
           minimum: 0
         source:
           type: string
-          enum: [microphone, camera, screen]
+          enum: [microphone, camera, screen, upload]
+        name:
+          type: string
+          description: "#241 lot 3. Original name of an image or PDF (sanitized, 200 characters max)"
 
     ChatMessage:
       type: object
@@ -4607,7 +6312,7 @@ components:
           format: uuid
         kind:
           type: string
-          enum: [text, audio, video]
+          enum: [text, audio, video, image, file]
         body:
           type: string
         attachment:
@@ -4635,6 +6340,26 @@ components:
           description: >
             Video messages only (#197). Annotations and replies by the other
             participant written after the viewer's read marker
+        deletedAt:
+          type: string
+          format: date-time
+          description: >
+            #241. Set when the author deleted the message. A deleted message
+            keeps its place, author, kind and time, with no `body`, no
+            `attachment` and no annotation counts
+        editedAt:
+          type: string
+          format: date-time
+          description: "#241 lot 2. Last edit of a text message by its author"
+        replyTo:
+          $ref: "#/components/schemas/ChatMessageReplyExcerpt"
+        reactions:
+          type: array
+          description: >
+            #241 lot 2. Present in REST responses, in picker order, with `mine`
+            for the viewer. Absent on the WebSocket (use `message.reactions`)
+          items:
+            $ref: "#/components/schemas/ChatMessageReaction"
 
     ConversationInboxItem:
       type: object
@@ -4655,6 +6380,12 @@ components:
         unreadCount:
           type: integer
           minimum: 0
+        blockedByMe:
+          type: boolean
+          description: "#241. The viewer blocked the other participant"
+        canSend:
+          type: boolean
+          description: "#241. False while a block holds in either direction"
 
     ConversationsListResponse:
       type: object
@@ -4713,6 +6444,22 @@ components:
               type: integer
             total:
               type: integer
+        blockedByMe:
+          type: boolean
+          description: "#241. The viewer blocked the other participant"
+        canSend:
+          type: boolean
+          description: "#241. False while a block holds in either direction"
+        peerLastReadAt:
+          type: string
+          format: date-time
+          description: "#241 lot 2. When the other participant last read the conversation (Seen)"
+        hasOlder:
+          type: boolean
+          description: "#241 lot 3. Older messages exist before the first item"
+        hasNewer:
+          type: boolean
+          description: "#241 lot 3. Newer messages exist after the last item (an `around` window)"
 
     CreateMessageBody:
       type: object
@@ -4722,14 +6469,163 @@ components:
           type: string
           minLength: 1
           maxLength: 10000
+        replyToMessageId:
+          type: string
+          format: uuid
+          description: "#241 lot 2. A live message of the same conversation"
+
+    UpdateMessageBody:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+
+    UpdateMessageResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/ChatMessage"
+
+    ChatReactionEmoji:
+      type: string
+      enum: ["👍", "❤️", "😂", "😮", "🙏", "✅"]
+
+    ChatMessageReaction:
+      type: object
+      required: [emoji, count, mine]
+      properties:
+        emoji:
+          $ref: "#/components/schemas/ChatReactionEmoji"
+        count:
+          type: integer
+          minimum: 1
+        mine:
+          type: boolean
+
+    MessageReactionsResponse:
+      type: object
+      required: [reactions]
+      properties:
+        reactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessageReaction"
+
+    ChatMessageReplyExcerpt:
+      type: object
+      required: [id, userId, userName, kind, deleted]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+        kind:
+          type: string
+          enum: [text, audio, video, image, file]
+        excerpt:
+          type: string
+          description: First 140 characters of the text or caption, `…` when cut. Absent once deleted
+        deleted:
+          type: boolean
+
+    MessageUpdatedSocketEvent:
+      type: object
+      required: [type, conversationId, item]
+      properties:
+        type:
+          type: string
+          const: message.updated
+        conversationId:
+          type: string
+          format: uuid
+        item:
+          $ref: "#/components/schemas/ChatMessage"
+
+    MessageReactionsSocketEvent:
+      type: object
+      required: [type, conversationId, messageId, userId, emoji, added, counts]
+      properties:
+        type:
+          type: string
+          const: message.reactions
+        conversationId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        emoji:
+          $ref: "#/components/schemas/ChatReactionEmoji"
+        added:
+          type: boolean
+        counts:
+          type: array
+          items:
+            type: object
+            required: [emoji, count]
+            properties:
+              emoji:
+                $ref: "#/components/schemas/ChatReactionEmoji"
+              count:
+                type: integer
+
+    ConversationReadSocketEvent:
+      type: object
+      required: [type, conversationId, userId, lastReadAt]
+      properties:
+        type:
+          type: string
+          const: conversation.read
+        conversationId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        lastReadAt:
+          type: string
+          format: date-time
+
+    ConversationTypingSocketEvent:
+      type: object
+      required: [type, conversationId, userId]
+      properties:
+        type:
+          type: string
+          const: conversation.typing
+        conversationId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
 
     CreateMediaMessageForm:
       type: object
-      required: [kind, file, durationMs, source]
+      required: [kind, file, source]
+      description: >
+        Recordings (`audio`, `video`) need `durationMs`. Since 0.21.0 (#241
+        lot 3) `image` (PNG, JPEG, WebP, GIF) and `file` (PDF) are sent with
+        `source: upload`, no duration, 10 MB at most; the first bytes must
+        match the declared type (`invalid_file_type`). The multipart file
+        name is kept as `attachment.name`. A PDF is always served as a
+        download (`Content-Disposition: attachment`).
       properties:
         kind:
           type: string
-          enum: [audio, video]
+          enum: [audio, video, image, file]
         file:
           type: string
           format: binary
@@ -4737,15 +6633,19 @@ components:
           type: integer
           minimum: 1
           description: >
-            Recorded duration in milliseconds. Limits by source: microphone
+            Recordings only. Recorded duration in milliseconds. Limits by source: microphone
             300000 ms / 10 MB, camera 180000 ms / 50 MB, screen 300000 ms / 100 MB.
         source:
           type: string
-          enum: [microphone, camera, screen]
+          enum: [microphone, camera, screen, upload]
         body:
           type: string
           maxLength: 10000
           description: Optional caption
+        replyToMessageId:
+          type: string
+          format: uuid
+          description: "#241 lot 2. A live message of the same conversation"
 
     CreateMessageResponse:
       type: object
@@ -4961,12 +6861,302 @@ components:
         reply:
           $ref: "#/components/schemas/MessageAnnotationReply"
 
+    DeleteMessageResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/ChatMessage"
+
+    MessageDeletedSocketEvent:
+      type: object
+      required: [type, conversationId, messageId, deletedAt]
+      properties:
+        type:
+          type: string
+          const: message.deleted
+        conversationId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+        deletedAt:
+          type: string
+          format: date-time
+
     ChatSocketEvent:
       description: Payload on the conversation WebSocket, told apart by `type`
       oneOf:
         - $ref: "#/components/schemas/ChatMessage"
+        - $ref: "#/components/schemas/MessageDeletedSocketEvent"
+        - $ref: "#/components/schemas/MessageUpdatedSocketEvent"
+        - $ref: "#/components/schemas/MessageReactionsSocketEvent"
+        - $ref: "#/components/schemas/ConversationReadSocketEvent"
+        - $ref: "#/components/schemas/ConversationTypingSocketEvent"
         - $ref: "#/components/schemas/MessageAnnotationSocketEvent"
         - $ref: "#/components/schemas/MessageAnnotationReplySocketEvent"
+
+    ChatReportReason:
+      type: string
+      enum: [spam, harassment, inappropriate, other]
+
+    ChatReportStatus:
+      type: string
+      enum: [open, resolved, dismissed]
+
+    CreateChatReportBody:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        messageId:
+          type: string
+          format: uuid
+        reason:
+          $ref: "#/components/schemas/ChatReportReason"
+        details:
+          type: string
+          maxLength: 1000
+        block:
+          type: boolean
+
+    CreateChatReportResponse:
+      type: object
+      required: [item, blocked]
+      properties:
+        item:
+          type: object
+          required: [id, status, createdAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              $ref: "#/components/schemas/ChatReportStatus"
+            createdAt:
+              type: string
+              format: date-time
+        blocked:
+          type: boolean
+
+    UserBlockResponse:
+      type: object
+      required: [blocked]
+      properties:
+        blocked:
+          type: boolean
+
+    AdminChatReportUser:
+      type: object
+      required: [id, displayName, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        email:
+          type: string
+
+    AdminChatReport:
+      type: object
+      required: [id, reason, status, createdAt, reporter, reportedUser, conversationId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          $ref: "#/components/schemas/ChatReportReason"
+        details:
+          type: string
+        status:
+          $ref: "#/components/schemas/ChatReportStatus"
+        createdAt:
+          type: string
+          format: date-time
+        handledAt:
+          type: string
+          format: date-time
+        handledBy:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        reporter:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        reportedUser:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        conversationId:
+          type: string
+          format: uuid
+        message:
+          type: object
+          description: The reported message as it was when reported. Absent when a person is reported
+          required: [kind, createdAt, deletedSince]
+          properties:
+            id:
+              type: string
+              format: uuid
+            kind:
+              type: string
+              enum: [text, audio, video, image, file]
+            body:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            attachment:
+              type: object
+              description: Present while the report is open
+              required: [url, mimeType]
+              properties:
+                url:
+                  type: string
+                mimeType:
+                  type: string
+            deletedSince:
+              type: boolean
+              description: The message was deleted after the report
+
+    AdminChatReportsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminChatReport"
+
+    UpdateAdminChatReportBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/ChatReportStatus"
+        deleteMessage:
+          type: boolean
+
+    UpdateAdminChatReportResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/AdminChatReport"
+
+    ConversationSearchHit:
+      type: object
+      required: [conversationId, otherParticipant, messageId, source, authorId, authorName, messageKind, createdAt, excerpt, highlights]
+      properties:
+        conversationId:
+          type: string
+          format: uuid
+        otherParticipant:
+          $ref: "#/components/schemas/ConversationParticipantSummary"
+        messageId:
+          type: string
+          format: uuid
+          description: The message to open; for annotation hits, the annotated video message
+        source:
+          type: string
+          enum: [message, annotation, annotation_reply]
+        annotationId:
+          type: string
+          format: uuid
+        authorId:
+          type: string
+          format: uuid
+        authorName:
+          type: string
+        messageKind:
+          type: string
+          enum: [text, audio, video, image, file]
+        createdAt:
+          type: string
+          format: date-time
+        excerpt:
+          type: string
+          description: Plain text around the first match, about 200 characters, `…` when cut
+        highlights:
+          type: array
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items:
+              type: integer
+
+    ConversationSearchResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConversationSearchHit"
+        pagination:
+          type: object
+          required: [page, limit, hasMore]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            hasMore:
+              type: boolean
+
+    PushConfigResponse:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+        publicKey:
+          type: string
+          description: VAPID public key, base64url
+
+    PushSubscriptionBody:
+      type: object
+      additionalProperties: false
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 2048
+        expirationTime:
+          type: number
+          nullable: true
+          description: Sent by `PushSubscription.toJSON()`; accepted and ignored
+        keys:
+          type: object
+          additionalProperties: false
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+            auth:
+              type: string
+
+    PushNotificationPayload:
+      type: object
+      description: What a push carries (encrypted, aes128gcm). Never the message text
+      required: [type, conversationId, senderName, activity, messageKind, url]
+      properties:
+        type:
+          type: string
+          const: chat
+        conversationId:
+          type: string
+          format: uuid
+        senderName:
+          type: string
+        activity:
+          type: string
+          enum: [message, annotation, reply]
+        messageKind:
+          type: string
+          enum: [text, audio, video, image, file]
+        url:
+          type: string
 
     DenylistPattern:
       type: object
@@ -5313,6 +7503,17 @@ components:
             publishedAt:
               type: string
               format: date-time
+            signedByAttester:
+              description: Set when the attester's own account deposited on the +1 (member signing, ADR 0011 §2). Absent when All-Aboard recorded it on their behalf.
+              type: object
+              required: [account]
+              properties:
+                account:
+                  type: string
+                  description: The attester's smart account address.
+                txHash:
+                  type: string
+                  description: Transaction of their deposit.
 
     SkillCertificationGroup:
       type: object
@@ -5348,6 +7549,108 @@ components:
           items:
             type: string
             format: uuid
+
+    ResourceVoteReason:
+      type: string
+      enum: [outdated, incorrect, off_topic, low_quality]
+
+    ResourceVotesResponse:
+      type: object
+      required: [up, down, downReasons, viewer]
+      properties:
+        up:
+          type: integer
+        down:
+          type: integer
+        downReasons:
+          type: object
+          required: [outdated, incorrect, off_topic, low_quality]
+          properties:
+            outdated: { type: integer }
+            incorrect: { type: integer }
+            off_topic: { type: integer }
+            low_quality: { type: integer }
+        viewer:
+          type: object
+          required: [canVote]
+          properties:
+            canVote:
+              type: boolean
+            blocker:
+              type: string
+              enum: [anonymous, self_vote, not_eligible]
+            vote:
+              type: object
+              required: [value, updatedAt]
+              properties:
+                value:
+                  type: integer
+                  enum: [1, -1]
+                reason:
+                  $ref: "#/components/schemas/ResourceVoteReason"
+                comment:
+                  type: string
+                updatedAt:
+                  type: string
+                  format: date-time
+                signature:
+                  description: The vote on-chain, from the voter's own account (ADR 0011 §2b). Absent when member signing is off or nothing is queued for it.
+                  type: object
+                  required: [status]
+                  properties:
+                    status:
+                      type: string
+                      enum: [pending, submitted, confirmed]
+                    account:
+                      type: string
+                    txHash:
+                      type: string
+        proof:
+          description: The resource's terms on Intuition testnet (ADR 0011 §2b), once the operator created them.
+          type: object
+          required: [network, claimTripleId, againstTripleId, authorshipTripleId, publishedAt]
+          properties:
+            network:
+              type: string
+              enum: [intuition-testnet]
+            claimTripleId:
+              type: string
+              description: "`(resource) hasTag (useful)`: +1s deposit in its vault"
+            againstTripleId:
+              type: string
+              description: Its counter vault, where -1s deposit
+            authorshipTripleId:
+              type: string
+              description: "`(resource) authoredBy (author)`"
+            txHash:
+              type: string
+            publishedAt:
+              type: string
+              format: date-time
+
+    CastResourceVoteBody:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: integer
+          enum: [1, -1]
+        reason:
+          $ref: "#/components/schemas/ResourceVoteReason"
+        comment:
+          type: string
+          maxLength: 280
+
+    UserResourceScoreResponse:
+      type: object
+      required: [up, down, resources]
+      properties:
+        up:
+          type: integer
+        down:
+          type: integer
+        resources:
+          type: integer
 
     CreateCertificationBody:
       type: object
@@ -5733,3 +8036,266 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ExperienceCertification"
+
+    ProjectVoteResponse:
+      type: object
+      required: [voteCount, viewerHasVoted, skillVouches, viewerVouchedSkillIds]
+      properties:
+        skillVouches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectSkillVouch"
+        viewerVouchedSkillIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        voteCount:
+          type: integer
+        viewerHasVoted:
+          type: boolean
+        viewerVoteSignature:
+          $ref: "#/components/schemas/ProjectVoteSignature"
+
+    ProjectVoteBody:
+      type: object
+      additionalProperties: false
+      properties:
+        skillIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            format: uuid
+
+    ProjectHelpRequest:
+      type: object
+      required: [id, title, createdAt, responsesCount, urgent]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        responsesCount:
+          type: integer
+        urgent:
+          type: boolean
+
+    ProjectSkillVouch:
+      type: object
+      required: [skillId, count]
+      properties:
+        skillId:
+          type: string
+          format: uuid
+        count:
+          type: integer
+
+    UserProjectSkillVouchesResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [skill, voters]
+            properties:
+              skill:
+                $ref: "#/components/schemas/Skill"
+              voters:
+                type: integer
+                description: Membres distincts qui confirment la compétence via ses projets
+
+    ProjectVoteSignature:
+      type: object
+      description: Dépôt du +1 depuis le compte du membre (ADR 0011 §2c). Absent si la signature membre est coupée.
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [pending, submitted, confirmed]
+        account:
+          type: string
+        txHash:
+          type: string
+
+    ProjectProof:
+      type: object
+      description: Termes du projet sur Intuition, créés au premier +1 (ADR 0011 §2c)
+      required: [network, claimTripleId, publishedAt]
+      properties:
+        network:
+          type: string
+          enum: [intuition-testnet]
+        claimTripleId:
+          type: string
+          description: "`(owner) contributedTo (project)`"
+        txHash:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+
+    Project:
+      type: object
+      required: [id, title, summary, skills, owner, voteCount, skillVouches, lookingForHelp, createdAt, updatedAt]
+      properties:
+        lookingForHelp:
+          type: boolean
+          description: Le propriétaire a une demande d'aide ouverte, visible, de moins de 30 jours (tranche 8)
+        helpRequests:
+          type: array
+          maxItems: 5
+          description: Ces demandes, plus récentes d'abord. Sur `GET /projects/{id}` seulement.
+          items:
+            $ref: "#/components/schemas/ProjectHelpRequest"
+        skillVouches:
+          type: array
+          description: +1 actifs qui confirment chaque compétence du projet (tranche 7)
+          items:
+            $ref: "#/components/schemas/ProjectSkillVouch"
+        viewerVouchedSkillIds:
+          type: array
+          description: Sur `GET /projects/{id}`, compétences confirmées par la personne connectée
+          items:
+            type: string
+            format: uuid
+        voteCount:
+          type: integer
+          description: +1 actifs
+        viewerHasVoted:
+          type: boolean
+          description: Présent sur `GET /projects/{id}` pour la personne connectée
+        viewerVoteSignature:
+          $ref: "#/components/schemas/ProjectVoteSignature"
+        proof:
+          $ref: "#/components/schemas/ProjectProof"
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        summary:
+          type: string
+        bodyMarkdown:
+          type: string
+          description: Page type README, en Markdown. Absent si le projet n'est qu'un lien.
+        githubRepoUrl:
+          type: string
+          format: uri
+        readmeImportedAt:
+          type: string
+          format: date-time
+        skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/Skill"
+        owner:
+          $ref: "#/components/schemas/MissionPerson"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProjectsResponse:
+      type: object
+      required: [items, page, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+        page:
+          type: integer
+        hasMore:
+          type: boolean
+
+    ProjectResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/Project"
+
+    UserProjectsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+
+    CreateProjectBody:
+      type: object
+      required: [title, summary]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 120
+        summary:
+          type: string
+          minLength: 10
+          maxLength: 280
+        bodyMarkdown:
+          type: [string, "null"]
+          maxLength: 20000
+        githubRepoUrl:
+          type: [string, "null"]
+          description: "`https://github.com/<owner>/<repo>` uniquement"
+        skillIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            format: uuid
+        readmeImported:
+          type: boolean
+          description: La description vient de l'import du README ; met à jour `readmeImportedAt`
+
+    ProjectReadmeResponse:
+      type: object
+      required: [markdown, path, htmlUrl]
+      properties:
+        markdown:
+          type: string
+        path:
+          type: string
+          description: Chemin du README dans le dépôt, par exemple `README.md`
+        htmlUrl:
+          type: string
+          format: uri
+
+    UpdateProjectBody:
+      type: object
+      properties:
+        readmeImported:
+          type: boolean
+          description: La description vient de l'import du README ; met à jour `readmeImportedAt`
+        title:
+          type: string
+          minLength: 3
+          maxLength: 120
+        summary:
+          type: string
+          minLength: 10
+          maxLength: 280
+        bodyMarkdown:
+          type: [string, "null"]
+          maxLength: 20000
+        githubRepoUrl:
+          type: [string, "null"]
+        skillIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            format: uuid

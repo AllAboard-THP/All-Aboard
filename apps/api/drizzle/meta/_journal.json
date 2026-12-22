@@ -141,6 +141,132 @@
       "when": 1748880000000,
       "tag": "0019_message_annotations",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1748966400000,
+      "tag": "0020_resource_votes",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1749052800000,
+      "tag": "0021_member_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1749139200000,
+      "tag": "0022_member_signing",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1749225600000,
+      "tag": "0023_member_session_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1749312000000,
+      "tag": "0024_resource_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1749398400000,
+      "tag": "0025_message_deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1749484800000,
+      "tag": "0026_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1749571200000,
+      "tag": "0027_chat_reports_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1749657600000,
+      "tag": "0028_message_edit_reply_reactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1749700800000,
+      "tag": "0028b_projects_catch_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1749744000000,
+      "tag": "0029_project_votes",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1749830400000,
+      "tag": "0030_project_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1749916800000,
+      "tag": "0031_message_images_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1750003200000,
+      "tag": "0032_chat_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1750089600000,
+      "tag": "0033_push_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1750176000000,
+      "tag": "0034_project_vote_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1750262400000,
+      "tag": "0035_perf_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1750348800000,
+      "tag": "0036_help_request_project",
+      "breakpoints": true
     }
   ]
 }

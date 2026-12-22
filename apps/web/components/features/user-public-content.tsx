@@ -1,8 +1,10 @@
 import type {
   ExperienceCertification,
   HelpRequest,
+  Project,
   PublicUserResponse,
   Response,
+  UserResourceScoreResponse,
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -23,7 +25,9 @@ import {
   type UserCertificationsData,
 } from "@/components/features/user-certifications-card";
 import { UserExperiencesCard } from "@/components/features/user-experiences-card";
+import { UserProjectsCard } from "@/components/features/user-projects-card";
 import { UserProfilePagination } from "@/components/features/user-profile-pagination";
+import { UserResourceScoreCard } from "@/components/features/user-resource-score-card";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -41,6 +45,10 @@ type Props = {
   certifications?: UserCertificationsData | null;
   /** Mission experiences; the card is hidden when they could not be loaded. */
   experiences?: ExperienceCertification[] | null;
+  /** Member projects; the card is hidden when they could not be loaded. */
+  projects?: Project[] | null;
+  /** Votes on their published resources; hidden when unavailable or empty. */
+  resourceScore?: UserResourceScoreResponse | null;
 };
 
 function profileAvatarSrc(
@@ -105,6 +113,8 @@ export async function UserPublicContent({
   viewerId,
   certifications,
   experiences,
+  projects,
+  resourceScore,
 }: Props) {
   const t = await getTranslations("profile.public");
   const tPostCard = await getTranslations("postCard");
@@ -121,6 +131,7 @@ export async function UserPublicContent({
     urgent: tPostCard("urgent"),
     resolved: tPostCard("resolved"),
     filterByTagAria: (tag) => tPostCard("filterByTagAria", { tag }),
+    forProject: (title) => tPostCard("forProject", { title }),
   };
 
   const posts = data.tab === "posts" ? (data.items as HelpRequest[]) : [];
@@ -239,9 +250,20 @@ export async function UserPublicContent({
         />
       : null}
 
+      {resourceScore && resourceScore.resources > 0 ?
+        <UserResourceScoreCard score={resourceScore} />
+      : null}
+
       {experiences ?
         <UserExperiencesCard
           items={experiences}
+          isOwnProfile={Boolean(viewerId) && viewerId === userId}
+        />
+      : null}
+
+      {projects ?
+        <UserProjectsCard
+          items={projects}
           isOwnProfile={Boolean(viewerId) && viewerId === userId}
         />
       : null}

@@ -51,4 +51,4 @@ Les versions **header / footer verre** (`landing-shell-chrome`, brand agrandi, f
 
 Toute évolution visuelle header/footer se fait **une seule fois** dans `landing-layout.ts`, `globals.css` (`.landing-shell-chrome`) et `app-chrome-shell.tsx` — jamais page par page.
 
-Après changement : `pnpm --filter @allaboard/ui typecheck`, revue Storybook (`StudentDashboard`, `Landing`, `AppChrome`), `./scripts/graphify-update.sh` si doc/code MVP touché.
+Après changement : `pnpm --filter @allaboard/ui typecheck`, revue Storybook (`StudentDashboard`, `Landing`, `AppChrome`). Graphify : ne pas régénérer dans la branche (fait sur `Dev` après fusion).

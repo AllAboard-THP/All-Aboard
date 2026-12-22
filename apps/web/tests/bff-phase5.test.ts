@@ -11,6 +11,7 @@ import {
 } from "@/app/api/conversations/[id]/messages/route";
 import { PATCH as readPatch } from "@/app/api/conversations/[id]/read/route";
 import { GET as wsTokenGet } from "@/app/api/conversations/[id]/ws-token/route";
+import { buildConversationWsUrl } from "@/lib/public-api-url";
 
 vi.mock("@/lib/api-server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api-server")>();
@@ -448,6 +449,35 @@ describe("BFF Phase 5 (W-P2-05)", () => {
       const body = (await res.json()) as { token: string; expiresIn: number };
       expect(body.token).toBe("ws-jwt");
       expect(body.expiresIn).toBe(60);
+      expect(body).not.toHaveProperty("apiBaseUrl");
+    });
+
+    it("adds the runtime public API origin when PUBLIC_API_URL is set", async () => {
+      mockToken();
+      vi.stubEnv("PUBLIC_API_URL", "https://api-dev.example.org/");
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ token: "ws-jwt", expiresIn: 60 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+      try {
+        const res = await wsTokenGet(
+          new Request("http://localhost/api/conversations/conv-1/ws-token"),
+          { params: Promise.resolve({ id: "conv-1" }) },
+        );
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({
+          token: "ws-jwt",
+          expiresIn: 60,
+          apiBaseUrl: "https://api-dev.example.org",
+        });
+        expect(buildConversationWsUrl("conv-1", "t", "https://api-dev.example.org")).toBe(
+          "wss://api-dev.example.org/conversations/conv-1/ws?token=t",
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
   });
 });

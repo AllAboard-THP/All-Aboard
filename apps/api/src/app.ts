@@ -16,6 +16,7 @@ import {
   createAgentRoutingEvaluator,
   type EvaluateRoutingFn,
 } from "./agent/routing.js";
+import { SESSION_MAX_AGE_SECONDS } from "./auth/session.js";
 import { jwtSecret } from "./lib/auth-helpers.js";
 import {
   ensureAvatarStorageDir,
@@ -33,7 +34,15 @@ import { registerOpenApiDocs } from "./openapi.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerCertificationRoutes } from "./routes/certifications.js";
+import { registerResourceVoteRoutes } from "./routes/resource-votes.js";
+import {
+  registerMemberAccountRoutes,
+  type MemberSigningDepsFactory,
+} from "./routes/member-accounts.js";
+import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
+import { registerProjectRoutes } from "./routes/projects.js";
+import type { GithubFetch } from "./lib/github-readme.js";
 import { registerFeedRoutes } from "./routes/feed.js";
 import { registerHelpRequestRoutes } from "./routes/help-requests.js";
 import { registerLegalRoutes } from "./routes/legal.js";
@@ -41,6 +50,8 @@ import { registerMeRoutes } from "./routes/me.js";
 import { registerConversationRoutes } from "./routes/conversations.js";
 import { registerConversationWsRoutes } from "./routes/conversations-ws.js";
 import { registerMessageAnnotationRoutes } from "./routes/message-annotations.js";
+import { registerChatSafetyRoutes } from "./routes/chat-safety.js";
+import { registerPushRoutes } from "./routes/push.js";
 import { registerMentorRoutes } from "./routes/mentor.js";
 import { registerResourceRoutes } from "./routes/resources.js";
 import { registerSocialRoutes } from "./routes/social.js";
@@ -59,6 +70,10 @@ export type BuildAppOptions = {
   /** Injecté en tests ; défaut : proxy `POST /moderation/evaluate` + fallback conservateur. */
   evaluateModeration?: EvaluateModerationFn;
   suggestTags?: SuggestTagsFn;
+  /** Injected in tests: chain, bundler and paymaster of the signing flow (#213). */
+  memberSigning?: MemberSigningDepsFactory;
+  /** Injected in tests: GitHub API client of the README import. */
+  githubFetch?: GithubFetch;
 };
 
 export async function buildApp(options?: BuildAppOptions) {
@@ -87,7 +102,11 @@ export async function buildApp(options?: BuildAppOptions) {
   }
 
   void app.register(cookie);
-  void app.register(jwt, { secret: jwtSecret() });
+  void app.register(jwt, {
+    secret: jwtSecret(),
+    // Also enforce the cookie lifetime for sessions issued before we set exp.
+    verify: { maxAge: SESSION_MAX_AGE_SECONDS },
+  });
 
   await app.register(multipart, {
     limits: {
@@ -114,12 +133,25 @@ export async function buildApp(options?: BuildAppOptions) {
   // needs topping up, without the address or the amount (admin route for those).
   app.get("/health", async () => {
     const publisher = getCertificationPublisherStatus();
+    const accounts = getMemberAccountsStatus();
     return {
       status: "ok" as const,
       certificationPublisher: publisher.state,
       ...(publisher.state === "on" && publisher.lowBalance !== null
         ? { lowBalance: publisher.lowBalance }
         : {}),
+      // Public on purpose: Alto's container healthcheck reads `bundler` and
+      // `stuckOpSubmittedAt` (infra/docker/alto-healthcheck.mjs). No amounts.
+      memberAccounts:
+        accounts.state === "off" ?
+          ("off" as const)
+        : {
+            bundler: accounts.bundler.state,
+            pending: accounts.bundler.pending,
+            stuckOpSubmittedAt: accounts.bundler.stuckOpSubmittedAt,
+            lowExecutorBalance: accounts.lowExecutorBalance,
+            lowPaymasterDeposit: accounts.lowPaymasterDeposit,
+          },
     };
   });
 
@@ -133,7 +165,13 @@ export async function buildApp(options?: BuildAppOptions) {
   registerPasskeyRoutes(app, db);
   registerUserRoutes(app, db);
   registerCertificationRoutes(app, db, evaluateModeration);
+  registerResourceVoteRoutes(app, db, evaluateModeration);
+  registerMemberAccountRoutes(app, db, options?.memberSigning);
   registerMissionRoutes(app, db, evaluateModeration);
+  registerProjectRoutes(app, db, evaluateModeration, {
+    githubFetch: options?.githubFetch,
+    githubToken: process.env.GITHUB_TOKEN?.trim() || undefined,
+  });
   await ensureAvatarStorageDir();
   assertMessageMediaStorageReady();
   await app.register(fastifyStatic, {
@@ -147,6 +185,13 @@ export async function buildApp(options?: BuildAppOptions) {
       root: getMessageMediaStorageDir(),
       prefix: "/uploads/messages/",
       decorateReply: false,
+      // #241 lot 3: PDFs download instead of rendering in the API origin.
+      setHeaders: (res, filePath) => {
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        if (filePath.endsWith(".pdf")) {
+          res.setHeader("Content-Disposition", "attachment");
+        }
+      },
     });
   }
   await registerAvatarRoutes(app, db);
@@ -156,6 +201,8 @@ export async function buildApp(options?: BuildAppOptions) {
   registerMentorRoutes(app, db);
   registerConversationRoutes(app, db);
   registerMessageAnnotationRoutes(app, db);
+  registerChatSafetyRoutes(app, db);
+  registerPushRoutes(app, db);
   await registerConversationWsRoutes(app, db);
   registerAdminRoutes(app, db);
 

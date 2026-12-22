@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -201,5 +201,72 @@ describe("ChatComposer", () => {
     } finally {
       Reflect.deleteProperty(navigator, "mediaDevices");
     }
+  });
+
+  describe("images and PDF (#241 lot 3)", () => {
+    function renderSession(onSendFile = vi.fn(async () => {})) {
+      render(
+        <ChatComposerSession
+          labels={labels}
+          onSendText={async () => {}}
+          onSendMedia={async () => {}}
+          onSendFile={onSendFile}
+        />,
+      );
+      return onSendFile;
+    }
+
+    const pick = (file: File) =>
+      fireEvent.change(screen.getByTestId("chat-attach-input"), { target: { files: [file] } });
+
+    it("has no paperclip without onSendFile", () => {
+      render(
+        <ChatComposerSession labels={labels} onSendText={async () => {}} onSendMedia={async () => {}} />,
+      );
+      expect(screen.queryByTestId("chat-attach")).toBeNull();
+    });
+
+    it("previews a picked PDF and sends it with a caption", async () => {
+      const onSendFile = renderSession();
+      expect(screen.getByTestId("chat-attach")).toBeTruthy();
+      const pdf = new File(["%PDF-1.7"], "cours.pdf", { type: "application/pdf" });
+      pick(pdf);
+
+      expect(screen.getByTestId("chat-attachment-preview").textContent).toContain("cours.pdf");
+      expect(screen.queryByTestId("chat-message-input")).toBeNull();
+      fireEvent.change(screen.getByTestId("chat-caption-input"), { target: { value: " Chapitre 2 " } });
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("chat-send-attachment"));
+      });
+
+      expect(onSendFile).toHaveBeenCalledWith(pdf, "Chapitre 2", expect.any(Function));
+      expect(screen.queryByTestId("chat-attachment-preview")).toBeNull();
+      expect(screen.getByTestId("chat-message-input")).toBeTruthy();
+    });
+
+    it("refuses other types and files over 10 MB, and can be discarded", () => {
+      renderSession();
+      pick(new File(["x"], "notes.txt", { type: "text/plain" }));
+      expect(screen.getByRole("alert").textContent).toBe(labels.attachInvalidType);
+
+      const big = new File(["x"], "big.png", { type: "image/png" });
+      Object.defineProperty(big, "size", { value: 10 * 1024 * 1024 + 1 });
+      pick(big);
+      expect(screen.getByRole("alert").textContent).toBe(labels.attachTooLarge);
+
+      pick(new File(["%PDF"], "ok.pdf", { type: "application/pdf" }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      fireEvent.click(screen.getByTestId("chat-discard-attachment"));
+      expect(screen.queryByTestId("chat-attachment-preview")).toBeNull();
+    });
+
+    it("takes a file pasted in the text field", () => {
+      renderSession();
+      const pdf = new File(["%PDF"], "colle.pdf", { type: "application/pdf" });
+      fireEvent.paste(screen.getByTestId("chat-message-input"), {
+        clipboardData: { files: [pdf] },
+      });
+      expect(screen.getByTestId("chat-attachment-preview").textContent).toContain("colle.pdf");
+    });
   });
 });

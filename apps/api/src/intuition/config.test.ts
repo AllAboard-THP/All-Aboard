@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { loadIntuitionConfig } from "./config.js";
+import {
+  loadIntuitionConfig,
+  projectVotesOnChainEnabled,
+  resourceVotesOnChainEnabled,
+} from "./config.js";
 import { INTUITION_TESTNET_MULTIVAULT_ADDRESS } from "./chain.js";
 import { createCertificationChain } from "./publisher.js";
 
@@ -104,5 +108,22 @@ describe("loadIntuitionConfig", () => {
         log,
       ),
     ).toBeNull();
+  });
+});
+
+describe("resourceVotesOnChainEnabled", () => {
+  it("is off unless explicitly turned on", () => {
+    expect(resourceVotesOnChainEnabled({})).toBe(false);
+    expect(resourceVotesOnChainEnabled({ INTUITION_RESOURCE_VOTES_ENABLED: "false" })).toBe(false);
+    expect(resourceVotesOnChainEnabled({ INTUITION_RESOURCE_VOTES_ENABLED: "1" })).toBe(false);
+    expect(resourceVotesOnChainEnabled({ INTUITION_RESOURCE_VOTES_ENABLED: " true " })).toBe(true);
+  });
+});
+
+describe("projectVotesOnChainEnabled", () => {
+  it("is on unless explicitly turned off (ADR 0011 §2c)", () => {
+    expect(projectVotesOnChainEnabled({})).toBe(true);
+    expect(projectVotesOnChainEnabled({ INTUITION_PROJECT_VOTES_ENABLED: "true" })).toBe(true);
+    expect(projectVotesOnChainEnabled({ INTUITION_PROJECT_VOTES_ENABLED: " false " })).toBe(false);
   });
 });

@@ -26,6 +26,35 @@ test.describe("landing publique", () => {
     await expect(page.getByTestId("login-page-card")).toHaveCount(0);
   });
 
+  test("le reflet accompagne les titres et laisse l’inscription intacte", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    const landing = page.getByTestId("landing-presentation-body");
+    const active = landing.locator("section[data-honey]");
+    const hero = landing.locator("#landing-title");
+    const chapter = landing.locator("#landing-ask");
+    const end = landing.locator("#rejoindre section");
+
+    await expect(active.locator("h1")).toBeVisible();
+    await expect(hero).not.toHaveCSS("animation-name", "none");
+    await landing.locator('a[href="#parcours"]').click();
+    await expect(active.locator("#landing-ask")).toBeVisible();
+    await expect(chapter).not.toHaveCSS("animation-name", "none");
+    await expect(active).not.toHaveCSS("animation-name", "none");
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(end).toHaveCSS("opacity", "1");
+    await expect(active).toHaveCount(0);
+    await expect(end).toHaveCSS("animation-name", "none");
+    await expect(end.locator("h2")).toHaveCSS("animation-name", "none");
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(active.locator("h1")).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(active).toHaveCount(0);
+    await expect(hero).toHaveCSS("animation-name", "none");
+  });
+
   test("le bouton connexion du header mène au formulaire", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Se connecter" }).click();
@@ -34,6 +63,25 @@ test.describe("landing publique", () => {
       timeout: 30_000,
     });
     await expect(page.getByTestId("passkey-login-form")).toBeVisible();
+  });
+
+  test("un cookie invalide laisse la landing et les formulaires accessibles", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([
+      { name: "access_token", value: "invalid-session", url: baseURL!, httpOnly: true },
+    ]);
+
+    await page.goto("/");
+    await expect(page.getByTestId("landing-presentation-body")).toBeVisible();
+
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByTestId("login-page-card")).toBeVisible();
+
+    await page.goto("/register");
+    await expect(page.getByTestId("register-page-card")).toBeVisible();
   });
 
   test("utilisateur connecté est redirigé vers le feed", async ({ page }) => {

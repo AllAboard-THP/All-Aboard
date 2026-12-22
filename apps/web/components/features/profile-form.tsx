@@ -10,6 +10,7 @@ import { Input } from "@allaboard/ui/components/input";
 import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
+import { MemberAccountCard } from "@/components/features/member-account-card";
 import { PasskeyManager } from "@/components/features/passkey-manager";
 import {
   ApiRequestError,
@@ -231,6 +232,7 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       </form>
 
       <PasskeyManager locale={locale} />
+      <MemberAccountCard />
     </div>
   );
 }

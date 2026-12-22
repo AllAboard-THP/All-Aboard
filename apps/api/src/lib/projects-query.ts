@@ -1,0 +1,265 @@
+/**
+ * Read side of projects (Docs/product/projects.md): rows to API shapes, with
+ * owner and skills loaded in batched queries. Deleted projects are never read.
+ */
+import { and, asc, count, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import type {
+  Project,
+  ProjectSkillVouch,
+  ProjectVoteSignature,
+  Skill,
+} from "@allaboard/types";
+import type { AppDatabase } from "../db/client.js";
+import {
+  memberAccounts,
+  memberAttestations,
+  memberUserOperations,
+  projects,
+  projectSkills,
+  projectVotes,
+  projectVoteSkills,
+  skills,
+  users,
+} from "../db/schema.js";
+import { rowToPerson } from "./missions-query.js";
+import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
+
+export type ProjectRow = typeof projects.$inferSelect;
+
+const BYTES32 = /^0x[0-9a-f]{64}$/i;
+
+/**
+ * The voter's deposit for an active +1 (ADR 0011 §2c): the latest live
+ * deposit row of this vote, with its account and transaction once signed.
+ */
+export async function projectVoteSignature(
+  db: AppDatabase,
+  voteId: string,
+): Promise<ProjectVoteSignature | null> {
+  const [row] = await db
+    .select({
+      action: memberAttestations.action,
+      status: memberAttestations.status,
+      account: memberAccounts.address,
+      txHash: memberUserOperations.txHash,
+    })
+    .from(memberAttestations)
+    .leftJoin(memberAccounts, eq(memberAttestations.accountId, memberAccounts.id))
+    .leftJoin(memberUserOperations, eq(memberAttestations.operationId, memberUserOperations.id))
+    .where(
+      and(
+        eq(memberAttestations.sourceType, "project_vote"),
+        eq(memberAttestations.sourceId, voteId),
+        inArray(memberAttestations.status, ["pending", "submitted", "confirmed"]),
+      ),
+    )
+    .orderBy(desc(memberAttestations.createdAt))
+    .limit(1);
+  if (!row || row.action !== "deposit") return null;
+  return {
+    status: row.status as ProjectVoteSignature["status"],
+    ...(row.account ? { account: row.account } : {}),
+    ...(row.status === "confirmed" && row.txHash ? { txHash: row.txHash } : {}),
+  };
+}
+
+/**
+ * Active +1s vouching for each skill, per project. Only skills still on the
+ * project count (projects.md, slice 7).
+ */
+export async function countSkillVouches(
+  db: AppDatabase,
+  projectIds: string[],
+): Promise<Map<string, ProjectSkillVouch[]>> {
+  const byProject = new Map<string, ProjectSkillVouch[]>();
+  if (projectIds.length === 0) return byProject;
+  const rows = await db
+    .select({
+      projectId: projectVotes.projectId,
+      skillId: projectVoteSkills.skillId,
+      value: count(),
+    })
+    .from(projectVoteSkills)
+    .innerJoin(projectVotes, eq(projectVoteSkills.voteId, projectVotes.id))
+    .innerJoin(
+      projectSkills,
+      and(
+        eq(projectSkills.projectId, projectVotes.projectId),
+        eq(projectSkills.skillId, projectVoteSkills.skillId),
+      ),
+    )
+    .where(and(inArray(projectVotes.projectId, projectIds), isNull(projectVotes.revokedAt)))
+    .groupBy(projectVotes.projectId, projectVoteSkills.skillId);
+  for (const row of rows) {
+    const list = byProject.get(row.projectId) ?? [];
+    list.push({ skillId: row.skillId, count: row.value });
+    byProject.set(row.projectId, list);
+  }
+  return byProject;
+}
+
+/** Skills of the project a vote vouches for (skills removed from it excluded). */
+export async function vouchedSkillIds(
+  db: AppDatabase,
+  vote: { id: string; projectId: string },
+): Promise<string[]> {
+  const rows = await db
+    .select({ skillId: projectVoteSkills.skillId })
+    .from(projectVoteSkills)
+    .innerJoin(
+      projectSkills,
+      and(
+        eq(projectSkills.projectId, vote.projectId),
+        eq(projectSkills.skillId, projectVoteSkills.skillId),
+      ),
+    )
+    .where(eq(projectVoteSkills.voteId, vote.id));
+  return rows.map((row) => row.skillId).sort();
+}
+
+/** Active +1s per project. */
+export async function countProjectVotes(
+  db: AppDatabase,
+  projectIds: string[],
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (projectIds.length === 0) return counts;
+  const rows = await db
+    .select({ projectId: projectVotes.projectId, value: count() })
+    .from(projectVotes)
+    .where(and(inArray(projectVotes.projectId, projectIds), isNull(projectVotes.revokedAt)))
+    .groupBy(projectVotes.projectId);
+  for (const row of rows) counts.set(row.projectId, row.value);
+  return counts;
+}
+
+/** Active +1s of the project in the current row, for ordering. */
+const activeVoteCount = sql<number>`(
+  select count(*) from ${projectVotes}
+  where ${projectVotes.projectId} = ${projects.id} and ${projectVotes.revokedAt} is null
+)`;
+
+/** Projects with owner, skills and +1 count; newest first unless `sort: "top"`. */
+export async function loadProjects(
+  db: AppDatabase,
+  options: {
+    where?: SQL;
+    limit?: number;
+    offset?: number;
+    viewerId?: string;
+    /** `top`: most active +1s first, ties by newest. */
+    sort?: "recent" | "top";
+  } = {},
+): Promise<Project[]> {
+  const rows = await db
+    .select({
+      project: projects,
+      owner: {
+        id: users.id,
+        fullName: users.fullName,
+        email: users.email,
+        avatarUrl: users.avatarUrl,
+      },
+    })
+    .from(projects)
+    .innerJoin(users, eq(projects.ownerId, users.id))
+    .where(and(isNull(projects.deletedAt), options.where))
+    .orderBy(
+      ...(options.sort === "top" ? [desc(activeVoteCount)] : []),
+      desc(projects.createdAt),
+      desc(projects.id),
+    )
+    .limit(options.limit ?? 100)
+    .offset(options.offset ?? 0);
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((row) => row.project.id);
+  const skillRows = await db
+    .select({ projectId: projectSkills.projectId, skill: skills })
+    .from(projectSkills)
+    .innerJoin(skills, eq(projectSkills.skillId, skills.id))
+    .where(inArray(projectSkills.projectId, ids))
+    .orderBy(asc(skills.label));
+  const skillsByProject = new Map<string, Skill[]>();
+  for (const row of skillRows) {
+    const list = skillsByProject.get(row.projectId) ?? [];
+    list.push({
+      id: row.skill.id,
+      slug: row.skill.slug,
+      label: row.skill.label,
+      active: row.skill.active,
+    });
+    skillsByProject.set(row.projectId, list);
+  }
+
+  const votes = await countProjectVotes(db, ids);
+  const viewerVoted = new Map<string, string>();
+  if (options.viewerId) {
+    const own = await db
+      .select({ projectId: projectVotes.projectId, id: projectVotes.id })
+      .from(projectVotes)
+      .where(
+        and(
+          inArray(projectVotes.projectId, ids),
+          eq(projectVotes.voterId, options.viewerId),
+          isNull(projectVotes.revokedAt),
+        ),
+      );
+    for (const row of own) viewerVoted.set(row.projectId, row.id);
+  }
+  const vouches = await countSkillVouches(db, ids);
+  const lookingForHelp = await projectsLookingForHelp(db, ids);
+  // Only the single-project page needs the viewer's deposit and vouched skills.
+  const signatures = new Map<string, ProjectVoteSignature>();
+  const viewerSkills = new Map<string, string[]>();
+  if (rows.length === 1) {
+    for (const [projectId, voteId] of viewerVoted) {
+      const signature = await projectVoteSignature(db, voteId);
+      if (signature) signatures.set(projectId, signature);
+      viewerSkills.set(projectId, await vouchedSkillIds(db, { id: voteId, projectId }));
+    }
+  }
+
+  return rows.map(({ project, owner }) => ({
+    id: project.id,
+    title: project.title,
+    summary: project.summary,
+    ...(project.bodyMarkdown ? { bodyMarkdown: project.bodyMarkdown } : {}),
+    ...(project.githubRepoUrl ? { githubRepoUrl: project.githubRepoUrl } : {}),
+    ...(project.readmeImportedAt
+      ? { readmeImportedAt: project.readmeImportedAt.toISOString() }
+      : {}),
+    skills: skillsByProject.get(project.id) ?? [],
+    owner: rowToPerson(owner),
+    voteCount: votes.get(project.id) ?? 0,
+    ...(options.viewerId ? { viewerHasVoted: viewerVoted.has(project.id) } : {}),
+    ...(signatures.has(project.id) ? { viewerVoteSignature: signatures.get(project.id)! } : {}),
+    skillVouches: vouches.get(project.id) ?? [],
+    ...(viewerSkills.has(project.id)
+      ? { viewerVouchedSkillIds: viewerSkills.get(project.id)! }
+      : {}),
+    ...(project.termsPublishedAt && project.claimTripleId && BYTES32.test(project.claimTripleId)
+      ? {
+          proof: {
+            network: "intuition-testnet" as const,
+            claimTripleId: project.claimTripleId,
+            ...(project.termsTxHash ? { txHash: project.termsTxHash } : {}),
+            publishedAt: project.termsPublishedAt.toISOString(),
+          },
+        }
+      : {}),
+    lookingForHelp: lookingForHelp.has(project.id),
+    createdAt: project.createdAt.toISOString(),
+    updatedAt: project.updatedAt.toISOString(),
+  }));
+}
+
+export async function loadProject(
+  db: AppDatabase,
+  id: string,
+  viewerId?: string,
+): Promise<Project | null> {
+  const [item] = await loadProjects(db, { where: eq(projects.id, id), limit: 1, viewerId });
+  if (!item) return null;
+  return { ...item, helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [] };
+}

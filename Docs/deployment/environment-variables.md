@@ -25,6 +25,8 @@ Standardize All-Aboard per-service deployment in Dokploy or Coolify with a singl
 
 **Feed flow reminder:** SSR uses **internal** `API_URL`; home client uses Next **BFF** `GET /api/feed` (no `NEXT_PUBLIC_API_URL` or browser CORS → Fastify for this flow). Detail: [web-api-integration.md](../guides/web-api-integration.md).
 
+**Chat WebSocket (web, runtime):** set `PUBLIC_API_URL` on the **Web** app to the public API origin of that environment (`https://api-dev.allaboard.fr`, `https://api-staging.allaboard.fr`, `https://api.allaboard.fr`; see [dokploy-instance.md](dokploy-instance.md)). The ws-token BFF returns it so the browser opens `wss://<api>/conversations/:id/ws`. `NEXT_PUBLIC_API_URL` cannot do this: Next bakes it at `next build` and the Docker build gets no build args, so deployed bundles hold `http://127.0.0.1:4000`. Unset `PUBLIC_API_URL`: live chat (new messages, typing, seen, reactions) does not connect outside local dev.
+
 Items still to harmonize **on the instance** (not in this matrix): Agent/Indexer branches vs Web/API in prod — see instance sheet.
 
 ## Service → deployment matrix
@@ -79,6 +81,26 @@ Chat audio and video. Local disk is the default for local development. Deployed 
 | `MESSAGE_MEDIA_S3_PUBLIC_READ` | No | `false` | `true` = public URL; `false` = presigned GET |
 | `MESSAGE_MEDIA_SIGNED_URL_TTL_SECONDS` | No | `3600` | Presigned URL lifetime (60–604800) |
 
+### Chat web push (API)
+
+Off unless all three are set; the API logs `push: on` or `push: off` at startup (#241 lot 3, [messaging-essentials.md](../product/messaging-essentials.md)). One key pair **per environment**, generated once and kept in Vaultwarden (never in Git or chat): `npx web-push generate-vapid-keys`. Changing the pair invalidates every browser subscription of that environment.
+
+| Variable | Required | Default | Notes |
+| --- | --- | --- | --- |
+| `VAPID_PUBLIC_KEY` | For push | — | Base64url public key, sent to browsers by `GET /push/config` |
+| `VAPID_PRIVATE_KEY` | For push | — | **Secret.** Signs the push requests |
+| `VAPID_SUBJECT` | For push | — | Contact for push services: `mailto:…` or an `https://` URL of the site |
+
+**Diagnosing.** Each chat activity logs one line, for example `push: message conversation=<id> outcome=sent targets=1 delivered=1 gone=0 failed=0`. Outcomes: `sent`, `watching` (the recipient has the conversation open), `throttled` (one push per recipient and conversation every 2 minutes), `no_subscription` (the recipient never turned the bell on, or did it as another account in that browser), `blocked`, `off`, `error`. A refused push logs `push: send failed host=… status=…` with the push service's answer. `push: subscribed user=<id> host=…` confirms a browser was saved. In the browser, the bell logs `push toggle failed` to the console; Chrome's `AbortError: Registration failed - push service error` means the browser cannot reach its push service (Brave's default setting, a VPN or a DNS blocker).
+
+### Projects (API)
+
+README import on project forms ([projects.md](../product/projects.md)).
+
+| Variable | Required | Default | Role |
+| --- | --- | --- | --- |
+| `GITHUB_TOKEN` | No | unset | GitHub token without any scope, sent to `api.github.com` when reading a public README. Without it GitHub allows 60 requests per hour per server IP; with it, 5,000 |
+
 ### Auth / security variables
 
 These variables concern **Phase 2** (API auth); see [ADR 0001](../adr/0001-authentication-strategy.md) and [canonical README](../README.md).
@@ -108,6 +130,19 @@ These variables concern **Phase 2** (API auth); see [ADR 0001](../adr/0001-authe
 | `INTUITION_MULTIVAULT_ADDRESS` |  | x |  |  | MultiVault override. Default `0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91`, the one the hosted testnet indexer tracks. Do not use the address from `@0xintuition/deployments` (retired) |
 | `INTUITION_PUBLISHER_ENABLED` |  | x |  |  | Default `true`; `false` to disable poll |
 | `INTUITION_PUBLISHER_POLL_MS` |  | x |  |  | Default `5000` |
+| `INTUITION_PROJECT_VOTES_ENABLED` |  | x |  |  | Project +1s on Intuition ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)): the operator creates a project's terms at its first +1 and +1s become member deposits. Default **on**; `false` keeps +1s in Postgres only. Needs member signing (`AA_*`) and the operator publisher to do anything |
+| `INTUITION_RESOURCE_VOTES_ENABLED` |  | x |  |  | Resource votes on Intuition ([ADR 0011 §2b](../adr/0011-member-smart-accounts.md)): the operator creates each published resource's terms and votes become member deposits. Default off; `true` to turn on. Off: votes stay in Postgres only |
+| `AA_BUNDLER_URL` |  | x |  |  | Member accounts ([ADR 0011](../adr/0011-member-smart-accounts.md)): Alto JSON-RPC, internal URL, e.g. `http://<alto-service>:4337/rpc`. Unset: member accounts stay off |
+| `AA_PAYMASTER_ADDRESS` |  | x |  |  | Verifying paymaster deployed with `pnpm --filter api aa:paymaster deploy` |
+| `AA_PAYMASTER_SIGNER_PRIVATE_KEY` |  | x |  |  | **Secret.** Verifying signer of the paymaster. Its own key: not the certification operator key, not the Alto executor key |
+| `AA_BUNDLER_EXECUTOR_ADDRESS` |  | x |  |  | Alto executor wallet, read for the low-balance flag in `/health` |
+| `AA_BUNDLER_STUCK_AFTER_MS` |  | x |  |  | Default `60000`: an operation without receipt after this marks the bundler stuck |
+| `AA_BUNDLER_POLL_MS` |  | x |  |  | Default `10000` |
+| `AA_ATTESTATION_DEPOSIT` |  | x |  |  | tTRUST each member attestation deposits (skill +1s, #213). Default `0.01`; MultiVault minimum is `0.001`. Member signing (rows to sign, `/me/member-signing`) is on only when member accounts are on and `INTUITION_PROFILE_ORIGIN` (or `WEB_APP_URL`) is set |
+| `AA_SESSION_KEY_QUOTA` |  | x |  |  | Operations one device session key may send over its 30 days (rate limit policy, #214). Default `100`. Each operation signs up to 10 rows |
+| `AA_ACCOUNT_TOP_UP_TARGET` |  | x |  |  | tTRUST the operator puts back in each linked member account. Default `0.2` (20 attestations of 0.01). Top-ups run only when member accounts are on, every 10 min, at most 20 per run |
+| `AA_ACCOUNT_TOP_UP_BELOW` |  | x |  |  | Refill when the account holds less than this. Default `0.05`; capped at the target |
+| `AA_DEPLOYER_PRIVATE_KEY` |  |  |  |  | **Secret, ops only.** Pays the paymaster deploy and deposits from a workstation. Never in Dokploy |
 | `INDEXER_START_BLOCK` |  |  |  | x | **Legacy** — do not reactivate |
 | `INDEXER_CONFIRMATIONS` |  |  |  | x | **Legacy** |
 

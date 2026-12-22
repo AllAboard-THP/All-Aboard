@@ -82,7 +82,7 @@ describe("app-sidebar-nav", () => {
     expect(mentorOnAdmin.showAdminSection).toBe(false);
   });
 
-  it("builds student sections with eight navigation+community items", () => {
+  it("builds student sections with nine navigation+community items", () => {
     const labels = {
       navigationGroup: "Nav",
       communityGroup: "Comm",
@@ -98,6 +98,7 @@ describe("app-sidebar-nav", () => {
       newRequest: "New",
       feed: "Feed",
       missions: "Missions",
+      projects: "Projects",
       messages: "Messages",
       profile: "Profile",
       mentor: "Mentor",
@@ -113,7 +114,7 @@ describe("app-sidebar-nav", () => {
 
     expect(sections).toHaveLength(2);
     expect(sections[0]?.items).toHaveLength(3);
-    expect(sections[1]?.items).toHaveLength(5);
+    expect(sections[1]?.items).toHaveLength(6);
   });
 
   it("grants admin role mentor section access", () => {
@@ -133,6 +134,7 @@ describe("app-sidebar-nav", () => {
         inbox: "Unread messages",
         myRequests: "My requests",
         missions: "My missions",
+        projects: "My projects",
       },
       subjects: { title: "Subjects", explore: "Explore" },
       resources: { title: "Resources", all: "All" },
@@ -163,8 +165,10 @@ describe("app-sidebar-nav", () => {
 
     const panel = resolveAppSidebarContextPanel("dashboard", labels);
     expect(panel?.title).toBe("On this page");
-    expect(panel?.links).toHaveLength(5);
+    expect(panel?.links).toHaveLength(6);
     expect(panel?.links[0]?.href).toBe("/help/new");
     expect(panel?.links[3]?.href).toBe("/me/posts");
+    expect(panel?.links[4]?.href).toBe("/dashboard/missions");
+    expect(panel?.links[5]?.href).toBe("/dashboard/projects");
   });
 });

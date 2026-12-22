@@ -48,7 +48,12 @@ export type HelpRequest = {
   flaggedForModeration?: boolean;
   /** Soft delete — visible pour l'auteur uniquement. */
   deletedAt?: string;
+  /** The author's project this request is for. Absent once the project is deleted. */
+  project?: HelpRequestProject;
 };
+
+/** Project a help request was opened for (projects.md, slice 8). */
+export type HelpRequestProject = { id: string; title: string };
 
 export type FeedPagination = {
   page: number;
@@ -100,6 +105,8 @@ export type CreateHelpRequestBody = {
   subjectId?: string;
   urgent?: boolean;
   educationLevel?: string;
+  /** One of the author's own projects. Cannot be changed afterwards. */
+  projectId?: string;
 };
 
 /** Corps JSON pour `PATCH /help-requests/:id`. */
@@ -184,6 +191,14 @@ export type ToggleBookmarkResponse = {
 /** Listes scopées utilisateur (`GET /me/help-requests`, `GET /me/bookmarks`). */
 export type MyHelpRequestsResponse = {
   items: HelpRequest[];
+};
+
+/** Sidebar counters (`GET /me/badges`): two counts, no list to download. */
+export type MeBadgesResponse = {
+  /** Unread messages across all of the viewer's conversations. */
+  unreadMessages: number;
+  /** The viewer's help requests that received at least one response. */
+  answeredHelpRequests: number;
 };
 
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
@@ -303,11 +318,176 @@ export type PasskeyCredentialSummary = {
   transports?: string[];
   createdAt: string;
   lastUsedAt?: string;
+  /** P-256 (ES256) passkey: can own the member's Intuition account (ADR 0011 §6). */
+  signsOnIntuition: boolean;
+  /** Owner passkey of the member's current account. */
+  ownsAccount: boolean;
 };
 
 /** Réponse `GET /auth/passkey/credentials`. */
 export type PasskeyCredentialListResponse = {
   items: PasskeyCredentialSummary[];
+};
+
+/** One member smart account (ADR 0011). No balance: it is never shown as money. */
+export type MemberAccountSummary = {
+  /** EIP-55 address on Intuition. */
+  address: string;
+  /** Set once the member's first operation has deployed it. */
+  deployedAt?: string;
+  /** `(person) linkedAccount (account)` triple, once published. */
+  linkTripleId?: string;
+  linkTxHash?: string;
+  linkedAt?: string;
+  createdAt: string;
+};
+
+/**
+ * Réponse `GET /me/member-account`. `needs_passkey`: the member has no P-256
+ * passkey yet and must add one before their first attestation.
+ */
+export type MemberAccountResponse =
+  | { status: "needs_passkey"; previousAccounts: MemberAccountSummary[] }
+  | {
+      status: "ready";
+      account: MemberAccountSummary;
+      /** Accounts of deleted or lost passkeys: their links stay on-chain. */
+      previousAccounts: MemberAccountSummary[];
+    };
+
+/**
+ * `GET /me/member-signing`: what the member still has to sign on Intuition
+ * (ADR 0011 §3). `pending` rows count in the app but carry no proof yet.
+ */
+export type MemberSigningSummary = {
+  /** False while the bundler and paymaster are not configured. */
+  enabled: boolean;
+  pending: number;
+  submitted: number;
+  confirmed: number;
+  failed: number;
+};
+
+/** Options for `navigator.credentials.get`: the operation hash is the challenge. */
+export type MemberSigningWebAuthnOptions = {
+  rpId: string;
+  allowCredentials: { id: string; transports?: string[] }[];
+  userVerification: "required";
+};
+
+/** Common fields of a prepared operation. */
+export type PreparedMemberOperation = {
+  id: string;
+  userOpHash: string;
+  /** Prepare again after this. */
+  validUntil: string;
+  /** Rows this operation signs (at most 10 per operation). */
+  count: number;
+};
+
+/**
+ * `POST /me/member-signing/prepare` (body `{ sessionKeyId? }`).
+ * - `signer: "passkey"`: called before the click (Safari user gesture); the
+ *   click calls `navigator.credentials.get` with `operation.challenge`.
+ * - `signer: "session_key"` (#214): the device's key signs `operation.digest`
+ *   with no prompt.
+ * - `session_key_unusable`: the key is expired, used up, revoked or its
+ *   approval is stale; approve a new one (one passkey prompt).
+ */
+export type PrepareMemberOperationResponse =
+  | { status: "needs_passkey"; pending: number }
+  | { status: "nothing_to_sign"; pending: number }
+  | { status: "session_key_unusable"; pending: number }
+  | {
+      status: "ready";
+      signer: "passkey";
+      pending: number;
+      operation: PreparedMemberOperation & {
+        /** base64url of the hash, for `navigator.credentials.get`. */
+        challenge: string;
+      };
+      webauthn: MemberSigningWebAuthnOptions;
+    }
+  | {
+      status: "ready";
+      signer: "session_key";
+      pending: number;
+      sessionKeyId: string;
+      operation: PreparedMemberOperation & {
+        /** 32 bytes the session key signs (EIP-191 of the hash). */
+        digest: string;
+      };
+    };
+
+/** Body of `POST /me/member-signing/operations/:id/submit`: the WebAuthn assertion JSON. */
+export type MemberSigningAssertion = {
+  id: string;
+  rawId: string;
+  type: "public-key";
+  response: {
+    authenticatorData: string;
+    clientDataJSON: string;
+    signature: string;
+    userHandle?: string;
+  };
+  clientExtensionResults: Record<string, unknown>;
+  authenticatorAttachment?: string;
+};
+
+/** Body of the submit route for a session-key operation: 65-byte secp256k1 signature of `digest`. */
+export type MemberSessionKeySignature = { signature: string };
+
+export type MemberSessionKeyStatus =
+  | "pending_approval"
+  | "approved"
+  | "active"
+  | "revoking"
+  | "revoked";
+
+/** One device allowed to sign without a prompt (ADR 0011 §3a). */
+export type MemberSessionKeySummary = {
+  id: string;
+  /** Address of the device's key. */
+  address: string;
+  label?: string;
+  status: MemberSessionKeyStatus;
+  validUntil: string;
+  quota: number;
+  used: number;
+  /** Can sign now: approved or active, not expired, quota left. */
+  usable: boolean;
+  createdAt: string;
+  lastUsedAt?: string;
+};
+
+/** `GET /me/session-keys`. */
+export type MemberSessionKeyListResponse = { items: MemberSessionKeySummary[] };
+
+/** Body of `POST /me/session-keys`: the key is generated in the browser. */
+export type CreateMemberSessionKeyBody = { address: string; label?: string };
+
+/** `POST /me/session-keys`: approve with one passkey prompt signing `approval.challenge`. */
+export type CreateMemberSessionKeyResponse = {
+  sessionKey: MemberSessionKeySummary;
+  approval: { challenge: string; webauthn: MemberSigningWebAuthnOptions };
+};
+
+/** `POST /me/session-keys/:id/approve` (body: WebAuthn assertion). */
+export type ApproveMemberSessionKeyResponse = { sessionKey: MemberSessionKeySummary };
+
+/**
+ * `POST /me/session-keys/:id/revoke`: a key never installed on-chain is
+ * revoked at once; an installed one needs a passkey-signed operation
+ * (submit it like any other).
+ */
+export type RevokeMemberSessionKeyResponse =
+  | { status: "revoked" }
+  | Extract<PrepareMemberOperationResponse, { status: "ready"; signer: "passkey" }>;
+
+export type SubmitMemberOperationResponse = {
+  status: "submitted";
+  userOpHash: string;
+  count: number;
 };
 
 /** Réponse `POST /auth/logout`. */
@@ -422,6 +602,86 @@ export type ResourceDetailResponse = {
   item: Resource;
 };
 
+/** Why a member gives a -1 (resource-votes.md, decision 4). */
+export type ResourceVoteReason =
+  | "outdated"
+  | "incorrect"
+  | "off_topic"
+  | "low_quality";
+
+export type ResourceVoteValue = 1 | -1;
+
+/** Why the viewer cannot vote. Absent when they can. */
+export type ResourceVoteBlocker =
+  | "anonymous"
+  | "self_vote"
+  | "not_eligible";
+
+/** The viewer's own active vote. */
+export type ResourceViewerVote = {
+  value: ResourceVoteValue;
+  reason?: ResourceVoteReason;
+  comment?: string;
+  updatedAt: string;
+  /**
+   * The vote on-chain, from the voter's own account (ADR 0011 §2b). Absent
+   * when member signing is off or nothing is queued for it.
+   */
+  signature?: {
+    /** `pending`: not signed yet; `submitted`: on its way; `confirmed`: on-chain. */
+    status: "pending" | "submitted" | "confirmed";
+    /** Set once signed. */
+    account?: string;
+    /** Transaction of the deposit, once on-chain. */
+    txHash?: string;
+  };
+};
+
+/** The resource's terms on Intuition (ADR 0011 §2b), once the operator created them. */
+export type ResourceProof = {
+  network: "intuition-testnet";
+  /** `(resource) hasTag (useful)`: +1s deposit in its vault. */
+  claimTripleId: string;
+  /** Its counter vault: -1s deposit there. */
+  againstTripleId: string;
+  /** `(resource) authoredBy (author)`. */
+  authorshipTripleId: string;
+  /** Transaction that created the authorship; absent if it already existed. */
+  txHash?: string;
+  publishedAt: string;
+};
+
+/** `GET /resources/:id/votes`: counts are voters with an active vote. */
+export type ResourceVotesResponse = {
+  up: number;
+  down: number;
+  /** Set once the resource's terms are on Intuition. */
+  proof?: ResourceProof;
+  /** -1 counts per reason. */
+  downReasons: Record<ResourceVoteReason, number>;
+  viewer: {
+    canVote: boolean;
+    blocker?: ResourceVoteBlocker;
+    vote?: ResourceViewerVote;
+  };
+};
+
+/** `PUT /resources/:id/vote`: casts or switches the viewer's vote. */
+export type CastResourceVoteBody = {
+  value: ResourceVoteValue;
+  /** Required on -1, rejected on +1. */
+  reason?: ResourceVoteReason;
+  comment?: string;
+};
+
+/** `GET /users/:id/resource-score`: votes on the user's published resources. */
+export type UserResourceScoreResponse = {
+  up: number;
+  down: number;
+  /** Published resources by this user. */
+  resources: number;
+};
+
 export type CreateResourceBody = {
   title: string;
   body: string;
@@ -487,9 +747,11 @@ export type ConversationParticipantSummary = {
   avatarUrl?: string;
 };
 
-export type MessageKind = "text" | "audio" | "video";
+/** `image` and `file` (PDF) since #241 lot 3. */
+export type MessageKind = "text" | "audio" | "video" | "image" | "file";
 
-export type AttachmentSource = "microphone" | "camera" | "screen";
+/** `upload`: an image or PDF picked from the device (#241 lot 3). */
+export type AttachmentSource = "microphone" | "camera" | "screen" | "upload";
 
 export type ChatMessageAttachment = {
   url: string;
@@ -497,6 +759,8 @@ export type ChatMessageAttachment = {
   sizeBytes: number;
   durationMs?: number;
   source?: AttachmentSource;
+  /** #241 lot 3: original file name of an image or PDF. */
+  name?: string;
 };
 
 /** Message temps réel / REST — aligné Rails `Message#as_chat_json`. */
@@ -514,6 +778,99 @@ export type ChatMessage = {
   annotationCount?: number;
   /** Video messages only: annotations and replies by the other participant, unread by the viewer. */
   unreadAnnotationCount?: number;
+  /**
+   * #241: set when the author deleted the message. A deleted message keeps its
+   * place, author, kind and time, with no `body` and no `attachment`.
+   */
+  deletedAt?: string;
+  /** #241 lot 2: last edit of a text message by its author. */
+  editedAt?: string;
+  /** #241 lot 2: excerpt of the message this one replies to. */
+  replyTo?: ChatMessageReplyExcerpt;
+  /** #241 lot 2: reactions, from the viewer's point of view (`mine`). */
+  reactions?: ChatMessageReaction[];
+};
+
+/** The six reactions offered on a message (#241). `❤️` includes U+FE0F. */
+export type ChatReactionEmoji = "👍" | "❤️" | "😂" | "😮" | "🙏" | "✅";
+
+export type ChatMessageReaction = {
+  emoji: ChatReactionEmoji;
+  count: number;
+  /** The viewer reacted with this emoji. */
+  mine: boolean;
+};
+
+export type ChatMessageReplyExcerpt = {
+  id: string;
+  userId: string;
+  userName: string;
+  kind: MessageKind;
+  /** First 140 characters of the text or caption. */
+  excerpt?: string;
+  /** The quoted message was deleted. */
+  deleted: boolean;
+};
+
+/** `PATCH /conversations/:id/messages/:messageId` (#241 lot 2). */
+export type UpdateMessageBody = {
+  body: string;
+};
+
+export type UpdateMessageResponse = {
+  item: ChatMessage;
+};
+
+/** `PUT|DELETE /conversations/:id/messages/:messageId/reactions/:emoji`. */
+export type MessageReactionsResponse = {
+  reactions: ChatMessageReaction[];
+};
+
+/** Socket: a text message was edited. `item` carries no `reactions`. */
+export type MessageUpdatedSocketEvent = {
+  type: "message.updated";
+  conversationId: string;
+  item: ChatMessage;
+};
+
+/** Socket: reaction counts changed. Clients keep their own `mine`. */
+export type MessageReactionsSocketEvent = {
+  type: "message.reactions";
+  conversationId: string;
+  messageId: string;
+  /** Who reacted or removed a reaction, and what. */
+  userId: string;
+  emoji: ChatReactionEmoji;
+  added: boolean;
+  counts: Array<{ emoji: ChatReactionEmoji; count: number }>;
+};
+
+/** Socket: a participant read the conversation up to `lastReadAt`. */
+export type ConversationReadSocketEvent = {
+  type: "conversation.read";
+  conversationId: string;
+  userId: string;
+  lastReadAt: string;
+};
+
+/** Socket: the other participant is typing (relayed, never stored). */
+export type ConversationTypingSocketEvent = {
+  type: "conversation.typing";
+  conversationId: string;
+  userId: string;
+};
+
+/** `DELETE /conversations/:id/messages/:messageId` (#241). */
+export type DeleteMessageResponse = {
+  item: ChatMessage;
+};
+
+/** WebSocket event sent to both participants when a message is deleted (#241). */
+export type MessageDeletedSocketEvent = {
+  type: "message.deleted";
+  conversationId: string;
+  messageId: string;
+  deletedAt: string;
 };
 
 export type ConversationInboxItem = {
@@ -523,6 +880,10 @@ export type ConversationInboxItem = {
   otherParticipant: ConversationParticipantSummary;
   lastMessage?: ChatMessage;
   unreadCount: number;
+  /** #241: the viewer blocked the other participant. */
+  blockedByMe?: boolean;
+  /** #241: false while a block holds in either direction. */
+  canSend?: boolean;
 };
 
 export type ConversationSummary = {
@@ -548,10 +909,141 @@ export type CreateConversationResponse = {
 export type MessagesListResponse = {
   items: ChatMessage[];
   pagination: FeedPagination;
+  /** #241: the viewer blocked the other participant. */
+  blockedByMe?: boolean;
+  /** #241: false while a block holds in either direction. */
+  canSend?: boolean;
+  /** #241 lot 2: when the other participant last read the conversation ("Seen"). */
+  peerLastReadAt?: string;
+  /** #241 lot 3: older messages exist before the first item (`before=` loads them). */
+  hasOlder?: boolean;
+  /** #241 lot 3: newer messages exist after the last item (an `around` window). */
+  hasNewer?: boolean;
+};
+
+/** #241 lot 3 — `GET /conversations/search?q=&page=`. */
+export type ConversationSearchHitSource = "message" | "annotation" | "annotation_reply";
+
+export type ConversationSearchHit = {
+  conversationId: string;
+  otherParticipant: ConversationParticipantSummary;
+  /** The message to open; for annotation hits, the annotated video message. */
+  messageId: string;
+  source: ConversationSearchHitSource;
+  annotationId?: string;
+  authorId: string;
+  authorName: string;
+  messageKind: MessageKind;
+  createdAt: string;
+  /** Plain text around the first match, at most ~200 characters. */
+  excerpt: string;
+  /** `[start, end)` offsets of matched words in `excerpt`. */
+  highlights: Array<[number, number]>;
+};
+
+export type ConversationSearchResponse = {
+  items: ConversationSearchHit[];
+  pagination: { page: number; limit: number; hasMore: boolean };
+};
+
+/** #241 lot 3 — web push. `GET /push/config`. */
+export type PushConfigResponse = {
+  enabled: boolean;
+  /** VAPID public key (base64url), when enabled. */
+  publicKey?: string;
+};
+
+/** `POST /me/push-subscriptions`: `PushSubscription.toJSON()` from the browser. */
+export type PushSubscriptionBody = {
+  endpoint: string;
+  /** Always sent by browsers (usually null); ignored by the API. */
+  expirationTime?: number | null;
+  keys: { p256dh: string; auth: string };
+};
+
+/** What a push carries. Never the message text: lock screens show notifications. */
+export type PushNotificationPayload = {
+  type: "chat";
+  conversationId: string;
+  senderName: string;
+  activity: "message" | "annotation" | "reply";
+  messageKind: MessageKind;
+  /** Path to open, without locale. */
+  url: string;
+};
+
+/** #241 — reports and blocks in the chat. */
+export type ChatReportReason = "spam" | "harassment" | "inappropriate" | "other";
+export type ChatReportStatus = "open" | "resolved" | "dismissed";
+
+/** `POST /conversations/:id/reports`. No `messageId`: the other person is reported. */
+export type CreateChatReportBody = {
+  messageId?: string;
+  reason: ChatReportReason;
+  details?: string;
+  /** Also block the reported person. */
+  block?: boolean;
+};
+
+export type CreateChatReportResponse = {
+  item: { id: string; status: ChatReportStatus; createdAt: string };
+  blocked: boolean;
+};
+
+/** `POST /users/:id/block`, `DELETE /users/:id/block`. */
+export type UserBlockResponse = {
+  blocked: boolean;
+};
+
+export type AdminChatReportUser = {
+  id: string;
+  displayName: string;
+  email: string;
+};
+
+export type AdminChatReport = {
+  id: string;
+  reason: ChatReportReason;
+  details?: string;
+  status: ChatReportStatus;
+  createdAt: string;
+  handledAt?: string;
+  handledBy?: AdminChatReportUser;
+  reporter: AdminChatReportUser;
+  reportedUser: AdminChatReportUser;
+  conversationId: string;
+  /** The reported message as it was when reported. Absent when a person is reported. */
+  message?: {
+    id?: string;
+    kind: MessageKind;
+    body?: string;
+    createdAt: string;
+    /** Media of the message, kept while the report is open. */
+    attachment?: { url: string; mimeType: string };
+    /** The author deleted it after the report. */
+    deletedSince: boolean;
+  };
+};
+
+export type AdminChatReportsResponse = {
+  items: AdminChatReport[];
+};
+
+/** `PATCH /admin/chat-reports/:id`. */
+export type UpdateAdminChatReportBody = {
+  status: ChatReportStatus;
+  /** Delete the reported message for both participants (resolving only). */
+  deleteMessage?: boolean;
+};
+
+export type UpdateAdminChatReportResponse = {
+  item: AdminChatReport;
 };
 
 export type CreateMessageBody = {
   body: string;
+  /** #241 lot 2: reply to a message of the same conversation. */
+  replyToMessageId?: string;
 };
 
 export type CreateMessageResponse = {
@@ -651,8 +1143,22 @@ export type MessageAnnotationReplySocketEvent = {
 
 export type ChatSocketEvent =
   | ChatMessage
+  | MessageDeletedSocketEvent
+  | MessageUpdatedSocketEvent
+  | MessageReactionsSocketEvent
+  | ConversationReadSocketEvent
+  | ConversationTypingSocketEvent
   | MessageAnnotationSocketEvent
   | MessageAnnotationReplySocketEvent;
+
+/**
+ * Sent on `GET /me/ws`: something the inbox shows changed in this conversation
+ * (new, edited or deleted message, read marker). Refetch `GET /conversations`.
+ */
+export type InboxChangedSocketEvent = {
+  type: "inbox.changed";
+  conversationId: string;
+};
 
 /** Short-lived JWT for WebSocket handoff (BFF → browser → API WS). */
 export type ConversationWsTokenResponse = {
@@ -879,6 +1385,16 @@ export type CertificationProof = {
   /** Transaction that created the +1; absent if it already existed on-chain. */
   txHash?: string;
   publishedAt: string;
+  /**
+   * Set when the attester's own account deposited on the +1 (member signing,
+   * ADR 0011 §2). Absent: All-Aboard recorded it on their behalf (ADR 0009).
+   */
+  signedByAttester?: {
+    /** The attester's smart account. */
+    account: string;
+    /** Transaction of their deposit. */
+    txHash?: string;
+  };
 };
 
 /** One peer +1 on a profile (`GET /users/:id/certifications`). */
@@ -1123,4 +1639,128 @@ export type ExperienceCertification = {
 
 export type UserExperiencesResponse = {
   items: ExperienceCertification[];
+};
+
+// --- Projects (Docs/product/projects.md) ---
+
+/** A member's project: README-like page, optional GitHub repository. */
+export type Project = {
+  id: string;
+  title: string;
+  summary: string;
+  /** Markdown. Absent when the project is only a link. */
+  bodyMarkdown?: string;
+  githubRepoUrl?: string;
+  readmeImportedAt?: string;
+  skills: Skill[];
+  owner: MissionPerson;
+  /** Active +1s (withdrawn ones excluded). */
+  voteCount: number;
+  /** Set on `GET /projects/:id` for a signed-in viewer. */
+  viewerHasVoted?: boolean;
+  /** The viewer's +1 on-chain, from their own account (ADR 0011 §2c). */
+  viewerVoteSignature?: ProjectVoteSignature;
+  /** Members vouching for each skill of the project with their +1 (slice 7). */
+  skillVouches: ProjectSkillVouch[];
+  /** Skills the viewer vouches for, on `GET /projects/:id` with an active +1. */
+  viewerVouchedSkillIds?: string[];
+  /** Set once the project's terms are on Intuition. */
+  proof?: ProjectProof;
+  /** The owner has an open help request of less than 30 days for it (slice 8). */
+  lookingForHelp: boolean;
+  /** These requests, newest first, 5 at most. Set on `GET /projects/:id`. */
+  helpRequests?: ProjectHelpRequest[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** An active call for help, on the project page. */
+export type ProjectHelpRequest = {
+  id: string;
+  title: string;
+  createdAt: string;
+  responsesCount: number;
+  urgent: boolean;
+};
+
+/** A member's +1 deposit: absent when member signing is off or nothing is queued. */
+export type ProjectVoteSignature = {
+  /** `pending`: not signed yet; `submitted`: on its way; `confirmed`: on-chain. */
+  status: "pending" | "submitted" | "confirmed";
+  /** Set once signed. */
+  account?: string;
+  /** Transaction of the deposit, once on-chain. */
+  txHash?: string;
+};
+
+/** The project's terms on Intuition (ADR 0011 §2c), created at its first +1. */
+export type ProjectProof = {
+  network: "intuition-testnet";
+  /** `(owner) contributedTo (project)`: +1s deposit in its vault. */
+  claimTripleId: string;
+  /** Transaction that created the claim; absent if it already existed. */
+  txHash?: string;
+  publishedAt: string;
+};
+
+/** One skill of a project and how many active +1s vouch for it. */
+export type ProjectSkillVouch = {
+  skillId: string;
+  count: number;
+};
+
+/** `PUT /projects/:id/vote`: optional skills the voter vouches for. */
+export type ProjectVoteBody = {
+  /** Ids among the project's skills. Omitted: keep the current ones. */
+  skillIds?: string[];
+};
+
+/** `PUT /projects/:id/vote`: state after the +1. */
+export type ProjectVoteResponse = {
+  voteCount: number;
+  viewerHasVoted: boolean;
+  viewerVoteSignature?: ProjectVoteSignature;
+  skillVouches: ProjectSkillVouch[];
+  viewerVouchedSkillIds: string[];
+};
+
+/** `GET /users/:id/project-skill-vouches`: "Recognised through their projects". */
+export type UserProjectSkillVouchesResponse = {
+  items: { skill: Skill; voters: number }[];
+};
+
+export type ProjectResponse = {
+  item: Project;
+};
+
+/** `GET /projects`: one page of the projects hub. */
+export type ProjectsResponse = {
+  items: Project[];
+  page: number;
+  hasMore: boolean;
+};
+
+/** `GET /users/:id/projects`: the profile "Projects" card. */
+export type UserProjectsResponse = {
+  items: Project[];
+};
+
+export type CreateProjectBody = {
+  title: string;
+  summary: string;
+  bodyMarkdown?: string | null;
+  githubRepoUrl?: string | null;
+  skillIds?: string[];
+  /** The body was filled by the README import: the page says so. */
+  readmeImported?: boolean;
+};
+
+export type UpdateProjectBody = Partial<CreateProjectBody>;
+
+/** `GET /projects/readme?repo=`: README of a public repository, links made absolute. */
+export type ProjectReadmeResponse = {
+  markdown: string;
+  /** Path in the repository, for example `README.md`. */
+  path: string;
+  htmlUrl: string;
 };

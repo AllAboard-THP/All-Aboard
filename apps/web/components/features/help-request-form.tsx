@@ -14,6 +14,7 @@ import { Button } from "@allaboard/ui/components/button";
 import {
   buildHelpRequestPayload,
   HelpRequestFormFields,
+  tagsToRaw,
   type HelpRequestFormValues,
 } from "@/components/features/help-request-form-fields";
 import {
@@ -75,13 +76,31 @@ const emptyValues: HelpRequestFormValues = {
   educationLevel: "",
 };
 
-export function HelpRequestForm() {
+export type HelpRequestFormProject = {
+  id: string;
+  title: string;
+  /** Skill slugs, the format of mentors' `certificationTags`. */
+  tags: string[];
+};
+
+type Props = {
+  /** The viewer's project this request is for (`/help/new?project=`, projects.md slice 8). */
+  project?: HelpRequestFormProject;
+  /** Page to come back to after login, with its query. */
+  returnTo?: string;
+};
+
+export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const t = useTranslations("helpForm");
   const tErrors = useTranslations("errors");
   const tCommon = useTranslations("common");
-  const [values, setValues] = useState<HelpRequestFormValues>(emptyValues);
+  const [values, setValues] = useState<HelpRequestFormValues>(() => ({
+    ...emptyValues,
+    tagsRaw: tagsToRaw(project?.tags),
+  }));
+  const [linkedProject, setLinkedProject] = useState(project);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
   const [rubberduckMessage, setRubberduckMessage] = useState<string | null>(
     null,
@@ -135,7 +154,8 @@ export function HelpRequestForm() {
       setDuplicateId(null);
       setRubberduckMessage(null);
       await queryClient.invalidateQueries({ queryKey: ["feed"] });
-      if (data.hints?.rubberduckEligible) {
+      // A call for help on a project is for members: no Rubberduck handoff.
+      if (data.hints?.rubberduckEligible && !linkedProject) {
         const baseUrl = await fetchRubberduckRedirectUrl();
         if (baseUrl) {
           window.location.assign(
@@ -165,7 +185,7 @@ export function HelpRequestForm() {
   function submit() {
     if (authQuery.isPending) return;
     if (!authQuery.data) {
-      router.push(`/login?returnTo=${encodeURIComponent("/help/new")}`);
+      router.push(`/login?returnTo=${encodeURIComponent(returnTo)}`);
       return;
     }
     setDuplicateId(null);
@@ -174,7 +194,10 @@ export function HelpRequestForm() {
       values,
       authQuery.data.educationLevel,
     );
-    mutation.mutate(payload);
+    mutation.mutate({
+      ...payload,
+      ...(linkedProject ? { projectId: linkedProject.id } : {}),
+    });
   }
 
   const errorMessage =
@@ -187,7 +210,7 @@ export function HelpRequestForm() {
         )
       : null;
 
-  const loginHref = `/login?returnTo=${encodeURIComponent("/help/new")}`;
+  const loginHref = `/login?returnTo=${encodeURIComponent(returnTo)}`;
 
   return (
     <div className="mt-5 grid gap-4">
@@ -205,6 +228,27 @@ export function HelpRequestForm() {
           </AlertDescription>
         </Alert>
       ) : null}
+      {linkedProject ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3"
+          data-testid="help-form-project"
+        >
+          <p className="m-0 min-w-0 text-sm break-words text-foreground">
+            {t.rich("forProject", {
+              title: linkedProject.title,
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setLinkedProject(undefined)}
+          >
+            {t("removeProject")}
+          </Button>
+        </div>
+      ) : null}
       <HelpRequestFormFields
         idPrefix="help"
         values={values}
@@ -213,6 +257,7 @@ export function HelpRequestForm() {
         suggestTagsPending={suggestTagsMutation.isPending}
         onSuggestTags={() => suggestTagsMutation.mutate()}
         suggestTagsError={suggestTagsError}
+        titlePlaceholder={linkedProject ? t("projectTitlePlaceholder") : undefined}
       />
       {errorMessage ? (
         <p className="m-0 text-sm text-destructive">{errorMessage}</p>

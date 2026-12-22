@@ -35,9 +35,27 @@ const labels: PostCardLabels = {
   urgent: "Urgent",
   resolved: "Résolu",
   filterByTagAria: (tag) => `Filtrer par ${tag}`,
+  forProject: (title) => `Pour le projet : ${title}`,
 };
 
 describe("PostCard", () => {
+  it("links to the project the request is for", () => {
+    renderWithI18n(
+      <PostCard
+        item={{
+          id: "req-1",
+          title: "Review my map",
+          authorId: "bob",
+          createdAt: "2026-05-26T12:30:00.000Z",
+          project: { id: "p-1", title: "Bike map" },
+        }}
+        labels={labels}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Pour le projet : Bike map" });
+    expect(link.getAttribute("href")).toBe("/projects/p-1");
+  });
+
   it("renders title link, metadata, subject, tags, and stats", () => {
     renderWithI18n(
       <PostCard
@@ -73,7 +91,9 @@ describe("PostCard", () => {
     expect(screen.getByText("JavaScript")).toBeTruthy();
     expect(screen.getByText("#javascript")).toBeTruthy();
     expect(screen.getByText("Urgent")).toBeTruthy();
-    expect(screen.getByText("2 réponses")).toBeTruthy();
+    expect(
+      within(card).getByRole("link", { name: "2 réponses" }).getAttribute("href"),
+    ).toBe("/requests/req-1");
     expect(screen.getByText("5 likes")).toBeTruthy();
   });
 

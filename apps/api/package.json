@@ -11,9 +11,12 @@
     "db:seed": "tsx src/seed.ts",
     "db:generate": "drizzle-kit generate",
     "migrate:message-media-s3": "tsx src/scripts/migrate-message-media-to-s3.ts",
+    "media:gc": "tsx src/scripts/media-gc.ts",
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "aa:paymaster": "tsx src/scripts/aa-paymaster.ts",
+    "aa:session-key-check": "tsx src/scripts/aa-session-key-check.ts"
   },
   "dependencies": {
     "@0xintuition/deployments": "0.1.0-alpha.1",
@@ -37,14 +40,17 @@
     "fastify": "^5.2.0",
     "pg": "^8.20.0",
     "viem": "2.57.14",
+    "web-push": "^3.6.7",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@account-abstraction/contracts": "0.7.0",
     "@allaboard/config-eslint": "workspace:*",
     "@allaboard/config-typescript": "workspace:*",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^22.10.2",
     "@types/pg": "^8.20.0",
+    "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.1",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9.17.0",

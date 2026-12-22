@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 
-import { fetchResource } from "@/lib/api-server";
+import { fetchResource, fetchResourceVotes } from "@/lib/api-server";
 import { ResourceDetailContent } from "@/components/features/resource-detail-content";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +16,16 @@ export default async function ResourceDetailPage({ params }: PageProps) {
   const result = await fetchResource(id, token);
 
   if (result.ok) {
+    // Votes exist on published resources only; the panel is hidden if they fail to load.
+    const votesResult =
+      result.data.item.status === "published" ?
+        await fetchResourceVotes(id, token)
+      : null;
     return (
       <ResourceDetailContent
         id={id}
         detail={result.data}
+        votes={votesResult?.ok ? votesResult.data : null}
         detailError={null}
         notFound={false}
       />

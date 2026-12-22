@@ -15,6 +15,15 @@ export {
   processExperienceEvents,
 } from "./experience-publisher.js";
 export {
+  enqueueProjectTerms,
+  processProjectEvents,
+  PROJECT_TERMS_EVENT,
+} from "./project-publisher.js";
+export {
+  processMemberAccountEvents,
+  type MemberAccountLinkResult,
+} from "./member-account-publisher.js";
+export {
   createIntuitionChain,
   INTUITION_TESTNET_CHAIN_ID,
   INTUITION_TESTNET_MULTIVAULT_ADDRESS,
@@ -27,6 +36,7 @@ export {
   processPendingOutboxEvents,
   refreshOperatorBalance,
   startIntuitionPublisher,
+  TOP_UP_INTERVAL_MS,
   type IntuitionPublisherHandle,
   type IntuitionPublisherLog,
   type ProcessOutboxResult,

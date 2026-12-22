@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Monitor, Square, Video } from "lucide-react";
+import { FileText, Mic, Monitor, Paperclip, Square, Video } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "../components/button";
@@ -20,6 +20,13 @@ import {
   type ScreenAudioOptions,
 } from "../hooks/media-recorder";
 import { useMediaRecorder } from "../hooks/use-media-recorder";
+import {
+  CHAT_ATTACHMENT_ACCEPT,
+  attachmentKindFor,
+  formatFileSize,
+  validateChatAttachment,
+  type ChatAttachmentKind,
+} from "../lib/chat-attachments";
 import { cn } from "../lib/utils";
 import {
   mediaRecorderErrorText,
@@ -60,6 +67,12 @@ export type ChatComposerLabels = {
   audioMicrophoneUnavailable: string;
   audioScreenUnavailable: string;
   audioSilent: string;
+  /** #241 lot 3: images and PDF. */
+  attach: string;
+  attachInvalidType: string;
+  attachTooLarge: string;
+  attachDropHint: string;
+  attachPreviewImage: string;
 };
 
 export const chatComposerLabelsFr: ChatComposerLabels = {
@@ -97,6 +110,20 @@ export const chatComposerLabelsFr: ChatComposerLabels = {
   audioScreenUnavailable:
     "Ce navigateur ne partage pas le son de cet écran : seul le micro est enregistré.",
   audioSilent: "Aucun son n'est enregistré.",
+  attach: "Joindre une image ou un PDF",
+  attachInvalidType: "Seuls les images (PNG, JPEG, WebP, GIF) et les PDF sont acceptés.",
+  attachTooLarge: "Le fichier dépasse 10 Mo.",
+  attachDropHint: "Déposez l'image ou le PDF ici",
+  attachPreviewImage: "Aperçu de l'image",
+};
+
+/** #241 lot 3: a picked image or PDF waiting to be sent. */
+export type ChatPendingAttachment = {
+  kind: ChatAttachmentKind;
+  name: string;
+  sizeBytes: number;
+  /** Object URL, images only. */
+  previewUrl?: string;
 };
 
 export function audioWarningText(
@@ -141,6 +168,12 @@ export type ChatComposerProps = {
   onStop: () => void;
   onDiscard: () => void;
   onSendMedia: () => void;
+  /** #241 lot 3: shows the paperclip button. */
+  onAttach?: () => void;
+  /** Files pasted in the text field. */
+  onPasteFiles?: (files: File[]) => void;
+  /** A picked image or PDF: replaces the text row until sent or discarded. */
+  attachment?: ChatPendingAttachment | null;
   className?: string;
 };
 
@@ -192,9 +225,13 @@ export function ChatComposer({
   onStop,
   onDiscard,
   onSendMedia,
+  onAttach,
+  onPasteFiles,
+  attachment = null,
   className,
 }: ChatComposerProps) {
-  const showIdleRow = (phase === "idle" || phase === "error") && !screenSetup;
+  const showIdleRow =
+    (phase === "idle" || phase === "error") && !screenSetup && !attachment;
   const showVideoPreview = phase === "recording" && mode !== "microphone";
   const busy = sendingText || phase === "uploading";
   const alertMessage =
@@ -274,7 +311,47 @@ export function ChatComposer({
         </div>
       ) : null}
 
-      {phase === "preview" || phase === "uploading" ? (
+      {attachment ? (
+        <div className="flex max-w-md flex-col gap-2" data-testid="chat-attachment-preview">
+          <AttachmentPreview attachment={attachment} labels={labels} />
+          <label className="sr-only" htmlFor="chat-attachment-caption">
+            {labels.captionPlaceholder}
+          </label>
+          <input
+            id="chat-attachment-caption"
+            type="text"
+            value={caption}
+            onChange={(event) => onCaptionChange(event.target.value)}
+            placeholder={labels.captionPlaceholder}
+            disabled={phase === "uploading"}
+            data-testid="chat-caption-input"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {phase !== "uploading" ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onDiscard}
+                data-testid="chat-discard-attachment"
+              >
+                {labels.discard}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onSendMedia}
+                data-testid="chat-send-attachment"
+              >
+                {uploadError ? labels.retry : labels.send}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!attachment && (phase === "preview" || phase === "uploading") ? (
         recording ? (
           <div className="flex max-w-md flex-col gap-2">
             <PreviewMedia recording={recording} labels={labels} />
@@ -360,6 +437,20 @@ export function ChatComposer({
           >
             <Monitor />
           </CaptureButton>
+          {onAttach ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={busy}
+              title={labels.attach}
+              aria-label={labels.attach}
+              data-testid="chat-attach"
+              onClick={onAttach}
+            >
+              <Paperclip />
+            </Button>
+          ) : null}
           <label className="sr-only" htmlFor="chat-message-input">
             {labels.sendLabel}
           </label>
@@ -368,6 +459,13 @@ export function ChatComposer({
             type="text"
             value={input}
             onChange={(event) => onInputChange(event.target.value)}
+            onPaste={(event) => {
+              const files = Array.from(event.clipboardData?.files ?? []);
+              if (files.length > 0 && onPasteFiles) {
+                event.preventDefault();
+                onPasteFiles(files);
+              }
+            }}
             placeholder={labels.sendPlaceholder}
             disabled={busy}
             data-testid="chat-message-input"
@@ -383,6 +481,35 @@ export function ChatComposer({
           </Button>
         </form>
       ) : null}
+    </div>
+  );
+}
+
+function AttachmentPreview({
+  attachment,
+  labels,
+}: {
+  attachment: ChatPendingAttachment;
+  labels: ChatComposerLabels;
+}) {
+  if (attachment.kind === "image" && attachment.previewUrl) {
+    return (
+      <img
+        src={attachment.previewUrl}
+        alt={labels.attachPreviewImage}
+        className="max-h-48 w-auto max-w-full rounded-lg border border-border object-contain"
+      />
+    );
+  }
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-border p-2 text-sm">
+      <FileText className="size-8 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-medium">{attachment.name}</span>
+        <span className="text-xs text-muted-foreground">
+          {formatFileSize(attachment.sizeBytes)}
+        </span>
+      </span>
     </div>
   );
 }
@@ -577,9 +704,25 @@ export function ChatComposerSession({
   labels,
   onSendText,
   onSendMedia,
+  header,
+  onTyping,
+  onSendFile,
   className,
 }: {
   labels: ChatComposerLabels;
+  /**
+   * #241 lot 3: sends a picked, pasted or dropped image or PDF. Without it,
+   * the composer offers no attachment.
+   */
+  onSendFile?: (
+    file: File,
+    caption: string,
+    onProgress: (percent: number) => void,
+  ) => Promise<void>;
+  /** Shown above the composer, e.g. the message being replied to (#241). */
+  header?: ReactNode;
+  /** Called on each keystroke in the text field (#241 "typing"). */
+  onTyping?: () => void;
   onSendText: (body: string) => Promise<void>;
   onSendMedia: (
     recording: RecordedMedia,
@@ -599,8 +742,64 @@ export function ChatComposerSession({
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<{
+    file: File;
+    attachment: ChatPendingAttachment;
+  } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(
+    () => () => {
+      if (pendingFile?.attachment.previewUrl) {
+        URL.revokeObjectURL(pendingFile.attachment.previewUrl);
+      }
+    },
+    [pendingFile],
+  );
 
   const phase: ChatComposerPhase = uploading ? "uploading" : recorder.phase;
+  const canAttach =
+    Boolean(onSendFile) && !uploading && recorder.phase !== "recording" && recorder.phase !== "preview";
+
+  function pickFile(file: File | undefined) {
+    if (!file || !onSendFile) return;
+    const error = validateChatAttachment(file);
+    if (error) {
+      setUploadError(error === "invalid_type" ? labels.attachInvalidType : labels.attachTooLarge);
+      return;
+    }
+    const kind = attachmentKindFor(file.type)!;
+    setUploadError(null);
+    setTextError(null);
+    setPendingFile({
+      file,
+      attachment: {
+        kind,
+        name: file.name,
+        sizeBytes: file.size,
+        ...(kind === "image" && typeof URL.createObjectURL === "function"
+          ? { previewUrl: URL.createObjectURL(file) }
+          : {}),
+      },
+    });
+  }
+
+  async function submitFile() {
+    if (!pendingFile || !onSendFile || uploading) return;
+    setUploading(true);
+    setUploadProgress(0);
+    setUploadError(null);
+    try {
+      await onSendFile(pendingFile.file, caption.trim(), setUploadProgress);
+      setCaption("");
+      setPendingFile(null);
+    } catch {
+      setUploadError(labels.sendError);
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function submitText() {
     const body = input.trim();
@@ -647,6 +846,49 @@ export function ChatComposerSession({
   }
 
   return (
+    <div
+      className="relative"
+      data-dragging={dragging || undefined}
+      onDragOver={(event) => {
+        if (!canAttach || !event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (!canAttach) return;
+        event.preventDefault();
+        setDragging(false);
+        pickFile(event.dataTransfer.files[0]);
+      }}
+    >
+    {header}
+    {onSendFile ? (
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={CHAT_ATTACHMENT_ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        data-testid="chat-attach-input"
+        onChange={(event) => {
+          pickFile(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+    ) : null}
+    {dragging ? (
+      <div
+        className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-background/80 text-sm font-medium"
+        data-testid="chat-drop-hint"
+      >
+        {labels.attachDropHint}
+      </div>
+    ) : null}
     <ChatComposer
       labels={labels}
       phase={phase}
@@ -664,7 +906,10 @@ export function ChatComposerSession({
       uploadError={uploadError}
       textError={textError}
       sendingText={sendingText}
-      onInputChange={setInput}
+      onInputChange={(value) => {
+        setInput(value);
+        if (value.trim()) onTyping?.();
+      }}
       onCaptionChange={setCaption}
       onSubmitText={() => {
         void submitText();
@@ -691,12 +936,20 @@ export function ChatComposerSession({
       onDiscard={() => {
         setCaption("");
         setUploadError(null);
+        if (pendingFile) {
+          setPendingFile(null);
+          return;
+        }
         recorder.discard();
       }}
       onSendMedia={() => {
-        void submitMedia();
+        void (pendingFile ? submitFile() : submitMedia());
       }}
+      attachment={pendingFile?.attachment ?? null}
+      onAttach={canAttach ? () => fileInputRef.current?.click() : undefined}
+      onPasteFiles={canAttach ? (files) => pickFile(files[0]) : undefined}
       className={className}
     />
+    </div>
   );
 }

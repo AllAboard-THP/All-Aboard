@@ -53,6 +53,7 @@ export async function HomeContent({
     urgent: tPostCard("urgent"),
     resolved: tPostCard("resolved"),
     filterByTagAria: (tag) => tPostCard("filterByTagAria", { tag }),
+    forProject: (title) => tPostCard("forProject", { title }),
   };
 
   return (

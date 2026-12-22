@@ -5,7 +5,19 @@ import { helpRequests, outboxEvents } from "../db/schema.js";
 import { createIntuitionChain, type IntuitionChain } from "./chain.js";
 import { processCertificationEvents } from "./certification-publisher.js";
 import { processExperienceEvents } from "./experience-publisher.js";
-import { loadIntuitionConfig, type IntuitionConfig } from "./config.js";
+import { processMemberAccountEvents } from "./member-account-publisher.js";
+import { processResourceEvents } from "./resource-publisher.js";
+import { processProjectEvents } from "./project-publisher.js";
+import { loadMemberAccountsConfig } from "./member-accounts/config.js";
+import { getMemberAccountsInfra } from "./member-accounts/index.js";
+import { trackMemberOperations } from "./member-accounts/signing.js";
+import { loadTopUpConfig, topUpMemberAccounts } from "./member-accounts/top-ups.js";
+import {
+  loadIntuitionConfig,
+  projectVotesOnChainEnabled,
+  resourceVotesOnChainEnabled,
+  type IntuitionConfig,
+} from "./config.js";
 import { HELP_REQUEST_CREATED } from "./outbox.js";
 import {
   BALANCE_REFRESH_MS,
@@ -164,6 +176,9 @@ export async function processPendingOutboxEvents(
   return { processed, skippedAlreadyPublished, publishErrors };
 }
 
+/** How often the operator checks member account balances (ADR 0011 §4). */
+export const TOP_UP_INTERVAL_MS = 10 * 60 * 1000;
+
 export type IntuitionPublisherHandle = {
   stop: () => void;
 };
@@ -283,12 +298,21 @@ export function startIntuitionPublisher(
     setCertificationPublisherStatus({ state: "off", reason: "no chain" });
   }
 
+  // Top-ups only matter once members can send operations (bundler and paymaster set).
+  const topUps = loadMemberAccountsConfig().enabled ? loadTopUpConfig() : null;
+  let toppedUpAt = 0;
+
   let running = false;
   const tick = async () => {
     if (running) return;
     running = true;
     try {
       await processPendingOutboxEvents(db, { config, log });
+      // Receipts of member operations need the bundler only, not the operator key.
+      const memberInfra = getMemberAccountsInfra();
+      if (memberInfra) {
+        await trackMemberOperations(db, memberInfra.bundler, { log });
+      }
       if (chain && config.profileOrigin) {
         await processCertificationEvents(db, chain, {
           profileOrigin: config.profileOrigin,
@@ -298,6 +322,27 @@ export function startIntuitionPublisher(
           profileOrigin: config.profileOrigin,
           log,
         });
+        await processMemberAccountEvents(db, chain, {
+          profileOrigin: config.profileOrigin,
+          log,
+        });
+        // Off: events queued before stay in the outbox and cost nothing.
+        if (resourceVotesOnChainEnabled()) {
+          await processResourceEvents(db, chain, {
+            profileOrigin: config.profileOrigin,
+            log,
+          });
+        }
+        if (projectVotesOnChainEnabled()) {
+          await processProjectEvents(db, chain, {
+            profileOrigin: config.profileOrigin,
+            log,
+          });
+        }
+        if (topUps && Date.now() - toppedUpAt >= TOP_UP_INTERVAL_MS) {
+          toppedUpAt = Date.now();
+          await topUpMemberAccounts(db, chain, { config: topUps, log });
+        }
         if (Date.now() - balanceCheckedAt >= BALANCE_REFRESH_MS) {
           balanceCheckedAt = Date.now();
           await refreshOperatorBalance(chain, log);

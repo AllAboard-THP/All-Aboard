@@ -36,7 +36,7 @@ Presence in the monorepo: **Git subtree** kept as an archive. **Outside** `pnpm 
 
    Equivalent to `pnpm verify:commit` then `pnpm verify:push` (lint, typecheck, tests, build via Turbo, Storybook build).
 
-   **Local DB tests**: if [`.env.local.dev`](.env.local.dev.example) exists at the root (copy of `.env.local.dev.example`) and Postgres is running (`docker compose up -d`), `pnpm test` / `pnpm verify` automatically load the env and run the API suite against the database. Otherwise: unit tests only (message `test-with-db: DATABASE_URL unset`).
+   **Local DB tests**: if [`.env.local.dev`](.env.local.dev.example) exists at the root (copy of `.env.local.dev.example`) and Postgres is running (`docker compose up -d`), `pnpm test` / `pnpm verify` automatically load the env and run the API suite against a **dedicated test database**: same server, database name suffixed `_test` (`allaboard_test`), created and migrated on the fly. Override it with `TEST_DATABASE_URL` (name must end with `_test`). The dev database is never used: the API Vitest run refuses a `DATABASE_URL` that is not a `*_test` database. To start from an empty one: `docker compose exec postgres dropdb -U allaboard allaboard_test`. Otherwise (no env file): unit tests only (message `test-with-db: DATABASE_URL unset`).
 
    **Web ESLint**: `pnpm lint` checks that `next` is installed correctly (`scripts/check-node-modules.sh`). On broken symlink: `pnpm install --frozen-lockfile`.
 
@@ -121,11 +121,16 @@ Knowledge graph at the root: `graphify-out/` (`GRAPH_REPORT.md`, `graph.json`, `
 
 - **Corpus**: `apps/web`, `apps/api`, `packages`, `Docs` — **not** `apps/thp-final` (historical Rails, outside MVP).
 - **Before** an architecture question: read `graphify-out/GRAPH_REPORT.md`.
-- **After** code/doc changes in the MVP corpus:
+- **Regenerate only on `Dev`, after merges** — never in a feature branch. `graphify-out/` is rewritten as a whole on each run, so regenerating it in several branches causes recurring merge conflicts. Feature branches and PRs do not touch `graphify-out/`; the graph may lag behind `Dev` between two regenerations.
+- When needed (e.g. after a batch of merged PRs), on an up-to-date `Dev`:
 
   ```bash
+  git checkout Dev && git pull
   ./scripts/graphify-update.sh
+  git add graphify-out && git commit -m "chore: regenerate Graphify"
   ```
+
+  The script refuses to run outside `Dev` (override: `GRAPHIFY_ALLOW_BRANCH=1`, only with an explicit human decision).
 
   CLI prerequisite: `uv tool install graphifyy` (PyPI `graphifyy`, binary `graphify` on `PATH`, typically `~/.local/bin`).
 

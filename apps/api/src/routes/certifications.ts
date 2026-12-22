@@ -15,6 +15,9 @@ import type { AppDatabase } from "../db/client.js";
 import {
   certifications,
   helpRequests,
+  memberAccounts,
+  memberAttestations,
+  memberUserOperations,
   outboxEvents,
   responses,
   skills,
@@ -26,6 +29,12 @@ import {
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import { certificationTerms } from "@allaboard/blockchain";
+import {
+  enqueueMemberDeposit,
+  enqueueMemberRedeem,
+  memberAttestationConfig,
+} from "../intuition/member-accounts/attestations.js";
 import { createCertificationBodySchema } from "../lib/schemas.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
 import {
@@ -57,9 +66,51 @@ export function rowToSkill(row: SkillRow): Skill {
   };
 }
 
+type AttesterSignature = NonNullable<NonNullable<Certification["proof"]>["signedByAttester"]>;
+
+/**
+ * +1s the attester's own account deposited on (member signing, ADR 0011 §2),
+ * by certification id: their account and the deposit's transaction.
+ */
+async function attesterSignatures(
+  db: AppDatabase,
+  certificationIds: string[],
+): Promise<Map<string, AttesterSignature>> {
+  const signatures = new Map<string, AttesterSignature>();
+  if (certificationIds.length === 0) return signatures;
+  const rows = await db
+    .select({
+      sourceId: memberAttestations.sourceId,
+      account: memberAccounts.address,
+      txHash: memberUserOperations.txHash,
+    })
+    .from(memberAttestations)
+    .innerJoin(memberAccounts, eq(memberAttestations.accountId, memberAccounts.id))
+    .leftJoin(memberUserOperations, eq(memberAttestations.operationId, memberUserOperations.id))
+    .where(
+      and(
+        eq(memberAttestations.sourceType, "certification"),
+        eq(memberAttestations.action, "deposit"),
+        eq(memberAttestations.status, "confirmed"),
+        inArray(memberAttestations.sourceId, certificationIds),
+      ),
+    )
+    .orderBy(desc(memberAttestations.updatedAt));
+  for (const row of rows) {
+    // A +1 given again after a withdrawal has several deposits: keep the latest.
+    if (signatures.has(row.sourceId)) continue;
+    signatures.set(row.sourceId, {
+      account: row.account,
+      ...(row.txHash ? { txHash: row.txHash } : {}),
+    });
+  }
+  return signatures;
+}
+
 function rowToCertification(
   row: CertificationRow,
   attester: AttesterRow,
+  signature?: AttesterSignature,
 ): Certification {
   return {
     id: row.id,
@@ -79,6 +130,7 @@ function rowToCertification(
             claimTripleId: row.claimTripleId,
             ...(row.txHash ? { txHash: row.txHash } : {}),
             publishedAt: row.publishedAt.toISOString(),
+            ...(signature ? { signedByAttester: signature } : {}),
           },
         }
       : {}),
@@ -180,6 +232,10 @@ export function registerCertificationRoutes(
         )
         .orderBy(desc(certifications.createdAt));
 
+      const signatures = await attesterSignatures(
+        db,
+        rows.map((row) => row.certification.id),
+      );
       const groups = new Map<string, SkillCertificationGroup>();
       for (const row of rows) {
         let group = groups.get(row.skill.id);
@@ -188,7 +244,13 @@ export function registerCertificationRoutes(
           groups.set(row.skill.id, group);
         }
         group.count += 1;
-        group.items.push(rowToCertification(row.certification, row.attester));
+        group.items.push(
+          rowToCertification(
+            row.certification,
+            row.attester,
+            signatures.get(row.certification.id),
+          ),
+        );
       }
 
       const items = [...groups.values()].sort(
@@ -358,6 +420,24 @@ export function registerCertificationRoutes(
               },
             })
             .onConflictDoNothing();
+          const signing = memberAttestationConfig();
+          if (signing) {
+            // The attester's account deposits on `(claim) attestedBy (attester)`;
+            // the operator still creates the terms (ADR 0011 §2).
+            const terms = certificationTerms({
+              profileOrigin: signing.profileOrigin,
+              recipientId: row.recipientId,
+              attesterId: row.attesterId,
+              skillLabel: skillRows[0]!.label,
+            });
+            await enqueueMemberDeposit(tx, {
+              userId: viewer.id,
+              sourceType: "certification",
+              sourceId: row.id,
+              termId: terms.attestation.id,
+              assetsWei: signing.depositWei,
+            });
+          }
           if (previous && !previous.publishedAt) {
             // The publisher may have closed this event when the +1 was withdrawn;
             // reopen it so the reactivated +1 reaches the chain (ADR 0009 §5).
@@ -424,11 +504,19 @@ export function registerCertificationRoutes(
         return reply.code(403).send({ error: "forbidden" });
       }
 
-      // Postgres only (ADR 0009 §5): the on-chain +1, once published, stays as history.
-      await db
-        .update(certifications)
-        .set({ revokedAt: new Date() })
-        .where(eq(certifications.id, row.id));
+      // The operator's triples stay on-chain as history (ADR 0009 §5).
+      await db.transaction(async (tx) => {
+        await tx
+          .update(certifications)
+          .set({ revokedAt: new Date() })
+          .where(eq(certifications.id, row.id));
+        // Unsigned deposit: cancelled. Signed: the attester's account redeems (ADR 0011 §2).
+        await enqueueMemberRedeem(tx, {
+          userId: viewer.id,
+          sourceType: "certification",
+          sourceId: row.id,
+        });
+      });
       void reply.code(204);
       return;
     },

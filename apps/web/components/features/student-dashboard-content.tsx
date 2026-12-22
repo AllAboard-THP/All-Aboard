@@ -53,6 +53,7 @@ function useStudentDashboardLabels(): StudentDashboardLabels {
       newRequest: t("sidebar.newRequest"),
       feed: t("sidebar.feed"),
       missions: t("sidebar.missions"),
+      projects: t("sidebar.projects"),
       messages: t("sidebar.messages"),
       mentor: t("sidebar.mentor"),
       profile: t("sidebar.profile"),
@@ -70,6 +71,7 @@ function useStudentDashboardLabels(): StudentDashboardLabels {
           inbox: t("sidebar.context.dashboard.inbox"),
           myRequests: t("sidebar.context.dashboard.myRequests"),
           missions: t("sidebar.context.dashboard.missions"),
+          projects: t("sidebar.context.dashboard.projects"),
         },
         subjects: {
           title: t("sidebar.context.subjects.title"),

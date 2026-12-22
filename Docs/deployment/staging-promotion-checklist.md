@@ -39,7 +39,7 @@ Reference issues [#31](https://github.com/AllAboard-THP/All-Aboard/issues/31) / 
 
 Setup and checks: [message-media-storage.md](message-media-storage.md#cloudflare-r2-deployed-environments). Buckets in the EU jurisdiction, one bucket and one scoped token per environment, keys in Vaultwarden.
 
-- [ ] dev: bucket `allaboard-media-dev` and token created; `MESSAGE_MEDIA_STORAGE=s3` + `S3_*` set on the dev API; deploy log shows `s3 bucket allaboard-media-dev reachable`; voice and camera messages play from another account and survive a redeploy
-- [ ] staging: same with `allaboard-media-staging` on the staging API
+- [x] dev: bucket `allaboard-media-dev` and token created; `MESSAGE_MEDIA_STORAGE=s3` + `S3_*` set on the dev API; deploy log shows `s3 bucket allaboard-media-dev reachable`; voice and camera messages play from another account and survive a redeploy
+- [x] staging: same with `allaboard-media-staging` on the staging API (promotion #202; deploy log 2026-11-25, manual checks confirmed 2026-12-18: narrated screen recording, live annotations, upload above 50 MB)
 
 **Before promoting to production (`main`) — blocking:** create `allaboard-media-prod` (EU) and its token, set the variables on the production API before the merge, then run the same checks on `allaboard.fr`. Without it, production chat media lives on the container disk and is lost on every redeploy.

@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { buildApp } from "./app";
 import { ensureMigrated } from "./test/ensure-migrated.js";
 import {
@@ -16,7 +16,7 @@ import {
   seedSubjects,
   seedUsers,
 } from "./db/seed";
-import { outboxEvents, subjects, users } from "./db/schema";
+import { helpRequests, outboxEvents, subjects, users } from "./db/schema";
 import {
   HELP_REQUEST_CREATED,
   HELP_REQUEST_SUMMARY_REQUESTED,
@@ -79,6 +79,7 @@ describe("api", () => {
     expect(JSON.parse(res.payload)).toEqual({
       status: "ok",
       certificationPublisher: "off",
+      memberAccounts: "off",
     });
     await app.close();
   });
@@ -122,6 +123,23 @@ describe("api", () => {
     }
   });
 
+  it("GET /auth/me rejects old sessions even when the original token has no expiry", async () => {
+    const app = await buildApp({ pool: null });
+    await app.ready();
+    try {
+      const session = { sub: "bob", iat: Math.floor(Date.now() / 1000) - 86401 };
+      const token = app.jwt.sign(session);
+      const res = await app.inject({
+        method: "GET",
+        url: "/auth/me",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(401);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("POST /auth/login sets Secure cookie when NODE_ENV is production", async () => {
     const prevNodeEnv = process.env.NODE_ENV;
     const prevAppEnv = process.env.APP_ENV;
@@ -145,6 +163,10 @@ describe("api", () => {
         ? setCookie.join("; ")
         : String(setCookie ?? "");
       expect(cookieStr.toLowerCase()).toContain("secure");
+      const cookie = res.cookies.find((c) => c.name === "access_token")!;
+      const claims = app.jwt.verify<{ iat: number; exp: number }>(cookie.value);
+      expect(claims.exp - claims.iat).toBe(86400);
+      expect(cookie.maxAge).toBe(86400);
     } finally {
       if (prevNodeEnv !== undefined) {
         process.env.NODE_ENV = prevNodeEnv;
@@ -870,6 +892,16 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(authors).not.toContain(charlieUserId);
     });
 
+    it("GET /auth/me rejects sessions for a missing account", async () => {
+      const token = app.jwt.sign({ sub: randomUUID(), role: "student" });
+      const res = await app.inject({
+        method: "GET",
+        url: "/auth/me",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(401);
+    });
+
     it("GET /auth/me returns role for mentor alice@dev.local on login", async () => {
       const loginRes = await app.inject({
         method: "POST",
@@ -1305,6 +1337,34 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(body.items.some((i) => i.title === title)).toBe(true);
     });
 
+    it("GET /me/badges counts only the author's answered help requests", async () => {
+      const email = `badges-${randomUUID()}@dev.local`;
+      const [author] = await db
+        .insert(users)
+        .values({ email, passwordHash: null, role: "student", fullName: "Badges" })
+        .returning({ id: users.id });
+      await db.insert(helpRequests).values([
+        { title: "answered", authorId: author!.id, responsesCount: 2 },
+        { title: "answered too", authorId: email, responsesCount: 1 },
+        { title: "unanswered", authorId: author!.id, responsesCount: 0 },
+      ]);
+
+      const token = app.jwt.sign({ sub: email, role: "student" });
+      const res = await app.inject({
+        method: "GET",
+        url: "/me/badges",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.payload)).toEqual({
+        unreadMessages: 0,
+        answeredHelpRequests: 2,
+      });
+
+      const anonymous = await app.inject({ method: "GET", url: "/me/badges" });
+      expect(anonymous.statusCode).toBe(401);
+    });
+
     it("PATCH and DELETE /help-requests/:id/responses/:responseId work for author", async () => {
       const title = `Response crud ${Date.now()}`;
       const token = app.jwt.sign({ sub: "bob@dev.local", role: "student" });
@@ -1660,6 +1720,17 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         item: { status: string };
       };
       expect(approved.item.status).toBe("published");
+      // Resource votes on-chain are off by default (ADR 0011 §2b): no terms queued.
+      const termsEvents = await db
+        .select({ id: outboxEvents.id })
+        .from(outboxEvents)
+        .where(
+          and(
+            eq(outboxEvents.eventType, "resource.published"),
+            eq(outboxEvents.aggregateId, created.item.id),
+          ),
+        );
+      expect(termsEvents).toHaveLength(0);
 
       const listRes = await app.inject({
         method: "GET",
@@ -1748,12 +1819,43 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       });
       expect(inboxRes.statusCode).toBe(200);
       const inbox = JSON.parse(inboxRes.payload) as {
-        items: Array<{ id: string; unreadCount: number; lastMessage?: { body: string } }>;
+        items: Array<{
+          id: string;
+          unreadCount: number;
+          lastMessage?: { body: string };
+          otherParticipant: { id: string };
+        }>;
       };
       const thread = inbox.items.find((i) => i.id === conv.item.id);
       expect(thread).toBeDefined();
-      expect(thread?.unreadCount).toBeGreaterThanOrEqual(1);
+      expect(thread?.unreadCount).toBe(1);
       expect(thread?.lastMessage?.body).toBe("Salut Alice !");
+      expect(thread?.otherParticipant.id).toBe(bobId);
+
+      // The sender's own message is never unread for them.
+      const bobInboxRes = await app.inject({
+        method: "GET",
+        url: "/conversations",
+        headers: { authorization: `Bearer ${bobToken}` },
+      });
+      const bobInbox = JSON.parse(bobInboxRes.payload) as {
+        items: Array<{ id: string; unreadCount: number; otherParticipant: { id: string } }>;
+      };
+      const bobThread = bobInbox.items.find((i) => i.id === conv.item.id);
+      expect(bobThread?.unreadCount).toBe(0);
+      expect(bobThread?.otherParticipant.id).toBe(aliceId);
+
+      // Fresh recipient: the badges count exactly this thread's message.
+      const badgesRes = await app.inject({
+        method: "GET",
+        url: "/me/badges",
+        headers: { authorization: `Bearer ${aliceToken}` },
+      });
+      expect(badgesRes.statusCode).toBe(200);
+      expect(JSON.parse(badgesRes.payload)).toEqual({
+        unreadMessages: 1,
+        answeredHelpRequests: 0,
+      });
 
       const readRes = await app.inject({
         method: "PATCH",
@@ -1788,6 +1890,16 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       };
       const threadAfter = inbox2.items.find((i) => i.id === conv.item.id);
       expect(threadAfter?.unreadCount).toBe(0);
+
+      const badgesAfterRead = await app.inject({
+        method: "GET",
+        url: "/me/badges",
+        headers: { authorization: `Bearer ${aliceToken}` },
+      });
+      expect(JSON.parse(badgesAfterRead.payload)).toEqual({
+        unreadMessages: 0,
+        answeredHelpRequests: 0,
+      });
 
       const historyRes = await app.inject({
         method: "GET",

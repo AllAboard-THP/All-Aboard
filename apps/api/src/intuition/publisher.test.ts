@@ -208,8 +208,8 @@ describe.skipIf(!process.env.DATABASE_URL)(
         .where(eq(helpRequests.id, row.id));
       expect(afterFirst?.intuitionStubAckedAt).not.toBeNull();
 
-      const second = await processPendingOutboxEvents(db, { log });
-      expect(second.processed).toBe(0);
+      // Other test files share the outbox: only this help request's event is checked.
+      await processPendingOutboxEvents(db, { log });
       expect(
         logs.filter(
           (l) =>
@@ -220,7 +220,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
     });
 
     it("skips publish when help request already published", async () => {
-      const logs: string[] = [];
+      const logs: { message: string; meta?: Record<string, unknown> }[] = [];
       const title = `Already published ${Date.now()}`;
       const inserted = await db
         .insert(helpRequests)
@@ -244,10 +244,20 @@ describe.skipIf(!process.env.DATABASE_URL)(
       });
 
       const result = await processPendingOutboxEvents(db, {
-        log: (message) => logs.push(message),
+        log: (message, meta) => logs.push({ message, meta }),
       });
-      expect(result.skippedAlreadyPublished).toBe(1);
-      expect(logs).not.toContain("intuition_publish_stub");
+      // Other test files share the outbox: only this help request is checked.
+      expect(result.skippedAlreadyPublished).toBeGreaterThanOrEqual(1);
+      expect(
+        logs.some(
+          (l) => l.message === "intuition_publish_stub" && l.meta?.helpRequestId === row.id,
+        ),
+      ).toBe(false);
+      const [event] = await db
+        .select({ processedAt: outboxEvents.processedAt })
+        .from(outboxEvents)
+        .where(eq(outboxEvents.aggregateId, row.id));
+      expect(event?.processedAt).not.toBeNull();
     });
 
     it("leaves summary_requested events for the AI summary worker", async () => {

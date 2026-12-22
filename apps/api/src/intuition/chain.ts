@@ -46,6 +46,10 @@ export type IntuitionChain = {
   createTriples(triples: TripleSpec[]): Promise<TxReceipt>;
   /** Operator balance, in the network token (tTRUST on testnet). */
   balance(): Promise<string>;
+  /** Native balance of any address, in wei (member account top-ups). */
+  balanceOf(address: Hex): Promise<bigint>;
+  /** Sends `value` wei from the operator, waits for the receipt. */
+  transfer(to: Hex, value: bigint): Promise<TxReceipt>;
 };
 
 export function createIntuitionChain(options: {
@@ -135,6 +139,12 @@ export function createIntuitionChain(options: {
     },
     async balance() {
       return formatEther(await publicClient.getBalance({ address: account.address }));
+    },
+    balanceOf: (target) => publicClient.getBalance({ address: target }),
+    async transfer(to, value) {
+      await assertChain();
+      const hash = await walletClient.sendTransaction({ to, value });
+      return confirm(hash, "transfer");
     },
   };
 }

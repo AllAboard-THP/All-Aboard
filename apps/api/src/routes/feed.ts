@@ -8,6 +8,7 @@ import {
   resolveSubjectIdBySlug,
 } from "../lib/feed-query.js";
 import { rowToHelpRequest } from "../lib/mappers.js";
+import { loadRequestProjects } from "../lib/project-help.js";
 import { parseFeedQuery } from "../lib/schemas.js";
 import { authorProfileFor, loadAuthorProfiles } from "../services/user-profile.js";
 
@@ -42,6 +43,10 @@ export function registerFeedRoutes(
       db,
       rows.map(({ helpRequest }) => helpRequest.authorId),
     );
+    const requestProjects = await loadRequestProjects(
+      db,
+      rows.map(({ helpRequest }) => helpRequest.projectId),
+    );
 
     const response: FeedResponse = {
       items: rows.map(({ helpRequest, subject }) =>
@@ -49,6 +54,7 @@ export function registerFeedRoutes(
           helpRequest,
           subject,
           authorProfileFor(authorProfiles, helpRequest.authorId),
+          requestProjects.get(helpRequest.projectId ?? ""),
         ),
       ),
       pagination: {
