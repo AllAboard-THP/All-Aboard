@@ -11,7 +11,7 @@ Related: [projects.md](projects.md) (source of truth for what is specified and b
 | 3 | A more visual page | S | To do |
 | 4 | +1 by skill | M | Built (slice 7) |
 | 5 | Verified GitHub repository | M | To do |
-| 6 | "This project is looking for help" | M | To do |
+| 6 | "This project is looking for help" | M | Specified ([slice 8](projects.md#slice-8--looking-for-help-specified-2026-12-22)): linked help request. Contribution spots wait for idea 7 |
 | 7 | Co-contributors | M | To do |
 | 8 | Project news in the feed | M | To do |
 | 9 | AI help when filling in a project | S | To do |
