@@ -21,6 +21,7 @@ import { SkillCertificationForm } from "@/components/features/skill-certificatio
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
+import { CERTIFICATIONS_ANCHOR } from "@/lib/certifications-anchor";
 import { certificationDisclosure, certificationProofUrl } from "@/lib/intuition-proof";
 
 export type UserCertificationsData = {
@@ -67,7 +68,11 @@ export async function UserCertificationsCard({
   );
 
   return (
-    <Card className="mb-6" data-testid="user-certifications">
+    <Card
+      id={CERTIFICATIONS_ANCHOR}
+      className="mb-6 scroll-mt-24"
+      data-testid="user-certifications"
+    >
       <CardHeader>
         <CardTitle className="text-lg">{t("title")}</CardTitle>
         <CardDescription>{t("description")}</CardDescription>

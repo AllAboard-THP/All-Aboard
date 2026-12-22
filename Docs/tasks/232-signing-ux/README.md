@@ -37,12 +37,14 @@ When the member has no P-256 passkey (Google sign-in only, or another algorithm)
 - **Private windows.** If IndexedDB refuses to save the approved key, approval still succeeds: the key signs while the page stays open, and the next visit approves a new one. Reading a key that cannot be read returns "no key".
 - **Not changed yet.** The "Add a passkey" buttons on the profile (account card, passkeys list) still fetch their options after the click. If the iPhone check shows Safari blocking them, they get the same prefetch.
 
+- **Finding the +1 (found during the iPhone check, 2026-12-17).** A reply had nothing to tap except its author's small name, which is the only way to the profile where +1s are given. The request author now sees "Give … a +1" under each reply from a registered member; it opens the +1 card of that profile. The reply count on post cards opens the request.
+
 ### iPhone checklist (manual, dev)
 
 **Result (reported 2026-12-17):** steps 1–3 and 5–7 pass on a real iPhone. Step 4 is not tested: Google sign-in is not configured yet. Run it once it is.
 
 1. Sign in with a passkey (iCloud Keychain).
-2. Give a +1, then "Confirm my validation": one prompt. On the explorer, the first operation is in enable mode (nonce key `0x01 02…`).
+2. On your own request, tap "Give … a +1" under a reply, give the +1, then "Confirm my validation": one prompt. On the explorer, the first operation is in enable mode (nonce key `0x01 02…`).
 3. Two more +1s: confirmed with no prompt.
 4. With an account that only signs in with Google: "Add a passkey on this device" from the prompt, then confirm.
 5. Remove the device under "Devices allowed to confirm": one prompt.
