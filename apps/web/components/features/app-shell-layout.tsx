@@ -30,6 +30,7 @@ import { AppShellSidebarContent } from "@/components/features/app-shell-sidebar"
 import { APP_HOME_PATH } from "@/lib/app-routes";
 import type { SidebarBadgeCounts } from "@/lib/map-student-dashboard";
 import { shouldShowAppSidebar } from "@/lib/app-shell-sidebar";
+import { useLiveSidebarBadges } from "@/lib/use-live-sidebar-badges";
 import { Link, usePathname } from "@/i18n/navigation";
 
 type AppShellLayoutProps = {
@@ -38,6 +39,8 @@ type AppShellLayoutProps = {
   year: number;
   headerEnd?: ReactNode;
   sidebarBadges?: SidebarBadgeCounts;
+  /** Signed in: the counters follow new and read messages live. */
+  liveBadges?: boolean;
   isMentor?: boolean;
   isAdmin?: boolean;
 };
@@ -48,6 +51,7 @@ function AppShellLayoutInner({
   year,
   headerEnd,
   sidebarBadges,
+  liveBadges = false,
   isMentor = false,
   isAdmin = false,
 }: AppShellLayoutProps) {
@@ -56,10 +60,12 @@ function AppShellLayoutInner({
   const { mobileOpen, setMobileOpen } = useAppSidebar();
   const t = useTranslations("studentDashboard.sidebar");
 
+  const badges = useLiveSidebarBadges(sidebarBadges, liveBadges && showSidebar);
+
   const badgeProps = {
-    messageCount: sidebarBadges?.messageCount ?? 0,
-    feedCount: sidebarBadges?.feedCount ?? 0,
-    dashboardCount: sidebarBadges?.dashboardCount ?? 0,
+    messageCount: badges.messageCount,
+    feedCount: badges.feedCount,
+    dashboardCount: badges.dashboardCount,
     isMentor,
     isAdmin,
   };

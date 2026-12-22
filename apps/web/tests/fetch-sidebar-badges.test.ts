@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchMeBadges } from "@/lib/api-server";
-import {
-  fetchSidebarBadgeCounts,
-  sidebarBadgesFromCounts,
-} from "@/lib/fetch-sidebar-badges";
+import { fetchSidebarBadgeCounts } from "@/lib/fetch-sidebar-badges";
+import { sidebarBadgesFromCounts } from "@/lib/sidebar-badges";
 
 vi.mock("@/lib/api-server", () => ({
   fetchMeBadges: vi.fn(),
