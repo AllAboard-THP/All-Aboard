@@ -28,6 +28,14 @@ export type ApiErrorMessageKey =
   | "commentRejected"
   | "rateLimited"
   | "selfCertification"
+  | "projectNotFound"
+  | "voteNotFound"
+  | "skillNotOnProject"
+  | "invalidRepo"
+  | "readmeNotFound"
+  | "readmeTooLarge"
+  | "githubRateLimited"
+  | "githubUnavailable"
   | "selfVote"
   | "skillNotFound"
   | "alreadyApplied"
@@ -44,6 +52,9 @@ export type ApiErrorMessageKey =
   | "missionNotOpen"
   | "ownMission"
   | "placesBelowAccepted"
+  | "blocked"
+  | "alreadyReported"
+  | "messageDeleted"
   | "unknown";
 
 export type ApiErrorBody = {
@@ -102,6 +113,14 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   mentor_only: "mentorOnly",
   content_rejected: "contentModeration",
   mission_not_found: "missionNotFound",
+  project_not_found: "projectNotFound",
+  vote_not_found: "voteNotFound",
+  skill_not_on_project: "skillNotOnProject",
+  invalid_repo: "invalidRepo",
+  readme_not_found: "readmeNotFound",
+  readme_too_large: "readmeTooLarge",
+  github_rate_limited: "githubRateLimited",
+  github_unavailable: "githubUnavailable",
   application_not_found: "applicationNotFound",
   validation_not_found: "notFound",
   mission_full: "missionFull",
@@ -115,6 +134,11 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   application_withdrawn: "applicationWithdrawn",
   places_below_accepted: "placesBelowAccepted",
   mission_has_certifications: "missionHasCertifications",
+  blocked: "blocked",
+  already_reported: "alreadyReported",
+  message_deleted: "messageDeleted",
+  not_author: "forbidden",
+  cannot_report_own_message: "invalidBody",
 };
 
 const STATUS_FALLBACK: Partial<Record<number, ApiErrorMessageKey>> = {

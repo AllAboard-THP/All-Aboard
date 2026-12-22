@@ -2,6 +2,7 @@ import type {
   AttachmentSource,
   ChatMessage,
   ChatMessageAttachment,
+  ChatMessageReplyExcerpt,
   CreateConversationBody,
   CreateConversationResponse,
   CreateMessageResponse,
@@ -29,6 +30,7 @@ export async function createConversation(
 export async function sendChatMessage(
   conversationId: string,
   body: string,
+  replyToMessageId?: string,
 ): Promise<CreateMessageResponse> {
   const res = await fetch(
     `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
@@ -36,7 +38,7 @@ export async function sendChatMessage(
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ body }),
+      body: JSON.stringify(replyToMessageId ? { body, replyToMessageId } : { body }),
     },
   );
   const text = await res.text();
@@ -47,11 +49,16 @@ export async function sendChatMessage(
 }
 
 export type ChatMediaUpload = {
-  kind: "audio" | "video";
+  kind: "audio" | "video" | "image" | "file";
   blob: Blob;
   mimeType: string;
-  durationMs: number;
-  source: "microphone" | "camera" | "screen";
+  /** Recordings only. */
+  durationMs?: number;
+  source: "microphone" | "camera" | "screen" | "upload";
+  /** #241 lot 3: original name of an image or PDF. */
+  fileName?: string;
+  /** #241 lot 2: reply to a message of the conversation. */
+  replyToMessageId?: string;
 };
 
 const MEDIA_FILE_EXTENSION: Record<string, string> = {
@@ -60,6 +67,11 @@ const MEDIA_FILE_EXTENSION: Record<string, string> = {
   "audio/mp4": "m4a",
   "video/webm": "webm",
   "video/mp4": "mp4",
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "application/pdf": "pdf",
 };
 
 /** Multipart body expected by `POST /conversations/:id/messages`. */
@@ -69,14 +81,19 @@ export function buildChatMediaFormData(
 ): FormData {
   const formData = new FormData();
   formData.append("kind", recording.kind);
-  formData.append("durationMs", String(recording.durationMs));
+  if (recording.durationMs !== undefined) {
+    formData.append("durationMs", String(recording.durationMs));
+  }
   formData.append("source", recording.source);
+  if (recording.replyToMessageId) {
+    formData.append("replyToMessageId", recording.replyToMessageId);
+  }
   const extension = MEDIA_FILE_EXTENSION[recording.mimeType] ?? "webm";
   const file =
     recording.blob.type === recording.mimeType
       ? recording.blob
       : new Blob([recording.blob], { type: recording.mimeType });
-  formData.append("file", file, `message.${extension}`);
+  formData.append("file", file, recording.fileName ?? `message.${extension}`);
   const trimmed = caption?.trim();
   if (trimmed) {
     formData.append("body", trimmed);
@@ -180,10 +197,17 @@ const ATTACHMENT_SOURCES: readonly AttachmentSource[] = [
   "microphone",
   "camera",
   "screen",
+  "upload",
 ];
 
 function isMessageKind(value: unknown): value is MessageKind {
-  return value === "text" || value === "audio" || value === "video";
+  return (
+    value === "text" ||
+    value === "audio" ||
+    value === "video" ||
+    value === "image" ||
+    value === "file"
+  );
 }
 
 function isAttachmentSource(value: unknown): value is AttachmentSource {
@@ -191,6 +215,28 @@ function isAttachmentSource(value: unknown): value is AttachmentSource {
     typeof value === "string" &&
     ATTACHMENT_SOURCES.some((source) => source === value)
   );
+}
+
+function parseReplyExcerpt(value: unknown): ChatMessageReplyExcerpt | null {
+  if (typeof value !== "object" || value === null) return null;
+  const o = value as Record<string, unknown>;
+  if (
+    typeof o.id !== "string" ||
+    typeof o.userId !== "string" ||
+    typeof o.userName !== "string" ||
+    !isMessageKind(o.kind) ||
+    typeof o.deleted !== "boolean"
+  ) {
+    return null;
+  }
+  return {
+    id: o.id,
+    userId: o.userId,
+    userName: o.userName,
+    kind: o.kind,
+    deleted: o.deleted,
+    ...(typeof o.excerpt === "string" ? { excerpt: o.excerpt } : {}),
+  };
 }
 
 function parseChatAttachment(value: unknown): ChatMessageAttachment | null {
@@ -237,6 +283,9 @@ function parseChatAttachment(value: unknown): ChatMessageAttachment | null {
     ...(isAttachmentSource(attachment.source)
       ? { source: attachment.source }
       : {}),
+    ...(typeof attachment.name === "string" && attachment.name
+      ? { name: attachment.name }
+      : {}),
   };
 }
 
@@ -276,6 +325,9 @@ export function parseChatWsMessage(value: unknown): ChatMessage | null {
     ...(typeof message.body === "string" && message.body.length > 0
       ? { body: message.body }
       : {}),
+    // #241 lot 2: edit mark and quoted message.
+    ...(typeof message.editedAt === "string" ? { editedAt: message.editedAt } : {}),
+    ...(parseReplyExcerpt(message.replyTo) ? { replyTo: parseReplyExcerpt(message.replyTo)! } : {}),
   };
 
   if (message.kind === "text") {
@@ -297,7 +349,7 @@ export function parseChatWsMessage(value: unknown): ChatMessage | null {
 
 export async function fetchConversationWsToken(
   conversationId: string,
-): Promise<{ token: string; expiresIn: number }> {
+): Promise<{ token: string; expiresIn: number; apiBaseUrl?: string }> {
   const res = await fetch(
     `/api/conversations/${encodeURIComponent(conversationId)}/ws-token`,
     { credentials: "include", cache: "no-store" },
@@ -306,5 +358,5 @@ export async function fetchConversationWsToken(
   if (!res.ok) {
     throwFromApiResponse(res.status, text);
   }
-  return JSON.parse(text) as { token: string; expiresIn: number };
+  return JSON.parse(text) as { token: string; expiresIn: number; apiBaseUrl?: string };
 }

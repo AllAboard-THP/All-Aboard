@@ -72,6 +72,13 @@ export function createS3Client(config: S3MediaConfig): S3Client {
   });
 }
 
+/** `attachment` with an RFC 5987 file name, ASCII fallback for old clients. */
+export function attachmentDisposition(fileName: string | undefined): string {
+  if (!fileName) return "attachment";
+  const ascii = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+}
+
 function cacheControl(publicRead: boolean): string {
   return publicRead
     ? "public, max-age=31536000, immutable"
@@ -109,6 +116,10 @@ export function createS3MediaStorageProvider(
           ContentType: params.mimeType,
           ContentLength: params.buffer.length,
           CacheControl: cacheControl(config.publicRead),
+          // #241 lot 3: never render a PDF inline from the bucket host.
+          ...(params.mimeType === "application/pdf"
+            ? { ContentDisposition: attachmentDisposition(params.fileName) }
+            : {}),
         }),
       );
       return key;

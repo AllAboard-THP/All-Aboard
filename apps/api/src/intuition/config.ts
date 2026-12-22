@@ -19,6 +19,27 @@ export type IntuitionConfig = {
   publisherPollMs: number;
 };
 
+/**
+ * Resource votes on Intuition (ADR 0011 §2b, #216): the operator creates each
+ * published resource's terms and members' votes become deposits. Off by
+ * default (decided 2026-12-18): nothing reads these votes on-chain yet, and
+ * each resource costs the operator about 0.3 tTRUST. Votes keep working in
+ * Postgres either way. `INTUITION_RESOURCE_VOTES_ENABLED=true` turns it on.
+ */
+export function resourceVotesOnChainEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.INTUITION_RESOURCE_VOTES_ENABLED?.trim() === "true";
+}
+
+/**
+ * Project +1s on Intuition (ADR 0011 §2c): the operator creates a project's
+ * terms at its first +1 and members' +1s become deposits. On by default
+ * (decided 2026-12-19): a project +1 is part of the profile CV, like a skill
+ * +1. `INTUITION_PROJECT_VOTES_ENABLED=false` keeps them in Postgres only.
+ */
+export function projectVotesOnChainEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.INTUITION_PROJECT_VOTES_ENABLED?.trim() !== "false";
+}
+
 export function loadIntuitionConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): IntuitionConfig {

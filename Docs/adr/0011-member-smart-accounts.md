@@ -2,9 +2,9 @@
 
 ## Status
 
-Accepted — 2026-12-01. Proposed 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29; Android phone with a synced passkey done on 2026-11-30. Profile-link predicate and mainnet deployment path settled on 2026-12-01 (sections 2a and 9). The Safari (iCloud Keychain) test is deferred to the beta. Nothing on-chain blocks acceptance any more.
+Accepted — 2026-12-01. Proposed 2026-11-26. Spike [#205](https://github.com/AllAboard-THP/All-Aboard/issues/205): on-chain part done on testnet the same day ([results](../tasks/205-member-accounts-spike/README.md#results-2026-11-26)). Browser test with Windows Hello and session keys (section 3a) done on 2026-11-29; Android phone with a synced passkey done on 2026-11-30. Profile-link predicate and mainnet deployment path settled on 2026-12-01 (sections 2a and 9). The Safari (iCloud Keychain) test, first deferred to the beta, passed on a real iPhone (reported 2026-12-17, [#232](../tasks/232-signing-ux/README.md#iphone-checklist-manual-dev)); adding a passkey from a Google-only account is still to test. Nothing on-chain blocks acceptance any more.
 
-Revises the signer decision of [ADR 0009](0009-certifications-intuition.md) §1 ("Users sign nothing"). The rest of ADR 0009 (graph shape, comment off-chain, Postgres as product source of truth, outbox) stays. Applies to skill +1s ([certifications.md](../product/certifications.md)), mission validations ([ADR 0010](0010-experience-certifications-missions.md)) and resource votes ([resource-votes.md](../product/resource-votes.md)).
+Revises the signer decision of [ADR 0009](0009-certifications-intuition.md) §1 ("Users sign nothing"). The rest of ADR 0009 (graph shape, comment off-chain, Postgres as product source of truth, outbox) stays. Applies to skill +1s ([certifications.md](../product/certifications.md)), mission validations ([ADR 0010](0010-experience-certifications-missions.md)), resource votes ([resource-votes.md](../product/resource-votes.md)) and project +1s ([projects.md](../product/projects.md), section 2c).
 
 ## Context
 
@@ -84,7 +84,53 @@ Rejected:
 - An `EthereumAccount` JSON atom from `buildEthereumAccount` (`@0xintuition/primitives`): valid, but the indexer does not type it `Account` or join it to the account's positions, and it would be a second atom for the same address next to the one other apps use.
 - `delegatedTo`: governance power, wrong meaning.
 
-`(person) authored (resource)` is created by the operator when a mentor approves the resource, and the author's account deposits on it. The approval is the mentor's statement; the deposit is the author's.
+The authorship of a resource is created by the operator when the resource is published, and the author's account deposits on it. The approval is the mentor's statement; the deposit is the author's. Its shape is settled in section 2b; the author's deposit is not built yet.
+
+### 2b. Resource terms (decided 2026-12-18, #216)
+
+**Built, off by default (2026-12-18).** No app reads these votes on-chain yet, and each resource costs the operator about 0.3 tTRUST, so `INTUITION_RESOURCE_VOTES_ENABLED` is off: votes stay in Postgres, as in slice 1. Turn it on when another app or a proof page needs them. The shape below stays the decided one.
+
+Members vote on resources (resource-votes.md) with a for / against pair of vaults. The spec named the claim `(resource) isUseful`, but a triple needs an object, and neither `isUseful` nor `authored` is in the `@0xintuition/predicates` registry.
+
+| Product object | Atom / triple | Bytes or predicate |
+| --- | --- | --- |
+| Resource | Atom | `<origin>/r/<resource uuid>`, nothing else. The web app redirects it (308) to the resource page, as `/u` and `/m` |
+| "Useful" | Atom | `DefinedTerm` `{"name":"useful","description":"The subject is worth reading or using for its topic"}`, id `0x9865793f…6207`, shared by every resource. The description keeps it apart from a skill called "useful" |
+| What members vote on | Triple | `(resource) hasTag (useful)`. A +1 deposits in its vault, a -1 in its counter vault |
+| Who wrote it | Triple | `(resource) authoredBy (author's person atom)` |
+
+- **`hasTag`** (`enshrined`): "Assigns a reusable tag or keyword atom to the subject for filtering, clustering, and discovery". The for / against vaults then read "agrees / disagrees that this resource is useful".
+- **`authoredBy`** (`proposed`, like the predicates of ADR 0009 and 0010): "The subject content was written or composed by the object actor". It keeps the resource as subject, so every term of a resource starts from its atom.
+- **When:** the operator creates the atoms and both triples when a resource becomes `published` (mentor approval, or created by a mentor or admin). Resources published before #216 get them with their first vote. About 0.3 to 0.4 tTRUST per resource on testnet (two triples, the resource atom, the author's person atom if new).
+- **Checked on testnet (2026-12-18):** the ids from `packages/blockchain` equal the MultiVault's `calculateAtomId`, `calculateTripleId` and `getCounterIdFromTripleId`. A deposit in the counter vault reverts with `MultiVault_HasCounterStake` while the same account holds shares in the claim, so switching a vote is a redeem then a deposit, in that order, in one batched operation (simulated: it passes; the reverse order reverts).
+
+Rejected:
+
+- `(All-Aboard) recommend (resource)`: the operator would be the subject of what members vote on.
+- `like`, `endorse`, `vouchFor`: the voter would be the subject, one triple per voter, and the against vault would no longer mean "not useful".
+- `createdBy` (`enshrined`): "originally created or brought into existence", meant for artefacts more than written content.
+
+### 2c. Project terms (decided 2026-12-19)
+
+Members give a +1 to another member's project ([projects.md](../product/projects.md)). Only a +1, no -1, so one vault is enough.
+
+| Product object | Atom / triple | Bytes or predicate |
+| --- | --- | --- |
+| Project | Atom | `<origin>/p/<project uuid>`, nothing else. The web app redirects it (308) to the project page, as `/u`, `/m` and `/r` |
+| Owner | Atom | Person atom of ADR 0009 (`<origin>/u/<uuid>`) |
+| What members +1 | Triple | `(owner) contributedTo (project)`. A +1 deposits in its vault; a withdrawal redeems it |
+
+- **`contributedTo`** is the predicate of mission experiences (ADR 0010 §2): "The subject actor made a meaningful contribution to the object project, work, or entity". A project and a mission then read the same way on the graph, and co-contributors can later get their own claim on the same project atom.
+- **When:** the operator creates the project atom and the claim at the **first +1** (outbox event `project.terms_requested`), not when the project is created: any member can create projects, so creating terms up front would let anyone spend operator funds. About 0.2 tTRUST per project on testnet (the project atom and the claim), plus the owner's person atom the first time.
+- **On by default** (decided 2026-12-19), unlike resource votes: a project +1 is part of the profile CV, like a skill +1. `INTUITION_PROJECT_VOTES_ENABLED=false` keeps them in Postgres only.
+- **Session keys** sign project +1s (`project_vote`), with the same cap as skill +1s and resource votes.
+- **Checked on testnet (2026-12-19, read-only):** `projectAtom` and the claim id equal the MultiVault's `calculateAtomId` and `calculateTripleId`.
+
+Rejected:
+
+- `(project) hasTag (useful)`, as for resources: a project +1 vouches for the person's work, not for a document. `contributedTo` keeps the person as subject, so a reader goes from the person to their projects.
+- `createdBy` (`enshrined`): says "sole creator", which co-contributors would contradict.
+- `(voter) endorse (project)`: one triple per voter, and the claim no longer links the project to its owner.
 
 ### 3. Signing flow (API prepares, browser signs, API submits)
 
@@ -160,7 +206,7 @@ On testnet, with a throwaway passkey:
 3. Done: eth-infinitism `VerifyingPaymaster` (0.7.0) deployed; Alto runs against the testnet RPC with `--chain-type arbitrum`.
 4. Done: sponsored `deposit` then `redeem` on an existing triple. Minimum deposit 0.001 tTRUST; about 1% fee on entry and 1% on exit.
 5. Done: the hosted indexer shows deposits and redemptions with the account as sender and receiver.
-6. **Partly done (2026-11-29):** a real Windows Hello passkey in a Chromium browser signed a sponsored vote and withdrawal through the flow of section 3. **Done (2026-11-30):** an Android phone (Samsung Internet) with a synced passkey (BE and BS flags set), same gas. **Deferred to the beta (2026-11-30):** Safari and iCloud Keychain, no Apple device available. Must pass on a real iPhone before the beta opens to Apple users. Watch point: Safari only shows the passkey prompt from a user gesture, so the app should build the user operation before the click (or keep the server round trip short) rather than after it.
+6. **Partly done (2026-11-29):** a real Windows Hello passkey in a Chromium browser signed a sponsored vote and withdrawal through the flow of section 3. **Done (2026-11-30):** an Android phone (Samsung Internet) with a synced passkey (BE and BS flags set), same gas. **Done (reported 2026-12-17):** Safari and iCloud Keychain on a real iPhone, on dev ([#232 checklist](../tasks/232-signing-ux/README.md#iphone-checklist-manual-dev)): sign-in, key approval, signing with no prompt, device removal, Safari reopened, private tab. Still to test: adding a passkey from a Google-only account, once Google sign-in is configured. Watch point: Safari only shows the passkey prompt from a user gesture, so the app should build the user operation before the click (or keep the server round trip short) rather than after it.
 7. **Done (2026-12-01):** `linkedAccount`, object = checksummed address atom (section 2a).
 
 8. Done (2026-11-29): a session key enabled by one passkey prompt signed four operations without prompt; the account refused out-of-policy calls.

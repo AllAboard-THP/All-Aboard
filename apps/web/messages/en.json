@@ -53,7 +53,18 @@
     "missionNotOpen": "This mission no longer accepts applications.",
     "ownMission": "You cannot apply to your own mission.",
     "placesBelowAccepted": "Places cannot go below the number of accepted applicants.",
-    "selfVote": "You cannot vote on your own resource."
+    "selfVote": "You cannot vote on your own resource.",
+    "projectNotFound": "Project not found.",
+    "blocked": "A block prevents writing in this conversation.",
+    "alreadyReported": "You already reported this message.",
+    "messageDeleted": "This message was deleted.",
+    "invalidRepo": "This link is not a GitHub repository.",
+    "readmeNotFound": "No README found: the repository is private, does not exist or has no README.",
+    "readmeTooLarge": "This README is over 20,000 characters: paste a shorter version.",
+    "githubRateLimited": "GitHub is limiting requests for now. Try again in a few minutes.",
+    "githubUnavailable": "GitHub is not responding. Try again later.",
+    "voteNotFound": "You have no active +1 on this project.",
+    "skillNotOnProject": "This skill is not linked to the project."
   },
   "auth": {
     "loginEyebrow": "Sign in",
@@ -213,7 +224,10 @@
       "commentHint": "{max} characters at most. The comment is moderated.",
       "submitDown": "Send the -1",
       "submitPending": "Sending…",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "voteOnChain": "Your vote on Intuition ↗",
+      "proofNote": "Votes are published on Intuition (testnet): each one is a deposit from the voter's own account. The reason and comment of a -1 stay in All-Aboard.",
+      "proofLink": "Resource on Intuition ↗"
     }
   },
   "subjectRequests": {
@@ -401,7 +415,8 @@
           "browseFeed": "Browse feed",
           "inbox": "Unread messages",
           "myRequests": "My open requests",
-          "missions": "My missions"
+          "missions": "My missions",
+          "projects": "My projects"
         },
         "subjects": {
           "title": "Subjects",
@@ -445,7 +460,8 @@
           "moderation": "Moderation"
         }
       },
-      "missions": "Missions"
+      "missions": "Missions",
+      "projects": "Projects"
     },
     "header": {
       "greetingPrefix": "Hello",
@@ -661,7 +677,11 @@
         "proofLink": "Proof on Intuition ↗",
         "proofPublished": "Published on Intuition",
         "proofDisclosure": "These +1s are published on Intuition (testnet). All-Aboard records them on behalf of the person who gives them: they do not sign them themselves. A withdrawn +1 disappears from the profile but stays on the chain as history.",
-        "withdrawConfirmPublished": "Withdraw this +1? It will disappear from the profile but stay on the chain."
+        "proofDisclosureSigned": "These +1s are published on Intuition (testnet). Each person confirms them from their own account, with their passkey; All-Aboard only pays the fees. A withdrawn +1 disappears from the profile but stays on the chain as history.",
+        "proofDisclosureMixed": "These +1s are published on Intuition (testnet). Some are confirmed by the person who gives them, from their own account; the others were recorded by All-Aboard on their behalf. A withdrawn +1 disappears from the profile but stays on the chain as history.",
+        "withdrawConfirmPublished": "Withdraw this +1? It will disappear from the profile but stay on the chain.",
+        "projectVouches": "{count, plural, one {Recognised through their projects: # member} other {Recognised through their projects: # members}}",
+        "projectVouchesNote": "Members who vouch for this skill when they give a +1 to their projects. Counted apart from peer +1s."
       },
       "experiences": {
         "title": "Experience",
@@ -673,6 +693,14 @@
         "proofLink": "Proof on Intuition",
         "proofPublished": "Published on Intuition",
         "proofNote": "All-Aboard records each validation on Intuition on the mentor's behalf. A withdrawn validation stays on the chain as history."
+      },
+      "projects": {
+        "title": "Projects",
+        "description": "Work the member shows, outside of missions.",
+        "empty": "No project yet.",
+        "emptyOwn": "Add your first project: a GitHub repository, a school project, a side project.",
+        "addCta": "Add a project",
+        "votes": "{count, plural, one {# +1} other {# +1s}}"
       },
       "resourceScore": {
         "title": "Resources",
@@ -785,7 +813,78 @@
     "annotationReplyDeleted": "Deleted reply",
     "annotationsEmpty": "No annotations yet.",
     "annotationError": "That did not work. Try again.",
-    "annotationsClose": "Close"
+    "annotationsClose": "Close",
+    "messageDeleted": "Message deleted",
+    "safetyMessageActions": "Message actions",
+    "safetyConversationActions": "Conversation actions",
+    "safetyDelete": "Delete",
+    "safetyReport": "Report",
+    "safetyReportPerson": "Report {name}",
+    "safetyBlock": "Block {name}",
+    "safetyUnblock": "Unblock {name}",
+    "safetyBlockConfirm": "Block {name}? Neither of you will be able to write in this conversation, which stays readable. You can unblock later.",
+    "safetyDeleteTitle": "Delete this message?",
+    "safetyDeleteDescription": "It will show as \"Message deleted\" for both of you. Its file and annotations will be deleted.",
+    "safetyDeleteConfirm": "Delete",
+    "safetyCancel": "Cancel",
+    "safetyReportMessageTitle": "Report this message",
+    "safetyReportPersonTitle": "Report {name}",
+    "safetyReportDescription": "The All-Aboard team will see the reported message and your reason, not the rest of the conversation.",
+    "safetyReasonLegend": "Reason",
+    "safetyReasonSpam": "Spam or advertising",
+    "safetyReasonHarassment": "Harassment or insults",
+    "safetyReasonInappropriate": "Inappropriate content",
+    "safetyReasonOther": "Other",
+    "safetyDetailsLabel": "Details (optional)",
+    "safetyDetailsPlaceholder": "What happened",
+    "safetyAlsoBlock": "Also block {name}",
+    "safetyReportSubmit": "Send report",
+    "safetyReportSent": "Report sent. Thank you.",
+    "safetyBlockedByMe": "You blocked {name}: neither of you can write here.",
+    "safetyBlockedByOther": "You cannot reply to this conversation.",
+    "extrasReact": "React",
+    "extrasReactionCount": "{emoji} {count}",
+    "extrasReply": "Reply",
+    "extrasReplyingTo": "Replying to {name}",
+    "extrasCancelReply": "Cancel reply",
+    "extrasEdit": "Edit",
+    "extrasEdited": "edited",
+    "extrasEditSave": "Save",
+    "extrasEditCancel": "Cancel",
+    "extrasEditLabel": "Edit the message",
+    "extrasSeen": "Seen",
+    "extrasTyping": "{name} is typing…",
+    "previewImage": "Image",
+    "previewFile": "PDF",
+    "openImage": "Open the image full size",
+    "openFile": "Open the PDF",
+    "attach": "Attach an image or a PDF",
+    "attachInvalidType": "Only images (PNG, JPEG, WebP, GIF) and PDF files are accepted.",
+    "attachTooLarge": "The file is larger than 10 MB.",
+    "attachDropHint": "Drop the image or PDF here",
+    "attachPreviewImage": "Image preview",
+    "searchPlaceholder": "Search my messages",
+    "searchLabel": "Search my conversations",
+    "searchClear": "Clear the search",
+    "searchLoading": "Searching…",
+    "searchError": "The search failed. Try again.",
+    "searchEmpty": "No message matches.",
+    "searchMore": "More results",
+    "searchInAnnotation": "Annotation by {name}",
+    "searchInReply": "Reply by {name} to an annotation",
+    "loadOlder": "Load earlier messages",
+    "loadingOlder": "Loading…",
+    "loadOlderError": "Earlier messages could not be loaded.",
+    "newerHidden": "Newer messages are not shown.",
+    "goToLatest": "Go to the latest messages",
+    "pushOff": "Turn on message notifications",
+    "pushOn": "Notifications on: click to turn them off",
+    "pushEnabled": "Notifications are on for this browser.",
+    "pushDisabled": "Notifications are off for this browser.",
+    "pushDenied": "Notifications are blocked for this site in the browser settings.",
+    "pushNeedsHomeScreen": "On iPhone, add All-Aboard to the home screen (Share → Add to Home Screen) to get notifications.",
+    "pushError": "Notifications could not be changed. Try again.",
+    "pushServiceBlocked": "Your browser cannot reach its notification service (browser setting, VPN or blocker). Try another browser."
   },
   "admin": {
     "loginRequiredTitle": "Sign-in required",
@@ -811,7 +910,8 @@
       "moderation": "Moderation",
       "denylist": "Denylist",
       "users": "Users",
-      "subjectRequests": "Subjects"
+      "subjectRequests": "Subjects",
+      "chatReports": "Chat reports"
     },
     "moderation": {
       "title": "Moderation",
@@ -880,6 +980,48 @@
       "reject": "Reject",
       "actionErrorTitle": "Action failed",
       "actionPending": "Processing…"
+    },
+    "chatReports": {
+      "title": "Chat reports",
+      "description": "Messages and people reported in the chat. Only the reported message is shown, not the rest of the conversation.",
+      "filterAria": "Filter by status",
+      "filter": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed",
+        "all": "All"
+      },
+      "status": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed"
+      },
+      "reason": {
+        "spam": "Spam",
+        "harassment": "Harassment",
+        "inappropriate": "Inappropriate",
+        "other": "Other"
+      },
+      "kind": {
+        "text": "Text message",
+        "audio": "Voice message",
+        "video": "Video message",
+        "image": "Image",
+        "file": "PDF"
+      },
+      "who": "<strong>{reporter}</strong> reports <strong>{reported}</strong>",
+      "personReported": "The person is reported, without a specific message.",
+      "deletedSince": "Deleted since by its author",
+      "mediaReleased": "The file is no longer kept since the report was closed.",
+      "handledBy": "Handled by {name} on {date}",
+      "empty": "No reports in this category.",
+      "resolve": "Resolve",
+      "resolveAndDelete": "Resolve and delete the message",
+      "deleteConfirm": "Delete this message for both participants? Its file will be deleted.",
+      "dismiss": "Dismiss",
+      "reopen": "Reopen",
+      "actionErrorTitle": "Action failed",
+      "openPdf": "Open the reported PDF"
     }
   },
   "missions": {
@@ -1010,6 +1152,82 @@
       "confirmRemove": "Confirm with your passkey",
       "removing": "Removing…",
       "removeFailed": "Could not remove the device. Try again in a moment."
+    }
+  },
+  "projects": {
+    "title": "Projects",
+    "backToProfile": "Back to {name}’s profile",
+    "byOwner": "By <owner></owner>, on {date}",
+    "editCta": "Edit",
+    "deleteCta": "Delete",
+    "deleteConfirm": "Delete this project? It will leave your profile.",
+    "continueOnGithub": "Continue on GitHub",
+    "form": {
+      "newTitle": "New project",
+      "editTitle": "Edit project",
+      "intro": "Show a project you built: a summary, a page that describes it like a README, and its GitHub repository if it has one.",
+      "title": "Title",
+      "summary": "Summary",
+      "summaryHint": "One or two sentences, shown on your profile.",
+      "repo": "GitHub repository (optional)",
+      "body": "Description (Markdown)",
+      "bodyHint": "Write it like a README: headings, lists, code, links. HTML is not displayed.",
+      "skills": "Skills used",
+      "titleTooShort": "The title needs at least 3 characters.",
+      "summaryTooShort": "The summary needs at least 10 characters.",
+      "repoInvalid": "The link must be a GitHub repository: https://github.com/owner/repo",
+      "publish": "Publish project",
+      "save": "Save",
+      "cancel": "Cancel",
+      "importReadme": "Import README from GitHub",
+      "importing": "Importing…",
+      "importHint": "Fills the description with the repository’s README (public repositories). You can edit it before saving.",
+      "imported": "{path} imported. Review it, then save.",
+      "importReplaceConfirm": "Replace the current description with the repository’s README?"
+    },
+    "importedFromGithub": "Imported from the GitHub README on {date}.",
+    "vote": {
+      "count": "{count, plural, =0 {No +1 yet} one {# +1} other {# +1s}}",
+      "cta": "+1",
+      "withdraw": "Withdraw my +1",
+      "voteOnChain": "My +1 on Intuition ↗",
+      "proofNote": "+1s are published on Intuition (testnet): each one is a deposit from the account of the person who gives it.",
+      "proofLink": "Project on Intuition ↗",
+      "signInToVote": "Sign in to give a +1",
+      "skillsBefore": "Do you vouch for some skills? Tick them before your +1.",
+      "skillsVoted": "Skills you vouch for (saved on each click):"
+    },
+    "dashboard": {
+      "title": "My projects",
+      "description": "The projects you show on your profile. Other members can give them a +1.",
+      "addCta": "Add a project",
+      "empty": "You have no project yet. Add a GitHub repository, a school project or a side project.",
+      "editCta": "Edit",
+      "viewCta": "View",
+      "profileLink": "View my profile",
+      "loadError": "Your projects cannot be loaded right now."
+    },
+    "hub": {
+      "title": "Projects",
+      "description": "What members build outside of missions. Open a project to read it and give it a +1.",
+      "myProjects": "My projects",
+      "addCta": "Add a project",
+      "sortAria": "Sort projects",
+      "skillsAria": "Filter by skill",
+      "sort": {
+        "recent": "Recent",
+        "top": "Most endorsed"
+      },
+      "allSkills": "All skills",
+      "githubBadge": "GitHub",
+      "loadErrorTitle": "Projects cannot be loaded",
+      "emptyTitle": "No project yet",
+      "emptySkillTitle": "No {skill} project yet",
+      "emptyDescription": "Be the first: add a GitHub repository, a school project or a side project.",
+      "pagesAria": "Pages",
+      "previous": "← Previous",
+      "next": "Next →",
+      "pageLabel": "Page {page}"
     }
   }
 }

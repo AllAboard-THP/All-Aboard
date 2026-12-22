@@ -6,18 +6,22 @@
  * Attest → one `deposit` row. Withdraw → the pending deposit is cancelled if it
  * was never signed, otherwise one `redeem` row on the account that holds the
  * position. Attesting again while a redeem is still pending cancels the redeem.
+ *
+ * A resource vote can also switch sides: {@link reconcileMemberPosition} moves
+ * the position from one vault to the other (ADR 0011 §2b).
  */
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { MemberSigningSummary } from "@allaboard/types";
 import type { AppDatabase } from "../../db/client.js";
 import { memberAttestations } from "../../db/schema.js";
 import { loadIntuitionConfig } from "../config.js";
+import { currentMemberAccount } from "./accounts.js";
 import { loadMemberAccountsConfig } from "./config.js";
 
 export type MemberAttestationRow = typeof memberAttestations.$inferSelect;
 
-/** Product rows a member can sign for. Resource votes join in #216. */
-export type MemberAttestationSource = "certification";
+/** Product rows a member can sign for: skill +1s, resource votes (#216), project +1s. */
+export type MemberAttestationSource = "certification" | "resource_vote" | "project_vote";
 
 /**
  * Member signing is on when the bundler and paymaster are configured and the
@@ -121,6 +125,100 @@ export async function enqueueMemberRedeem(
     termId: latest.termId,
     curveId: latest.curveId,
   });
+  return "queued";
+}
+
+type Position = { termId: string; curveId: number; accountId: string | null } | null;
+
+/** Where the position ends after these rows, in order (null: nothing held). */
+function positionAfter(rows: MemberAttestationRow[]): Position {
+  let held: Position = null;
+  for (const row of rows) {
+    held =
+      row.action === "deposit" ?
+        { termId: row.termId, curveId: row.curveId, accountId: row.accountId }
+      : null;
+  }
+  return held;
+}
+
+/**
+ * Makes the member's position on one product row match `termId`: a deposit
+ * there, or nothing (`null`). For a resource vote, `termId` is the claim's
+ * vault (+1) or its counter vault (-1). Idempotent.
+ *
+ * Rows already queued that lead to the same place are kept. Otherwise they
+ * are cancelled and the difference with what is signed (submitted or
+ * confirmed) is queued: a redeem of the held position, then a deposit. The
+ * redeem must come first: the MultiVault refuses a deposit in a counter vault
+ * while the account holds shares in the claim (`MultiVault_HasCounterStake`).
+ *
+ * A position held by a previous account (its owner passkey was deleted) can
+ * no longer be redeemed: it stays on-chain, and the new account deposits.
+ */
+export async function reconcileMemberPosition(
+  db: Db,
+  input: {
+    userId: string;
+    sourceType: MemberAttestationSource;
+    sourceId: string;
+    termId: string | null;
+    assetsWei: bigint;
+    now?: Date;
+  },
+): Promise<"kept" | "queued"> {
+  const rows = await db
+    .select()
+    .from(memberAttestations)
+    .where(
+      and(
+        eq(memberAttestations.sourceType, input.sourceType),
+        eq(memberAttestations.sourceId, input.sourceId),
+        inArray(memberAttestations.status, [...LIVE_STATUSES]),
+      ),
+    )
+    .orderBy(asc(memberAttestations.createdAt));
+  const target = input.termId?.toLowerCase() ?? null;
+  const same = (position: Position) => (position?.termId.toLowerCase() ?? null) === target;
+  if (same(positionAfter(rows))) return "kept";
+
+  for (const row of rows) {
+    if (row.status === "pending") await cancel(db, row.id);
+  }
+  const held = positionAfter(rows.filter((row) => row.status !== "pending"));
+  const now = input.now ?? new Date();
+  // Distinct timestamps keep the redeem before the deposit (rows are signed in that order).
+  let step = 0;
+  const at = () => new Date(now.getTime() + step++);
+
+  if (held && !same(held)) {
+    const current = await currentMemberAccount(db, input.userId);
+    if (!held.accountId || held.accountId === current?.id) {
+      await db.insert(memberAttestations).values({
+        userId: input.userId,
+        accountId: held.accountId,
+        action: "redeem",
+        sourceType: input.sourceType,
+        sourceId: input.sourceId,
+        termId: held.termId,
+        curveId: held.curveId,
+        createdAt: at(),
+        updatedAt: now,
+      });
+    }
+  }
+  if (input.termId && !same(held)) {
+    await db.insert(memberAttestations).values({
+      userId: input.userId,
+      action: "deposit",
+      sourceType: input.sourceType,
+      sourceId: input.sourceId,
+      termId: input.termId,
+      assetsWei: input.assetsWei.toString(),
+      createdAt: at(),
+      updatedAt: now,
+    });
+  }
   return "queued";
 }
 

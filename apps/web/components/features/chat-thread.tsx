@@ -2,7 +2,10 @@
 
 import type { ChatMessage } from "@allaboard/types";
 import type { RecordedMedia } from "@allaboard/ui/hooks/media-recorder";
+import { Button } from "@allaboard/ui/components/button";
 import { cn } from "@allaboard/ui/lib/utils";
+import { withWebmDuration } from "@allaboard/ui/lib/webm-duration";
+import { attachmentKindFor, formatFileSize } from "@allaboard/ui/lib/chat-attachments";
 import {
   ChatComposerSession,
   type ChatComposerLabels,
@@ -11,8 +14,28 @@ import {
   ChatMessageContent,
   type ChatBubbleLabels,
 } from "@allaboard/ui/patterns/chat-message-bubbles";
+import {
+  ChatMessageEditor,
+  ChatReactionBar,
+  ChatReplyBanner,
+  ChatReplyQuote,
+  ChatTypingIndicator,
+  type ChatMessageExtrasLabels,
+  type ChatReactionChoice,
+  type ChatReplyView,
+} from "@allaboard/ui/patterns/chat-message-extras";
+import {
+  ChatBlockedNotice,
+  ChatConversationMenu,
+  ChatDeleteDialog,
+  ChatMessageMenu,
+  ChatReportDialog,
+  type ChatReportSubmission,
+  type ChatSafetyLabels,
+} from "@allaboard/ui/patterns/chat-safety";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import type { AppLocale } from "@/i18n/routing";
 import { VideoMessageAnnotations } from "@/components/features/video-message-annotations";
@@ -28,7 +51,29 @@ import {
   sendChatMediaMessage,
   sendChatMessage,
 } from "@/lib/chat-client";
+import {
+  CHAT_REACTION_EMOJIS,
+  applyReactionEvent,
+  asDeletedMessage,
+  blockChatUser,
+  deleteChatMessage,
+  editChatMessage,
+  parseConversationReadEvent,
+  parseConversationTypingEvent,
+  parseMessageDeletedEvent,
+  parseMessageReactionsEvent,
+  parseMessageUpdatedEvent,
+  reportInConversation,
+  setChatReaction,
+  unblockChatUser,
+} from "@/lib/chat-safety-client";
+import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import { APP_TIME_ZONE } from "@/lib/app-time-zone";
 import { buildConversationWsUrl } from "@/lib/public-api-url";
+import { stripImageMetadata } from "@/lib/chat-image-upload";
+import { fetchOlderMessages, prependOlder } from "@/lib/chat-search-client";
+import { Link } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 
 type CurrentUser = {
   userId: string;
@@ -43,7 +88,30 @@ type Props = {
   locale: AppLocale;
   peerDisplayName: string;
   peerAvatarUrl?: string;
+  /** #241: the other participant, for report and block. */
+  peerId?: string;
+  blockedByMe?: boolean;
+  canSend?: boolean;
+  /** #241 lot 2: the other participant's read marker, for "Seen". */
+  peerLastReadAt?: string;
+  /** #241 lot 3: open on this message (search hit) instead of the bottom. */
+  focusMessageId?: string;
+  /** #241 lot 3: older messages can be loaded above. */
+  hasOlder?: boolean;
+  /** #241 lot 3: a search window that stops before the newest messages. */
+  hasNewer?: boolean;
 };
+
+/** How long "typing…" stays after the last event (#241 lot 2). */
+const TYPING_VISIBLE_MS = 5_000;
+/** At most one typing frame sent in this window (the API relays one per 3 s). */
+const TYPING_SEND_INTERVAL_MS = 2_500;
+
+type ReportTarget = { kind: "message"; messageId: string } | { kind: "person" };
+
+function isBlockedError(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === "blocked";
+}
 
 type DisplayMessage = ChatMessage & { optimistic?: boolean };
 
@@ -52,6 +120,7 @@ function formatMessageTime(iso: string, locale: AppLocale): string {
   return new Date(iso).toLocaleTimeString(bcp47, {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: APP_TIME_ZONE,
   });
 }
 
@@ -90,6 +159,22 @@ function replaceOptimistic(
   return messages.map((item) => (item.id === optimisticId ? message : item));
 }
 
+/** The quote on an optimistic reply, before the server sends the real excerpt. */
+function optimisticReply(
+  quoted: ChatMessage,
+  currentUser: CurrentUser,
+  peerDisplayName: string,
+): NonNullable<ChatMessage["replyTo"]> {
+  return {
+    id: quoted.id,
+    userId: quoted.userId,
+    userName: quoted.userId === currentUser.userId ? currentUser.displayName : peerDisplayName,
+    kind: quoted.kind,
+    deleted: Boolean(quoted.deletedAt),
+    ...(quoted.body ? { excerpt: quoted.body.slice(0, 140) } : {}),
+  };
+}
+
 export function ChatThread({
   conversationId,
   initialMessages,
@@ -97,9 +182,34 @@ export function ChatThread({
   locale,
   peerDisplayName,
   peerAvatarUrl,
+  peerId,
+  blockedByMe: initialBlockedByMe = false,
+  canSend: initialCanSend = true,
+  peerLastReadAt: initialPeerLastReadAt,
+  focusMessageId,
+  hasOlder: initialHasOlder = false,
+  hasNewer: initialHasNewer = false,
 }: Props) {
   const t = useTranslations("messages");
+  const tErrors = useTranslations("errors");
+  const router = useRouter();
   const [messages, setMessages] = useState<DisplayMessage[]>(initialMessages);
+  const [blockedByMe, setBlockedByMe] = useState(initialBlockedByMe);
+  const [canSend, setCanSend] = useState(initialCanSend);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [actionPending, setActionPending] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<DisplayMessage | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [peerLastReadAt, setPeerLastReadAt] = useState(initialPeerLastReadAt);
+  const [peerTyping, setPeerTyping] = useState(false);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastTypingSentRef = useRef(0);
+  const wsRef = useRef<WebSocket | null>(null);
+  const currentUserIdRef = useRef(currentUser.userId);
+  currentUserIdRef.current = currentUser.userId;
   const bottomRef = useRef<HTMLDivElement>(null);
   const [annotationBus] = useState(createAnnotationBus);
   const conversationIdRef = useRef(conversationId);
@@ -110,7 +220,82 @@ export function ChatThread({
     videoMessage: t("previewVideo"),
     sending: t("sendPending"),
     duration: t("duration"),
+    deleted: t("messageDeleted"),
+    image: t("previewImage"),
+    file: t("previewFile"),
+    openImage: t("openImage"),
+    openFile: t("openFile"),
+    fileSize: (bytes) => formatFileSize(bytes, locale === "fr" ? "fr-FR" : "en-US"),
   };
+
+  const safetyLabels: ChatSafetyLabels = {
+    messageActions: t("safetyMessageActions"),
+    conversationActions: t("safetyConversationActions"),
+    deleteMessage: t("safetyDelete"),
+    reportMessage: t("safetyReport"),
+    reportPerson: t("safetyReportPerson", { name: peerDisplayName }),
+    block: t("safetyBlock", { name: peerDisplayName }),
+    unblock: t("safetyUnblock", { name: peerDisplayName }),
+    deleteTitle: t("safetyDeleteTitle"),
+    deleteDescription: t("safetyDeleteDescription"),
+    deleteConfirm: t("safetyDeleteConfirm"),
+    cancel: t("safetyCancel"),
+    reportMessageTitle: t("safetyReportMessageTitle"),
+    reportPersonTitle: t("safetyReportPersonTitle", { name: peerDisplayName }),
+    reportDescription: t("safetyReportDescription"),
+    reasonLegend: t("safetyReasonLegend"),
+    reasons: {
+      spam: t("safetyReasonSpam"),
+      harassment: t("safetyReasonHarassment"),
+      inappropriate: t("safetyReasonInappropriate"),
+      other: t("safetyReasonOther"),
+    },
+    detailsLabel: t("safetyDetailsLabel"),
+    detailsPlaceholder: t("safetyDetailsPlaceholder"),
+    alsoBlock: t("safetyAlsoBlock", { name: peerDisplayName }),
+    reportSubmit: t("safetyReportSubmit"),
+    reportSent: t("safetyReportSent"),
+    blockedByMe: t("safetyBlockedByMe", { name: peerDisplayName }),
+    blockedByOther: t("safetyBlockedByOther"),
+  };
+
+  const extrasLabels: ChatMessageExtrasLabels = {
+    react: t("extrasReact"),
+    reactionCount: (emoji, count) => t("extrasReactionCount", { emoji, count }),
+    reply: t("extrasReply"),
+    replyingTo: (name) => t("extrasReplyingTo", { name }),
+    cancelReply: t("extrasCancelReply"),
+    edit: t("extrasEdit"),
+    edited: t("extrasEdited"),
+    editSave: t("extrasEditSave"),
+    editCancel: t("extrasEditCancel"),
+    editLabel: t("extrasEditLabel"),
+    seen: t("extrasSeen"),
+    typing: (name) => t("extrasTyping", { name }),
+    quoteVoice: t("previewVoice"),
+    quoteVideo: t("previewVideo"),
+    quoteImage: t("previewImage"),
+    quoteFile: t("previewFile"),
+    quoteDeleted: t("messageDeleted"),
+  };
+
+  function replyViewOf(message: DisplayMessage): ChatReplyView {
+    return {
+      authorName:
+        message.userId === currentUser.userId ? currentUser.displayName : peerDisplayName,
+      kind: message.kind,
+      deleted: Boolean(message.deletedAt),
+      ...(message.body ? { excerpt: message.body } : {}),
+    };
+  }
+
+  function errorText(error: unknown): string {
+    const key =
+      error instanceof ApiRequestError ?
+        mapApiError({ status: error.status, body: { error: error.code } })
+      : "unknown";
+    return tErrors(key);
+  }
 
   const composerLabels: ChatComposerLabels = {
     send: t("send"),
@@ -144,6 +329,11 @@ export function ChatThread({
     audioMicrophoneUnavailable: t("recorderAudioMicrophoneUnavailable"),
     audioScreenUnavailable: t("recorderAudioScreenUnavailable"),
     audioSilent: t("recorderAudioSilent"),
+    attach: t("attach"),
+    attachInvalidType: t("attachInvalidType"),
+    attachTooLarge: t("attachTooLarge"),
+    attachDropHint: t("attachDropHint"),
+    attachPreviewImage: t("attachPreviewImage"),
   };
 
   useEffect(() => {
@@ -151,6 +341,60 @@ export function ChatThread({
   }, [conversationId, initialMessages]);
 
   useEffect(() => {
+    setBlockedByMe(initialBlockedByMe);
+    setCanSend(initialCanSend);
+  }, [conversationId, initialBlockedByMe, initialCanSend]);
+
+  useEffect(() => {
+    setPeerLastReadAt(initialPeerLastReadAt);
+    setReplyTo(null);
+    setEditingId(null);
+    setPeerTyping(false);
+  }, [conversationId, initialPeerLastReadAt]);
+
+  useEffect(() => () => clearTimeout(typingTimerRef.current), []);
+
+  // #241 lot 3: a search hit opens on its message; later messages still
+  // scroll to the bottom.
+  const focusPendingRef = useRef(focusMessageId);
+  const [hasOlder, setHasOlder] = useState(initialHasOlder);
+  const [hasNewer, setHasNewer] = useState(initialHasNewer);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  /** Set while prepending: keep the reader's place instead of scrolling down. */
+  const keepScrollRef = useRef<number | null>(null);
+  const hasNewerRef = useRef(initialHasNewer);
+  hasNewerRef.current = hasNewer;
+  useEffect(() => {
+    setHasOlder(initialHasOlder);
+    setHasNewer(initialHasNewer);
+    setOlderError(false);
+  }, [conversationId, initialHasOlder, initialHasNewer]);
+  useEffect(() => {
+    focusPendingRef.current = focusMessageId;
+  }, [conversationId, focusMessageId]);
+  useEffect(() => {
+    if (keepScrollRef.current !== null && listRef.current) {
+      // Older messages were added above: stay on the same message.
+      const list = listRef.current;
+      list.scrollTop = list.scrollHeight - keepScrollRef.current;
+      keepScrollRef.current = null;
+      return;
+    }
+    const focus = focusPendingRef.current;
+    if (focus) {
+      focusPendingRef.current = undefined;
+      const element = document.getElementById(`chat-message-${focus}`);
+      if (element) {
+        element.scrollIntoView({ behavior: "auto", block: "center" });
+        element.dataset.highlight = "true";
+        setTimeout(() => {
+          delete element.dataset.highlight;
+        }, 2_500);
+        return;
+      }
+    }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
@@ -164,21 +408,108 @@ export function ChatThread({
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    let openedBefore = false;
+
+    /** Adds the messages that arrived while the socket was down. */
+    async function catchUp() {
+      if (hasNewerRef.current) return;
+      const res = await fetch(
+        `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
+        { cache: "no-store", credentials: "include" },
+      );
+      if (!res.ok || disposed) return;
+      const { items } = (await res.json()) as { items?: ChatMessage[] };
+      if (!disposed && items) setMessages((prev) => items.reduce(upsertMessage, prev));
+    }
 
     async function connect() {
       if (disposed) return;
       try {
-        const { token } = await fetchConversationWsToken(conversationId);
+        const { token, apiBaseUrl } = await fetchConversationWsToken(conversationId);
         if (disposed) return;
-        const url = buildConversationWsUrl(conversationId, token);
+        const url = buildConversationWsUrl(conversationId, token, apiBaseUrl);
         ws = new WebSocket(url);
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          if (openedBefore) catchUp().catch(() => undefined);
+          openedBefore = true;
+        };
 
         ws.onmessage = (event) => {
           try {
             const payload: unknown = JSON.parse(String(event.data));
             const message = parseChatWsMessage(payload);
             if (message) {
-              setMessages((prev) => upsertMessage(prev, message));
+              // A search window that stops before the newest messages: do not
+              // append after a gap, the banner points to the latest instead.
+              if (!hasNewerRef.current) {
+                setMessages((prev) => upsertMessage(prev, message));
+              }
+              // A new message from the other person ends their typing, and
+              // while the thread is open it counts as read (#241 "Seen").
+              if (message.userId !== currentUserIdRef.current) {
+                setPeerTyping(false);
+                markConversationRead(conversationId).catch(() => undefined);
+              }
+              return;
+            }
+            const updated = parseMessageUpdatedEvent(payload);
+            if (updated) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === updated.item.id
+                    ? { ...m, body: updated.item.body, editedAt: updated.item.editedAt }
+                    : m,
+                ),
+              );
+              return;
+            }
+            const reactions = parseMessageReactionsEvent(payload);
+            if (reactions) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === reactions.messageId
+                    ? {
+                        ...m,
+                        reactions: applyReactionEvent(
+                          m.reactions,
+                          reactions,
+                          currentUserIdRef.current,
+                        ),
+                      }
+                    : m,
+                ),
+              );
+              return;
+            }
+            const read = parseConversationReadEvent(payload);
+            if (read) {
+              if (read.userId !== currentUserIdRef.current) {
+                setPeerLastReadAt(read.lastReadAt);
+              }
+              return;
+            }
+            const typing = parseConversationTypingEvent(payload);
+            if (typing) {
+              if (typing.userId !== currentUserIdRef.current) {
+                setPeerTyping(true);
+                clearTimeout(typingTimerRef.current);
+                typingTimerRef.current = setTimeout(
+                  () => setPeerTyping(false),
+                  TYPING_VISIBLE_MS,
+                );
+              }
+              return;
+            }
+            // #241: a deleted message turns into its placeholder for both.
+            const deleted = parseMessageDeletedEvent(payload);
+            if (deleted) {
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === deleted.messageId ? asDeletedMessage(m, deleted.deletedAt) : m,
+                ),
+              );
               return;
             }
             // #197: annotation events go to the video message they belong to.
@@ -211,16 +542,19 @@ export function ChatThread({
       disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       ws?.close();
+      wsRef.current = null;
     };
   }, [annotationBus, conversationId]);
 
   const sendText = useCallback(
     async (body: string) => {
       const requestConversationId = conversationId;
+      const quoted = replyTo;
       const optimistic: DisplayMessage = {
         id: `opt-${Date.now()}`,
         kind: "text",
         body,
+        ...(quoted ? { replyTo: optimisticReply(quoted, currentUser, peerDisplayName) } : {}),
         userId: currentUser.userId,
         userName: currentUser.displayName,
         avatarUrl: currentUser.avatarUrl,
@@ -232,17 +566,22 @@ export function ChatThread({
       setMessages((prev) => [...prev, optimistic]);
 
       try {
-        const { item } = await sendChatMessage(conversationId, body);
+        setReplyTo(null);
+        const { item } = await sendChatMessage(conversationId, body, quoted?.id);
         if (conversationIdRef.current !== requestConversationId) return;
         setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+        // Sent from a search window: show it with the latest messages.
+        if (hasNewerRef.current) router.push(`/messages/${requestConversationId}`);
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+          if (isBlockedError(error)) setCanSend(false);
+          if (quoted) setReplyTo(quoted);
         }
         throw error;
       }
     },
-    [conversationId, currentUser],
+    [conversationId, currentUser, peerDisplayName, replyTo, router],
   );
 
   const sendMedia = useCallback(
@@ -252,9 +591,11 @@ export function ChatThread({
       onProgress: (percent: number) => void,
     ) => {
       const requestConversationId = conversationId;
+      const quoted = replyTo;
       const optimistic: DisplayMessage = {
         id: `opt-${Date.now()}`,
         kind: recording.kind,
+        ...(quoted ? { replyTo: optimisticReply(quoted, currentUser, peerDisplayName) } : {}),
         body: caption || undefined,
         attachment: {
           url: recording.previewUrl,
@@ -274,24 +615,252 @@ export function ChatThread({
       setMessages((prev) => [...prev, optimistic]);
 
       try {
+        // Recorded WebM has no duration in its header: write it before upload
+        // so every player knows the length and can seek.
+        setReplyTo(null);
+        const blob = await withWebmDuration(recording.blob, recording.durationMs);
         const { item } = await sendChatMediaMessage(
           conversationId,
-          buildChatMediaFormData(recording, caption),
+          buildChatMediaFormData(
+            { ...recording, blob, ...(quoted ? { replyToMessageId: quoted.id } : {}) },
+            caption,
+          ),
           { onProgress },
         );
         if (conversationIdRef.current !== requestConversationId) return;
         setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+        // Sent from a search window: show it with the latest messages.
+        if (hasNewerRef.current) router.push(`/messages/${requestConversationId}`);
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+          if (isBlockedError(error)) setCanSend(false);
+          if (quoted) setReplyTo(quoted);
         }
         throw error;
       }
     },
-    [conversationId, currentUser],
+    [conversationId, currentUser, peerDisplayName, replyTo, router],
   );
 
+  /** #241 lot 3: an image (metadata stripped first) or a PDF. */
+  const sendFile = useCallback(
+    async (file: File, caption: string, onProgress: (percent: number) => void) => {
+      const kind = attachmentKindFor(file.type);
+      if (!kind) throw new Error("invalid_type");
+      const requestConversationId = conversationId;
+      const quoted = replyTo;
+      const localUrl =
+        kind === "image" && typeof URL.createObjectURL === "function"
+          ? URL.createObjectURL(file)
+          : undefined;
+      const optimistic: DisplayMessage = {
+        id: `opt-${Date.now()}`,
+        kind,
+        ...(quoted ? { replyTo: optimisticReply(quoted, currentUser, peerDisplayName) } : {}),
+        body: caption || undefined,
+        attachment: {
+          url: localUrl ?? "#",
+          mimeType: file.type,
+          sizeBytes: file.size,
+          source: "upload",
+          name: file.name,
+        },
+        userId: currentUser.userId,
+        userName: currentUser.displayName,
+        avatarUrl: currentUser.avatarUrl,
+        createdAt: new Date().toISOString(),
+        type: "message",
+        optimistic: true,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+
+      try {
+        setReplyTo(null);
+        const upload = kind === "image" ? await stripImageMetadata(file) : file;
+        const { item } = await sendChatMediaMessage(
+          conversationId,
+          buildChatMediaFormData(
+            {
+              kind,
+              blob: upload,
+              mimeType: upload.type,
+              source: "upload",
+              fileName: file.name,
+              ...(quoted ? { replyToMessageId: quoted.id } : {}),
+            },
+            caption,
+          ),
+          { onProgress },
+        );
+        if (conversationIdRef.current !== requestConversationId) return;
+        setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+        // Sent from a search window: show it with the latest messages.
+        if (hasNewerRef.current) router.push(`/messages/${requestConversationId}`);
+      } catch (error) {
+        if (conversationIdRef.current === requestConversationId) {
+          setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+          if (isBlockedError(error)) setCanSend(false);
+          if (quoted) setReplyTo(quoted);
+        }
+        throw error;
+      } finally {
+        if (localUrl) URL.revokeObjectURL(localUrl);
+      }
+    },
+    [conversationId, currentUser, peerDisplayName, replyTo, router],
+  );
+
+  const sendTyping = useCallback(() => {
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < TYPING_SEND_INTERVAL_MS) return;
+    const socket = wsRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    lastTypingSentRef.current = now;
+    socket.send(JSON.stringify({ type: "typing" }));
+  }, []);
+
+  async function saveEdit(messageId: string, body: string) {
+    setActionPending(true);
+    setEditError(null);
+    try {
+      const { item } = await editChatMessage(conversationId, messageId, body);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === item.id ? { ...m, body: item.body, editedAt: item.editedAt } : m)),
+      );
+      setEditingId(null);
+    } catch (error) {
+      setEditError(errorText(error));
+      if (isBlockedError(error)) setCanSend(false);
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function toggleReaction(message: DisplayMessage, emoji: ChatReactionChoice, on: boolean) {
+    try {
+      const { reactions } = await setChatReaction(conversationId, message.id, emoji, on);
+      setMessages((prev) => prev.map((m) => (m.id === message.id ? { ...m, reactions } : m)));
+    } catch (error) {
+      toast.error(errorText(error));
+      if (isBlockedError(error)) setCanSend(false);
+    }
+  }
+
+  async function loadOlder() {
+    const oldest = messages.find((m) => !m.optimistic);
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderError(false);
+    try {
+      const page = await fetchOlderMessages(conversationId, oldest.id);
+      if (listRef.current) {
+        keepScrollRef.current = listRef.current.scrollHeight - listRef.current.scrollTop;
+      }
+      setMessages((prev) => prependOlder(prev, page.items));
+      setHasOlder(Boolean(page.hasOlder));
+    } catch {
+      setOlderError(true);
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
+
+  function jumpTo(messageId: string) {
+    const element = document.getElementById(`chat-message-${messageId}`);
+    if (!element) return;
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
+    element.dataset.highlight = "true";
+    setTimeout(() => {
+      delete element.dataset.highlight;
+    }, 1_500);
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setActionPending(true);
+    setActionError(null);
+    try {
+      const { item } = await deleteChatMessage(conversationId, deleteTarget);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === item.id ? asDeletedMessage(m, item.deletedAt!) : m)),
+      );
+      setDeleteTarget(null);
+      router.refresh();
+    } catch (error) {
+      setActionError(errorText(error));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function submitReport(report: ChatReportSubmission) {
+    if (!reportTarget) return;
+    setActionPending(true);
+    setActionError(null);
+    try {
+      const { blocked } = await reportInConversation(conversationId, {
+        reason: report.reason,
+        ...(report.details ? { details: report.details } : {}),
+        ...(reportTarget.kind === "message" ? { messageId: reportTarget.messageId } : {}),
+        ...(report.block ? { block: true } : {}),
+      });
+      setReportTarget(null);
+      toast.success(safetyLabels.reportSent);
+      if (blocked) {
+        setBlockedByMe(true);
+        setCanSend(false);
+        router.refresh();
+      }
+    } catch (error) {
+      setActionError(errorText(error));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
+  async function block() {
+    if (!peerId || !window.confirm(t("safetyBlockConfirm", { name: peerDisplayName }))) {
+      return;
+    }
+    try {
+      await blockChatUser(peerId);
+      setBlockedByMe(true);
+      setCanSend(false);
+      router.refresh();
+    } catch (error) {
+      toast.error(errorText(error));
+    }
+  }
+
+  async function unblock() {
+    if (!peerId) return;
+    setActionPending(true);
+    try {
+      await unblockChatUser(peerId);
+      setBlockedByMe(false);
+      // The other person may still block the viewer: the server decides.
+      router.refresh();
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setActionPending(false);
+    }
+  }
+
   const peerAvatar = peerAvatarUrl?.trim() ? peerAvatarUrl.trim() : null;
+
+  // #241 lot 2: "Seen" under the viewer's last message the other person read.
+  const seenMessageId = (() => {
+    if (!peerLastReadAt) return null;
+    const readUntil = new Date(peerLastReadAt).getTime();
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const m = messages[i]!;
+      if (m.userId !== currentUser.userId || m.optimistic || m.deletedAt) continue;
+      if (new Date(m.createdAt).getTime() <= readUntil) return m.id;
+    }
+    return null;
+  })();
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="chat-thread">
@@ -314,27 +883,66 @@ export function ChatThread({
         <h2 className="m-0 text-base font-semibold text-foreground">
           {peerDisplayName}
         </h2>
+        {peerId ? (
+          <div className="ml-auto">
+            <ChatConversationMenu
+              labels={safetyLabels}
+              blockedByMe={blockedByMe}
+              onReport={() => {
+                setActionError(null);
+                setReportTarget({ kind: "person" });
+              }}
+              onBlock={block}
+              onUnblock={unblock}
+            />
+          </div>
+        ) : null}
       </header>
 
       <div
+        ref={listRef}
         className="flex-1 overflow-y-auto p-4 space-y-4"
         aria-label={t("threadMessagesAria")}
       >
+        {hasOlder ? (
+          <div className="flex flex-col items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void loadOlder()}
+              disabled={loadingOlder}
+              data-testid="chat-load-older"
+            >
+              {loadingOlder ? t("loadingOlder") : t("loadOlder")}
+            </Button>
+            {olderError ? (
+              <p role="alert" className="m-0 text-xs text-destructive">
+                {t("loadOlderError")}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {messages.map((msg) => {
           const isMine = msg.userId === currentUser.userId;
           const avatar = isMine
             ? currentUser.avatarUrl?.trim() || null
             : peerAvatar;
           const name = isMine ? currentUser.displayName : peerDisplayName;
+          const deleted = Boolean(msg.deletedAt);
+          const actionable = !msg.optimistic && !deleted;
+          const interactive = actionable && canSend;
+          const editing = editingId === msg.id;
 
           return (
             <div
               key={msg.id}
               className={cn(
-                "flex items-end gap-2",
+                "flex items-end gap-2 rounded-lg transition-colors duration-500 data-[highlight=true]:bg-primary/10",
                 isMine ? "flex-row-reverse" : "flex-row",
               )}
               data-testid="chat-message"
+              id={`chat-message-${msg.id}`}
             >
               {!isMine &&
                 (avatar ? (
@@ -358,13 +966,45 @@ export function ChatThread({
                   isMine ? "items-end" : "items-start",
                 )}
               >
+                {msg.replyTo && !deleted ? (
+                  <ChatReplyQuote
+                    reply={{
+                      authorName:
+                        msg.replyTo.userId === currentUser.userId
+                          ? currentUser.displayName
+                          : msg.replyTo.userName,
+                      kind: msg.replyTo.kind,
+                      deleted: msg.replyTo.deleted,
+                      ...(msg.replyTo.excerpt ? { excerpt: msg.replyTo.excerpt } : {}),
+                    }}
+                    labels={extrasLabels}
+                    mine={isMine}
+                    onJump={() => jumpTo(msg.replyTo!.id)}
+                  />
+                ) : null}
+                {editing ? (
+                  <ChatMessageEditor
+                    initialBody={msg.body ?? ""}
+                    labels={extrasLabels}
+                    onSave={(body) => void saveEdit(msg.id, body)}
+                    onCancel={() => {
+                      setEditingId(null);
+                      setEditError(null);
+                    }}
+                    pending={actionPending}
+                    error={editError}
+                  />
+                ) : (
                 <ChatMessageContent
                   message={{
                     kind: msg.kind,
                     body: msg.body,
                     attachmentUrl: msg.attachment?.url,
                     durationMs: msg.attachment?.durationMs,
+                    attachmentName: msg.attachment?.name,
+                    sizeBytes: msg.attachment?.sizeBytes,
                     pending: msg.optimistic,
+                    deleted,
                   }}
                   mine={isMine}
                   labels={bubbleLabels}
@@ -379,21 +1019,146 @@ export function ChatThread({
                     ) : undefined
                   }
                 />
+                )}
+                {msg.reactions?.length && !deleted ? (
+                  <ChatReactionBar
+                    reactions={msg.reactions}
+                    labels={extrasLabels}
+                    mine={isMine}
+                    disabled={!interactive}
+                    onToggle={(emoji, on) => void toggleReaction(msg, emoji, on)}
+                  />
+                ) : null}
                 <span className="px-1 text-[10px] text-muted-foreground">
                   {formatMessageTime(msg.createdAt, locale)}
+                  {msg.editedAt && !deleted ? (
+                    <span data-testid="chat-message-edited">
+                      {" · "}
+                      {extrasLabels.edited}
+                    </span>
+                  ) : null}
+                  {seenMessageId === msg.id ? (
+                    <span data-testid="chat-message-seen">
+                      {" · "}
+                      {extrasLabels.seen}
+                    </span>
+                  ) : null}
                 </span>
               </div>
+              {actionable && !editing ? (
+                <ChatMessageMenu
+                  mine={isMine}
+                  labels={safetyLabels}
+                  className="mb-5 self-end"
+                  extras={
+                    interactive
+                      ? {
+                          reactLabel: extrasLabels.react,
+                          replyLabel: extrasLabels.reply,
+                          editLabel: extrasLabels.edit,
+                          reactions: CHAT_REACTION_EMOJIS,
+                          myReactions: (msg.reactions ?? [])
+                            .filter((r) => r.mine)
+                            .map((r) => r.emoji),
+                          onReact: (emoji, on) =>
+                            void toggleReaction(msg, emoji as ChatReactionChoice, on),
+                          onReply: () => setReplyTo(msg),
+                          ...(isMine && msg.kind === "text"
+                            ? {
+                                onEdit: () => {
+                                  setEditError(null);
+                                  setEditingId(msg.id);
+                                },
+                              }
+                            : {}),
+                        }
+                      : undefined
+                  }
+                  onDelete={() => {
+                    setActionError(null);
+                    setDeleteTarget(msg.id);
+                  }}
+                  onReport={() => {
+                    setActionError(null);
+                    setReportTarget({ kind: "message", messageId: msg.id });
+                  }}
+                />
+              ) : null}
             </div>
           );
         })}
         <div ref={bottomRef} />
       </div>
 
-      <ChatComposerSession
-        key={conversationId}
-        labels={composerLabels}
-        onSendText={sendText}
-        onSendMedia={sendMedia}
+      {hasNewer ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground"
+          data-testid="chat-newer-hidden"
+        >
+          <span>{t("newerHidden")}</span>
+          <Link
+            href={`/messages/${conversationId}`}
+            className="font-medium text-primary hover:underline"
+            data-testid="chat-go-latest"
+          >
+            {t("goToLatest")}
+          </Link>
+        </div>
+      ) : null}
+
+      {peerTyping ? (
+        <ChatTypingIndicator name={peerDisplayName} labels={extrasLabels} />
+      ) : null}
+
+      {canSend ? (
+        <ChatComposerSession
+          key={conversationId}
+          labels={composerLabels}
+          onSendText={sendText}
+          onSendMedia={sendMedia}
+          onSendFile={sendFile}
+          onTyping={sendTyping}
+          header={
+            replyTo ? (
+              <ChatReplyBanner
+                reply={replyViewOf(replyTo)}
+                labels={extrasLabels}
+                onCancel={() => setReplyTo(null)}
+              />
+            ) : null
+          }
+        />
+      ) : (
+        <ChatBlockedNotice
+          blockedByMe={blockedByMe}
+          labels={safetyLabels}
+          onUnblock={peerId ? unblock : undefined}
+          pending={actionPending}
+        />
+      )}
+
+      <ChatDeleteDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        onConfirm={confirmDelete}
+        labels={safetyLabels}
+        pending={actionPending}
+        error={actionError}
+      />
+      <ChatReportDialog
+        open={reportTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setReportTarget(null);
+        }}
+        target={reportTarget?.kind ?? "message"}
+        onSubmit={submitReport}
+        labels={safetyLabels}
+        pending={actionPending}
+        error={actionError}
+        alreadyBlocked={blockedByMe}
       />
     </div>
   );

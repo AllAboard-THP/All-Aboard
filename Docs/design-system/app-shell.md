@@ -51,7 +51,9 @@ apps/web/app/
 │   │   ├── feed/…
 │   │   ├── dashboard/demo/         # dashboard (content only)
 │   │   ├── dashboard/missions/     # missions board (#193)
+│   │   ├── dashboard/projects/     # my projects, add a project
 │   │   ├── missions/…              # list, detail, new, edit (#193)
+│   │   ├── projects/…              # hub (title only), detail, new, edit
 │   │   └── …
 │   └── (public)/                   # landing, legal, auth — no sidebar
 ```

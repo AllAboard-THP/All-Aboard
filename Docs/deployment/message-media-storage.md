@@ -112,7 +112,7 @@ Leave `MESSAGE_MEDIA_S3_PUBLIC_READ` unset. The API uploads with no object ACL a
 
 The URL is embedded in `ChatMessage.attachment.url` for REST and for the WebSocket push. It expires. Opening the thread again requests a new one. Raise `MESSAGE_MEDIA_SIGNED_URL_TTL_SECONDS` if a long-lived tab must keep playing without a refresh. IAM user keys can sign for at most 7 days.
 
-The API key needs `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, and `s3:HeadObject` on `arn:aws:s3:::BUCKET/messages/*`.
+The API key needs `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, and `s3:HeadObject` on `arn:aws:s3:::BUCKET/messages/*`. The cleanup job (`media:gc`, see [Retention](#retention-and-cleanup-241)) also needs `s3:ListBucket` on `arn:aws:s3:::BUCKET`. An R2 **Object Read & Write** token covers all of them.
 
 ## Public read (optional)
 
@@ -152,6 +152,36 @@ On the **API** application only (Web keeps calling the API through the BFF):
 5. Confirm a new voice message plays in another browser. The attachment URL host is the bucket or a presigned host, not `/uploads/messages/`.
 
 Coolify uses the same variables on the API resource. Build pack and Dockerfile stay `infra/docker/Dockerfile.api`.
+
+## Retention and cleanup (#241)
+
+Rule ([messaging-essentials.md](../product/messaging-essentials.md), decision 3): **a media object lives as long as a message references it.** No time-based expiry.
+
+- **Deleting a message** (`DELETE /conversations/:id/messages/:messageId`) clears the row and removes its object at once. If that storage call fails, the message is still deleted and the API logs `message media delete failed; media:gc will remove it`.
+- **Cleanup job** `media:gc` removes every object under the key prefix that no `messages.attachment_key` references and that is **older than 24 h** (an upload in flight is kept). It catches failed deletes, aborted uploads, and the files of deleted users and conversations, whose message rows go by cascade.
+- **Reported media is evidence** (#241): while a report on a message is open, its object is kept even if the author deletes the message, and `media:gc` counts it as referenced. Once an admin resolves or dismisses the report, the next run removes it if no message references it.
+- It needs `DATABASE_URL` and refuses to run without it: with no list of referenced keys, every object would look orphaned.
+
+```bash
+# Local (worktree root): list what would go, delete nothing
+pnpm --filter api media:gc --dry-run
+
+# In the API container (Dokploy → API → Schedules, or a one-off terminal)
+node dist/scripts/media-gc.js --dry-run
+node dist/scripts/media-gc.js
+```
+
+It prints a JSON summary (`scanned`, `referenced`, `tooRecent`, `orphanCount`, the first 50 `orphans`, `deleted`, `failed`) and exits with code 1 if a delete failed.
+
+**Dokploy schedule**, on the **API** application of each environment (dev, staging, then production):
+
+| Field | Value |
+| --- | --- |
+| Schedule type | Application (runs in the API container, with its variables) |
+| Cron | `30 3 * * *` (daily, 03:30) |
+| Command | `node dist/scripts/media-gc.js` |
+
+Run it once with `--dry-run` first and read the summary before scheduling it.
 
 ## Copy existing local files
 

@@ -1,14 +1,18 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type {
   ConversationsListResponse,
   ConversationWsTokenResponse,
   CreateConversationResponse,
   CreateMessageResponse,
+  DeleteMessageResponse,
+  ConversationSearchResponse,
   MarkConversationReadResponse,
+  MessageReactionsResponse,
+  UpdateMessageResponse,
   MessagesListResponse,
 } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
-import { helpRequests } from "../db/schema.js";
+import { conversations, helpRequests } from "../db/schema.js";
 import { eq } from "drizzle-orm";
 import { getJwtUser } from "../lib/auth-helpers.js";
 import {
@@ -17,18 +21,48 @@ import {
   parseMessagesListQuery,
 } from "../lib/schemas.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
-import { broadcastChatMessage } from "../services/chat-broadcast.js";
+import { isUuid } from "../auth/passkey/config.js";
 import {
+  broadcastChatEvent,
+  broadcastChatMessage,
+  broadcastInboxChanged,
+} from "../services/chat-broadcast.js";
+import {
+  deleteMessage,
+  directKeyFor,
   findOrCreateDirectConversation,
   isConversationParticipant,
   insertMessage,
   loadInboxForUser,
+  loadMessagesAround,
+  loadMessagesBefore,
   loadMessagesPage,
   loadOtherParticipant,
   loadParticipantForUser,
   markConversationReadForUser,
+  removeMessageMedia,
   resolveHelpRequestTopic,
+  rowToChatMessage,
 } from "../services/conversations.js";
+import { findMessageInConversation } from "../services/message-annotations.js";
+import { notifyChatActivity } from "../services/push.js";
+import {
+  SEARCH_PAGE_SIZE,
+  parseSearchQuery,
+  searchConversations,
+} from "../services/chat-search.js";
+import {
+  editTextMessage,
+  enrichChatMessages,
+  isReactionEmoji,
+  loadReactions,
+  setReaction,
+  updateMessageBodySchema,
+} from "../services/message-features.js";
+import {
+  canSendWith,
+  loadBlockState,
+} from "../services/chat-safety.js";
 import {
   createMediaMessage,
   isMultipartMessageRequest,
@@ -98,6 +132,18 @@ export function registerConversationRoutes(
         topic = await resolveHelpRequestTopic(db, helpRequestId);
       }
 
+      // #241: a block forbids starting a conversation; an existing one stays readable.
+      if (!canSendWith(await loadBlockState(db, sender.id, recipient.id))) {
+        const existing = await db
+          .select({ id: conversations.id })
+          .from(conversations)
+          .where(eq(conversations.directKey, directKeyFor(sender.id, recipient.id)))
+          .limit(1);
+        if (existing.length === 0) {
+          return reply.code(403).send({ error: "blocked" });
+        }
+      }
+
       const { conversation, created } = await findOrCreateDirectConversation(
         db,
         sender.id,
@@ -131,6 +177,29 @@ export function registerConversationRoutes(
     },
   );
 
+  /** #241 lot 3: search message text, annotations and replies in my conversations. */
+  app.get(
+    "/conversations/search",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<ConversationSearchResponse | void> => {
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const viewer = await loadUserFromJwtSub(db, getJwtUser(request).sub);
+      if (!viewer) {
+        return reply.code(404).send({ error: "user_not_found" });
+      }
+      const query = request.query as { q?: unknown; page?: unknown };
+      const q = parseSearchQuery(query.q);
+      if (!q) {
+        return reply.code(400).send({ error: "invalid_query" });
+      }
+      const page = Math.min(50, Math.max(1, Number.parseInt(String(query.page ?? "1"), 10) || 1));
+      const { items, hasMore } = await searchConversations(db, viewer.id, q, page);
+      return { items, pagination: { page, limit: SEARCH_PAGE_SIZE, hasMore } };
+    },
+  );
+
   app.get(
     "/conversations/:id/messages",
     { preHandler: [app.authenticate] },
@@ -157,21 +226,59 @@ export function registerConversationRoutes(
       const params = parseMessagesListQuery(
         request.query as Record<string, unknown>,
       );
-      const { items, total } = await loadMessagesPage(
-        db,
-        conversationId,
-        params.offset,
-        params.limit,
-        viewer.id,
-      );
+      // #241 lot 3: `around=<messageId>` opens the thread on a search hit,
+      // `before=<messageId>` loads the page of older messages ("load older").
+      const { around, before } = request.query as { around?: unknown; before?: unknown };
+      let page = params.page;
+      let limit = params.limit;
+      let loaded;
+      if (typeof around === "string" && around) {
+        loaded = isUuid(around)
+          ? await loadMessagesAround(db, conversationId, around, viewer.id)
+          : null;
+        if (!loaded) {
+          return reply.code(404).send({ error: "message_not_found" });
+        }
+        page = 1;
+        limit = loaded.items.length;
+      } else if (typeof before === "string" && before) {
+        loaded = isUuid(before)
+          ? await loadMessagesBefore(db, conversationId, before, params.limit, viewer.id)
+          : null;
+        if (!loaded) {
+          return reply.code(404).send({ error: "message_not_found" });
+        }
+        page = 1;
+      } else {
+        loaded = await loadMessagesPage(
+          db,
+          conversationId,
+          params.offset,
+          params.limit,
+          viewer.id,
+        );
+      }
+      const { items, total, hasOlder, hasNewer } = loaded;
+      const other = await loadOtherParticipant(db, conversationId, viewer.id);
+      const blocks = other
+        ? await loadBlockState(db, viewer.id, other.id)
+        : { blockedByMe: false, blockedByOther: false };
+      const peerRead = other
+        ? (await loadParticipantForUser(db, conversationId, other.id))?.lastReadAt
+        : null;
 
       return {
         items,
         pagination: {
-          page: params.page,
-          limit: params.limit,
+          page,
+          limit,
           total,
         },
+        hasOlder,
+        hasNewer,
+        blockedByMe: blocks.blockedByMe,
+        canSend: canSendWith(blocks),
+        ...(peerRead ? { peerLastReadAt: peerRead.toISOString() } : {}),
       };
     },
   );
@@ -200,13 +307,32 @@ export function registerConversationRoutes(
         return reply.code(403).send({ error: "forbidden" });
       }
 
+      // #241: nobody sends while a block holds in either direction.
+      const other = await loadOtherParticipant(db, conversationId, sender.id);
+      if (other && !canSendWith(await loadBlockState(db, sender.id, other.id))) {
+        return reply.code(403).send({ error: "blocked" });
+      }
+
       const contentType = request.headers["content-type"];
       let message;
+
+      // #241 lot 2: a reply must quote a live message of this conversation.
+      async function replyTargetError(replyToMessageId: string | undefined) {
+        if (!replyToMessageId) return null;
+        const target = await findMessageInConversation(db!, conversationId, replyToMessageId);
+        if (!target) return { code: 400, error: "invalid_reply_to" } as const;
+        if (target.deletedAt) return { code: 409, error: "message_deleted" } as const;
+        return null;
+      }
 
       if (isMultipartMessageRequest(contentType)) {
         const parsed = await parseMessageMediaMultipart(request);
         if (!parsed.ok) {
           return reply.code(400).send({ error: parsed.error });
+        }
+        const replyError = await replyTargetError(parsed.data.replyToMessageId);
+        if (replyError) {
+          return reply.code(replyError.code).send({ error: replyError.error });
         }
         message = await createMediaMessage(
           db,
@@ -219,20 +345,227 @@ export function registerConversationRoutes(
         if (!parsed.success) {
           return reply.code(400).send({ error: "invalid_body" });
         }
+        const replyError = await replyTargetError(parsed.data.replyToMessageId);
+        if (replyError) {
+          return reply.code(replyError.code).send({ error: replyError.error });
+        }
         message = await insertMessage(
           db,
           conversationId,
           sender.id,
-          { kind: "text", body: parsed.data.body },
+          {
+            kind: "text",
+            body: parsed.data.body,
+            replyToMessageId: parsed.data.replyToMessageId,
+          },
         );
       }
 
       await markConversationReadForUser(db, conversationId, sender.id);
       broadcastChatMessage(conversationId, message);
+      await broadcastRead(conversationId, sender.id);
+      await notifyInboxes(conversationId, sender.id);
+      // #241 lot 3: web push to the other participant (never blocks the reply).
+      void notifyChatActivity(db, {
+        conversationId,
+        senderId: sender.id,
+        senderName: displayNameFromUser(sender),
+        activity: "message",
+        messageKind: message.kind,
+      }); // Never throws; logs its outcome.
 
       return reply.code(201).send({ item: message });
     },
   );
+
+  /**
+   * #241: the author deletes a message. It stays in place as "Message deleted"
+   * for both participants; its text, media object and annotations go.
+   */
+  app.delete(
+    "/conversations/:id/messages/:messageId",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<DeleteMessageResponse | void> => {
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const { id: conversationId, messageId } = request.params as {
+        id: string;
+        messageId: string;
+      };
+      const viewer = await loadUserFromJwtSub(db, getJwtUser(request).sub);
+      if (!viewer) {
+        return reply.code(404).send({ error: "user_not_found" });
+      }
+      if (!isUuid(conversationId) || !isUuid(messageId)) {
+        return reply.code(404).send({ error: "message_not_found" });
+      }
+      if (!(await isConversationParticipant(db, conversationId, viewer.id))) {
+        return reply.code(403).send({ error: "forbidden" });
+      }
+      const row = await findMessageInConversation(db, conversationId, messageId);
+      if (!row) {
+        return reply.code(404).send({ error: "message_not_found" });
+      }
+      if (row.userId !== viewer.id) {
+        return reply.code(403).send({ error: "not_author" });
+      }
+      if (row.deletedAt) {
+        return reply.code(409).send({ error: "message_deleted" });
+      }
+
+      let result;
+      try {
+        result = await deleteMessage(db, row);
+      } catch (error) {
+        // A concurrent delete won the race.
+        if (error instanceof Error && error.message === "message_already_deleted") {
+          return reply.code(409).send({ error: "message_deleted" });
+        }
+        throw error;
+      }
+      await removeMessageMedia(db, result.attachmentKey, request.log);
+
+      broadcastChatEvent(conversationId, {
+        type: "message.deleted",
+        conversationId,
+        messageId,
+        deletedAt: result.message.deletedAt!,
+      });
+      await notifyInboxes(conversationId, viewer.id);
+      return { item: result.message };
+    },
+  );
+
+  /** The last message changed: both participants' inboxes refetch. */
+  async function notifyInboxes(conversationId: string, userId: string) {
+    const other = await loadOtherParticipant(db!, conversationId, userId);
+    broadcastInboxChanged(other ? [userId, other.id] : [userId], conversationId);
+  }
+
+  /** Pushes `conversation.read` for `userId` with their stored read marker. */
+  async function broadcastRead(conversationId: string, userId: string) {
+    const participant = await loadParticipantForUser(db!, conversationId, userId);
+    if (!participant?.lastReadAt) return;
+    broadcastChatEvent(conversationId, {
+      type: "conversation.read",
+      conversationId,
+      userId,
+      lastReadAt: participant.lastReadAt.toISOString(),
+    });
+  }
+
+  /** Message guard for lot 2 routes: participant, message in the conversation, not deleted. */
+  async function liveMessageFor(
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) {
+    const { id: conversationId, messageId } = request.params as {
+      id: string;
+      messageId: string;
+    };
+    const viewer = await loadUserFromJwtSub(db!, getJwtUser(request).sub);
+    if (!viewer) {
+      await reply.code(404).send({ error: "user_not_found" });
+      return null;
+    }
+    if (!isUuid(conversationId) || !isUuid(messageId)) {
+      await reply.code(404).send({ error: "message_not_found" });
+      return null;
+    }
+    if (!(await isConversationParticipant(db!, conversationId, viewer.id))) {
+      await reply.code(403).send({ error: "forbidden" });
+      return null;
+    }
+    const row = await findMessageInConversation(db!, conversationId, messageId);
+    if (!row) {
+      await reply.code(404).send({ error: "message_not_found" });
+      return null;
+    }
+    if (row.deletedAt) {
+      await reply.code(409).send({ error: "message_deleted" });
+      return null;
+    }
+    const other = await loadOtherParticipant(db!, conversationId, viewer.id);
+    if (other && !canSendWith(await loadBlockState(db!, viewer.id, other.id))) {
+      await reply.code(403).send({ error: "blocked" });
+      return null;
+    }
+    return { viewer, row, conversationId };
+  }
+
+  /** #241 lot 2: the author edits a text message ("edited" mark). */
+  app.patch(
+    "/conversations/:id/messages/:messageId",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<UpdateMessageResponse | void> => {
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const found = await liveMessageFor(request, reply);
+      if (!found) return;
+      const { viewer, row, conversationId } = found;
+      if (row.userId !== viewer.id) {
+        return reply.code(403).send({ error: "not_author" });
+      }
+      if (row.messageKind !== "text") {
+        return reply.code(400).send({ error: "not_a_text_message" });
+      }
+      const parsed = updateMessageBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_body" });
+      }
+      const updated = await editTextMessage(db, row.id, parsed.data.body);
+      const item = await rowToChatMessage(updated, viewer);
+      await enrichChatMessages(db, [item], [updated], viewer.id);
+      // Reactions carry the editor's `mine`: the socket event leaves them out.
+      const forSocket = { ...item };
+      delete forSocket.reactions;
+      broadcastChatEvent(conversationId, {
+        type: "message.updated",
+        conversationId,
+        item: forSocket,
+      });
+      await notifyInboxes(conversationId, viewer.id);
+      return { item };
+    },
+  );
+
+  /** #241 lot 2: add (`PUT`) or remove (`DELETE`) one of the six reactions. */
+  for (const method of ["PUT", "DELETE"] as const) {
+    app.route({
+      method,
+      url: "/conversations/:id/messages/:messageId/reactions/:emoji",
+      preHandler: [app.authenticate],
+      handler: async (request, reply): Promise<MessageReactionsResponse | void> => {
+        if (!db) {
+          return reply.code(503).send({ error: "database_unavailable" });
+        }
+        const { emoji } = request.params as { emoji: string };
+        if (!isReactionEmoji(emoji)) {
+          return reply.code(400).send({ error: "invalid_emoji" });
+        }
+        const found = await liveMessageFor(request, reply);
+        if (!found) return;
+        const { viewer, row, conversationId } = found;
+        const added = method === "PUT";
+        const changed = await setReaction(db, row.id, viewer.id, emoji, added);
+        const reactions = (await loadReactions(db, [row.id], viewer.id)).get(row.id) ?? [];
+        if (changed) {
+          broadcastChatEvent(conversationId, {
+            type: "message.reactions",
+            conversationId,
+            messageId: row.id,
+            userId: viewer.id,
+            emoji,
+            added,
+            counts: reactions.map(({ emoji: e, count }) => ({ emoji: e, count })),
+          });
+        }
+        return { reactions };
+      },
+    });
+  }
 
   app.get(
     "/conversations/:id/ws-token",
@@ -266,6 +599,16 @@ export function registerConversationRoutes(
     },
   );
 
+  /** Token for `GET /me/ws` (inbox channel). */
+  app.get(
+    "/me/ws-token",
+    { preHandler: [app.authenticate] },
+    async (request): Promise<ConversationWsTokenResponse> => {
+      const { sub, role } = getJwtUser(request);
+      return { token: app.jwt.sign({ sub, role }, { expiresIn: "60s" }), expiresIn: 60 };
+    },
+  );
+
   app.patch(
     "/conversations/:id/read",
     { preHandler: [app.authenticate] },
@@ -295,6 +638,17 @@ export function registerConversationRoutes(
         conversationId,
         viewer.id,
       );
+      // #241 lot 2: the other participant shows "Seen".
+      if (participant?.lastReadAt) {
+        broadcastChatEvent(conversationId, {
+          type: "conversation.read",
+          conversationId,
+          userId: viewer.id,
+          lastReadAt: participant.lastReadAt.toISOString(),
+        });
+      }
+      // Only the viewer's own unread count moved.
+      broadcastInboxChanged([viewer.id], conversationId);
 
       return {
         ok: true as const,

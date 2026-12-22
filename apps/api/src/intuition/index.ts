@@ -15,6 +15,11 @@ export {
   processExperienceEvents,
 } from "./experience-publisher.js";
 export {
+  enqueueProjectTerms,
+  processProjectEvents,
+  PROJECT_TERMS_EVENT,
+} from "./project-publisher.js";
+export {
   processMemberAccountEvents,
   type MemberAccountLinkResult,
 } from "./member-account-publisher.js";

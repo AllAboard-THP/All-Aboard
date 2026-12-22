@@ -110,7 +110,7 @@ Storybook (dev) uses the same dev API URL. Rails app name: `app-bypass-mobile-tr
 
 After a recreate, Dokploy may assign a new app name. Update the Web `API_URL` in that environment and redeploy Web.
 
-**Web keys (no values):** `API_URL`, `NODE_ENV`, `APP_ENV`, `LOG_LEVEL`.
+**Web keys (no values):** `API_URL`, `PUBLIC_API_URL` (public API origin for the chat WebSocket, e.g. `https://api-dev.allaboard.fr`), `NODE_ENV`, `APP_ENV`, `LOG_LEVEL`.
 
 The API is also public on `api*.allaboard.fr`. Browser feed traffic goes through the Next BFF — [guides/web-api-integration.md](../guides/web-api-integration.md).
 

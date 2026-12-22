@@ -2,6 +2,7 @@ import type {
   CertificationEligibilityResponse,
   Skill,
   SkillCertificationGroup,
+  UserProjectSkillVouchesResponse,
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -21,13 +22,15 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
 import { CERTIFICATIONS_ANCHOR } from "@/lib/certifications-anchor";
-import { certificationProofUrl } from "@/lib/intuition-proof";
+import { certificationDisclosure, certificationProofUrl } from "@/lib/intuition-proof";
 
 export type UserCertificationsData = {
   groups: SkillCertificationGroup[];
   /** Null when the viewer is signed out or looks at their own profile. */
   eligibility: CertificationEligibilityResponse | null;
   skills: Skill[];
+  /** "Recognised through their projects" (projects.md, slice 7); empty when unavailable. */
+  projectVouches: UserProjectSkillVouchesResponse["items"];
 };
 
 type Props = {
@@ -45,12 +48,23 @@ export async function UserCertificationsCard({
 }: Props) {
   const t = await getTranslations("profile.public.certifications");
   const locale = (await getLocale()) as AppLocale;
-  const { groups, eligibility } = data;
+  const { eligibility, projectVouches } = data;
+  // Skills vouched for through projects but without a peer +1 still show,
+  // with only their project line (slice 7). Never added to peer counts.
+  const vouchesBySkill = new Map(projectVouches.map((item) => [item.skill.id, item.voters]));
+  const groups: SkillCertificationGroup[] = [
+    ...data.groups,
+    ...projectVouches
+      .filter((item) => !data.groups.some((group) => group.skill.id === item.skill.id))
+      .map((item) => ({ skill: item.skill, count: 0, items: [] })),
+  ];
   const attested = new Set(eligibility?.attestedSkillIds ?? []);
   const remainingSkills = data.skills.filter((skill) => !attested.has(skill.id));
   const isOwnProfile = Boolean(viewerId) && viewerId === userId;
-  const hasProof = groups.some((group) =>
-    group.items.some((item) => Boolean(item.proof)),
+  // Who signed the +1s shown (ADR 0011 §2): the attesters' own accounts, or
+  // All-Aboard on their behalf (ADR 0009), or both.
+  const disclosure = certificationDisclosure(
+    groups.flatMap((group) => group.items.map((item) => item.proof)),
   );
 
   return (
@@ -73,10 +87,20 @@ export async function UserCertificationsCard({
               <li key={group.skill.id} data-testid="certification-group">
                 <div className="mb-2 flex items-center gap-2">
                   <Badge variant="secondary">{group.skill.label}</Badge>
-                  <span className="text-sm text-muted-foreground">
-                    {t("count", { count: group.count })}
-                  </span>
+                  {group.count > 0 ?
+                    <span className="text-sm text-muted-foreground">
+                      {t("count", { count: group.count })}
+                    </span>
+                  : null}
                 </div>
+                {vouchesBySkill.has(group.skill.id) ?
+                  <p
+                    className="mt-0 mb-2 pl-2 text-sm text-muted-foreground"
+                    data-testid="certification-project-vouches"
+                  >
+                    {t("projectVouches", { count: vouchesBySkill.get(group.skill.id)! })}
+                  </p>
+                : null}
                 <ul className="m-0 flex list-none flex-col gap-2 p-0 pl-2">
                   {group.items.map((item) => (
                     <li
@@ -134,12 +158,18 @@ export async function UserCertificationsCard({
           </ul>
         }
 
-        {hasProof ?
+        {projectVouches.length > 0 ?
+          <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+            {t("projectVouchesNote")}
+          </p>
+        : null}
+
+        {disclosure ?
           <p
             className="m-0 text-xs leading-relaxed text-muted-foreground"
             data-testid="certification-proof-disclosure"
           >
-            {t("proofDisclosure")}
+            {t(disclosure)}
           </p>
         : null}
 

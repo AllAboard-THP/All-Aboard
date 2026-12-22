@@ -9,6 +9,7 @@ import "../globals.css";
 import { LocaleBridge } from "@/components/features/locale-bridge";
 import { Providers } from "../providers";
 import { routing } from "@/i18n/routing";
+import { APP_TIME_ZONE } from "@/lib/app-time-zone";
 
 type Props = {
   children: React.ReactNode;
@@ -26,7 +27,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "metadata" });
-  return { title: t("title") };
+  // A declared icon stops browsers asking for /favicon.ico (404).
+  return { title: t("title"), icons: { icon: "/icon.svg" } };
 }
 
 export default async function LocaleLayout({ children, params }: Props) {
@@ -42,7 +44,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   return (
     <html lang={locale} className="dark" suppressHydrationWarning>
       <body className="min-h-screen antialiased">
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <NextIntlClientProvider locale={locale} messages={messages} timeZone={APP_TIME_ZONE}>
           <Providers>
             <LocaleBridge>{children}</LocaleBridge>
           </Providers>

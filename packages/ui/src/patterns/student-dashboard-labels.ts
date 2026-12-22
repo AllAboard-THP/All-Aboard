@@ -21,6 +21,7 @@ export type StudentDashboardLabels = {
     newRequest: string;
     feed: string;
     missions: string;
+    projects: string;
     messages: string;
     mentor: string;
     profile: string;
@@ -38,6 +39,7 @@ export type StudentDashboardLabels = {
         inbox: string;
         myRequests: string;
         missions: string;
+        projects: string;
       };
       subjects: { title: string; explore: string };
       resources: { title: string; all: string };
@@ -112,6 +114,7 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
     newRequest: "Nouvelle demande",
     feed: "Entraide",
     missions: "Missions",
+    projects: "Projets",
     messages: "Messages",
     mentor: "Espace mentor",
     profile: "Mon profil",
@@ -129,6 +132,7 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
         inbox: "Messages non lus",
         myRequests: "Mes demandes en cours",
         missions: "Mes missions",
+        projects: "Mes projets",
       },
       subjects: { title: "Matières", explore: "Explorer les matières" },
       resources: { title: "Ressources", all: "Toutes les ressources" },
@@ -212,6 +216,7 @@ export const studentDashboardLabelsEn: StudentDashboardLabels = {
     newRequest: "New request",
     feed: "Peer help",
     missions: "Missions",
+    projects: "Projects",
     messages: "Messages",
     mentor: "Mentor space",
     profile: "My profile",
@@ -229,6 +234,7 @@ export const studentDashboardLabelsEn: StudentDashboardLabels = {
         inbox: "Unread messages",
         myRequests: "My open requests",
         missions: "My missions",
+        projects: "My projects",
       },
       subjects: { title: "Subjects", explore: "Explore subjects" },
       resources: { title: "Resources", all: "All resources" },

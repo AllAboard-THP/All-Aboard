@@ -5,7 +5,7 @@ import type {
   ResourceVoteReason,
   ResourceVotesResponse,
 } from "@allaboard/types";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
@@ -20,7 +20,10 @@ import {
 import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
+import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
+import { txExplorerUrl } from "@/lib/intuition-proof";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import { MEMBER_SIGNING_QUERY_KEY } from "@/lib/member-signing-client";
 import {
   castResourceVote,
   withdrawResourceVote,
@@ -67,6 +70,10 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
   const [downOpen, setDownOpen] = useState(false);
   const [reason, setReason] = useState<ResourceVoteReason | "">("");
   const [comment, setComment] = useState("");
+  const queryClient = useQueryClient();
+  // A vote, a switch or a withdrawal queues a step for the member to sign (ADR 0011 §2b).
+  const refreshSigning = () =>
+    void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
 
   const cast = useMutation({
     mutationFn: (body: CastResourceVoteBody) => castResourceVote(resourceId, body),
@@ -75,11 +82,15 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
       setDownOpen(false);
       setReason("");
       setComment("");
+      refreshSigning();
     },
   });
   const withdraw = useMutation({
     mutationFn: () => withdrawResourceVote(resourceId),
-    onSuccess: () => setState((current) => withoutViewerVote(current)),
+    onSuccess: () => {
+      setState((current) => withoutViewerVote(current));
+      refreshSigning();
+    },
   });
 
   const pending = cast.isPending || withdraw.isPending;
@@ -95,6 +106,9 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
   const reasons = RESOURCE_VOTE_REASONS.filter((key) => state.downReasons[key] > 0);
   const canSubmitDown =
     reason !== "" && comment.length <= RESOURCE_VOTE_COMMENT_MAX && !pending;
+  const proofUrl = state.proof ? txExplorerUrl(state.proof.txHash) : null;
+  const voteUrl =
+    vote?.signature?.status === "confirmed" ? txExplorerUrl(vote.signature.txHash) : null;
 
   return (
     <Card className="mt-6" data-testid="resource-votes">
@@ -137,7 +151,23 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
             {vote.comment ?
               <p className="m-0 text-sm text-muted-foreground">« {vote.comment} »</p>
             : null}
+            {voteUrl ?
+              <a
+                href={voteUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm text-primary underline-offset-4 hover:underline"
+                data-testid="resource-vote-proof"
+              >
+                {t("voteOnChain")}
+              </a>
+            : null}
           </div>
+        : null}
+
+        {viewer.canVote ?
+          // The viewer's votes and +1s still to confirm (ADR 0011 §3).
+          <MemberSigningPrompt />
         : null}
 
         {viewer.canVote && !downOpen ?
@@ -254,6 +284,25 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
         {errorKey ?
           <p className="m-0 text-sm text-destructive" role="alert">
             {tErrors(errorKey)}
+          </p>
+        : null}
+
+        {state.proof ?
+          <p
+            className="m-0 text-xs leading-relaxed text-muted-foreground"
+            data-testid="resource-votes-proof"
+          >
+            {t("proofNote")}{" "}
+            {proofUrl ?
+              <a
+                href={proofUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                {t("proofLink")}
+              </a>
+            : null}
           </p>
         : null}
       </CardContent>

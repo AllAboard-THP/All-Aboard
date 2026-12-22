@@ -25,6 +25,49 @@ export const VIDEO_ALLOWED_MIME_TYPES = new Set([
   "video/mp4",
 ]);
 
+/** #241 lot 3: images and PDF picked from the device. */
+export const MESSAGE_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+export const IMAGE_ALLOWED_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
+
+export const FILE_ALLOWED_MIME_TYPES = new Set(["application/pdf"]);
+
+/** Kinds sent as a recording, with a duration. */
+export function isRecordedKind(kind: MessageKind): kind is "audio" | "video" {
+  return kind === "audio" || kind === "video";
+}
+
+/** Kinds sent as a picked file (`source: upload`). */
+export function isUploadedKind(kind: MessageKind): kind is "image" | "file" {
+  return kind === "image" || kind === "file";
+}
+
+export const MESSAGE_ATTACHMENT_NAME_MAX = 200;
+
+/**
+ * Keeps the last path segment of a client file name, without control or
+ * quote characters, at most 200 characters. Empty → undefined.
+ */
+export function sanitizeAttachmentName(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const base = raw.split(/[\\/]/).pop() ?? "";
+  const cleaned = Array.from(base)
+    .filter((char) => {
+      const code = char.charCodeAt(0);
+      return code > 0x1f && code !== 0x7f && char !== '"';
+    })
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MESSAGE_ATTACHMENT_NAME_MAX);
+  return cleaned || undefined;
+}
+
 export type MessageMediaValidationError =
   | "file_too_large"
   | "invalid_file_type"
@@ -69,6 +112,23 @@ export function sniffMediaMimeType(buffer: Buffer): string | null {
     return "mp4";
   }
 
+  if (bufferStartsWith(buffer, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
+    return "image/png";
+  }
+  if (bufferStartsWith(buffer, [0xff, 0xd8, 0xff])) {
+    return "image/jpeg";
+  }
+  const head = buffer.subarray(0, 12).toString("latin1");
+  if (head.startsWith("GIF87a") || head.startsWith("GIF89a")) {
+    return "image/gif";
+  }
+  if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") {
+    return "image/webp";
+  }
+  if (head.startsWith("%PDF-")) {
+    return "application/pdf";
+  }
+
   return null;
 }
 
@@ -93,11 +153,15 @@ export function bufferMatchesMimeType(
     return mimeType === "audio/mp4" || mimeType === "video/mp4";
   }
 
-  return false;
+  // Images and PDF: the bytes must say exactly the declared type.
+  return sniffed === mimeType;
 }
 
 export function allowedMimeTypesForKind(kind: MessageKind): Set<string> {
-  return kind === "audio" ? AUDIO_ALLOWED_MIME_TYPES : VIDEO_ALLOWED_MIME_TYPES;
+  if (kind === "audio") return AUDIO_ALLOWED_MIME_TYPES;
+  if (kind === "image") return IMAGE_ALLOWED_MIME_TYPES;
+  if (kind === "file") return FILE_ALLOWED_MIME_TYPES;
+  return VIDEO_ALLOWED_MIME_TYPES;
 }
 
 /** Limits depend on the source: a screen recording gets more room than a camera video. */
@@ -106,6 +170,7 @@ export function maxBytesFor(
   source?: AttachmentSource,
 ): number {
   if (kind === "audio") return MESSAGE_AUDIO_MAX_BYTES;
+  if (isUploadedKind(kind)) return MESSAGE_ATTACHMENT_MAX_BYTES;
   return source === "screen" ? MESSAGE_SCREEN_MAX_BYTES : MESSAGE_VIDEO_MAX_BYTES;
 }
 
@@ -140,6 +205,12 @@ export function validateMessageMediaSource(
     return "invalid_media_source";
   }
   if (kind === "video" && source !== "camera" && source !== "screen") {
+    return "invalid_media_source";
+  }
+  if (isUploadedKind(kind) && source !== "upload") {
+    return "invalid_media_source";
+  }
+  if (!isUploadedKind(kind) && source === "upload") {
     return "invalid_media_source";
   }
   return null;
@@ -202,6 +273,11 @@ export function validateMessageMediaUpload(params: {
   );
   if (sizeError) {
     return sizeError;
+  }
+
+  // Images and PDF have no duration.
+  if (isUploadedKind(params.kind)) {
+    return null;
   }
 
   const durationError = validateMessageMediaDuration(

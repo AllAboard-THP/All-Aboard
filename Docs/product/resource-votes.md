@@ -1,6 +1,6 @@
 # Resource votes — community curation on Intuition
 
-**Status:** product decisions, 2026-11-26. Slice 1 built (#215, 2026-12-01); slice 3 is #216, under epic #218.  
+**Status:** product decisions, 2026-11-26. Slice 1 built (#215, 2026-12-01); slice 3 built (#216, 2026-12-18: terms #238, member votes #239) but **off by default** (`INTUITION_RESOURCE_VOTES_ENABLED`): nothing reads the votes on-chain yet. Testnet check pending until it is turned on; epic #218.  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev), [ADR 0009](../adr/0009-certifications-intuition.md) and [missions.md](missions.md).  
 **Needs:** a new ADR (0011) for member-held smart accounts. ADR 0009 says users sign nothing; this feature makes members sign their own votes.
 
@@ -28,7 +28,7 @@ Putting votes on Intuition (not only in Postgres) makes the curation public and 
 | 2 | Can the author vote on their own resource? | **No** |
 | 3 | Meaning of a -1 | **-1 with a required reason**, plus an optional comment |
 | 4 | -1 reasons | `outdated`, `incorrect`, `off_topic`, `low_quality` |
-| 5 | Shape on Intuition | **For / against vaults**: the resource is an atom, the claim is `(resource) isUseful`. A +1 deposits in the claim's vault, a -1 in its counter vault |
+| 5 | Shape on Intuition | **For / against vaults**: the resource is an atom, the claim is `(resource) hasTag (useful)` (ADR 0011 §2b). A +1 deposits in the claim's vault, a -1 in its counter vault |
 | 6 | Who signs and deposits? | **The member**, from their own wallet |
 | 7 | Wallet type | **ERC-4337 smart account driven by the member's passkey**. No seed phrase, no browser extension |
 | 8 | Who pays TRUST and gas? | **Hybrid**: a paymaster sponsored by All-Aboard pays gas, and a sponsored quota covers the base deposit. A member can deposit more TRUST from their own funds to weigh more |
@@ -36,7 +36,7 @@ Putting votes on Intuition (not only in Postgres) makes the curation public and 
 | 10 | Change or withdraw a vote | **Yes.** Postgres records the change first; on-chain, the position is redeemed or moved to the opposite vault |
 | 11 | Source of truth | **Postgres** for eligibility, score and reasons. The chain is the public proof, as for skill +1s |
 | 12 | What the score is for | **Author reputation** (not ranking, auto-hiding or replacing mentor review in this scope) |
-| 13 | Reputation surfaces | Score on the public profile, an on-chain `(person) authored (resource)` claim, and a link to skills |
+| 13 | Reputation surfaces | Score on the public profile, an on-chain `(resource) authoredBy (person)` claim, and a link to skills |
 | 14 | How a resource links to skills | **New skills field on resources**: the author picks skills from the catalogue, the mentor confirms them at approval |
 | 15 | How upvotes count for a skill | **Distinct signal** ("Recognised through their resources"), separate from peer skill +1s |
 | 16 | Delivery | **4 slices** (see below) |
@@ -75,15 +75,15 @@ A member who is not eligible sees the counts and a short rule ("Post or answer o
 | In the app | On Intuition |
 | --- | --- |
 | The resource | Yes — an atom with a stable public URL, for example `<web origin>/r/<resource uuid>` (redirect alias, same pattern as `/u/[id]` and `/m/[id]`). No title or body on-chain |
-| "This resource is useful" | Yes — the claim `(resource) isUseful` |
+| "This resource is useful" | Yes — the claim `(resource) hasTag (useful)` |
 | A +1 | Yes — the member's deposit in the claim's vault |
 | A -1 | Yes — the member's deposit in the claim's counter vault |
 | The -1 reason and the comment | No — Postgres, so they can be moderated and erased |
-| Who wrote the resource | Yes — `(person) authored (resource)`, published by the operator |
+| Who wrote the resource | Yes — `(resource) authoredBy (person)`, published by the operator |
 | Eligibility (activity on the subject) | No — help requests and responses stay in Postgres |
 | The resource ↔ skill link | Not in the first on-chain slice. To decide in ADR 0011 |
 
-Predicate names and atom bytes are not frozen. ADR 0011 settles them.
+Predicates and atom bytes are frozen in [ADR 0011 §2b](../adr/0011-member-smart-accounts.md#2b-resource-terms-decided-2026-12-18-216) (2026-12-18).
 
 ---
 
@@ -93,7 +93,7 @@ Predicate names and atom bytes are not frozen. ADR 0011 settles them.
 | --- | --- |
 | Public profile | "Resources: +X / -Y" next to validated skills and experience |
 | Skills card | Per skill, a distinct line "Recognised through their resources" with the number of upvoted resources tagged with that skill. Peer +1s stay a separate count |
-| Intuition | `(person) authored (resource)` claims, so another app can join authorship with the vault positions |
+| Intuition | `(resource) authoredBy (person)` claims, so another app can join authorship with the vault positions |
 
 ---
 
@@ -103,7 +103,7 @@ Predicate names and atom bytes are not frozen. ADR 0011 settles them.
 | --- | --- | --- |
 | 1 — Votes in Postgres (**built**, #215) | `resource_votes` table, eligibility, reasons, moderation, switch and withdrawal, outbox events, counts on the resource page, score on the profile | None. Score = number of voters |
 | 2 — ADR 0011 and spike | Passkey-driven smart account (ERC-4337), paymaster for gas, sponsored TRUST quota, deposit and redeem from the account on testnet, cost per vote | Spike only |
-| 3 — On-chain votes | Resource atom, `isUseful` claim, member deposits in for / against vaults, switch and redeem, authorship claim by the operator, proof links | Testnet |
+| 3 — On-chain votes | Resource atom, `hasTag (useful)` claim, member deposits in for / against vaults, switch and redeem, authorship claim by the operator, proof links | Testnet |
 | 4 — Skills link | Skills field on resources (author picks, mentor confirms), "Recognised through their resources" on the profile | Per ADR 0011 |
 
 Slices 1 and 4 do not depend on the chain and can ship first.

@@ -93,6 +93,7 @@ export type MediaRecorderLike = {
   start: (timeslice?: number) => void;
   stop: () => void;
   ondataavailable: ((event: { data: Blob }) => void) | null;
+  onstart?: (() => void) | null;
   onstop: (() => void) | null;
   onerror: ((event: Event) => void) | null;
 };

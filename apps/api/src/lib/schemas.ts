@@ -134,11 +134,13 @@ export const createConversationBodySchema = z.object({
 
 export const createMessageBodySchema = z.object({
   body: z.string().min(1).max(10_000),
+  /** #241 lot 2: reply to a message of the same conversation. */
+  replyToMessageId: z.string().uuid().optional(),
 });
 
-export const messageKindSchema = z.enum(["text", "audio", "video"]);
+export const messageKindSchema = z.enum(["text", "audio", "video", "image", "file"]);
 
-export const attachmentSourceSchema = z.enum(["microphone", "camera", "screen"]);
+export const attachmentSourceSchema = z.enum(["microphone", "camera", "screen", "upload"]);
 
 export type MessagesListQueryParams = {
   page: number;
@@ -344,6 +346,47 @@ export const updateMissionApplicationBodySchema = z.object({
 
 export const validateMissionApplicationBodySchema = z.object({
   comment: z.string().max(CERTIFICATION_COMMENT_MAX).optional(),
+});
+
+// --- Projects (Docs/product/projects.md) ---
+
+export const PROJECT_TITLE_MAX = 120;
+export const PROJECT_SUMMARY_MAX = 280;
+export const PROJECT_BODY_MAX = 20_000;
+
+const projectFields = {
+  title: z.string().trim().min(3).max(PROJECT_TITLE_MAX),
+  summary: z.string().trim().min(10).max(PROJECT_SUMMARY_MAX),
+  bodyMarkdown: optionalText(PROJECT_BODY_MAX),
+  githubRepoUrl: githubRepoUrlSchema.nullable().optional(),
+  skillIds: z.array(z.string().uuid()).max(10).optional(),
+  /** The body comes from the GitHub README import: sets `readme_imported_at`. */
+  readmeImported: z.boolean().optional(),
+};
+
+export const createProjectBodySchema = z.object(projectFields);
+
+export const updateProjectBodySchema = z.object({
+  ...projectFields,
+  title: projectFields.title.optional(),
+  summary: projectFields.summary.optional(),
+});
+
+/** `PUT /projects/:id/vote`: skills the voter vouches for (slice 7). */
+export const projectVoteBodySchema = z
+  .object({ skillIds: z.array(z.string().uuid()).max(10).optional() })
+  .strict();
+
+/** `GET /projects`: hub list (projects.md, slice 6). */
+export const projectsListQuerySchema = z.object({
+  sort: z.enum(["recent", "top"]).default("recent"),
+  skill: z.string().trim().min(1).max(100).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+
+/** `GET /projects/readme?repo=` */
+export const projectReadmeQuerySchema = z.object({
+  repo: githubRepoUrlSchema,
 });
 
 /** WebAuthn assertion JSON posted to sign a member operation (ADR 0011 §3). */

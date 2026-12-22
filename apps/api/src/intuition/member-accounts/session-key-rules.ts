@@ -10,10 +10,15 @@ import type { memberSessionKeys } from "../../db/schema.js";
 export type MemberSessionKeyRow = typeof memberSessionKeys.$inferSelect;
 
 /**
- * Rows a session key may sign without a prompt: skill +1s (and resource votes,
- * #216). Mission validations keep the passkey prompt (ADR 0011 §3a).
+ * Rows a session key may sign without a prompt: skill +1s, resource votes
+ * (#216) and project +1s (§2c). Mission validations keep the passkey prompt
+ * (ADR 0011 §3a).
  */
-export const SESSION_KEY_SOURCES: ReadonlySet<string> = new Set(["certification"]);
+export const SESSION_KEY_SOURCES: ReadonlySet<string> = new Set([
+  "certification",
+  "resource_vote",
+  "project_vote",
+]);
 
 /** Stop using a key this long before it expires: its operation might land late. */
 export const SESSION_KEY_MIN_REMAINING_MS = 60 * 60 * 1000;

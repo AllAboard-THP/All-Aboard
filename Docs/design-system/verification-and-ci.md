@@ -13,7 +13,7 @@
 | `pnpm verify` | commit + push | full review / agents |
 | `pnpm lint` | `check-node-modules.sh` + turbo lint, `--filter=!thp-final` | |
 | `pnpm typecheck` | turbo typecheck, `--filter=!thp-final` | |
-| `pnpm test` | `scripts/test-with-db.sh` (auto `.env.local.dev` + migrate if `DATABASE_URL` set) |
+| `pnpm test` | `scripts/test-with-db.sh` (auto `.env.local.dev`; if `DATABASE_URL` is set, creates and migrates a separate `*_test` database) |
 | `pnpm build` | turbo build, `--filter=!thp-final` | |
 | `pnpm build:storybook` | static SB build | included in `verify:push` |
 | `pnpm storybook` | dev SB port 6006 | UI exploration |
@@ -83,9 +83,13 @@ File: `packages/config-eslint/design-system-boundaries.mjs`.
 
 ## Graphify (codebase map)
 
+Regenerated **only on `Dev`, after merges** — never in a feature branch or PR. Each run rewrites `graphify-out/` as a whole, so regenerating it in parallel branches caused recurring merge conflicts.
+
 ```bash
 uv tool install graphifyy    # once — graphify binary
-./scripts/graphify-update.sh
+git checkout Dev && git pull
+./scripts/graphify-update.sh # refuses other branches (override: GRAPHIFY_ALLOW_BRANCH=1)
+git add graphify-out && git commit -m "chore: regenerate Graphify"
 ```
 
 Corpus: `packages/`, `apps/web`, `apps/api`, `Docs/` — not `thp-final`.  

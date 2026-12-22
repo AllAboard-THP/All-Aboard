@@ -1,7 +1,9 @@
 import { calculateAtomId } from "@0xintuition/ids";
 import { attestedById } from "@0xintuition/predicates/attestedBy";
 import { contributedToId } from "@0xintuition/predicates/contributedTo";
+import { authoredById } from "@0xintuition/predicates/authoredBy";
 import { expertInId } from "@0xintuition/predicates/expertIn";
+import { hasTagId } from "@0xintuition/predicates/hasTag";
 import { describe, expect, it } from "vitest";
 import {
   attestationTriple,
@@ -15,7 +17,14 @@ import {
   normalizeProfileOrigin,
   personAtom,
   PREDICATES,
+  resourceAtom,
+  resourceAtoms,
+  resourceTerms,
+  projectAtom,
+  projectAtoms,
+  projectTerms,
   skillAtom,
+  USEFUL_TAG,
   type Hex,
 } from "./index";
 
@@ -183,5 +192,124 @@ describe("experience terms (ADR 0010)", () => {
     expect(() =>
       experienceTerms({ ...input, attesterId: input.recipientId }),
     ).toThrow();
+  });
+});
+
+/**
+ * Resource votes (ADR 0011 §2b). Ids checked against the MultiVault on testnet
+ * (`calculateAtomId`, `calculateTripleId`, `getCounterIdFromTripleId`,
+ * 2026-12-18): if one fails, votes would go to other vaults than the ones
+ * already used.
+ */
+describe("resource terms (ADR 0011 §2b)", () => {
+  const input = {
+    profileOrigin: "https://dev.allaboard.fr",
+    resourceId: "5B0F7C1E-2D3A-4C5B-9E8F-0A1B2C3D4E5F",
+    authorId: "3e08ba07-bc82-4d47-a3f8-bca99c378c80",
+  };
+
+  it("hasTag and authoredBy match the registry", () => {
+    expect(PREDICATES.hasTag.id).toBe(hasTagId);
+    expect(PREDICATES.authoredBy.id).toBe(authoredById);
+    expect(PREDICATES.hasTag.id).toBe(
+      "0x137f29ea8a0422c9d1003ece2e1883e916d4a106da0a897279842ffbb793229a",
+    );
+    expect(PREDICATES.authoredBy.id).toBe(
+      "0x19e5da5af4adf03fb4d69e6910be4f17f9c612d98f150d2e9e0f3569cea304a9",
+    );
+  });
+
+  it("useful tag bytes are frozen", () => {
+    expect(USEFUL_TAG.data).toBe(
+      '{"@context":"https://schema.org/","@type":"DefinedTerm","name":"useful","description":"The subject is worth reading or using for its topic"}',
+    );
+    expect(USEFUL_TAG.id).toBe(
+      "0x9865793fb0dfaadef71778550e75778a1236eec5dfc007e19d147e48a5f56207",
+    );
+    // Not the atom of a skill that would be called "useful".
+    expect(skillAtom("useful").id).not.toBe(USEFUL_TAG.id);
+  });
+
+  it("resource atom is only the /r/<uuid> URL", () => {
+    const resource = resourceAtom("https://dev.allaboard.fr/", input.resourceId);
+    expect(resource.data).toBe(
+      "https://dev.allaboard.fr/r/5b0f7c1e-2d3a-4c5b-9e8f-0a1b2c3d4e5f",
+    );
+    expect(resource.id).toBe(
+      "0xe8e5df9f904a964b6e4d4410bbab2d9b1c38c5b7f8ca9fbcbde716ff0f8ff5fa",
+    );
+    expect(() => resourceAtom("https://dev.allaboard.fr", "r-1")).toThrow();
+  });
+
+  it("links the resource to the useful tag, its counter vault and its author", () => {
+    const terms = resourceTerms(input);
+    expect(terms.claim.subjectId).toBe(terms.resource.id);
+    expect(terms.claim.predicateId).toBe(PREDICATES.hasTag.id);
+    expect(terms.claim.objectId).toBe(USEFUL_TAG.id);
+    expect(terms.claim.id).toBe(
+      "0x77b79ed5bd11fc49d2ea8a5e51c99f75963cca45f0466d3f507c5674426f3b33",
+    );
+    expect(terms.againstId).toBe(counterTripleId(terms.claim.id));
+    expect(terms.againstId).toBe(
+      "0x6071d9fdb057b0189ee0e8528c1be3aa377e9d5491447de24dd0b047a33b5435",
+    );
+    expect(terms.authorship.subjectId).toBe(terms.resource.id);
+    expect(terms.authorship.predicateId).toBe(PREDICATES.authoredBy.id);
+    expect(terms.authorship.objectId).toBe(personAtom(input.profileOrigin, input.authorId).id);
+    expect(terms.authorship.id).toBe(
+      "0x07fdeb8c4472e0935d1857626f947d4b611e51d1ff6dac42f6aaf92d15e227d1",
+    );
+    expect(resourceAtoms(terms).map((a) => a.id)).toEqual([
+      PREDICATES.hasTag.id,
+      PREDICATES.authoredBy.id,
+      USEFUL_TAG.id,
+      terms.resource.id,
+      terms.author.id,
+    ]);
+  });
+
+  it("every resource shares the useful tag, not the claim", () => {
+    const other = resourceTerms({
+      ...input,
+      resourceId: "0e6c5f8a-1b2c-4d3e-9f40-5a6b7c8d9e0f",
+    });
+    expect(other.useful.id).toBe(USEFUL_TAG.id);
+    expect(other.claim.id).not.toBe(resourceTerms(input).claim.id);
+  });
+});
+
+/**
+ * Project +1s (ADR 0011 §2c). Ids checked against the MultiVault on testnet
+ * (`calculateAtomId`, `calculateTripleId`, 2026-12-19).
+ */
+describe("project terms (ADR 0011 §2c)", () => {
+  const input = {
+    profileOrigin: "https://dev.allaboard.fr",
+    projectId: "7C2E9A10-4B6D-4E8F-9A1B-2C3D4E5F6A7B",
+    ownerId: "3e08ba07-bc82-4d47-a3f8-bca99c378c80",
+  };
+
+  it("project atom is only the /p/<uuid> URL", () => {
+    const project = projectAtom("https://dev.allaboard.fr/", input.projectId);
+    expect(project.data).toBe("https://dev.allaboard.fr/p/7c2e9a10-4b6d-4e8f-9a1b-2c3d4e5f6a7b");
+    expect(project.id).toBe(
+      "0x0a43b00a1b46a4d7282fa172125b60ce001a4f255a05ddb20281602ee1c6c989",
+    );
+    expect(() => projectAtom("https://dev.allaboard.fr", "p-1")).toThrow();
+  });
+
+  it("members +1 (owner) contributedTo (project), like a mission experience", () => {
+    const terms = projectTerms(input);
+    expect(terms.claim.subjectId).toBe(personAtom(input.profileOrigin, input.ownerId).id);
+    expect(terms.claim.predicateId).toBe(PREDICATES.contributedTo.id);
+    expect(terms.claim.objectId).toBe(terms.project.id);
+    expect(terms.claim.id).toBe(
+      "0x5bf8b818bbbd7e026ddc8e1fb4b2b34bc686521ed2e38eee455987f7f2b91fb0",
+    );
+    expect(projectAtoms(terms).map((a) => a.id)).toEqual([
+      PREDICATES.contributedTo.id,
+      terms.owner.id,
+      terms.project.id,
+    ]);
   });
 });

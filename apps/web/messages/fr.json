@@ -53,7 +53,18 @@
     "missionNotOpen": "Cette mission n'accepte plus de candidatures.",
     "ownMission": "Tu ne peux pas candidater à ta propre mission.",
     "placesBelowAccepted": "Le nombre de places ne peut pas être inférieur aux candidats acceptés.",
-    "selfVote": "Vous ne pouvez pas voter sur votre propre ressource."
+    "selfVote": "Vous ne pouvez pas voter sur votre propre ressource.",
+    "projectNotFound": "Projet introuvable.",
+    "blocked": "Un blocage empêche d'écrire dans cette conversation.",
+    "alreadyReported": "Vous avez déjà signalé ce message.",
+    "messageDeleted": "Ce message a été supprimé.",
+    "invalidRepo": "Ce lien n’est pas un dépôt GitHub.",
+    "readmeNotFound": "Aucun README trouvé : le dépôt est privé, n’existe pas ou n’a pas de README.",
+    "readmeTooLarge": "Ce README dépasse 20 000 caractères : colle une version plus courte.",
+    "githubRateLimited": "GitHub limite les requêtes pour le moment. Réessaie dans quelques minutes.",
+    "githubUnavailable": "GitHub ne répond pas. Réessaie plus tard.",
+    "voteNotFound": "Tu n’as pas de +1 actif sur ce projet.",
+    "skillNotOnProject": "Cette compétence n’est pas liée au projet."
   },
   "auth": {
     "loginEyebrow": "Connexion",
@@ -213,7 +224,10 @@
       "commentHint": "{max} caractères maximum. Le commentaire est modéré.",
       "submitDown": "Envoyer le -1",
       "submitPending": "Envoi…",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "voteOnChain": "Votre vote sur Intuition ↗",
+      "proofNote": "Les votes sont publiés sur Intuition (testnet) : chacun est un dépôt depuis le compte de la personne qui vote. Le motif et le commentaire d'un -1 restent dans All-Aboard.",
+      "proofLink": "Ressource sur Intuition ↗"
     }
   },
   "subjectRequests": {
@@ -401,7 +415,8 @@
           "browseFeed": "Parcourir le fil",
           "inbox": "Messages non lus",
           "myRequests": "Mes demandes en cours",
-          "missions": "Mes missions"
+          "missions": "Mes missions",
+          "projects": "Mes projets"
         },
         "subjects": {
           "title": "Matières",
@@ -445,7 +460,8 @@
           "moderation": "Modération"
         }
       },
-      "missions": "Missions"
+      "missions": "Missions",
+      "projects": "Projets"
     },
     "header": {
       "greetingPrefix": "Bonjour",
@@ -661,7 +677,11 @@
         "proofLink": "Preuve sur Intuition ↗",
         "proofPublished": "Publié sur Intuition",
         "proofDisclosure": "Ces +1 sont publiés sur Intuition (testnet). All-Aboard les enregistre au nom de la personne qui les donne : elle ne les signe pas elle-même. Un +1 retiré disparaît du profil, mais reste sur la chaîne comme historique.",
-        "withdrawConfirmPublished": "Retirer ce +1 ? Il disparaîtra du profil, mais restera sur la chaîne."
+        "proofDisclosureSigned": "Ces +1 sont publiés sur Intuition (testnet). Chaque personne les confirme depuis son propre compte, avec sa passkey ; All-Aboard n'en paie que les frais. Un +1 retiré disparaît du profil, mais reste sur la chaîne comme historique.",
+        "proofDisclosureMixed": "Ces +1 sont publiés sur Intuition (testnet). Certains sont confirmés par la personne qui les donne, depuis son propre compte ; les autres ont été enregistrés par All-Aboard en son nom. Un +1 retiré disparaît du profil, mais reste sur la chaîne comme historique.",
+        "withdrawConfirmPublished": "Retirer ce +1 ? Il disparaîtra du profil, mais restera sur la chaîne.",
+        "projectVouches": "{count, plural, one {Reconnu via ses projets : # membre} other {Reconnu via ses projets : # membres}}",
+        "projectVouchesNote": "Membres qui confirment cette compétence en donnant un +1 à ses projets. Compté à part des +1 de pairs."
       },
       "experiences": {
         "title": "Expérience",
@@ -673,6 +693,14 @@
         "proofLink": "Preuve sur Intuition",
         "proofPublished": "Publiée sur Intuition",
         "proofNote": "All-Aboard enregistre chaque validation sur Intuition au nom du mentor. Une validation retirée reste sur la chaîne comme historique."
+      },
+      "projects": {
+        "title": "Projets",
+        "description": "Réalisations présentées par le membre, en dehors des missions.",
+        "empty": "Aucun projet pour l’instant.",
+        "emptyOwn": "Ajoute ton premier projet : un dépôt GitHub, un projet d’école, un side project.",
+        "addCta": "Ajouter un projet",
+        "votes": "{count, plural, one {# +1} other {# +1}}"
       },
       "resourceScore": {
         "title": "Ressources",
@@ -785,7 +813,78 @@
     "annotationReplyDeleted": "Réponse supprimée",
     "annotationsEmpty": "Aucune annotation pour l'instant.",
     "annotationError": "L'action n'a pas abouti. Réessayez.",
-    "annotationsClose": "Fermer"
+    "annotationsClose": "Fermer",
+    "messageDeleted": "Message supprimé",
+    "safetyMessageActions": "Actions sur le message",
+    "safetyConversationActions": "Actions sur la conversation",
+    "safetyDelete": "Supprimer",
+    "safetyReport": "Signaler",
+    "safetyReportPerson": "Signaler {name}",
+    "safetyBlock": "Bloquer {name}",
+    "safetyUnblock": "Débloquer {name}",
+    "safetyBlockConfirm": "Bloquer {name} ? Aucun de vous deux ne pourra plus écrire dans cette conversation, qui restera lisible. Vous pourrez débloquer plus tard.",
+    "safetyDeleteTitle": "Supprimer ce message ?",
+    "safetyDeleteDescription": "Il sera remplacé par « Message supprimé » pour vous deux. Son fichier et ses annotations seront supprimés.",
+    "safetyDeleteConfirm": "Supprimer",
+    "safetyCancel": "Annuler",
+    "safetyReportMessageTitle": "Signaler ce message",
+    "safetyReportPersonTitle": "Signaler {name}",
+    "safetyReportDescription": "L'équipe d'All-Aboard verra le message signalé et votre motif, pas le reste de la conversation.",
+    "safetyReasonLegend": "Motif",
+    "safetyReasonSpam": "Spam ou publicité",
+    "safetyReasonHarassment": "Harcèlement ou insultes",
+    "safetyReasonInappropriate": "Contenu inapproprié",
+    "safetyReasonOther": "Autre",
+    "safetyDetailsLabel": "Précisions (facultatif)",
+    "safetyDetailsPlaceholder": "Ce qui s'est passé",
+    "safetyAlsoBlock": "Bloquer aussi {name}",
+    "safetyReportSubmit": "Envoyer le signalement",
+    "safetyReportSent": "Signalement envoyé. Merci.",
+    "safetyBlockedByMe": "Vous avez bloqué {name} : aucun de vous deux ne peut écrire ici.",
+    "safetyBlockedByOther": "Vous ne pouvez pas répondre à cette conversation.",
+    "extrasReact": "Réagir",
+    "extrasReactionCount": "{emoji} {count}",
+    "extrasReply": "Répondre",
+    "extrasReplyingTo": "Réponse à {name}",
+    "extrasCancelReply": "Annuler la réponse",
+    "extrasEdit": "Modifier",
+    "extrasEdited": "modifié",
+    "extrasEditSave": "Enregistrer",
+    "extrasEditCancel": "Annuler",
+    "extrasEditLabel": "Modifier le message",
+    "extrasSeen": "Vu",
+    "extrasTyping": "{name} écrit…",
+    "previewImage": "Image",
+    "previewFile": "PDF",
+    "openImage": "Ouvrir l'image en grand",
+    "openFile": "Ouvrir le PDF",
+    "attach": "Joindre une image ou un PDF",
+    "attachInvalidType": "Seuls les images (PNG, JPEG, WebP, GIF) et les PDF sont acceptés.",
+    "attachTooLarge": "Le fichier dépasse 10 Mo.",
+    "attachDropHint": "Déposez l'image ou le PDF ici",
+    "attachPreviewImage": "Aperçu de l'image",
+    "searchPlaceholder": "Rechercher dans mes messages",
+    "searchLabel": "Rechercher dans mes conversations",
+    "searchClear": "Effacer la recherche",
+    "searchLoading": "Recherche…",
+    "searchError": "La recherche a échoué. Réessayez.",
+    "searchEmpty": "Aucun message ne correspond.",
+    "searchMore": "Plus de résultats",
+    "searchInAnnotation": "Annotation de {name}",
+    "searchInReply": "Réponse de {name} à une annotation",
+    "loadOlder": "Charger les messages précédents",
+    "loadingOlder": "Chargement…",
+    "loadOlderError": "Les messages précédents n'ont pas pu être chargés.",
+    "newerHidden": "Des messages plus récents ne sont pas affichés.",
+    "goToLatest": "Aller aux derniers messages",
+    "pushOff": "Activer les notifications des messages",
+    "pushOn": "Notifications activées : cliquer pour les couper",
+    "pushEnabled": "Notifications activées sur ce navigateur.",
+    "pushDisabled": "Notifications coupées sur ce navigateur.",
+    "pushDenied": "Les notifications sont bloquées pour ce site dans les réglages du navigateur.",
+    "pushNeedsHomeScreen": "Sur iPhone, ajoutez All-Aboard à l'écran d'accueil (Partager → Sur l'écran d'accueil) pour recevoir les notifications.",
+    "pushError": "Les notifications n'ont pas pu être modifiées. Réessayez.",
+    "pushServiceBlocked": "Votre navigateur n'arrive pas à joindre son service de notifications (réglage du navigateur, VPN ou bloqueur). Essayez un autre navigateur."
   },
   "admin": {
     "loginRequiredTitle": "Connexion requise",
@@ -811,7 +910,8 @@
       "moderation": "Modération",
       "denylist": "Liste noire",
       "users": "Utilisateurs",
-      "subjectRequests": "Matières"
+      "subjectRequests": "Matières",
+      "chatReports": "Signalements du chat"
     },
     "moderation": {
       "title": "Modération",
@@ -880,6 +980,48 @@
       "reject": "Refuser",
       "actionErrorTitle": "Action impossible",
       "actionPending": "Traitement…"
+    },
+    "chatReports": {
+      "title": "Signalements du chat",
+      "description": "Messages et personnes signalés dans la messagerie. Seul le message signalé est visible, pas le reste de la conversation.",
+      "filterAria": "Filtrer par état",
+      "filter": {
+        "open": "Ouverts",
+        "resolved": "Résolus",
+        "dismissed": "Classés sans suite",
+        "all": "Tous"
+      },
+      "status": {
+        "open": "Ouvert",
+        "resolved": "Résolu",
+        "dismissed": "Classé sans suite"
+      },
+      "reason": {
+        "spam": "Spam",
+        "harassment": "Harcèlement",
+        "inappropriate": "Inapproprié",
+        "other": "Autre"
+      },
+      "kind": {
+        "text": "Message texte",
+        "audio": "Message vocal",
+        "video": "Message vidéo",
+        "image": "Image",
+        "file": "PDF"
+      },
+      "who": "<strong>{reporter}</strong> signale <strong>{reported}</strong>",
+      "personReported": "La personne est signalée, sans message précis.",
+      "deletedSince": "Supprimé depuis par son auteur",
+      "mediaReleased": "Le fichier n'est plus conservé depuis la clôture du signalement.",
+      "handledBy": "Traité par {name} le {date}",
+      "empty": "Aucun signalement dans cette catégorie.",
+      "resolve": "Résoudre",
+      "resolveAndDelete": "Résoudre et supprimer le message",
+      "deleteConfirm": "Supprimer ce message pour les deux participants ? Son fichier sera supprimé.",
+      "dismiss": "Classer sans suite",
+      "reopen": "Rouvrir",
+      "actionErrorTitle": "Action impossible",
+      "openPdf": "Ouvrir le PDF signalé"
     }
   },
   "missions": {
@@ -1010,6 +1152,82 @@
       "confirmRemove": "Confirmer avec votre passkey",
       "removing": "Retrait…",
       "removeFailed": "Impossible de retirer l'appareil. Réessayez dans un instant."
+    }
+  },
+  "projects": {
+    "title": "Projets",
+    "backToProfile": "Retour au profil de {name}",
+    "byOwner": "Par <owner></owner>, le {date}",
+    "editCta": "Modifier",
+    "deleteCta": "Supprimer",
+    "deleteConfirm": "Supprimer ce projet ? Il disparaîtra de ton profil.",
+    "continueOnGithub": "Continuer sur GitHub",
+    "form": {
+      "newTitle": "Nouveau projet",
+      "editTitle": "Modifier le projet",
+      "intro": "Montre un projet que tu as réalisé : un résumé, une page qui le décrit comme un README, et le dépôt GitHub si tu en as un.",
+      "title": "Titre",
+      "summary": "Résumé",
+      "summaryHint": "Une ou deux phrases, affichées sur ton profil.",
+      "repo": "Dépôt GitHub (facultatif)",
+      "body": "Description (Markdown)",
+      "bodyHint": "Écris comme un README : titres, listes, code, liens. Le HTML n’est pas affiché.",
+      "skills": "Compétences mobilisées",
+      "titleTooShort": "Le titre doit faire au moins 3 caractères.",
+      "summaryTooShort": "Le résumé doit faire au moins 10 caractères.",
+      "repoInvalid": "Le lien doit être un dépôt GitHub : https://github.com/propriétaire/dépôt",
+      "publish": "Publier le projet",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "importReadme": "Importer le README depuis GitHub",
+      "importing": "Import en cours…",
+      "importHint": "Remplit la description avec le README du dépôt (public). Tu peux le modifier avant d’enregistrer.",
+      "imported": "{path} importé. Relis-le puis enregistre.",
+      "importReplaceConfirm": "Remplacer la description actuelle par le README du dépôt ?"
+    },
+    "importedFromGithub": "Importé depuis le README GitHub le {date}.",
+    "vote": {
+      "count": "{count, plural, =0 {Aucun +1} one {# +1} other {# +1}}",
+      "cta": "+1",
+      "withdraw": "Retirer mon +1",
+      "voteOnChain": "Mon +1 sur Intuition ↗",
+      "proofNote": "Les +1 sont publiés sur Intuition (testnet) : chacun est un dépôt depuis le compte de la personne qui le donne.",
+      "proofLink": "Projet sur Intuition ↗",
+      "signInToVote": "Se connecter pour donner un +1",
+      "skillsBefore": "Tu confirmes certaines compétences ? Coche-les avant ton +1.",
+      "skillsVoted": "Compétences que tu confirmes (enregistré à chaque clic) :"
+    },
+    "dashboard": {
+      "title": "Mes projets",
+      "description": "Les projets que tu montres sur ton profil. Les autres membres peuvent leur donner un +1.",
+      "addCta": "Ajouter un projet",
+      "empty": "Tu n’as pas encore de projet. Ajoute un dépôt GitHub, un projet d’école ou un side project.",
+      "editCta": "Modifier",
+      "viewCta": "Voir",
+      "profileLink": "Voir mon profil",
+      "loadError": "Impossible de charger tes projets pour le moment."
+    },
+    "hub": {
+      "title": "Projets",
+      "description": "Ce que les membres construisent en dehors des missions. Ouvre un projet pour le lire et lui donner un +1.",
+      "myProjects": "Mes projets",
+      "addCta": "Ajouter un projet",
+      "sortAria": "Trier les projets",
+      "skillsAria": "Filtrer par compétence",
+      "sort": {
+        "recent": "Récents",
+        "top": "Les plus soutenus"
+      },
+      "allSkills": "Toutes les compétences",
+      "githubBadge": "GitHub",
+      "loadErrorTitle": "Impossible de charger les projets",
+      "emptyTitle": "Aucun projet pour l’instant",
+      "emptySkillTitle": "Aucun projet en {skill} pour l’instant",
+      "emptyDescription": "Sois le premier : ajoute un dépôt GitHub, un projet d’école ou un side project.",
+      "pagesAria": "Pages",
+      "previous": "← Précédents",
+      "next": "Suivants →",
+      "pageLabel": "Page {page}"
     }
   }
 }

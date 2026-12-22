@@ -55,4 +55,40 @@ describe("chat message bubbles", () => {
 
     expect(screen.getByText("Message vocal")).toBeTruthy();
   });
+
+  it("shows only the placeholder for a deleted message (#241)", () => {
+    const { container } = render(
+      <ChatMessageContent
+        message={{ kind: "video", attachmentUrl: "https://example.com/v.webm", deleted: true }}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByText("Message supprimé")).toBeTruthy();
+    expect(container.querySelector("video")).toBeNull();
+  });
+
+  it("shows an image that opens full size, and a PDF with its name and size (#241 lot 3)", () => {
+    const { unmount } = render(
+      <ChatMessageContent
+        message={{ kind: "image", attachmentUrl: "https://r2/x.png", attachmentName: "erreur.png", body: "Regarde" }}
+        labels={labels}
+      />,
+    );
+    const link = screen.getByLabelText("Ouvrir l'image en grand") as HTMLAnchorElement;
+    expect(link.href).toBe("https://r2/x.png");
+    expect(link.target).toBe("_blank");
+    expect(screen.getByAltText("erreur.png")).toBeTruthy();
+    expect(screen.getByText("Regarde")).toBeTruthy();
+    unmount();
+
+    render(
+      <ChatMessageContent
+        message={{ kind: "file", attachmentUrl: "https://r2/x.pdf", attachmentName: "cours.pdf", sizeBytes: 350 * 1024 }}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByText("cours.pdf")).toBeTruthy();
+    expect(screen.getByText("PDF · 350 Ko")).toBeTruthy();
+    expect((screen.getByLabelText("Ouvrir le PDF cours.pdf") as HTMLAnchorElement).rel).toContain("noopener");
+  });
 });

@@ -90,7 +90,7 @@ shadcn "page" blocks: `apps/web/components/blocks/`.
 ## 6. Before a PR touching UI / SB
 
 1. `pnpm verify` (or at minimum `verify:commit` + `verify:push` if SB touched).
-2. `./scripts/graphify-update.sh` if `packages/ui` structure or web features change.
+2. Do **not** run `./scripts/graphify-update.sh` in the branch: Graphify is regenerated on `Dev` after merges (see [verification-and-ci.md](verification-and-ci.md#graphify-codebase-map)).
 3. Verify no files outside boundaries (ESLint boundaries — see [verification-and-ci.md](verification-and-ci.md)).
 4. PR: mention if CI **`storybook`** job must run (paths `packages/ui/**`, `apps/storybook/**`).
 

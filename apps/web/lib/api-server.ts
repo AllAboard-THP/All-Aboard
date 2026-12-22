@@ -1,4 +1,6 @@
 import type {
+  AdminChatReport,
+  AdminChatReportsResponse,
   AdminDashboardResponse,
   AdminDenylistPatternsResponse,
   AdminModerationResponse,
@@ -24,10 +26,13 @@ import type {
   MentorFeedItem,
   MentorFeedResponse,
   MissionResponse,
+  ProjectResponse,
+  ProjectsResponse,
   MissionsResponse,
   MyMissionApplicationsResponse,
   MyMissionsResponse,
   MessagesListResponse,
+  MeBadgesResponse,
   MyHelpRequestsResponse,
   PublicUserResponse,
   Resource,
@@ -44,6 +49,8 @@ import type {
   UserCertificationsResponse,
   UserResourceScoreResponse,
   UserExperiencesResponse,
+  UserProjectSkillVouchesResponse,
+  UserProjectsResponse,
   UserRole,
 } from "@allaboard/types";
 
@@ -608,7 +615,9 @@ function isChatMessageAttachment(
     (o.source === undefined ||
       o.source === "microphone" ||
       o.source === "camera" ||
-      o.source === "screen")
+      o.source === "screen" ||
+      o.source === "upload") &&
+    (o.name === undefined || typeof o.name === "string")
   );
 }
 
@@ -617,7 +626,11 @@ function isChatMessage(value: unknown): value is ChatMessage {
   const o = value as Record<string, unknown>;
   return (
     typeof o.id === "string" &&
-    (o.kind === "text" || o.kind === "audio" || o.kind === "video") &&
+    (o.kind === "text" ||
+      o.kind === "audio" ||
+      o.kind === "video" ||
+      o.kind === "image" ||
+      o.kind === "file") &&
     (o.body === undefined || typeof o.body === "string") &&
     (o.attachment === undefined || isChatMessageAttachment(o.attachment)) &&
     typeof o.userId === "string" &&
@@ -724,6 +737,14 @@ export function parseMessagesListResponse(data: unknown): MessagesListResponse {
   return {
     items: o.items,
     pagination: { page: p.page, limit: p.limit, total: p.total },
+    // #241: block state toward the other participant.
+    ...(typeof o.blockedByMe === "boolean" ? { blockedByMe: o.blockedByMe } : {}),
+    ...(typeof o.canSend === "boolean" ? { canSend: o.canSend } : {}),
+    // #241 lot 2: "Seen".
+    ...(typeof o.peerLastReadAt === "string" ? { peerLastReadAt: o.peerLastReadAt } : {}),
+    // #241 lot 3: older or newer messages outside this window.
+    ...(typeof o.hasOlder === "boolean" ? { hasOlder: o.hasOlder } : {}),
+    ...(typeof o.hasNewer === "boolean" ? { hasNewer: o.hasNewer } : {}),
   };
 }
 
@@ -785,6 +806,10 @@ export type FetchMyListResult =
   | { ok: true; data: MyHelpRequestsResponse }
   | { ok: false; error: string; status?: number };
 
+export type FetchMeBadgesResult =
+  | { ok: true; data: MeBadgesResponse }
+  | { ok: false; error: string; status?: number };
+
 export type FetchResourcesResult =
   | { ok: true; data: ResourcesListResponse }
   | { ok: false; error: string };
@@ -828,6 +853,8 @@ export type FetchConversationMessagesResult =
 export type MessagesPageParams = {
   page?: number;
   limit?: number;
+  /** #241 lot 3: open the thread on this message (newest down to it). */
+  around?: string;
 };
 
 export const MESSAGES_DEFAULT_LIMIT = 50;
@@ -836,6 +863,7 @@ function buildMessagesQueryString(params: MessagesPageParams): string {
   const sp = new URLSearchParams();
   if (params.page !== undefined) sp.set("page", String(params.page));
   if (params.limit !== undefined) sp.set("limit", String(params.limit));
+  if (params.around !== undefined) sp.set("around", params.around);
   const qs = sp.toString();
   return qs.length > 0 ? `?${qs}` : "";
 }
@@ -1181,6 +1209,45 @@ async function fetchMyList(
   }
 }
 
+function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
+  if (typeof json !== "object" || json === null) {
+    throw new Error("Invalid badges payload");
+  }
+  const { unreadMessages, answeredHelpRequests } = json as Record<string, unknown>;
+  if (typeof unreadMessages !== "number" || typeof answeredHelpRequests !== "number") {
+    throw new Error("Invalid badges payload");
+  }
+  return { unreadMessages, answeredHelpRequests };
+}
+
+/** Sidebar counters: two COUNT queries server-side instead of two full lists. */
+export async function fetchMeBadges(
+  accessToken: string,
+): Promise<FetchMeBadgesResult> {
+  const url = `${getApiBaseUrl()}/me/badges`;
+  try {
+    const { ok, status, json } = await fetchJson(url, {
+      headers: { authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    if (status === 401) {
+      return { ok: false, error: "unauthorized", status: 401 };
+    }
+    if (!ok) {
+      return { ok: false, error: `Badges HTTP ${status}`, status };
+    }
+    try {
+      return { ok: true, data: parseMeBadgesResponse(json) };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Invalid badges payload";
+      return { ok: false, error: message, status };
+    }
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Network error";
+    return { ok: false, error: message };
+  }
+}
+
 export async function fetchMyHelpRequests(
   accessToken: string,
 ): Promise<FetchMyListResult> {
@@ -1404,6 +1471,63 @@ export async function fetchAdminDashboard(
   );
 }
 
+function isAdminChatReportUser(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const o = value as Record<string, unknown>;
+  return (
+    typeof o.id === "string" &&
+    typeof o.displayName === "string" &&
+    typeof o.email === "string"
+  );
+}
+
+function isAdminChatReport(value: unknown): value is AdminChatReport {
+  if (typeof value !== "object" || value === null) return false;
+  const o = value as Record<string, unknown>;
+  if (
+    typeof o.id !== "string" ||
+    typeof o.reason !== "string" ||
+    typeof o.status !== "string" ||
+    typeof o.createdAt !== "string" ||
+    typeof o.conversationId !== "string" ||
+    !isAdminChatReportUser(o.reporter) ||
+    !isAdminChatReportUser(o.reportedUser)
+  ) {
+    return false;
+  }
+  if (o.message !== undefined) {
+    if (typeof o.message !== "object" || o.message === null) return false;
+    const m = o.message as Record<string, unknown>;
+    if (typeof m.kind !== "string" || typeof m.createdAt !== "string") return false;
+    if (typeof m.deletedSince !== "boolean") return false;
+  }
+  return true;
+}
+
+/** #241: `GET /admin/chat-reports`. */
+export function parseAdminChatReportsResponse(data: unknown): AdminChatReportsResponse {
+  if (typeof data !== "object" || data === null) {
+    throw new Error("Invalid chat reports: expected object");
+  }
+  const o = data as Record<string, unknown>;
+  if (!Array.isArray(o.items) || !o.items.every(isAdminChatReport)) {
+    throw new Error("Invalid chat reports: item shape");
+  }
+  return { items: o.items };
+}
+
+export async function fetchAdminChatReports(
+  accessToken: string,
+  status: "open" | "resolved" | "dismissed" | "all",
+) {
+  return fetchAdminEndpoint(
+    `/admin/chat-reports?status=${encodeURIComponent(status)}`,
+    accessToken,
+    parseAdminChatReportsResponse,
+    "Admin chat reports",
+  );
+}
+
 export async function fetchAdminModeration(
   accessToken: string,
 ): Promise<FetchAdminModerationResult> {
@@ -1599,5 +1723,52 @@ export function fetchUserExperiences(
     `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/experiences`,
     { cache: "no-store" },
     "Experiences",
+  );
+}
+
+/** Project page (`GET /projects/:id`, Docs/product/projects.md). */
+export function fetchProject(
+  id: string,
+  /** Optional: the page is public (projects.md, slice 5); a token adds viewer fields. */
+  accessToken?: string,
+): Promise<FetchJsonResult<ProjectResponse>> {
+  return fetchTypedJson<ProjectResponse>(
+    `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}`,
+    accessToken ? bearer(accessToken) : { cache: "no-store" },
+    "Project",
+  );
+}
+
+/** Projects hub (`GET /projects`, slice 6). `query` starts with `?` or is empty. */
+export function fetchProjects(
+  accessToken: string,
+  query: string,
+): Promise<FetchJsonResult<ProjectsResponse>> {
+  return fetchTypedJson<ProjectsResponse>(
+    `${getApiBaseUrl()}/projects${query}`,
+    bearer(accessToken),
+    "Projects",
+  );
+}
+
+/** "Recognised through their projects" (`GET /users/:id/project-skill-vouches`, slice 7). */
+export function fetchUserProjectSkillVouches(
+  userId: string,
+): Promise<FetchJsonResult<UserProjectSkillVouchesResponse>> {
+  return fetchTypedJson<UserProjectSkillVouchesResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/project-skill-vouches`,
+    { cache: "no-store" },
+    "Project skill vouches",
+  );
+}
+
+/** Profile "Projects" card (`GET /users/:id/projects`). */
+export function fetchUserProjects(
+  userId: string,
+): Promise<FetchJsonResult<UserProjectsResponse>> {
+  return fetchTypedJson<UserProjectsResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/projects`,
+    { cache: "no-store" },
+    "Projects",
   );
 }

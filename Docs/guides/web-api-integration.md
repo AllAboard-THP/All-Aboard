@@ -204,6 +204,25 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 
 Application messages are only returned to the mission's author and to the applicant.
 
+### Projects (slices 1–4)
+
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.26.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)` ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /projects?sort=&skill=&page=` | Signed in | Hub, 24 per page: `sort=recent` (default) or `top` (most active +1s, then newest); `skill` = slug or id (unknown: empty list); returns `{ items, page, hasMore }`. **400** `invalid_query` |
+| `POST /projects` | Signed in | `title` (3–120), `summary` (10–280), optional `bodyMarkdown` (20,000), `githubRepoUrl` (GitHub repository only), `skillIds`, `readmeImported` (sets `readmeImportedAt`); **422** `content_rejected`; **429** after 10 per day |
+| `GET /projects/readme?repo=` | Signed in | README of a public repository, relative links made absolute; nothing saved. **400** `invalid_repo`, **404** `readme_not_found`, **422** `readme_too_large`, **429** `rate_limited` (30 per hour) or `github_rate_limited`, **502** `github_unavailable` |
+| `GET /projects/:id` | Public | Viewer fields only with a valid session; an invalid token is ignored. **404** `project_not_found` once deleted |
+| `PATCH /projects/:id` | Owner | `null` or empty clears `bodyMarkdown` and `githubRepoUrl`; `skillIds` replaces the list |
+| `DELETE /projects/:id` | Owner or admin | Soft delete (`deleted_at`) |
+| `PUT /projects/:id/vote` | Anyone but the owner | +1, optional body `{ skillIds }` (skills of the project the voter vouches for; replaces the list; omitted keeps it). Same +1 and skills changes nothing. **400** `self_vote`, `skill_not_on_project`; **429** `rate_limited` (20 actions per day: +1, skill change, withdrawal). Returns `{ voteCount, viewerHasVoted, viewerVoteSignature?, skillVouches, viewerVouchedSkillIds }`. Writes `project_vote.changed`; queues the deposit, and the project's terms at its first +1 |
+| `DELETE /projects/:id/vote` | Voter | **404** `vote_not_found` |
+| `GET /users/:id/project-skill-vouches` | Public | "Recognised through their projects": `{ items: [{ skill, voters }] }`, distinct voters per skill across the owner's projects |
+| `GET /users/:id/projects` | Public | Profile "Projects" card, newest first |
+
+Web: `/projects` (title only for now), `/projects/new`, `/projects/[id]`, `/projects/[id]/edit`, and the `/p/[id]` alias (308 to the page). The page renders `bodyMarkdown` with `react-markdown` + `remark-gfm`, without raw HTML.
+
 ### Video annotations (#197)
 
 Product: [video-annotations.md](../product/video-annotations.md). Schemas: `apps/api/openapi.yaml` (0.13.0), tag `conversations`. Types: `@allaboard/types` (`MessageAnnotation`, `MessageAnnotationReply`, `ChatSocketEvent`…).
@@ -221,6 +240,90 @@ Product: [video-annotations.md](../product/video-annotations.md). Schemas: `apps
 Outside the viewer's conversations, `/annotations/*` and `/annotation-replies/*` answer **404**. Video messages in `GET …/messages` carry `annotationCount` and `unreadAnnotationCount`. The conversation WebSocket also pushes `annotation.*` and `annotation_reply.*` events; clients ignore unknown `type` values.
 
 Media limits now depend on `source`: `microphone` 5 min / 10 MB, `camera` 3 min / 50 MB, `screen` 5 min / 100 MB. The API multipart limit is 100 MB.
+
+### Message deletion (#241)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (lot 1). OpenAPI 0.14.0.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `DELETE /conversations/:id/messages/:messageId` | Author | **200** `{ item }`; **403** `forbidden` / `not_author`; **404** `message_not_found`; **409** `message_deleted` |
+
+A deleted message stays in `GET …/messages` and as the inbox `lastMessage`, with `deletedAt` set and no `body`, `attachment` or annotation counts: render it as "Message deleted". It no longer counts as unread. Its media object and annotations are gone; annotation routes on it answer **409** `message_deleted`. The conversation WebSocket pushes `{ type: "message.deleted", conversationId, messageId, deletedAt }`.
+
+### Reports and blocks (#241)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 1.4). OpenAPI 0.15.0.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `POST /conversations/:id/reports` | Participant | `{ messageId?, reason, details?, block? }`, `reason` in `spam`, `harassment`, `inappropriate`, `other`. No `messageId`: the other person is reported. **400** `cannot_report_own_message`; **409** `message_deleted`, `already_reported` |
+| `POST /users/:id/block`, `DELETE /users/:id/block` | Any user | `{ blocked }`. Idempotent. Only the blocker lifts a block |
+| `GET /admin/chat-reports?status=open\|resolved\|dismissed\|all` | Admin | Reporter, reported user, reason, details, the message as reported (`deletedSince` when its author deleted it; media link while open) |
+| `PATCH /admin/chat-reports/:id` | Admin | `{ status, deleteMessage? }`; `deleteMessage` only with `resolved`, deletes the message for both and pushes `message.deleted` |
+
+While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
+
+### Live chat channels (#241)
+
+| Socket | Token | Events |
+| --- | --- | --- |
+| `GET /conversations/:id/ws?token=` | `GET /conversations/:id/ws-token` | Everything in an open thread. Also marks the user as present, which skips web push |
+| `GET /me/ws?token=` | `GET /me/ws-token` | `{ type: "inbox.changed", conversationId }` when a message is sent, edited or deleted (both participants) or read (the reader): refetch `GET /conversations`. Does not count as present |
+
+Both tokens last 60 seconds and are only checked on connection. The BFF token routes add `apiBaseUrl` (`PUBLIC_API_URL`). The API pings every 30 seconds so proxies keep idle sockets; after a reconnection the browser refetches what it missed. The hub is in memory: one API instance per environment.
+
+### Web push (#241 lot 3)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.3). OpenAPI 0.23.0. Variables: [environment-variables.md](../deployment/environment-variables.md#chat-web-push-api).
+
+| Route | Notes |
+| --- | --- |
+| `GET /push/config` | Public. `{ enabled, publicKey? }`; `enabled` false without VAPID keys |
+| `POST /me/push-subscriptions` | `PushSubscription.toJSON()` (`{ endpoint, expirationTime, keys: { p256dh, auth } }`; `expirationTime` is accepted and ignored). One row per endpoint, moved to the latest account that subscribes from that browser. **400** `push_endpoint_not_allowed` unless the endpoint is `https` on a known push service (FCM, Mozilla, Windows, Apple), so the API never posts to arbitrary URLs; **503** `push_disabled` |
+| `DELETE /me/push-subscriptions` | `{ endpoint }`, the viewer's own only. **204** |
+
+When a message, an annotation or a reply is created, the API pushes to the other participant's browsers unless: push is off, a block holds, they have that conversation open (a live socket on this API instance), or they got a push for that conversation less than 2 minutes ago. The payload is `{ type: "chat", conversationId, senderName, activity, messageKind, url }`, **never the text**. Subscriptions answered 404 or 410 by the push service are deleted.
+
+Web: `public/sw.js` shows the notification (French or English from the browser language, one per conversation, click opens or focuses the thread), `app/manifest.ts` lets iPhone users add the site to the home screen (push works there only), and a bell in the inbox header turns notifications on or off for this browser.
+
+### Search (#241 lot 3)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.2). OpenAPI 0.22.0.
+
+| Route | Notes |
+| --- | --- |
+| `GET /conversations/search?q=&page=` | Viewer's conversations only. Message text and captions, annotations, annotation replies. French full text, case and accents ignored ("echoue" finds "échoué", "erreur" finds "erreurs"). Newest first, 20 per page, `pagination.hasMore`. **400** `invalid_query` under 2 or over 200 characters. Deleted content is left out |
+| `GET /conversations/:id/messages?around=<messageId>` | 10 older messages, that one, and up to 990 newer; `hasNewer` when the window stops before the newest. **404** `message_not_found` |
+| `GET /conversations/:id/messages?before=<messageId>&limit=` | "Load older": the page just before that message, chronological, with `hasOlder`. **404** `message_not_found` |
+
+Each hit: `conversationId`, `otherParticipant`, `messageId` (the annotated video for annotation hits), `source`, `annotationId?`, author, `messageKind`, `createdAt`, plain-text `excerpt` and `highlights` (`[start, end)` ranges). Render the excerpt as text and wrap the ranges, never as HTML. The web opens a hit at `/messages/<conversationId>?message=<messageId>`.
+
+Every messages page carries `hasOlder` (and `hasNewer` for an `around` window): the web shows "Load earlier messages" at the top of the thread, and, in a search window, a bar to go to the latest messages (live messages are not appended after the gap).
+
+Index: generated `search_vector` columns (migration `0032_chat_search`), `to_tsvector('french', …)` over lowercased text with accents folded by `translate()` and the ligatures œ / æ expanded to oe / ae (no extension needed), GIN indexes. The character lists live in the migration and in `apps/api/src/services/chat-search.ts`.
+
+### Images and PDF (#241 lot 3)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.1). OpenAPI 0.21.0.
+
+Same route as recordings, `POST /conversations/:id/messages` multipart: `kind` `image` (PNG, JPEG, WebP, GIF) or `file` (PDF), `source=upload`, no `durationMs`, optional `body` (caption) and `replyToMessageId`. 10 MB at most. The API checks the first bytes against the declared type (**400** `invalid_file_type`, also for SVG); a recording kind with `source=upload` or an image with a recording source answers **400** `invalid_media_source`. The multipart file name (last path segment, control characters and quotes removed, 200 characters) comes back as `attachment.name`.
+
+PDF objects are stored with `Content-Disposition: attachment` (R2) or served with it (local disk), so they download instead of rendering on the media host. The web strips image metadata in the browser before upload (canvas re-encode of JPEG, PNG and WebP, longest side 2560 px; GIF unchanged).
+
+### Edit, reply, reactions, seen, typing (#241 lot 2)
+
+Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 2). OpenAPI 0.18.0.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `PATCH /conversations/:id/messages/:messageId` | Author | `{ body }`, text messages only; sets `editedAt`. **400** `not_a_text_message`; **403** `not_author`, `blocked`; **409** `message_deleted` |
+| `POST /conversations/:id/messages` | Participant | Optional `replyToMessageId` (JSON or multipart field). **400** `invalid_reply_to` (other conversation); **409** `message_deleted` |
+| `PUT` / `DELETE /conversations/:id/messages/:messageId/reactions/:emoji` | Participant | One of `👍 ❤️ 😂 😮 🙏 ✅` (URL-encoded; `❤️` includes U+FE0F). Idempotent. Returns `{ reactions }`. **400** `invalid_emoji`; **403** `blocked`; **409** `message_deleted` |
+
+`ChatMessage` gains `editedAt`, `replyTo` (`{ id, userId, userName, kind, excerpt?, deleted }`, excerpt up to 140 characters) and, in REST responses, `reactions` (`[{ emoji, count, mine }]` in picker order). `GET …/messages` adds `peerLastReadAt`: show "Seen" under the viewer's last message created at or before it.
+
+WebSocket events: `message.updated` `{ conversationId, item }` (no `reactions`), `message.reactions` `{ conversationId, messageId, userId, emoji, added, counts }` (keep your own `mine`, flip it only when `userId` is you), `conversation.read` `{ conversationId, userId, lastReadAt }` (sent on `PATCH …/read` and when a participant sends), `conversation.typing` `{ conversationId, userId }`. The client sends `{"type":"typing"}` on the socket while composing; the API relays it to the other participant at most every 3 s and drops it while a block holds. Show "typing…" for about 5 s after the last one.
 
 ---
 
