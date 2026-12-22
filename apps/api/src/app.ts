@@ -16,6 +16,7 @@ import {
   createAgentRoutingEvaluator,
   type EvaluateRoutingFn,
 } from "./agent/routing.js";
+import { SESSION_MAX_AGE_SECONDS } from "./auth/session.js";
 import { jwtSecret } from "./lib/auth-helpers.js";
 import {
   ensureAvatarStorageDir,
@@ -101,7 +102,11 @@ export async function buildApp(options?: BuildAppOptions) {
   }
 
   void app.register(cookie);
-  void app.register(jwt, { secret: jwtSecret() });
+  void app.register(jwt, {
+    secret: jwtSecret(),
+    // Also enforce the cookie lifetime for sessions issued before we set exp.
+    verify: { maxAge: SESSION_MAX_AGE_SECONDS },
+  });
 
   await app.register(multipart, {
     limits: {

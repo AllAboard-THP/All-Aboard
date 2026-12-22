@@ -123,6 +123,23 @@ describe("api", () => {
     }
   });
 
+  it("GET /auth/me rejects old sessions even when the original token has no expiry", async () => {
+    const app = await buildApp({ pool: null });
+    await app.ready();
+    try {
+      const session = { sub: "bob", iat: Math.floor(Date.now() / 1000) - 86401 };
+      const token = app.jwt.sign(session);
+      const res = await app.inject({
+        method: "GET",
+        url: "/auth/me",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(401);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("POST /auth/login sets Secure cookie when NODE_ENV is production", async () => {
     const prevNodeEnv = process.env.NODE_ENV;
     const prevAppEnv = process.env.APP_ENV;
@@ -146,6 +163,10 @@ describe("api", () => {
         ? setCookie.join("; ")
         : String(setCookie ?? "");
       expect(cookieStr.toLowerCase()).toContain("secure");
+      const cookie = res.cookies.find((c) => c.name === "access_token")!;
+      const claims = app.jwt.verify<{ iat: number; exp: number }>(cookie.value);
+      expect(claims.exp - claims.iat).toBe(86400);
+      expect(cookie.maxAge).toBe(86400);
     } finally {
       if (prevNodeEnv !== undefined) {
         process.env.NODE_ENV = prevNodeEnv;
@@ -869,6 +890,16 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(authors).toContain(aliceUserId);
       expect(authors).toContain(bobUserId);
       expect(authors).not.toContain(charlieUserId);
+    });
+
+    it("GET /auth/me rejects sessions for a missing account", async () => {
+      const token = app.jwt.sign({ sub: randomUUID(), role: "student" });
+      const res = await app.inject({
+        method: "GET",
+        url: "/auth/me",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(401);
     });
 
     it("GET /auth/me returns role for mentor alice@dev.local on login", async () => {

@@ -16,13 +16,12 @@ import {
 import { registerBodySchema, registerUser } from "../auth/register.js";
 import { clearAuthCookie, issueAuthToken } from "../auth/session.js";
 import type { AppDatabase } from "../db/client.js";
-import {
-  getJwtUser,
-  resolveAuthenticatedUser,
-  roleFromJwtClaims,
-} from "../lib/auth-helpers.js";
+import { getJwtUser, roleFromJwtClaims } from "../lib/auth-helpers.js";
 import { rowToUserProfile } from "../lib/user-mappers.js";
-import { loadCompetenceSubjects, loadUserById } from "../services/user-profile.js";
+import {
+  loadCompetenceSubjects,
+  loadUserFromJwtSub,
+} from "../services/user-profile.js";
 
 export function registerAuthRoutes(
   app: FastifyInstance,
@@ -105,35 +104,24 @@ export function registerAuthRoutes(
   app.get(
     "/auth/me",
     { preHandler: [app.authenticate] },
-    async (request): Promise<AuthMeResponse> => {
+    async (request, reply): Promise<AuthMeResponse | void> => {
       const jwtUser = getJwtUser(request);
-      const role = roleFromJwtClaims(jwtUser.sub, jwtUser.role);
-
       if (!db) {
         return {
           userId: jwtUser.sub,
-          role,
+          role: roleFromJwtClaims(jwtUser.sub, jwtUser.role),
         };
       }
 
-      const authUser = await resolveAuthenticatedUser(
-        db,
-        jwtUser.sub,
-        jwtUser.role,
-      );
-      if (!authUser) {
-        return { userId: jwtUser.sub, role };
-      }
-
-      const row = await loadUserById(db, authUser.id);
+      const row = await loadUserFromJwtSub(db, jwtUser.sub);
       if (!row) {
-        return { userId: authUser.id, role: authUser.role };
+        return reply.code(401).send({ error: "unauthorized" });
       }
 
-      const competenceSubjects = await loadCompetenceSubjects(db, authUser.id);
+      const competenceSubjects = await loadCompetenceSubjects(db, row.id);
       const profile = rowToUserProfile(row, competenceSubjects);
       return {
-        userId: authUser.id,
+        userId: row.id,
         role: profile.role,
         displayName: profile.displayName,
         fullName: profile.fullName,
