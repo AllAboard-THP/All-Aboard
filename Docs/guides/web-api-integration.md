@@ -269,7 +269,7 @@ While a block holds in either direction, sending a message, an annotation or a r
 | Socket | Token | Events |
 | --- | --- | --- |
 | `GET /conversations/:id/ws?token=` | `GET /conversations/:id/ws-token` | Everything in an open thread. Also marks the user as present, which skips web push |
-| `GET /me/ws?token=` | `GET /me/ws-token` | `{ type: "inbox.changed", conversationId }` when a message is sent, edited or deleted (both participants) or read (the reader): refetch `GET /conversations`. Does not count as present |
+| `GET /me/ws?token=` | `GET /me/ws-token` | `{ type: "inbox.changed", conversationId }` when a message is sent, edited or deleted (both participants) or read (the reader): refetch `GET /conversations` (inbox) and `GET /me/badges` (navbar). One socket per tab, open on every signed-in page with the sidebar. Does not count as present |
 
 Both tokens last 60 seconds and are only checked on connection. The BFF token routes add `apiBaseUrl` (`PUBLIC_API_URL`). The API pings every 30 seconds so proxies keep idle sockets; after a reconnection the browser refetches what it missed. The hub is in memory: one API instance per environment.
 

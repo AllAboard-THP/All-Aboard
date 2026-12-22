@@ -78,6 +78,7 @@ export async function AppShell({ children }: AppShellProps) {
         year={new Date().getFullYear()}
         headerEnd={headerEnd}
         sidebarBadges={sidebarBadges}
+        liveBadges={currentUser !== null}
         isMentor={isMentor}
         isAdmin={isAdmin}
       >
