@@ -264,6 +264,15 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 
 While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
 
+### Live chat channels (#241)
+
+| Socket | Token | Events |
+| --- | --- | --- |
+| `GET /conversations/:id/ws?token=` | `GET /conversations/:id/ws-token` | Everything in an open thread. Also marks the user as present, which skips web push |
+| `GET /me/ws?token=` | `GET /me/ws-token` | `{ type: "inbox.changed", conversationId }` when a message is sent, edited or deleted (both participants) or read (the reader): refetch `GET /conversations`. Does not count as present |
+
+Both tokens last 60 seconds and are only checked on connection. The BFF token routes add `apiBaseUrl` (`PUBLIC_API_URL`). The API pings every 30 seconds so proxies keep idle sockets; after a reconnection the browser refetches what it missed. The hub is in memory: one API instance per environment.
+
 ### Web push (#241 lot 3)
 
 Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 3.3). OpenAPI 0.23.0. Variables: [environment-variables.md](../deployment/environment-variables.md#chat-web-push-api).

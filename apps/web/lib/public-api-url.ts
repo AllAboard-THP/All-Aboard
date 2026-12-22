@@ -10,12 +10,20 @@ export function getPublicApiBaseUrl(): string {
   return raw && raw.length > 0 ? raw.replace(/\/$/, "") : DEFAULT_API_URL;
 }
 
+function wsBaseUrl(apiBaseUrl?: string): string {
+  const httpBase = apiBaseUrl?.trim().replace(/\/$/, "") || getPublicApiBaseUrl();
+  return httpBase.replace(/^http/, "ws");
+}
+
+/** Inbox channel (`inbox.changed`). */
+export function buildInboxWsUrl(token: string, apiBaseUrl?: string): string {
+  return `${wsBaseUrl(apiBaseUrl)}/me/ws?token=${encodeURIComponent(token)}`;
+}
+
 export function buildConversationWsUrl(
   conversationId: string,
   token: string,
   apiBaseUrl?: string,
 ): string {
-  const httpBase = apiBaseUrl?.trim().replace(/\/$/, "") || getPublicApiBaseUrl();
-  const wsBase = httpBase.replace(/^http/, "ws");
-  return `${wsBase}/conversations/${encodeURIComponent(conversationId)}/ws?token=${encodeURIComponent(token)}`;
+  return `${wsBaseUrl(apiBaseUrl)}/conversations/${encodeURIComponent(conversationId)}/ws?token=${encodeURIComponent(token)}`;
 }

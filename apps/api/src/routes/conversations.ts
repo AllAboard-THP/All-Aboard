@@ -25,6 +25,7 @@ import { isUuid } from "../auth/passkey/config.js";
 import {
   broadcastChatEvent,
   broadcastChatMessage,
+  broadcastInboxChanged,
 } from "../services/chat-broadcast.js";
 import {
   deleteMessage,
@@ -363,6 +364,7 @@ export function registerConversationRoutes(
       await markConversationReadForUser(db, conversationId, sender.id);
       broadcastChatMessage(conversationId, message);
       await broadcastRead(conversationId, sender.id);
+      await notifyInboxes(conversationId, sender.id);
       // #241 lot 3: web push to the other participant (never blocks the reply).
       void notifyChatActivity(db, {
         conversationId,
@@ -430,9 +432,16 @@ export function registerConversationRoutes(
         messageId,
         deletedAt: result.message.deletedAt!,
       });
+      await notifyInboxes(conversationId, viewer.id);
       return { item: result.message };
     },
   );
+
+  /** The last message changed: both participants' inboxes refetch. */
+  async function notifyInboxes(conversationId: string, userId: string) {
+    const other = await loadOtherParticipant(db!, conversationId, userId);
+    broadcastInboxChanged(other ? [userId, other.id] : [userId], conversationId);
+  }
 
   /** Pushes `conversation.read` for `userId` with their stored read marker. */
   async function broadcastRead(conversationId: string, userId: string) {
@@ -517,6 +526,7 @@ export function registerConversationRoutes(
         conversationId,
         item: forSocket,
       });
+      await notifyInboxes(conversationId, viewer.id);
       return { item };
     },
   );
@@ -589,6 +599,16 @@ export function registerConversationRoutes(
     },
   );
 
+  /** Token for `GET /me/ws` (inbox channel). */
+  app.get(
+    "/me/ws-token",
+    { preHandler: [app.authenticate] },
+    async (request): Promise<ConversationWsTokenResponse> => {
+      const { sub, role } = getJwtUser(request);
+      return { token: app.jwt.sign({ sub, role }, { expiresIn: "60s" }), expiresIn: 60 };
+    },
+  );
+
   app.patch(
     "/conversations/:id/read",
     { preHandler: [app.authenticate] },
@@ -627,6 +647,8 @@ export function registerConversationRoutes(
           lastReadAt: participant.lastReadAt.toISOString(),
         });
       }
+      // Only the viewer's own unread count moved.
+      broadcastInboxChanged([viewer.id], conversationId);
 
       return {
         ok: true as const,

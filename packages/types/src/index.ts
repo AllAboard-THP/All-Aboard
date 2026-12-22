@@ -1144,6 +1144,15 @@ export type ChatSocketEvent =
   | MessageAnnotationSocketEvent
   | MessageAnnotationReplySocketEvent;
 
+/**
+ * Sent on `GET /me/ws`: something the inbox shows changed in this conversation
+ * (new, edited or deleted message, read marker). Refetch `GET /conversations`.
+ */
+export type InboxChangedSocketEvent = {
+  type: "inbox.changed";
+  conversationId: string;
+};
+
 /** Short-lived JWT for WebSocket handoff (BFF → browser → API WS). */
 export type ConversationWsTokenResponse = {
   token: string;

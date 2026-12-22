@@ -408,6 +408,19 @@ export function ChatThread({
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    let openedBefore = false;
+
+    /** Adds the messages that arrived while the socket was down. */
+    async function catchUp() {
+      if (hasNewerRef.current) return;
+      const res = await fetch(
+        `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
+        { cache: "no-store", credentials: "include" },
+      );
+      if (!res.ok || disposed) return;
+      const { items } = (await res.json()) as { items?: ChatMessage[] };
+      if (!disposed && items) setMessages((prev) => items.reduce(upsertMessage, prev));
+    }
 
     async function connect() {
       if (disposed) return;
@@ -417,6 +430,11 @@ export function ChatThread({
         const url = buildConversationWsUrl(conversationId, token, apiBaseUrl);
         ws = new WebSocket(url);
         wsRef.current = ws;
+
+        ws.onopen = () => {
+          if (openedBefore) catchUp().catch(() => undefined);
+          openedBefore = true;
+        };
 
         ws.onmessage = (event) => {
           try {

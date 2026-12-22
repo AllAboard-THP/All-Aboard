@@ -10,7 +10,7 @@ import type {
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import { getJwtUser, isAdminRole, roleFromJwtClaims } from "../lib/auth-helpers.js";
-import { broadcastChatEvent } from "../services/chat-broadcast.js";
+import { broadcastChatEvent, broadcastInboxChanged } from "../services/chat-broadcast.js";
 import {
   blockUser,
   createChatReportBodySchema,
@@ -205,6 +205,10 @@ export function registerChatSafetyRoutes(app: FastifyInstance, db: AppDatabase |
               messageId: message.id,
               deletedAt: result.message.deletedAt!,
             });
+            broadcastInboxChanged(
+              [report.reporterId, report.reportedUserId],
+              report.conversationId,
+            );
           } catch (error) {
             if (!(error instanceof Error && error.message === "message_already_deleted")) {
               throw error;
