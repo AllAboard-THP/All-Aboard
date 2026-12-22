@@ -65,6 +65,25 @@ test.describe("landing publique", () => {
     await expect(page.getByTestId("passkey-login-form")).toBeVisible();
   });
 
+  test("un cookie invalide laisse la landing et les formulaires accessibles", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([
+      { name: "access_token", value: "invalid-session", url: baseURL!, httpOnly: true },
+    ]);
+
+    await page.goto("/");
+    await expect(page.getByTestId("landing-presentation-body")).toBeVisible();
+
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByTestId("login-page-card")).toBeVisible();
+
+    await page.goto("/register");
+    await expect(page.getByTestId("register-page-card")).toBeVisible();
+  });
+
   test("utilisateur connecté est redirigé vers le feed", async ({ page }) => {
     await login(page, "bob@dev.local");
     await page.goto("/");
