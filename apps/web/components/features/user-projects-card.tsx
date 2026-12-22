@@ -21,6 +21,7 @@ type Props = {
 /** Profile "Projects" card (Docs/product/projects.md). */
 export async function UserProjectsCard({ items, isOwnProfile }: Props) {
   const t = await getTranslations("profile.public.projects");
+  const tHub = await getTranslations("projects.hub");
 
   return (
     <Card className="mb-6" data-testid="user-projects">
@@ -58,6 +59,9 @@ export async function UserProjectsCard({ items, isOwnProfile }: Props) {
                     <Badge variant="secondary" data-testid="project-item-votes">
                       {t("votes", { count: item.voteCount })}
                     </Badge>
+                  : null}
+                  {item.lookingForHelp ?
+                    <Badge data-testid="project-looking-for-help">{tHub("lookingForHelp")}</Badge>
                   : null}
                 </div>
                 <p className="mt-1 mb-0 text-sm leading-relaxed text-muted-foreground">

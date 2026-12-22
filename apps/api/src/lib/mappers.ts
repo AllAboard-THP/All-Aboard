@@ -1,6 +1,7 @@
 import type {
   DenylistPattern,
   HelpRequest,
+  HelpRequestProject,
   Resource,
   ResourceStatus,
   Response,
@@ -45,6 +46,7 @@ export function rowToHelpRequest(
   row: HelpRequestRow,
   subject?: SubjectRow | null,
   author?: AuthorProfile,
+  project?: HelpRequestProject,
 ): HelpRequest {
   const tags = row.tags?.length ? row.tags : undefined;
   const item: HelpRequest = {
@@ -80,6 +82,7 @@ export function rowToHelpRequest(
   }
   if (row.flaggedForModeration) item.flaggedForModeration = true;
   if (row.deletedAt) item.deletedAt = row.deletedAt.toISOString();
+  if (project) item.project = project;
 
   return item;
 }

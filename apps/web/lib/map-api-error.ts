@@ -31,6 +31,8 @@ export type ApiErrorMessageKey =
   | "projectNotFound"
   | "voteNotFound"
   | "skillNotOnProject"
+  | "invalidProject"
+  | "projectNotOwned"
   | "invalidRepo"
   | "readmeNotFound"
   | "readmeTooLarge"
@@ -116,6 +118,8 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   project_not_found: "projectNotFound",
   vote_not_found: "voteNotFound",
   skill_not_on_project: "skillNotOnProject",
+  invalid_project: "invalidProject",
+  project_not_owned: "projectNotOwned",
   invalid_repo: "invalidRepo",
   readme_not_found: "readmeNotFound",
   readme_too_large: "readmeTooLarge",

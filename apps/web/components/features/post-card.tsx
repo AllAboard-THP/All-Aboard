@@ -25,6 +25,7 @@ export type PostCardLabels = {
   urgent: string;
   resolved: string;
   filterByTagAria: (tag: string) => string;
+  forProject: (title: string) => string;
 };
 
 type Props = {
@@ -85,6 +86,15 @@ export function PostCard({
         <CardDescription className="flex flex-wrap gap-x-3 gap-y-1">
           <span>{labels.author(authorDisplayLabel(item))}</span>
           <span>{labels.formatDate(item.createdAt)}</span>
+          {item.project ? (
+            <Link
+              href={`/projects/${item.project.id}`}
+              className="hover:text-primary hover:underline"
+              data-testid="post-card-project"
+            >
+              {labels.forProject(item.project.title)}
+            </Link>
+          ) : null}
         </CardDescription>
       </CardHeader>
 

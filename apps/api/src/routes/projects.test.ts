@@ -4,6 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type {
+  CreateHelpRequestResponse,
+  FeedResponse,
+  HelpRequestDetailResponse,
   ProjectReadmeResponse,
   ProjectResponse,
   ProjectsResponse,
@@ -14,6 +17,7 @@ import type {
 import { buildApp } from "../app";
 import { defaultSeedSkills, seedSkills, seedUsers } from "../db/seed";
 import {
+  helpRequests,
   outboxEvents,
   projects,
   projectSkills,
@@ -530,6 +534,176 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       ).toBe(true);
 
       expect((await call(owner, "GET", "/users/not-a-uuid/project-skill-vouches")).statusCode).toBe(404);
+    });
+
+    describe("looking for help (slice 8)", () => {
+      async function ask(user: { id: string }, title: string, projectId?: string) {
+        return call(user, "POST", "/help-requests", {
+          title: `${title} ${run}`,
+          ...(projectId ? { projectId } : {}),
+        });
+      }
+      async function askOk(user: { id: string }, title: string, projectId?: string) {
+        const res = await ask(user, title, projectId);
+        expect(res.statusCode).toBe(201);
+        return (JSON.parse(res.payload) as CreateHelpRequestResponse).item;
+      }
+      async function read(id: string) {
+        const res = await call(null, "GET", `/projects/${id}`);
+        expect(res.statusCode).toBe(200);
+        return (JSON.parse(res.payload) as ProjectResponse).item;
+      }
+
+      it("only the owner links a request to a live project", async () => {
+        const owner = await createUser("help-owner");
+        const other = await createUser("help-other");
+        const admin = await createUser("help-admin", "admin");
+        const project = await createProject(owner);
+        expect(project.lookingForHelp).toBe(false);
+
+        for (const user of [other, admin]) {
+          const refused = await ask(user, `Not mine ${user.id}`, project.id);
+          expect(refused.statusCode).toBe(403);
+          expect(JSON.parse(refused.payload)).toEqual({ error: "project_not_owned" });
+        }
+        const unknown = await ask(owner, "Unknown project", randomUUID());
+        expect(unknown.statusCode).toBe(400);
+        expect(JSON.parse(unknown.payload)).toEqual({ error: "invalid_project" });
+        expect((await ask(owner, "Bad id", "not-a-uuid")).statusCode).toBe(400);
+
+        const deleted = await createProject(owner);
+        await call(owner, "DELETE", `/projects/${deleted.id}`);
+        expect((await ask(owner, "Deleted project", deleted.id)).statusCode).toBe(400);
+
+        const plain = await askOk(owner, "No project");
+        expect(plain.project).toBeUndefined();
+        const linked = await askOk(owner, "Review my map", project.id);
+        expect(linked.project).toEqual({ id: project.id, title: project.title });
+
+        // Neither an edit nor another project id moves the link.
+        await call(owner, "PATCH", `/help-requests/${linked.id}`, {
+          body: "More details.",
+          projectId: null,
+        });
+        const detail = JSON.parse(
+          (await call(null, "GET", `/help-requests/${linked.id}`)).payload,
+        ) as HelpRequestDetailResponse;
+        expect(detail.item.project).toEqual({ id: project.id, title: project.title });
+
+        const feed = JSON.parse(
+          (await call(null, "GET", `/feed?limit=50&q=${encodeURIComponent(`Review my map ${run}`)}`))
+            .payload,
+        ) as FeedResponse;
+        expect(feed.items.map((item) => item.project?.id)).toEqual([project.id]);
+      });
+
+      it("stops when resolved, deleted, flagged or 30 days old", async () => {
+        const owner = await createUser("help-states");
+        const project = await createProject(owner);
+        const first = await askOk(owner, "First call", project.id);
+
+        const open = await read(project.id);
+        expect(open.lookingForHelp).toBe(true);
+        expect(open.helpRequests).toEqual([
+          {
+            id: first.id,
+            title: `First call ${run}`,
+            createdAt: first.createdAt,
+            responsesCount: 0,
+            urgent: false,
+          },
+        ]);
+
+        await call(owner, "PATCH", `/help-requests/${first.id}`, { status: "resolved" });
+        expect(await read(project.id)).toMatchObject({ lookingForHelp: false, helpRequests: [] });
+        await call(owner, "PATCH", `/help-requests/${first.id}`, { status: "open" });
+        expect((await read(project.id)).lookingForHelp).toBe(true);
+
+        const setFirst = (values: Partial<typeof helpRequests.$inferInsert>) =>
+          db.update(helpRequests).set(values).where(eq(helpRequests.id, first.id));
+        await setFirst({ flaggedForModeration: true });
+        expect((await read(project.id)).lookingForHelp).toBe(false);
+        await setFirst({ flaggedForModeration: false });
+
+        const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+        await setFirst({ createdAt: daysAgo(29) });
+        expect((await read(project.id)).lookingForHelp).toBe(true);
+        await setFirst({ createdAt: daysAgo(31) });
+        expect((await read(project.id)).lookingForHelp).toBe(false);
+
+        // Another call starts it again; the page lists the 5 newest.
+        for (let n = 0; n < 6; n += 1) await askOk(owner, `Call ${n}`, project.id);
+        const many = await read(project.id);
+        expect(many.helpRequests!.map((r) => r.title)).toEqual(
+          [5, 4, 3, 2, 1].map((n) => `Call ${n} ${run}`),
+        );
+
+        await call(owner, "DELETE", `/help-requests/${many.helpRequests![0]!.id}`);
+        expect((await read(project.id)).helpRequests![0]!.title).toBe(`Call 4 ${run}`);
+
+        // Deleting the project keeps its requests, without the link.
+        await call(owner, "DELETE", `/projects/${project.id}`);
+        const kept = await call(null, "GET", `/help-requests/${first.id}`);
+        expect(kept.statusCode).toBe(200);
+        expect((JSON.parse(kept.payload) as HelpRequestDetailResponse).item.project).toBeUndefined();
+      });
+
+      it("filters the hub, with skill, sort and page", async () => {
+        const slug = `help-hub-${run}`;
+        const [skill] = await db
+          .insert(skills)
+          .values({ slug, label: `Help hub ${run}`, active: false })
+          .returning({ id: skills.id });
+        const owner = await createUser("help-hub");
+        const voter = await createUser("help-hub-voter");
+        const rows = await db
+          .insert(projects)
+          .values(
+            [3, 2, 1].map((age) => ({
+              ownerId: owner.id,
+              title: `Hub ${age} ${run}`,
+              summary: "A project in the help filter.",
+              createdAt: new Date(Date.now() - age * 60_000),
+            })),
+          )
+          .returning({ id: projects.id });
+        const [oldest, quiet, newest] = rows.map((row) => row.id);
+        await db
+          .insert(projectSkills)
+          .values(rows.map((row) => ({ projectId: row.id, skillId: skill!.id })));
+        await askOk(owner, "Hub call A", oldest);
+        await askOk(owner, "Hub call B", oldest);
+        await askOk(owner, "Hub call C", newest);
+        expect((await call(voter, "PUT", `/projects/${oldest}/vote`)).statusCode).toBe(200);
+
+        const list = async (query: string) => {
+          const res = await call(owner, "GET", `/projects?${query}`);
+          expect(res.statusCode).toBe(200);
+          return JSON.parse(res.payload) as ProjectsResponse;
+        };
+        const all = await list(`skill=${slug}`);
+        expect(all.items.map((p) => [p.id, p.lookingForHelp])).toEqual([
+          [newest, true],
+          [quiet, false],
+          [oldest, true],
+        ]);
+        expect(all.items[0]!.helpRequests).toBeUndefined();
+        expect((await list(`skill=${slug}&help=1`)).items.map((p) => p.id)).toEqual([newest, oldest]);
+        expect((await list(`skill=${slug}&help=1&sort=top`)).items.map((p) => p.id)).toEqual([
+          oldest,
+          newest,
+        ]);
+        expect((await list(`skill=${slug}&help=1&page=2`)).items).toEqual([]);
+        const anySkill = await list("help=1");
+        expect(anySkill.items.length).toBeGreaterThan(0);
+        expect(anySkill.items.every((p) => p.lookingForHelp)).toBe(true);
+        expect((await call(owner, "GET", "/projects?help=maybe")).statusCode).toBe(400);
+
+        const profile = JSON.parse(
+          (await call(null, "GET", `/users/${owner.id}/projects`)).payload,
+        ) as UserProjectsResponse;
+        expect(profile.items.filter((p) => p.lookingForHelp)).toHaveLength(2);
+      });
     });
   },
 );

@@ -141,7 +141,9 @@
     "githubRateLimited": "GitHub is limiting requests for now. Try again in a few minutes.",
     "githubUnavailable": "GitHub is not responding. Try again later.",
     "voteNotFound": "You have no active +1 on this project.",
-    "skillNotOnProject": "This skill is not linked to the project."
+    "skillNotOnProject": "This skill is not linked to the project.",
+    "invalidProject": "This project no longer exists.",
+    "projectNotOwned": "You can only ask for help on your own projects."
   },
   "auth": {
     "loginEyebrow": "Sign in",
@@ -361,7 +363,8 @@
     "likesCount": "{count, plural, one {# like} other {# likes}}",
     "urgent": "Urgent",
     "resolved": "Resolved",
-    "filterByTagAria": "Filter feed by tag {tag}"
+    "filterByTagAria": "Filter feed by tag {tag}",
+    "forProject": "For the project: {title}"
   },
   "helpNew": {
     "eyebrow": "New request",
@@ -390,7 +393,10 @@
     "submitSignIn": "Sign in to publish",
     "loginRequiredTitle": "Sign-in required",
     "loginRequiredDescription": "Sign in with a passkey via <link></link> to publish.",
-    "loginRequiredLink": "the sign-in page"
+    "loginRequiredLink": "the sign-in page",
+    "forProject": "For your project: <strong>{title}</strong>",
+    "removeProject": "Remove",
+    "projectTitlePlaceholder": "E.g. Review of my login page"
   },
   "helpRequest": {
     "eyebrow": "Help request",
@@ -426,7 +432,8 @@
     "mentorRequested": "Mentor requested",
     "aiSummaryTitle": "AI summary",
     "aiSummaryPending": "Summary is being generated…",
-    "copyCode": "Copy"
+    "copyCode": "Copy",
+    "forProject": "For the project: {title}"
   },
   "legal": {
     "gateTitle": "Welcome to All-Aboard",
@@ -1304,7 +1311,16 @@
       "pagesAria": "Pages",
       "previous": "← Previous",
       "next": "Next →",
-      "pageLabel": "Page {page}"
+      "pageLabel": "Page {page}",
+      "lookingForHelp": "Looking for help",
+      "emptyHelpTitle": "No project is looking for help right now",
+      "emptyHelpDescription": "Need help on your own project? Open it and choose “Ask for help”."
+    },
+    "help": {
+      "askCta": "Ask for help",
+      "description": "The author would like help or a review. Open a request to answer.",
+      "urgent": "Urgent",
+      "answers": "{count, plural, =0 {No answer yet} one {# answer} other {# answers}}"
     }
   }
 }

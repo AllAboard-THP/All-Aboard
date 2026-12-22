@@ -11,6 +11,6 @@ User-facing flows and journey documentation.
 | [missions.md](missions.md) | Missions posted by mentors, applications, experience certifications (spec, not built) |
 | [resource-votes.md](resource-votes.md) | Community +1 / -1 on resources, for / against vaults on Intuition, author reputation (spec, not built) |
 | [projects.md](projects.md) | Member projects (GitHub repository, README-like page), +1 signed by members on Intuition (built: pages, README import, +1 signed by members on Intuition) |
-| [projects-ideas.md](projects-ideas.md) | Ideas to enrich member projects (brainstorm, not decided; ideas 1, 2 and 4 built) |
+| [projects-ideas.md](projects-ideas.md) | Ideas to enrich member projects (brainstorm, not decided; ideas 1, 2, 4 and 6 built) |
 | [../guides/web-api-integration.md](../guides/web-api-integration.md) | API contracts backing the journeys |
 | [../design-system/app-shell.md](../design-system/app-shell.md) | Navigation shell mapping routes to MOC |

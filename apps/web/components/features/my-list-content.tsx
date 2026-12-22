@@ -42,6 +42,7 @@ export async function MyListContent({ kind, items, loadError }: Props) {
     urgent: tPostCard("urgent"),
     resolved: tPostCard("resolved"),
     filterByTagAria: (tag) => tPostCard("filterByTagAria", { tag }),
+    forProject: (title) => tPostCard("forProject", { title }),
   };
 
   const title = kind === "posts" ? t("myPostsTitle") : t("myBookmarksTitle");

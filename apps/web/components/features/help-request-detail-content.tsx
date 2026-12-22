@@ -102,6 +102,16 @@ export async function HelpRequestDetailContent({
           </span>
           <span>{formatDateTime(item.createdAt, locale)}</span>
         </CardDescription>
+        {item.project ? (
+          <p className="mt-2 mb-0 text-sm" data-testid="help-request-project">
+            <Link
+              href={`/projects/${item.project.id}`}
+              className="font-medium text-primary hover:underline"
+            >
+              {t("forProject", { title: item.project.title })}
+            </Link>
+          </p>
+        ) : null}
         {item.tags && item.tags.length > 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">
             {tCommon("tags", { tags: item.tags.join(", ") })}

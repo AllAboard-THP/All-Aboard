@@ -26,4 +26,11 @@ describe("projects search params", () => {
       "/projects?sort=top&skill=rails&page=2",
     );
   });
+
+  it("keeps the looking for help filter with the others", () => {
+    const params = parseProjectsSearchParams({ help: "1", skill: "react", sort: "top" });
+    expect(params).toEqual({ sort: "top", skill: "react", help: true, page: 1 });
+    expect(projectsHref(params)).toBe("/projects?sort=top&skill=react&help=1");
+    expect(parseProjectsSearchParams({ help: "yes" })).toEqual({ sort: "recent", page: 1 });
+  });
 });

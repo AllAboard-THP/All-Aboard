@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.27.0
+  version: 0.28.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -1125,6 +1125,7 @@ paths:
       description: |
         Applique la modération (regex + denylist, puis second avis agent si hit).
         Contenu flaggé : masqué du fil public jusqu'à approbation admin.
+        `projectId` : projet de l'auteur pour lequel il demande de l'aide (non modifiable ensuite).
       security:
         - bearerAuth: []
       requestBody:
@@ -1148,6 +1149,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`project_not_owned` : le projet appartient à un autre membre"
           content:
             application/json:
               schema:
@@ -4606,7 +4613,7 @@ paths:
       description: |
         Projets non supprimés, 24 par page. `sort=recent` (défaut) : plus récents d'abord ;
         `sort=top` : plus de +1 actifs d'abord, puis plus récents. `skill` : slug ou id d'une compétence
-        (inconnue : liste vide).
+        (inconnue : liste vide). `help=1` : seulement les projets qui cherchent de l'aide (tranche 8).
       security:
         - bearerAuth: []
       parameters:
@@ -4620,6 +4627,11 @@ paths:
           in: query
           schema:
             type: string
+        - name: help
+          in: query
+          schema:
+            type: string
+            enum: ["1"]
         - name: page
           in: query
           schema:
@@ -5087,6 +5099,16 @@ components:
         deletedAt:
           type: string
           format: date-time
+        project:
+          type: object
+          description: Projet concerné (fil et détail). Absent s'il est supprimé.
+          required: [id, title]
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
 
     SubjectSummary:
       type: object
@@ -5475,6 +5497,10 @@ components:
         educationLevel:
           type: string
           maxLength: 64
+        projectId:
+          type: string
+          format: uuid
+          description: Projet de l'auteur (`invalid_project` 400, `project_not_owned` 403)
 
     UpdateHelpRequestBody:
       type: object
@@ -8042,6 +8068,23 @@ components:
             type: string
             format: uuid
 
+    ProjectHelpRequest:
+      type: object
+      required: [id, title, createdAt, responsesCount, urgent]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        responsesCount:
+          type: integer
+        urgent:
+          type: boolean
+
     ProjectSkillVouch:
       type: object
       required: [skillId, count]
@@ -8100,8 +8143,17 @@ components:
 
     Project:
       type: object
-      required: [id, title, summary, skills, owner, voteCount, skillVouches, createdAt, updatedAt]
+      required: [id, title, summary, skills, owner, voteCount, skillVouches, lookingForHelp, createdAt, updatedAt]
       properties:
+        lookingForHelp:
+          type: boolean
+          description: Le propriétaire a une demande d'aide ouverte, visible, de moins de 30 jours (tranche 8)
+        helpRequests:
+          type: array
+          maxItems: 5
+          description: Ces demandes, plus récentes d'abord. Sur `GET /projects/{id}` seulement.
+          items:
+            $ref: "#/components/schemas/ProjectHelpRequest"
         skillVouches:
           type: array
           description: +1 actifs qui confirment chaque compétence du projet (tranche 7)

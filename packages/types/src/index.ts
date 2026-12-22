@@ -48,7 +48,12 @@ export type HelpRequest = {
   flaggedForModeration?: boolean;
   /** Soft delete — visible pour l'auteur uniquement. */
   deletedAt?: string;
+  /** The author's project this request is for. Absent once the project is deleted. */
+  project?: HelpRequestProject;
 };
+
+/** Project a help request was opened for (projects.md, slice 8). */
+export type HelpRequestProject = { id: string; title: string };
 
 export type FeedPagination = {
   page: number;
@@ -100,6 +105,8 @@ export type CreateHelpRequestBody = {
   subjectId?: string;
   urgent?: boolean;
   educationLevel?: string;
+  /** One of the author's own projects. Cannot be changed afterwards. */
+  projectId?: string;
 };
 
 /** Corps JSON pour `PATCH /help-requests/:id`. */
@@ -1659,8 +1666,21 @@ export type Project = {
   viewerVouchedSkillIds?: string[];
   /** Set once the project's terms are on Intuition. */
   proof?: ProjectProof;
+  /** The owner has an open help request of less than 30 days for it (slice 8). */
+  lookingForHelp: boolean;
+  /** These requests, newest first, 5 at most. Set on `GET /projects/:id`. */
+  helpRequests?: ProjectHelpRequest[];
   createdAt: string;
   updatedAt: string;
+};
+
+/** An active call for help, on the project page. */
+export type ProjectHelpRequest = {
+  id: string;
+  title: string;
+  createdAt: string;
+  responsesCount: number;
+  urgent: boolean;
 };
 
 /** A member's +1 deposit: absent when member signing is off or nothing is queued. */
