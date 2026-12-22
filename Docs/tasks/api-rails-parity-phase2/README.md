@@ -49,7 +49,7 @@ No dedicated likes/bookmarks/me Route Handlers in Phase 2 — **direct API** cal
 
 ```bash
 env -u DATABASE_URL MVP_LOGIN_PASSWORD=dev pnpm --filter api test   # unit suite
-source .env.local.dev && pnpm --filter api test                        # DB suite (likes, me, …)
+pnpm test                                                             # DB suite (likes, me, …), on the *_test database
 pnpm verify
 ```
 
