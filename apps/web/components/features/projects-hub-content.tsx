@@ -17,7 +17,7 @@ type Props = {
   skills: Skill[];
 };
 
-/** `/projects` (projects.md, slice 6): sort, skill filter, pages. */
+/** `/projects` (projects.md, slices 6 and 8): sort, "looking for help", skill filter, pages. */
 export async function ProjectsHubContent({ items, hasMore, error, params, skills }: Props) {
   const t = await getTranslations("projects.hub");
   const tCommon = await getTranslations("common");
@@ -29,11 +29,11 @@ export async function ProjectsHubContent({ items, hasMore, error, params, skills
     active: params.sort === sort,
   }));
   const skillFilters = [
-    { key: "all", label: t("allSkills"), href: projectsHref({ sort: params.sort, page: 1 }), active: !params.skill },
+    { key: "all", label: t("allSkills"), href: projectsHref({ ...params, skill: undefined, page: 1 }), active: !params.skill },
     ...skills.map((skill) => ({
       key: skill.id,
       label: skill.label,
-      href: projectsHref({ sort: params.sort, skill: skill.slug, page: 1 }),
+      href: projectsHref({ ...params, skill: skill.slug, page: 1 }),
       active: params.skill === skill.slug,
     })),
   ];
@@ -71,6 +71,16 @@ export async function ProjectsHubContent({ items, hasMore, error, params, skills
             </Link>
           </Button>
         ))}
+        <Button size="sm" variant={params.help ? "secondary" : "ghost"} asChild>
+          <Link
+            href={projectsHref({ ...params, help: params.help ? undefined : true, page: 1 })}
+            aria-current={params.help ? "true" : undefined}
+            data-testid="projects-help-filter"
+          >
+            {params.help ? "✓ " : ""}
+            {t("lookingForHelp")}
+          </Link>
+        </Button>
       </nav>
 
       {skills.length > 0 ?
@@ -96,9 +106,13 @@ export async function ProjectsHubContent({ items, hasMore, error, params, skills
         <Card data-testid="projects-empty">
           <CardHeader>
             <CardTitle className="text-lg">
-              {params.skill ? t("emptySkillTitle", { skill: activeSkill?.label ?? params.skill }) : t("emptyTitle")}
+              {params.help ? t("emptyHelpTitle")
+              : params.skill ? t("emptySkillTitle", { skill: activeSkill?.label ?? params.skill })
+              : t("emptyTitle")}
             </CardTitle>
-            <CardDescription>{t("emptyDescription")}</CardDescription>
+            <CardDescription>
+              {params.help ? t("emptyHelpDescription") : t("emptyDescription")}
+            </CardDescription>
           </CardHeader>
         </Card>
       : null}

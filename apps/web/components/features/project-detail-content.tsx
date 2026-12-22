@@ -86,15 +86,56 @@ export async function ProjectDetailContent({
           {isOwner || viewerIsAdmin ?
             <div className="flex flex-wrap gap-2 pt-1">
               {isOwner ?
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/projects/${project.id}/edit`}>{t("editCta")}</Link>
-                </Button>
+                <>
+                  <Button size="sm" asChild>
+                    <Link href={`/help/new?project=${project.id}`} data-testid="project-ask-help">
+                      {t("help.askCta")}
+                    </Link>
+                  </Button>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href={`/projects/${project.id}/edit`}>{t("editCta")}</Link>
+                  </Button>
+                </>
               : null}
               <ProjectDeleteButton projectId={project.id} ownerId={project.owner.id} />
             </div>
           : null}
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
+          {project.helpRequests && project.helpRequests.length > 0 ?
+            <section
+              className="rounded-md border border-primary/50 p-4"
+              aria-labelledby="project-help-title"
+              data-testid="project-help"
+            >
+              <h2 id="project-help-title" className="m-0 text-base font-semibold text-foreground">
+                {t("hub.lookingForHelp")}
+              </h2>
+              <p className="m-0 mt-1 text-sm text-muted-foreground">{t("help.description")}</p>
+              <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0">
+                {project.helpRequests.map((item) => (
+                  <li key={item.id} className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/requests/${item.id}`}
+                        className="font-medium break-words text-primary hover:underline"
+                      >
+                        {item.title}
+                      </Link>
+                      {item.urgent ?
+                        <Badge variant="destructive">{t("help.urgent")}</Badge>
+                      : null}
+                    </div>
+                    <p className="m-0 text-xs text-muted-foreground">
+                      {formatDate(item.createdAt, locale)} ·{" "}
+                      {t("help.answers", { count: item.responsesCount })}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          : null}
+
           {project.bodyMarkdown ?
             <div className="border-t border-border pt-4">
               <ProjectMarkdown source={project.bodyMarkdown} />

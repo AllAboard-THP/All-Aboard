@@ -144,7 +144,15 @@ export const helpRequests = pgTable("help_requests", {
   intuitionStubAckedAt: timestamp("intuition_stub_acked_at", {
     withTimezone: true,
   }),
-});
+  /** The author's project this request is for (projects.md, slice 8). Set at creation. */
+  projectId: uuid("project_id").references((): AnyPgColumn => projects.id, {
+    onDelete: "set null",
+  }),
+}, (table) => [
+  index("help_requests_project_created_idx")
+    .on(table.projectId, table.createdAt)
+    .where(sql`${table.projectId} is not null`),
+]);
 
 export const outboxEvents = pgTable(
   "outbox_events",

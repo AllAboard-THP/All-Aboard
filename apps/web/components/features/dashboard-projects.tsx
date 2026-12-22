@@ -24,6 +24,8 @@ type Props = {
 export async function DashboardProjects({ userId, items }: Props) {
   const t = await getTranslations("projects.dashboard");
   const tCard = await getTranslations("profile.public.projects");
+  const tHub = await getTranslations("projects.hub");
+  const tHelp = await getTranslations("projects.help");
 
   return (
     <div className="mx-auto w-full max-w-3xl p-6">
@@ -68,10 +70,18 @@ export async function DashboardProjects({ userId, items }: Props) {
                       {item.voteCount > 0 ?
                         <Badge variant="secondary">{tCard("votes", { count: item.voteCount })}</Badge>
                       : null}
+                      {item.lookingForHelp ?
+                        <Badge data-testid="project-looking-for-help">{tHub("lookingForHelp")}</Badge>
+                      : null}
                     </div>
                     <p className="m-0 text-sm text-muted-foreground">{item.summary}</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/help/new?project=${item.id}`} data-testid="project-ask-help">
+                        {tHelp("askCta")}
+                      </Link>
+                    </Button>
                     <Button variant="outline" size="sm" asChild>
                       <Link href={`/projects/${item.id}/edit`}>{t("editCta")}</Link>
                     </Button>

@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is specified, not built ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)).
 
 ---
 
@@ -94,8 +94,8 @@ Each +1 and withdrawal writes a `project_vote.changed` outbox event in the same 
 
 | Route | Who | Content |
 | --- | --- | --- |
-| `/projects` | Everyone signed in | Hub (slice 6): cards with owner, summary, skills, +1s and GitHub badge; sort "Recent" / "Most endorsed", skill filter, 24 per page, "Add a project" and "My projects". Sidebar entry next to Missions |
-| `/projects/[id]` | Public (slice 5) | Title, owner, summary, skills, Markdown text, +1 panel, "Continue on GitHub" at the bottom when a repository is linked. Logged out: "Sign in to give a +1" instead of the button; share metadata, `noindex` |
+| `/projects` | Everyone signed in | Hub (slice 6): cards with owner, summary, skills, +1s and GitHub badge; sort "Recent" / "Most endorsed", "Looking for help" (slice 8) and skill filters, 24 per page, "Add a project" and "My projects". Sidebar entry next to Missions |
+| `/projects/[id]` | Public (slice 5) | Title, owner, summary, skills, Markdown text, +1 panel, open help requests (slice 8), "Continue on GitHub" at the bottom when a repository is linked. Logged out: "Sign in to give a +1" instead of the button; share metadata, `noindex` |
 | `/projects/new`, `/projects/[id]/edit` | Owner | Form with the "Import README from GitHub" button |
 | `/dashboard/projects` | Signed in | "My projects": the viewer's projects with edit and view links, and "Add a project" (added 2026-12-20). Linked from the dashboard's context panel, next to "My missions" |
 | `/p/[id]` | Public | Alias that redirects (308) to `/projects/[id]`. The stable URL of the project atom, like `/m/[id]` and `/r/[id]` |
@@ -148,7 +148,7 @@ Specified 2026-12-22 in [Slice 8](#slice-8--looking-for-help-specified-2026-12-2
 
 | Slice | Scope | Migration | Web3 |
 | --- | --- | --- | --- |
-| 8 — Looking for help (**not built**) | `help_requests.project_id`, "Ask for help" on the project, "Looking for help" badge and hub filter, project link on the request and the feed card | Yes | None |
+| 8 — Looking for help (**built**) | `help_requests.project_id`, "Ask for help" on the project, "Looking for help" badge and hub filter, project link on the request and the feed card | Yes | None |
 
 ---
 
@@ -244,6 +244,7 @@ It reuses help requests as they are instead of adding a second help system: answ
 - An unknown or deleted project, or one the viewer does not own, is ignored: the plain form opens.
 - Logged out, the login link must keep the query (`returnTo=/help/new?project=<id>`). Today the form hard-codes `/help/new`.
 - `POST /help-requests` takes an optional `projectId`. Unknown or deleted project: **400** `invalid_project`. Project of another member, admins included: **403** `project_not_owned`.
+- Once published, the member lands on the request. Short titles normally go to Rubberduck; a request for a project does not, since it calls for other members.
 - The link is set at creation and does not change afterwards. A project can have several requests; there is no new limit.
 
 **Showing**

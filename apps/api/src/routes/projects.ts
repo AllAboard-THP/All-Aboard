@@ -3,7 +3,7 @@
  * with a README-like page and an optional GitHub repository. Postgres only.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, count, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, inArray, isNull, sql } from "drizzle-orm";
 import type {
   ProjectReadmeResponse,
   ProjectResponse,
@@ -16,6 +16,7 @@ import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import {
+  helpRequests,
   memberAttestations,
   outboxEvents,
   projects,
@@ -45,6 +46,7 @@ import {
   loadProjects,
   type ProjectRow,
 } from "../lib/projects-query.js";
+import { activeCall } from "../lib/project-help.js";
 import {
   createProjectBodySchema,
   PROJECT_BODY_MAX,
@@ -194,8 +196,8 @@ export function registerProjectRoutes(
       if (!parsed.success) {
         return reply.code(400).send({ error: "invalid_query" });
       }
-      const { sort, skill, page } = parsed.data;
-      let where;
+      const { sort, skill, help, page } = parsed.data;
+      let bySkill;
       if (skill) {
         const [skillRow] = await db!
           .select({ id: skills.id })
@@ -203,7 +205,7 @@ export function registerProjectRoutes(
           .where(isUuid(skill) ? eq(skills.id, skill) : eq(skills.slug, skill.toLowerCase()))
           .limit(1);
         if (!skillRow) return { items: [], page, hasMore: false };
-        where = inArray(
+        bySkill = inArray(
           projects.id,
           db!
             .select({ id: projectSkills.projectId })
@@ -211,8 +213,16 @@ export function registerProjectRoutes(
             .where(eq(projectSkills.skillId, skillRow.id)),
         );
       }
+      const byHelp = help
+        ? exists(
+            db!
+              .select({ one: sql`1` })
+              .from(helpRequests)
+              .where(and(eq(helpRequests.projectId, projects.id), activeCall)),
+          )
+        : undefined;
       const rows = await loadProjects(db!, {
-        where,
+        where: and(bySkill, byHelp),
         sort,
         limit: PROJECTS_PAGE_SIZE + 1,
         offset: (page - 1) * PROJECTS_PAGE_SIZE,

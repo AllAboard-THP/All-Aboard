@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type {
   CreateHelpRequestResponse,
   CreateResponseResponse,
@@ -8,7 +8,7 @@ import type {
   UpdateResponseResponse,
 } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
-import { helpRequests, responses, subjects, users } from "../db/schema.js";
+import { helpRequests, projects, responses, subjects, users } from "../db/schema.js";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import type { EvaluateRoutingFn } from "../agent/routing.js";
 import {
@@ -33,6 +33,7 @@ import {
 } from "../services/profanity.js";
 import { loadHelpRequestRow } from "../lib/help-request-query.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
+import { loadRequestProjects } from "../lib/project-help.js";
 import {
   authorProfileFor,
   loadAuthorProfiles,
@@ -238,12 +239,14 @@ export function registerHelpRequestRoutes(
         loaded.helpRequest.authorId,
         ...visibleRows.map((row) => row.authorId),
       ]);
+      const requestProjects = await loadRequestProjects(db, [loaded.helpRequest.projectId]);
 
       return {
         item: rowToHelpRequest(
           loaded.helpRequest,
           loaded.subject,
           authorProfileFor(authorProfiles, loaded.helpRequest.authorId),
+          requestProjects.get(loaded.helpRequest.projectId ?? ""),
         ),
         responses: visibleRows.map((row) =>
           rowToResponse(
@@ -284,6 +287,23 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
+      // Only the owner can say their project needs help (projects.md, slice 8).
+      let project: { id: string; title: string } | undefined;
+      if (parsed.data.projectId) {
+        const [row] = await db
+          .select({ id: projects.id, title: projects.title, ownerId: projects.ownerId })
+          .from(projects)
+          .where(and(eq(projects.id, parsed.data.projectId), isNull(projects.deletedAt)))
+          .limit(1);
+        if (!row) {
+          return reply.code(400).send({ error: "invalid_project" });
+        }
+        if (row.ownerId !== authUser.id) {
+          return reply.code(403).send({ error: "project_not_owned" });
+        }
+        project = { id: row.id, title: row.title };
+      }
+
       const norm = normalizeTitle(parsed.data.title);
       const dup = await db
         .select({ id: helpRequests.id })
@@ -330,6 +350,7 @@ export function registerHelpRequestRoutes(
           urgent: parsed.data.urgent ?? false,
           subjectId: parsed.data.subjectId,
           educationLevel: parsed.data.educationLevel,
+          projectId: project?.id,
           flaggedForModeration: flagged,
           updatedAt: now,
         })
@@ -354,6 +375,8 @@ export function registerHelpRequestRoutes(
       const item = rowToHelpRequest(
         loaded!.helpRequest,
         loaded!.subject,
+        undefined,
+        project,
       );
       const routing = await evaluateRouting({
         title: parsed.data.title.trim(),

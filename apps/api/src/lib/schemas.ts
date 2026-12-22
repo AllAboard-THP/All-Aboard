@@ -9,6 +9,7 @@ export const createHelpRequestBodySchema = z.object({
   subjectId: z.string().uuid().optional(),
   urgent: z.boolean().optional(),
   educationLevel: z.string().max(64).optional(),
+  projectId: z.string().uuid().optional(),
 });
 
 export const updateHelpRequestBodySchema = z
@@ -381,6 +382,8 @@ export const projectVoteBodySchema = z
 export const projectsListQuerySchema = z.object({
   sort: z.enum(["recent", "top"]).default("recent"),
   skill: z.string().trim().min(1).max(100).optional(),
+  /** Only projects looking for help (slice 8). */
+  help: z.literal("1").optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 

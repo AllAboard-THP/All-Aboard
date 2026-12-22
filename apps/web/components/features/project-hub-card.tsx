@@ -49,6 +49,9 @@ export async function ProjectHubCard({ project }: { project: Project }) {
           {project.summary}
         </p>
         <div className="flex flex-wrap items-center gap-1">
+          {project.lookingForHelp ?
+            <Badge data-testid="project-looking-for-help">{t("lookingForHelp")}</Badge>
+          : null}
           {project.voteCount > 0 ?
             <Badge variant="secondary">{tVotes("votes", { count: project.voteCount })}</Badge>
           : null}

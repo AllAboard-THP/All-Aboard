@@ -141,7 +141,9 @@
     "githubRateLimited": "GitHub limite les requêtes pour le moment. Réessaie dans quelques minutes.",
     "githubUnavailable": "GitHub ne répond pas. Réessaie plus tard.",
     "voteNotFound": "Tu n’as pas de +1 actif sur ce projet.",
-    "skillNotOnProject": "Cette compétence n’est pas liée au projet."
+    "skillNotOnProject": "Cette compétence n’est pas liée au projet.",
+    "invalidProject": "Ce projet n’existe plus.",
+    "projectNotOwned": "Tu ne peux demander de l’aide que pour tes propres projets."
   },
   "auth": {
     "loginEyebrow": "Connexion",
@@ -361,7 +363,8 @@
     "likesCount": "{count, plural, one {# like} other {# likes}}",
     "urgent": "Urgent",
     "resolved": "Résolu",
-    "filterByTagAria": "Filtrer le feed par le tag {tag}"
+    "filterByTagAria": "Filtrer le feed par le tag {tag}",
+    "forProject": "Pour le projet : {title}"
   },
   "helpNew": {
     "eyebrow": "Nouvelle demande",
@@ -390,7 +393,10 @@
     "submitSignIn": "Se connecter pour publier",
     "loginRequiredTitle": "Connexion requise",
     "loginRequiredDescription": "Connectez-vous avec une passkey via <link></link> pour publier.",
-    "loginRequiredLink": "la page de connexion"
+    "loginRequiredLink": "la page de connexion",
+    "forProject": "Pour ton projet : <strong>{title}</strong>",
+    "removeProject": "Retirer",
+    "projectTitlePlaceholder": "Ex. Relecture de ma page de connexion"
   },
   "helpRequest": {
     "eyebrow": "Demande d'aide",
@@ -426,7 +432,8 @@
     "mentorRequested": "Mentor sollicité",
     "aiSummaryTitle": "Résumé IA",
     "aiSummaryPending": "Le résumé est en cours de génération…",
-    "copyCode": "Copier"
+    "copyCode": "Copier",
+    "forProject": "Pour le projet : {title}"
   },
   "legal": {
     "gateTitle": "Bienvenue sur All-Aboard",
@@ -1304,7 +1311,16 @@
       "pagesAria": "Pages",
       "previous": "← Précédents",
       "next": "Suivants →",
-      "pageLabel": "Page {page}"
+      "pageLabel": "Page {page}",
+      "lookingForHelp": "Cherche de l’aide",
+      "emptyHelpTitle": "Aucun projet ne cherche de l’aide en ce moment",
+      "emptyHelpDescription": "Besoin d’aide sur ton projet ? Ouvre-le et choisis « Demander de l’aide »."
+    },
+    "help": {
+      "askCta": "Demander de l’aide",
+      "description": "L’auteur aimerait de l’aide ou une relecture. Ouvre une demande pour y répondre.",
+      "urgent": "Urgent",
+      "answers": "{count, plural, =0 {Pas encore de réponse} one {# réponse} other {# réponses}}"
     }
   }
 }

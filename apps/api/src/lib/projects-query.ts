@@ -22,6 +22,7 @@ import {
   users,
 } from "../db/schema.js";
 import { rowToPerson } from "./missions-query.js";
+import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
 
 export type ProjectRow = typeof projects.$inferSelect;
 
@@ -207,6 +208,7 @@ export async function loadProjects(
     for (const row of own) viewerVoted.set(row.projectId, row.id);
   }
   const vouches = await countSkillVouches(db, ids);
+  const lookingForHelp = await projectsLookingForHelp(db, ids);
   // Only the single-project page needs the viewer's deposit and vouched skills.
   const signatures = new Map<string, ProjectVoteSignature>();
   const viewerSkills = new Map<string, string[]>();
@@ -246,6 +248,7 @@ export async function loadProjects(
           },
         }
       : {}),
+    lookingForHelp: lookingForHelp.has(project.id),
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
   }));
@@ -257,5 +260,6 @@ export async function loadProject(
   viewerId?: string,
 ): Promise<Project | null> {
   const [item] = await loadProjects(db, { where: eq(projects.id, id), limit: 1, viewerId });
-  return item ?? null;
+  if (!item) return null;
+  return { ...item, helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [] };
 }

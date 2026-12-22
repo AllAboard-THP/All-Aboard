@@ -100,7 +100,7 @@ Type source of truth: [packages/types/src/index.ts](../packages/types/src/index.
 
 - **Query** (all optional): `subject` (subject slug), `tag`, `q` (ILIKE title/body), `page`, `limit` (max 100), `include=widgets` → `widgets.unanswered` (`open` requests with no response).
 - **200**: `FeedResponse` — `{ "items": HelpRequest[], "pagination": { page, limit, total }, "widgets"?: { "unanswered": HelpRequest[] } }`.
-- **HelpRequest** (base + optional Phase 1 fields): `id`, `title`, `authorId`, `createdAt`; `tags?`; `body?`, `codeSnippet?`, `codeLanguage?`, `urgent?`, `status?`, `mentorHelpRequested?`, `subjectId?`, `subject?`, `educationLevel?`, `likesCount?`, `responsesCount?`, `bookmarksCount?`, `updatedAt?`.
+- **HelpRequest** (base + optional Phase 1 fields): `id`, `title`, `authorId`, `createdAt`; `tags?`; `body?`, `codeSnippet?`, `codeLanguage?`, `urgent?`, `status?`, `mentorHelpRequested?`, `subjectId?`, `subject?`, `educationLevel?`, `likesCount?`, `responsesCount?`, `bookmarksCount?`, `updatedAt?`; `project?` `{ id, title }` (project the request is for, also on `GET /help-requests/:id`; absent once deleted).
 - **503**: `{ "error": "database_unavailable" }`
 - Public (no JWT).
 
@@ -175,10 +175,10 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 ### `POST /help-requests`
 
 - **Auth:** `Authorization: Bearer <jwt>` header (BFF reads `access_token` cookie on Next and forwards Bearer).
-- **Body:** `CreateHelpRequestBody` — `{ "title": string, "tags"?: string[], "body"?, "codeSnippet"?, "codeLanguage"?, "subjectId"?, "urgent"?, "educationLevel"? }` (`title` 1–500 chars; only `title` required — retrocompat).
+- **Body:** `CreateHelpRequestBody` — `{ "title": string, "tags"?: string[], "body"?, "codeSnippet"?, "codeLanguage"?, "subjectId"?, "urgent"?, "educationLevel"?, "projectId"? }` (`title` 1–500 chars; only `title` required — retrocompat).
 - **201**: `CreateHelpRequestResponse` — `{ "item": HelpRequest, "hints"?: { "rubberduckEligible": true } }`  
   - `hints.rubberduckEligible`: MOC stub when title has **≤ 6 words**; absent otherwise.
-- **400** / **401** / **503**: see table above.
+- **400** / **401** / **503**: see table above. With `projectId`: **400** `invalid_project` (unknown or deleted), **403** `project_not_owned` (admins included).
 - **409**: `{ "error": "duplicate", "existingId": string }` (whitespace / case normalization on title).
 
 ### Missions (#193, ADR 0010)
@@ -206,14 +206,14 @@ Application messages are only returned to the mission's author and to the applic
 
 ### Projects (slices 1–4)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.26.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)` ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.28.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)` ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
 
 | Route | Who | Notes |
 | --- | --- | --- |
-| `GET /projects?sort=&skill=&page=` | Signed in | Hub, 24 per page: `sort=recent` (default) or `top` (most active +1s, then newest); `skill` = slug or id (unknown: empty list); returns `{ items, page, hasMore }`. **400** `invalid_query` |
+| `GET /projects?sort=&skill=&help=&page=` | Signed in | Hub, 24 per page: `sort=recent` (default) or `top` (most active +1s, then newest); `skill` = slug or id (unknown: empty list); `help=1` = only projects looking for help; returns `{ items, page, hasMore }`. **400** `invalid_query` |
 | `POST /projects` | Signed in | `title` (3–120), `summary` (10–280), optional `bodyMarkdown` (20,000), `githubRepoUrl` (GitHub repository only), `skillIds`, `readmeImported` (sets `readmeImportedAt`); **422** `content_rejected`; **429** after 10 per day |
 | `GET /projects/readme?repo=` | Signed in | README of a public repository, relative links made absolute; nothing saved. **400** `invalid_repo`, **404** `readme_not_found`, **422** `readme_too_large`, **429** `rate_limited` (30 per hour) or `github_rate_limited`, **502** `github_unavailable` |
-| `GET /projects/:id` | Public | Viewer fields only with a valid session; an invalid token is ignored. **404** `project_not_found` once deleted |
+| `GET /projects/:id` | Public | Viewer fields only with a valid session; an invalid token is ignored. `helpRequests`: open help requests of less than 30 days, 5 at most. **404** `project_not_found` once deleted |
 | `PATCH /projects/:id` | Owner | `null` or empty clears `bodyMarkdown` and `githubRepoUrl`; `skillIds` replaces the list |
 | `DELETE /projects/:id` | Owner or admin | Soft delete (`deleted_at`) |
 | `PUT /projects/:id/vote` | Anyone but the owner | +1, optional body `{ skillIds }` (skills of the project the voter vouches for; replaces the list; omitted keeps it). Same +1 and skills changes nothing. **400** `self_vote`, `skill_not_on_project`; **429** `rate_limited` (20 actions per day: +1, skill change, withdrawal). Returns `{ voteCount, viewerHasVoted, viewerVoteSignature?, skillVouches, viewerVouchedSkillIds }`. Writes `project_vote.changed`; queues the deposit, and the project's terms at its first +1 |

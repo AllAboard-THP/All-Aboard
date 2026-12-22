@@ -131,6 +131,7 @@ export async function UserPublicContent({
     urgent: tPostCard("urgent"),
     resolved: tPostCard("resolved"),
     filterByTagAria: (tag) => tPostCard("filterByTagAria", { tag }),
+    forProject: (title) => tPostCard("forProject", { title }),
   };
 
   const posts = data.tab === "posts" ? (data.items as HelpRequest[]) : [];
