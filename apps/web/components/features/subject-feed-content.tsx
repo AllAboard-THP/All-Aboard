@@ -7,21 +7,17 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { Rows } from "@allaboard/ui/components/rows";
 
 import { FeedPagination } from "@/components/features/feed-pagination";
-import { PostCard, type PostCardLabels } from "@/components/features/post-card";
+import { PostCard } from "@/components/features/post-card";
 import { SubjectIcon } from "@/components/features/subject-icon";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import type { FeedPageParams } from "@/lib/feed-search-params";
-import { formatDateTime } from "@/lib/format-datetime";
+import { getPostCardLabels } from "@/lib/post-card-labels";
 
 type Props = {
   subject: Subject;
@@ -40,73 +36,53 @@ export async function SubjectFeedContent({
 }: Props) {
   const t = await getTranslations("subjects");
   const tFeed = await getTranslations("feed");
-  const tPostCard = await getTranslations("postCard");
   const tNav = await getTranslations("nav");
   const locale = (await getLocale()) as AppLocale;
   const hasItems = Boolean(feed && feed.items.length > 0);
 
-  const postCardLabels: PostCardLabels = {
-    author: (authorId) => tPostCard("author", { authorId }),
-    formatDate: (iso) => formatDateTime(iso, locale),
-    responsesCount: (count) => tPostCard("responsesCount", { count }),
-    likesCount: (count) => tPostCard("likesCount", { count }),
-    urgent: tPostCard("urgent"),
-    resolved: tPostCard("resolved"),
-    filterByTagAria: (tag) => tPostCard("filterByTagAria", { tag }),
-    forProject: (title) => tPostCard("forProject", { title }),
-  };
+  const postCardLabels = await getPostCardLabels(locale);
 
   if (notFound) {
     return (
-      <div className="mx-auto w-full max-w-6xl p-6" data-testid="subject-not-found">
+      <Page data-testid="subject-not-found">
         <Alert variant="destructive">
           <AlertTitle>{t("notFoundTitle")}</AlertTitle>
           <AlertDescription>{t("notFoundDescription", { slug: params.subject ?? "" })}</AlertDescription>
         </Alert>
-        <div className="mt-4">
+        <div>
           <Button variant="outline" asChild>
             <Link href="/explore">{t("backToExplore")}</Link>
           </Button>
         </div>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-6" data-testid="subject-feed-page">
-      <header className="mb-6">
-        <Button variant="ghost" size="sm" className="mb-4 -ml-2" asChild>
-          <Link href="/explore">{t("backToExplore")}</Link>
-        </Button>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+    <Page data-testid="subject-feed-page">
+      <PageHeader
+        back={
+          <Link href="/explore">
+            {t("backToExplore")}
+          </Link>
+        }
+        leading={
           <SubjectIcon
             icon={subject.icon}
             accentColor={subject.accentColor}
             name={subject.name}
+            lit
           />
-          <div className="min-w-0 space-y-2">
-            <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-              {t("eyebrow")}
-            </p>
-            <h1 className="m-0 text-3xl font-semibold text-foreground md:text-4xl">
-              {subject.name}
-            </h1>
-            {subject.description ? (
-              <p className="m-0 max-w-prose text-base text-muted-foreground">
-                {subject.description}
-              </p>
-            ) : null}
-            <p className="m-0 text-sm text-muted-foreground">
-              {t("postsCount", { count: subject.postsCount })}
-            </p>
-          </div>
-        </div>
-        <div className="mt-4">
+        }
+        title={subject.name}
+        description={subject.description}
+        meta={<span>{t("postsCount", { count: subject.postsCount })}</span>}
+        actions={
           <Button asChild>
             <Link href="/help/new">{tNav("newRequest")}</Link>
           </Button>
-        </div>
-      </header>
+        }
+      />
 
       <section aria-label={tFeed("sectionAria")}>
         {feedError ? (
@@ -117,24 +93,20 @@ export async function SubjectFeedContent({
         ) : null}
 
         {!feedError && feed && feed.items.length === 0 ? (
-          <Card data-testid="subject-feed-empty">
-            <CardHeader>
-              <CardTitle className="text-lg">{t("emptyTitle")}</CardTitle>
-              <CardDescription>{t("emptyDescription", { name: subject.name })}</CardDescription>
-            </CardHeader>
-            <CardContent>
+          <EmptyState
+            data-testid="subject-feed-empty"
+            title={t("emptyTitle")}
+            description={t("emptyDescription", { name: subject.name })}
+            action={
               <Button variant="outline" asChild>
                 <Link href="/help/new">{tFeed("publishCta")}</Link>
               </Button>
-            </CardContent>
-          </Card>
+            }
+          />
         ) : null}
 
         {!feedError && hasItems ? (
-          <ul
-            className="flex list-none flex-col gap-3 p-0"
-            data-testid="subject-feed-list"
-          >
+          <Rows data-testid="subject-feed-list">
             {feed!.items.map((item) => (
               <li key={item.id}>
                 <PostCard
@@ -145,7 +117,7 @@ export async function SubjectFeedContent({
                 />
               </li>
             ))}
-          </ul>
+          </Rows>
         ) : null}
 
         {!feedError && feed?.pagination ? (
@@ -158,6 +130,6 @@ export async function SubjectFeedContent({
           />
         ) : null}
       </section>
-    </div>
+    </Page>
   );
 }

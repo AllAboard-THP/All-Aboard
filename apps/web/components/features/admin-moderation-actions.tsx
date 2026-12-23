@@ -86,10 +86,11 @@ export function AdminModerationActions({ kind, itemId }: Props) {
           <AlertDescription>{tErrors(errorKey)}</AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           size="sm"
+          variant="soft"
           disabled={pending}
           data-testid={`admin-moderation-approve-${itemId}`}
           onClick={() => approveMutation.mutate()}
@@ -99,7 +100,7 @@ export function AdminModerationActions({ kind, itemId }: Props) {
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="quiet"
           disabled={pending}
           data-testid={`admin-moderation-reject-${itemId}`}
           onClick={handleReject}

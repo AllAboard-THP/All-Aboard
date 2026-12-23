@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { formatRecorderClock } from "../hooks/media-recorder";
 import { formatFileSize } from "../lib/chat-attachments";
+import { typeset } from "../lib/typeset";
 import { cn } from "../lib/utils";
 
 export type ChatBubbleLabels = {
@@ -30,7 +31,7 @@ export const chatBubbleLabelsFr: ChatBubbleLabels = {
   deleted: "Message supprimé",
   image: "Image",
   file: "PDF",
-  openImage: "Ouvrir l'image en grand",
+  openImage: "Ouvrir l’image en grand",
   openFile: "Ouvrir le PDF",
   fileSize: (bytes) => formatFileSize(bytes, "fr-FR"),
 };
@@ -57,27 +58,27 @@ type BubbleFrame = {
 
 function textBubbleClass(mine: boolean | undefined, pending: boolean | undefined) {
   return cn(
-    "rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
+    "rounded-lg border px-4 py-2.5 text-[0.95rem] leading-relaxed text-foreground",
     mine
-      ? "rounded-br-sm bg-primary text-primary-foreground"
-      : "rounded-bl-sm bg-muted text-foreground",
+      ? "rounded-tr-[0.2rem] border-arrival-edge bg-arrival-surface"
+      : "rounded-tl-[0.2rem] border-border bg-card",
     pending && "opacity-70",
   );
 }
 
 function mediaBubbleClass(mine: boolean | undefined, pending: boolean | undefined) {
   return cn(
-    "flex w-full min-w-56 flex-col gap-2 rounded-2xl border px-3 py-2 text-sm text-foreground",
+    "flex w-full min-w-56 flex-col gap-2 rounded-lg border px-3 py-2.5 text-sm text-foreground",
     mine
-      ? "rounded-br-sm border-primary/30 bg-primary/10"
-      : "rounded-bl-sm border-border bg-muted",
+      ? "rounded-tr-[0.2rem] border-arrival-edge bg-arrival-surface"
+      : "rounded-tl-[0.2rem] border-border bg-card",
     pending && "opacity-70",
   );
 }
 
 function PendingBadge({ label }: { label: string }) {
   return (
-    <span className="text-[10px] font-medium opacity-80">
+    <span className="text-xs font-medium text-muted-foreground">
       {label}
     </span>
   );
@@ -113,7 +114,7 @@ export function TextBubble({
       data-slot="text-bubble"
       className={cn(textBubbleClass(mine, pending), className)}
     >
-      <p className="m-0 whitespace-pre-wrap">{body}</p>
+      <p className="m-0 whitespace-pre-wrap">{typeset(body)}</p>
       {pending && sendingLabel ? <PendingBadge label={sendingLabel} /> : null}
     </div>
   );
@@ -149,7 +150,7 @@ export function AudioBubble({
         <DurationLabel durationMs={durationMs} label={labels.duration} />
         {pending ? <PendingBadge label={labels.sending} /> : null}
       </div>
-      {caption ? <p className="m-0 whitespace-pre-wrap">{caption}</p> : null}
+      {caption ? <p className="m-0 whitespace-pre-wrap">{typeset(caption)}</p> : null}
     </div>
   );
 }
@@ -193,7 +194,7 @@ export function VideoBubble({
         <DurationLabel durationMs={durationMs} label={labels.duration} />
         {pending ? <PendingBadge label={labels.sending} /> : null}
       </div>
-      {caption ? <p className="m-0 whitespace-pre-wrap">{caption}</p> : null}
+      {caption ? <p className="m-0 whitespace-pre-wrap">{typeset(caption)}</p> : null}
     </div>
   );
 }
@@ -223,7 +224,7 @@ export function ImageBubble({
         target="_blank"
         rel="noopener noreferrer"
         aria-label={labels.openImage}
-        className="block overflow-hidden rounded-xl"
+        className="block overflow-hidden rounded-md"
       >
         <img
           src={src}
@@ -233,7 +234,7 @@ export function ImageBubble({
         />
       </a>
       {pending ? <PendingBadge label={labels.sending} /> : null}
-      {caption ? <p className="m-0 whitespace-pre-wrap px-1.5 pb-1">{caption}</p> : null}
+      {caption ? <p className="m-0 whitespace-pre-wrap px-1.5 pb-1">{typeset(caption)}</p> : null}
     </div>
   );
 }
@@ -274,7 +275,7 @@ export function FileBubble({
         </span>
       </a>
       {pending ? <PendingBadge label={labels.sending} /> : null}
-      {caption ? <p className="m-0 whitespace-pre-wrap">{caption}</p> : null}
+      {caption ? <p className="m-0 whitespace-pre-wrap">{typeset(caption)}</p> : null}
     </div>
   );
 }
@@ -289,8 +290,8 @@ export function DeletedBubble({
     <div
       data-slot="deleted-bubble"
       className={cn(
-        "rounded-2xl border border-dashed border-border px-4 py-2 text-sm italic text-muted-foreground",
-        mine ? "rounded-br-sm" : "rounded-bl-sm",
+        "rounded-lg border border-dashed border-border px-4 py-2 text-sm italic text-muted-foreground",
+        mine ? "rounded-br-[0.2rem]" : "rounded-bl-[0.2rem]",
         className,
       )}
     >

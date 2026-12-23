@@ -7,6 +7,7 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
+import { Page } from "@allaboard/ui/components/page-header";
 
 import { UserPublicContent } from "@/components/features/user-public-content";
 import { Link } from "@/i18n/navigation";
@@ -96,31 +97,31 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
 
   if (result.status === 404 || result.error === "not_found") {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert variant="destructive" data-testid="user-not-found">
           <AlertTitle>{t("notFoundTitle")}</AlertTitle>
           <AlertDescription>{t("notFoundDescription", { id })}</AlertDescription>
         </Alert>
-        <div className="mt-4">
+        <div>
           <Button variant="outline" asChild>
             <Link href="/">{tFeed("backToFeed")}</Link>
           </Button>
         </div>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-6">
+    <Page>
       <Alert variant="destructive" data-testid="user-load-error">
         <AlertTitle>{t("loadErrorTitle")}</AlertTitle>
         <AlertDescription>{result.error}</AlertDescription>
       </Alert>
-      <div className="mt-4">
+      <div>
         <Button variant="outline" asChild>
           <Link href="/">{tFeed("backToFeed")}</Link>
         </Button>
       </div>
-    </div>
+    </Page>
   );
 }

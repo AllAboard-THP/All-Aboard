@@ -77,7 +77,7 @@ export function ResourceOwnerActions({ resourceId, authorId }: Props) {
       {!confirmDelete ? (
         <Button
           type="button"
-          variant="destructive"
+          variant="quiet"
           size="sm"
           disabled={deleteMutation.isPending}
           onClick={() => setConfirmDelete(true)}
@@ -87,7 +87,7 @@ export function ResourceOwnerActions({ resourceId, authorId }: Props) {
         </Button>
       ) : (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2"
+          className="flex flex-wrap items-center gap-2 rounded-md border border-coral-line bg-coral-fill px-3 py-2"
           data-testid="resource-delete-confirm"
         >
           <span className="text-sm text-foreground">{t("deleteConfirm")}</span>

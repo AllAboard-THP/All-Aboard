@@ -25,7 +25,7 @@ export const Default: Story = {
       <SheetTrigger asChild>
         <Button variant="outline">Open sheet</Button>
       </SheetTrigger>
-      <SheetContent side="right" className="glass border-white/10">
+      <SheetContent side="right">
         <SheetHeader>
           <SheetTitle>Sheet panel</SheetTitle>
           <SheetDescription>
@@ -40,7 +40,7 @@ export const Default: Story = {
 export const BottomOpen: Story = {
   render: () => (
     <Sheet defaultOpen>
-      <SheetContent side="bottom" className="glass border-white/10">
+      <SheetContent side="bottom">
         <SheetHeader>
           <SheetTitle>Mobile drawer</SheetTitle>
           <SheetDescription>

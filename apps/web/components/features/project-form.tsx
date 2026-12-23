@@ -177,7 +177,7 @@ export function ProjectForm({ skills, initial }: Props) {
 
       {skills.length > 0 ?
         <fieldset className="m-0 grid gap-2 border-0 p-0">
-          <legend className="mb-2 text-sm font-medium">{t("skills")}</legend>
+          <legend className="mb-2.5 text-sm font-[600]">{t("skills")}</legend>
           <div className="flex flex-wrap gap-2">
             {skills.map((skill) => {
               const selected = skillIds.includes(skill.id);
@@ -186,7 +186,8 @@ export function ProjectForm({ skills, initial }: Props) {
                   key={skill.id}
                   type="button"
                   size="sm"
-                  variant={selected ? "default" : "outline"}
+                  variant="choice"
+                  className="border-border"
                   aria-pressed={selected}
                   onClick={() => toggleSkill(skill.id)}
                 >

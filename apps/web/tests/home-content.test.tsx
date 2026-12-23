@@ -153,7 +153,7 @@ describe("HomeContent", () => {
       params: defaultParams,
     });
 
-    expect(screen.getByText(/Auteur : bob/i)).toBeTruthy();
+    expect(screen.getByText(/Par bob/i)).toBeTruthy();
     expect(screen.getByText(/Comment utiliser Promise.all/i)).toBeTruthy();
   });
 
@@ -181,7 +181,7 @@ describe("HomeContent", () => {
     });
 
     expect(screen.getByTestId("feed-empty")).toBeTruthy();
-    expect(screen.getByText(/Aucune demande pour l'instant/i)).toBeTruthy();
+    expect(screen.getByText(/Aucune demande pour l’instant/i)).toBeTruthy();
 
     const createLink = screen.getByRole("link", { name: /Publier une demande/i });
     expect(createLink.getAttribute("href")).toBe("/help/new");

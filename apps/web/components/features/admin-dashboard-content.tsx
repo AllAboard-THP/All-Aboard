@@ -6,203 +6,130 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
-import { Badge } from "@allaboard/ui/components/badge";
-import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
-import { cn } from "@allaboard/ui/lib/utils";
+import { Panel, PanelNote } from "@allaboard/ui/components/panel";
+import { Row, Rows, RowTitle } from "@allaboard/ui/components/rows";
 
 import { AdminPageShell } from "@/components/features/admin-page-shell";
+import { PostCard } from "@/components/features/post-card";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { formatDateTime } from "@/lib/format-datetime";
+import { getPostCardLabels } from "@/lib/post-card-labels";
 
 type Props = {
   dashboard: AdminDashboardResponse | null;
   error: string | null;
 };
 
-function StatCard({
-  value,
-  label,
-  highlight,
-  testId,
-}: {
-  value: number;
-  label: string;
-  highlight?: boolean;
-  testId: string;
-}) {
-  return (
-    <Card
-      data-testid={testId}
-      className={cn("text-center", highlight && "ring-1 ring-primary/40")}
-    >
-      <CardHeader className="pb-2">
-        <p
-          className={cn(
-            "m-0 text-3xl font-bold tabular-nums",
-            highlight ? "text-primary" : "text-muted-foreground",
-          )}
-        >
-          {value}
-        </p>
-        <CardDescription className="text-xs">{label}</CardDescription>
-      </CardHeader>
-    </Card>
-  );
-}
-
-function truncateBody(text: string, max = 160): string {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max).trimEnd()}…`;
-}
-
 export async function AdminDashboardContent({ dashboard, error }: Props) {
   const t = await getTranslations("admin");
   const locale = (await getLocale()) as AppLocale;
+  const postCardLabels = await getPostCardLabels(locale);
   const stats = dashboard?.stats;
 
-  const quickLinks = [
-    {
-      href: "/admin/moderation" as const,
-      label: t("nav.moderation"),
-      count: stats?.flaggedCount ?? 0,
-      testId: "admin-quick-moderation",
-    },
-    {
-      href: "/admin/denylist-patterns" as const,
-      label: t("nav.denylist"),
-      count: 0,
-      testId: "admin-quick-denylist",
-    },
-    {
-      href: "/admin/users" as const,
-      label: t("nav.users"),
-      count: stats?.totalUsers ?? 0,
-      testId: "admin-quick-users",
-    },
-    {
-      href: "/admin/subject-requests" as const,
-      label: t("nav.subjectRequests"),
-      count: stats?.pendingSubjectRequests ?? 0,
-      testId: "admin-quick-subject-requests",
-    },
-  ];
+  const queues =
+    stats ?
+      [
+        {
+          testId: "admin-stat-flagged",
+          linkTestId: "admin-quick-moderation",
+          href: "/admin/moderation" as const,
+          label: t("statsFlagged"),
+          count: stats.flaggedCount,
+        },
+        {
+          testId: "admin-stat-subject-requests",
+          linkTestId: "admin-quick-subject-requests",
+          href: "/admin/subject-requests" as const,
+          label: t("statsSubjectRequests"),
+          count: stats.pendingSubjectRequests,
+        },
+        {
+          testId: "admin-stat-pending-resources",
+          label: t("statsPendingResources"),
+          count: stats.pendingResources,
+        },
+      ]
+    : [];
 
   return (
-    <AdminPageShell testId="admin-dashboard-page">
-      <header className="mb-8">
-        <h1 className="mb-2 text-3xl font-semibold">{t("dashboardTitle")}</h1>
-        <p className="m-0 text-muted-foreground">{t("dashboardDescription")}</p>
-      </header>
-
+    <AdminPageShell
+      testId="admin-dashboard-page"
+      title={t("dashboardTitle")}
+      description={
+        stats
+          ? t.rich("dashboardSummary", {
+              users: stats.totalUsers,
+              requests: stats.totalHelpRequests,
+              u: (chunks) => <span data-testid="admin-stat-users">{chunks}</span>,
+              r: (chunks) => <span data-testid="admin-stat-help-requests">{chunks}</span>,
+            })
+          : t("dashboardDescription")
+      }
+    >
       {error ? (
-        <Alert variant="destructive" className="mb-6" data-testid="admin-dashboard-error">
+        <Alert variant="destructive" data-testid="admin-dashboard-error">
           <AlertTitle>{t("loadErrorTitle")}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
       {stats ? (
-        <div
-          className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5"
-          data-testid="admin-stats-grid"
-        >
-          <StatCard
-            testId="admin-stat-users"
-            value={stats.totalUsers}
-            label={t("statsUsers")}
-          />
-          <StatCard
-            testId="admin-stat-help-requests"
-            value={stats.totalHelpRequests}
-            label={t("statsHelpRequests")}
-          />
-          <StatCard
-            testId="admin-stat-flagged"
-            value={stats.flaggedCount}
-            label={t("statsFlagged")}
-            highlight={stats.flaggedCount > 0}
-          />
-          <StatCard
-            testId="admin-stat-subject-requests"
-            value={stats.pendingSubjectRequests}
-            label={t("statsSubjectRequests")}
-            highlight={stats.pendingSubjectRequests > 0}
-          />
-          <StatCard
-            testId="admin-stat-pending-resources"
-            value={stats.pendingResources}
-            label={t("statsPendingResources")}
-            highlight={stats.pendingResources > 0}
-          />
-        </div>
+        <Panel title={t("waitingTitle")} data-testid="admin-stats-grid">
+          <Rows bare>
+            {queues.map((queue) => (
+              <li key={queue.testId}>
+                <Row
+                  className="py-4"
+                  data-testid={queue.testId}
+                  head={
+                    <RowTitle as="h3">
+                      {queue.href ? (
+                        <Link href={queue.href} data-testid={queue.linkTestId}>
+                          {queue.label}
+                        </Link>
+                      ) : (
+                        queue.label
+                      )}
+                    </RowTitle>
+                  }
+                  status={
+                    queue.count > 0 ?
+                      // The number is the reason to open the page.
+                      <span>
+                        {t.rich("waitingQueue", {
+                          count: queue.count,
+                          n: (chunks) => (
+                            <span className="text-[1.3rem] leading-none font-[560] tabular-nums">
+                              {chunks}
+                            </span>
+                          ),
+                        })}
+                      </span>
+                    : <span className="text-muted-foreground">
+                        {t("waitingCount", { count: 0 })}
+                      </span>
+                  }
+                />
+              </li>
+            ))}
+          </Rows>
+        </Panel>
       ) : null}
 
-      <Card className="mb-8" data-testid="admin-quick-links">
-        <CardHeader>
-          <CardTitle className="text-lg">{t("quickLinksTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {quickLinks.map((link) => (
-            <Button key={link.href} variant="outline" size="sm" asChild>
-              <Link href={link.href} data-testid={link.testId}>
-                {link.label}
-                {link.count > 0 && link.href !== "/admin/denylist-patterns" ? (
-                  <Badge variant="secondary" className="ml-2">
-                    {link.count}
-                  </Badge>
-                ) : null}
-              </Link>
-            </Button>
-          ))}
-        </CardContent>
-      </Card>
-
       {dashboard ? (
-        <Card data-testid="admin-recent-requests">
-          <CardHeader className="border-b border-border">
-            <CardTitle className="text-lg">{t("recentRequestsTitle")}</CardTitle>
-          </CardHeader>
+        <Panel title={t("recentRequestsTitle")} data-testid="admin-recent-requests">
           {dashboard.recentHelpRequests.length > 0 ? (
-            <CardContent className="p-0">
+            <Rows bare>
               {dashboard.recentHelpRequests.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-start gap-4 border-b border-border p-5 last:border-b-0"
-                  data-testid="admin-recent-request-row"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="mb-1 text-sm font-semibold">{item.title}</p>
-                    {item.body ? (
-                      <p className="mb-2 line-clamp-2 text-sm text-muted-foreground">
-                        {truncateBody(item.body)}
-                      </p>
-                    ) : null}
-                    <p className="m-0 text-xs text-muted-foreground">
-                      {formatDateTime(item.createdAt, locale)}
-                    </p>
-                  </div>
-                  <Button size="sm" variant="outline" asChild className="shrink-0">
-                    <Link href={`/requests/${item.id}`}>{t("viewRequest")}</Link>
-                  </Button>
-                </div>
+                <li key={item.id} data-testid="admin-recent-request-row">
+                  <PostCard item={item} labels={postCardLabels} />
+                </li>
               ))}
-            </CardContent>
+            </Rows>
           ) : (
-            <CardContent>
-              <p className="m-0 text-center text-sm text-muted-foreground">
-                {t("recentRequestsEmpty")}
-              </p>
-            </CardContent>
+            <PanelNote>{t("recentRequestsEmpty")}</PanelNote>
           )}
-        </Card>
+        </Panel>
       ) : null}
     </AdminPageShell>
   );

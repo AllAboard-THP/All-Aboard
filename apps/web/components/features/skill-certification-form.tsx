@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 
 import { Button } from "@allaboard/ui/components/button";
 import { Label } from "@allaboard/ui/components/label";
+import { NativeSelect } from "@allaboard/ui/components/native-select";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { useRouter } from "@/i18n/navigation";
@@ -70,7 +71,7 @@ export function SkillCertificationForm({
     return (
       <Button
         type="button"
-        size="sm"
+        className="self-start"
         data-testid="certification-open"
         onClick={() => setOpen(true)}
       >
@@ -94,7 +95,7 @@ export function SkillCertificationForm({
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-lg border border-border p-4"
+      className="flex flex-col gap-4 rounded-lg border border-arrival-frame bg-card p-4 sm:p-5"
       data-testid="certification-form"
       onSubmit={(event) => {
         event.preventDefault();
@@ -103,11 +104,10 @@ export function SkillCertificationForm({
     >
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={selectId}>{t("skillLabel")}</Label>
-        <select
+        <NativeSelect
           id={selectId}
           value={skillId}
           onChange={(event) => setSkillId(event.target.value)}
-          className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
           data-testid="certification-skill"
         >
           <option value="">{t("skillPlaceholder")}</option>
@@ -116,7 +116,7 @@ export function SkillCertificationForm({
               {skill.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={commentId}>{t("commentLabel")}</Label>

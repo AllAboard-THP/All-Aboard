@@ -3,13 +3,10 @@ import { getTranslations } from "next-intl/server";
 
 import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { Panel, PanelNote } from "@allaboard/ui/components/panel";
+import { PlusOnes } from "@allaboard/ui/components/plus-ones";
+import { Row, RowMeta, Rows, RowText, RowTitle } from "@allaboard/ui/components/rows";
+import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { Link } from "@/i18n/navigation";
 
@@ -24,63 +21,62 @@ export async function UserProjectsCard({ items, isOwnProfile }: Props) {
   const tHub = await getTranslations("projects.hub");
 
   return (
-    <Card className="mb-6" data-testid="user-projects">
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex flex-col gap-1.5">
-            <CardTitle className="text-lg">{t("title")}</CardTitle>
-            <CardDescription>{t("description")}</CardDescription>
-          </div>
-          {isOwnProfile ?
-            <Button size="sm" asChild>
-              <Link href="/projects/new" data-testid="project-add">
-                {t("addCta")}
-              </Link>
-            </Button>
-          : null}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {items.length === 0 ?
-          <p className="m-0 text-sm text-muted-foreground">
-            {isOwnProfile ? t("emptyOwn") : t("empty")}
-          </p>
-        : <ul className="m-0 flex list-none flex-col gap-4 p-0">
-            {items.map((item) => (
-              <li key={item.id} className="border-l border-border pl-3" data-testid="project-item">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    href={`/projects/${item.id}`}
-                    className="font-medium text-foreground hover:text-primary hover:underline"
-                  >
-                    {item.title}
-                  </Link>
-                  {item.voteCount > 0 ?
-                    <Badge variant="secondary" data-testid="project-item-votes">
-                      {t("votes", { count: item.voteCount })}
-                    </Badge>
-                  : null}
-                  {item.lookingForHelp ?
-                    <Badge data-testid="project-looking-for-help">{tHub("lookingForHelp")}</Badge>
-                  : null}
-                </div>
-                <p className="mt-1 mb-0 text-sm leading-relaxed text-muted-foreground">
-                  {item.summary}
-                </p>
+    <Panel
+      title={t("title")}
+      description={t("description")}
+      data-testid="user-projects"
+      actions={
+        isOwnProfile ?
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/projects/new" data-testid="project-add">
+              {t("addCta")}
+            </Link>
+          </Button>
+        : undefined
+      }
+    >
+      {items.length === 0 ?
+        <PanelNote>{isOwnProfile ? t("emptyOwn") : t("empty")}</PanelNote>
+      : <Rows bare>
+          {items.map((item) => (
+            <li key={item.id}>
+              <Row
+                data-testid="project-item"
+                status={
+                  item.voteCount > 0 || item.lookingForHelp ?
+                    <>
+                      {item.lookingForHelp ?
+                        <Badge data-testid="project-looking-for-help">{tHub("lookingForHelp")}</Badge>
+                      : null}
+                      {item.voteCount > 0 ?
+                        <PlusOnes
+                          className="text-[1.35rem]"
+                          data-testid="project-item-votes"
+                          text={t("votes", { count: item.voteCount })}
+                        />
+                      : null}
+                    </>
+                  : undefined
+                }
+                head={
+                  <RowTitle as="h3">
+                    <Link href={`/projects/${item.id}`}>{typesetTitle(item.title)}</Link>
+                  </RowTitle>
+                }
+              >
+                <RowText>{item.summary}</RowText>
                 {item.skills.length > 0 ?
-                  <div className="mt-1 flex flex-wrap gap-1">
+                  <RowMeta className="mt-1.5">
                     {item.skills.map((skill) => (
-                      <Badge key={skill.id} variant="outline">
-                        {skill.label}
-                      </Badge>
+                      <span key={skill.id}>{skill.label}</span>
                     ))}
-                  </div>
+                  </RowMeta>
                 : null}
-              </li>
-            ))}
-          </ul>
-        }
-      </CardContent>
-    </Card>
+              </Row>
+            </li>
+          ))}
+        </Rows>
+      }
+    </Panel>
   );
 }

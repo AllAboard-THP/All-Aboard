@@ -1,6 +1,6 @@
 # Branding and visual library
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-23
 
 Start here to find All-Aboard’s approved visual concepts, shipped assets and earlier iterations.
 
@@ -14,15 +14,17 @@ When a maintainer explicitly retains or approves a visual, update this library i
 
 ## Brand alignment (canonical)
 
-Marketing visuals must match the **design system** — source of truth in code:
+The landing page is the reference for the whole product. Its palette, type and effects live in shared tokens that the application reads too. How to use them on a screen: [art-direction.md](../design-system/art-direction.md). Source of truth in code:
 
 | Element | Canonical reference | Values |
 |---------|---------------------|--------|
 | **Logo mark** | [`AllAboardLogoMark`](../../packages/ui/src/components/allaboard-logo-mark.tsx) · [`logo-mark.png`](../../packages/ui/src/assets/logo-mark.png) · [`logo-mark.svg`](../../packages/ui/src/assets/logo-mark.svg) | **PNG** immutable; regen vector SVG: `python3 scripts/branding/export-logo-mark-svg.py` |
 | **Wordmark** | [`gradient-text`](../../packages/ui/src/styles/globals.css) + [`BrandLogo`](../../packages/ui/src/patterns/legacy-ui.tsx) | **All-Aboard** (or **AllAboard** in Storybook labels) — Inter, bold, gradient fill |
-| **Primary** | `--primary` in [`globals.css`](../../packages/ui/src/styles/globals.css) | `#6366f1` — indigo (`hsl(239 84% 67%)`) |
-| **Accent / gradient end** | Logo + `.gradient-text` | `#ec4899` — pink |
-| **Brand gradient** | `.gradient-text`, logo SVG | `linear-gradient(135deg, #6366f1 0%, #ec4899 100%)` |
+| **Stage** | `--stage`, `--stage-lift`, `--line` in [`globals.css`](../../packages/ui/src/styles/globals.css) | `#06080d` page · `#0b1220` panels · `#263747` hairlines |
+| **Primary** | `--arrival` (`--primary`) | `#c2ffed` — mint: actions, selection, solved |
+| **Recognition** | `--honey` | `#ffc76b` — [Miel doré](retained/miel-dore.svg): +1 and validated experience only |
+| **Other signals** | `--ice`, `--coral` | `#9dcde0` information, pending · `#ff9f95` urgent, destructive, errors |
+| **Logo gradient** | `.gradient-text`, logo SVG | `linear-gradient(135deg, #6366f1 0%, #ec4899 100%)` — logo and wordmark only, never an interface colour |
 | **Typography** | `--font-sans` | **Inter**, ui-sans-serif fallback stack |
 
 **Do not use** off-brand palettes (e.g. teal + coral) unless explicitly exploring alternates — document them as non-canonical.
@@ -33,7 +35,7 @@ Storybook: **Patterns/Legacy Brand** (`legacy-brand.stories.tsx`).
 
 ## Retained prototypes
 
-- **Miel doré** · `#FFC76B` · Warm accent used by the landing ribbon’s signature filament. Use it sparingly to highlight recognition, such as a **+1** on a skill. Keep mint for the main action. [Color swatch and +1 preview](retained/miel-dore.svg).
+- **Miel doré** · `#FFC76B` · Shipped in the landing ribbon’s signature filament and in the application (`--honey`), where it marks recognition only: a **+1** on a skill, a validated experience. Keep mint for the main action. [Color swatch and +1 preview](retained/miel-dore.svg).
 
 - **Torsion en S** · Landing page motion concept. A black-wireframe mesh on white fills the left edge and narrows toward the right. The prototype includes play, pause and a speed control. Open the [standalone HTML prototype](retained/torsion-en-s.html) in a browser.
 
@@ -51,9 +53,14 @@ Production rasters ship in [`packages/ui/src/assets/`](../../packages/ui/src/ass
 
 | ID | File | Usage | Notes |
 |----|------|-------|-------|
-| **Reflet de miel** | [Title and hairline animation](../../apps/web/components/features/landing-experience.module.css) · [Entry timing](../../apps/web/components/features/landing-honeycomb-ribbon.tsx) | Landing `/`, introduction and four chapters | A single [Miel doré](retained/miel-dore.svg) reflection crosses the title and chapter rule as the content comes into focus. Text stays fixed. The final registration section keeps its own fade. Disabled for reduced motion and forced colours. |
+| **Reflet de miel** | [Title and hairline animation](../../apps/web/components/features/landing-experience.module.css) · [Entry timing](../../apps/web/components/features/landing-honeycomb-ribbon.tsx) | Landing `/`, introduction and four chapters. Title of every application page: [`PageHeader`](../../packages/ui/src/components/page-header.tsx) (`.honey-title`, `.chapter-rule--honey`) | A single [Miel doré](retained/miel-dore.svg) reflection crosses the title and chapter rule as the content comes into focus. Text stays fixed. The final registration section keeps its own fade. Disabled for reduced motion and forced colours. |
 | **landing-ribbon** | [Animation](../../apps/web/components/features/landing-honeycomb-ribbon.tsx) · [Three.js shaders](../../apps/web/components/features/landing-honeycomb-webgl.ts) · [geometry](../../apps/web/components/features/landing-honeycomb-geometry.ts) | Landing `/` | Large honeycomb cells twist along a three-dimensional S-curve. Elastic compression, glass junctions and [reflected light](../../apps/web/components/features/landing-honeycomb-reflection.ts) follow the moving mesh. A damped camera dollies toward the crossing between community and mentoring, orbits the tangent (16° desktop, 10° mobile), then pulls back. Macro lighting reveals rounded filaments, a golden helix and soft bokeh. Focus follows a junction while the twist slows briefly. The tube keeps a steady radius there. The [section fades](../../apps/web/components/features/landing-section-fades.ts) follow scroll in either direction. Copy stays still while reading and clears the frame for the close-up. On short screens the explanation and example fade in separately in the same fixed space. On phones, broad S-curves pass behind the fixed sections. [Soft-edged backdrops](../../apps/web/components/features/landing-experience.module.css) use the stage colour and fade with the copy, revealing the full ribbon between chapters. The mobile camera keeps a wider view of the S. Reduced motion keeps the camera still and restores normal document flow. [Scroll inertia and breathing pauses](../../apps/web/components/features/landing-honeycomb-motion.ts) modulate the twist. Pearlescent highlights, selective focus and [glass reflections](../../apps/web/components/features/landing-honeycomb-glass.ts) follow the cells. Selecting the reply sends light to the discussion. Two of six filaments [trace the sails](../../apps/web/components/features/landing-honeycomb-sails.ts) once above registration and fade slowly. Includes chapter pulses, pointer interaction, a Canvas fallback and reduced-motion support. |
-| **feed-hero** | [`concept-feed-hero.png`](../../packages/ui/src/assets/concept-feed-hero.png) | Feed `/feed` — `FeedConceptBackground` | 2704×1520 — morning illustrated scene |
+| **entry-ribbon** | [`honeycomb-backdrop.tsx`](../../apps/web/components/features/honeycomb-backdrop.tsx) | Sign-in, sign-up, onboarding, forgotten password | The landing ribbon beside the form, with the same geometry and shaders, a fixed camera and no scroll effect. One still frame with reduced motion. On phones, one still drawn on a Canvas against the right edge, without the 3D library. |
+| **ribbon-still** | [`honeycomb-ribbon.svg`](../../packages/ui/src/assets/honeycomb-ribbon.svg) · [generator](../../scripts/branding/export-honeycomb-ribbon.ts) | Every page with a reading column, through `AppAbstractBackground` | 9 KB vector still of the landing ribbon, beside the content, with one junction holding the light. Generated from the landing geometry in the tones of its shader: rerun the script instead of editing the file. |
+| **sail-mark** | [`sail-mark.tsx`](../../packages/ui/src/components/sail-mark.tsx) | Messages, when no conversation is open | The two sails of the logo as a mint outline, drawn once. Decorative: it never replaces the logo. |
+| **subject-cell** | [`subject.tsx`](../../packages/ui/src/components/subject.tsx) | Explore, subject pages | One honeycomb cell per subject. In Explore it holds the number of requests: the more there are, the more light in the cell. It takes the colour of the subject on hover and on its own page. |
+| **recognition** | [`recognition.tsx`](../../packages/ui/src/components/recognition.tsx) · [`plus-ones.tsx`](../../packages/ui/src/components/plus-ones.tsx) | Public profile, project page | The lit panel of the landing chapter "Ce que tu transmets compte aussi", with the number of +1 received in [Miel doré](retained/miel-dore.svg). |
+| **feed-hero** | [`concept-feed-hero.png`](../../packages/ui/src/assets/concept-feed-hero.png) | Not displayed by any page (`FeedConceptBackground` is unused) | 2704×1520 — morning illustrated scene |
 | **logo-mark** | [PNG](../../packages/ui/src/assets/logo-mark.png) · [SVG](../../packages/ui/src/assets/logo-mark.svg) | App chrome, Storybook, favicon source | PNG immutable per project rule |
 
 Index stub: [`assets/README.md`](assets/README.md) (no binaries here — `Docs/` is excluded from Docker context).
@@ -116,4 +123,4 @@ After a **feed** export: bump the revision constant in `feed-concept-background.
 
 - **Format:** 16:9 hero-friendly; top area kept clear for optional headline overlay.
 - **Language:** Illustrations are locale-neutral; user-facing copy remains French in product UI.
-- **Status:** Landing = **vertical honeycomb ribbon** (`LandingHoneycombRibbon`) ; production feed = **concept-feed-hero**.
+- **Status:** Landing = **vertical honeycomb ribbon** (`LandingHoneycombRibbon`). Entry pages = the same ribbon beside the form. Application = its still (`honeycomb-ribbon.svg`).

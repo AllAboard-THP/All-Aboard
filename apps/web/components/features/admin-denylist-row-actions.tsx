@@ -74,7 +74,7 @@ export function AdminDenylistRowActions({ patternId, active }: Props) {
           <AlertDescription>{tErrors(errorKey)}</AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           size="sm"
@@ -88,7 +88,7 @@ export function AdminDenylistRowActions({ patternId, active }: Props) {
         <Button
           type="button"
           size="sm"
-          variant="destructive"
+          variant="quiet"
           disabled={pending}
           data-testid={`admin-denylist-delete-${patternId}`}
           onClick={handleDelete}

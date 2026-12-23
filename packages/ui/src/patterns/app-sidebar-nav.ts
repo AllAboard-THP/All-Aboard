@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  BookOpen,
   Briefcase,
+  CircleUserRound,
   Compass,
   FolderGit2,
   GraduationCap,
@@ -65,7 +65,7 @@ export const APP_SIDEBAR_NAV: AppSidebarNavDef[] = [
   { id: "missions", href: "/missions", icon: Briefcase, group: "community" },
   { id: "projects", href: "/projects", icon: FolderGit2, group: "community" },
   { id: "messages", href: "/messages", icon: MessageSquare, group: "community" },
-  { id: "profile", href: "/profile", icon: BookOpen, group: "community" },
+  { id: "profile", href: "/profile", icon: CircleUserRound, group: "community" },
 ];
 
 /** Visible when role is mentor or admin. */

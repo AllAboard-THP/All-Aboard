@@ -25,7 +25,7 @@ function LoginRequiredDescription() {
   return (
     <>
       {labels.loginRequiredBodyBefore}{" "}
-      <span className="text-primary underline">{labels.loginRequiredLink}</span>{" "}
+      <span className="link">{labels.loginRequiredLink}</span>{" "}
       {labels.loginRequiredBodyAfter}
     </>
   );

@@ -1,10 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import type { ReactNode } from "react";
 
-import {
-  PatternDemoCardShell,
-  patternDemoAlertClassName,
-} from "../patterns/pattern-story-frame";
+import { patternDemoAlertClassName } from "../patterns/pattern-story-frame";
 import {
   Alert,
   AlertDescription,
@@ -13,8 +10,11 @@ import {
 import { useAlertLabels, useMvpPatternLabels } from "../i18n/storybook-locale";
 import { Badge } from "../components/badge";
 import { Button } from "../components/button";
+import { EmptyState } from "../components/empty-state";
 import { Input } from "../components/input";
 import { Label } from "../components/label";
+import { PageHeader } from "../components/page-header";
+import { Node, Row, Rows } from "../components/rows";
 import { Skeleton } from "../components/skeleton";
 import { Textarea } from "../components/textarea";
 
@@ -45,10 +45,8 @@ function PatternSection({
 
   return (
     <section className="border-b border-border px-6 py-10 last:border-b-0">
-      <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-        {String(index).padStart(2, "0")} · Pattern
-      </p>
-      <h2 className="mt-2 mb-1 text-2xl font-semibold text-foreground">{name}</h2>
+      <p className="m-0 text-meta text-muted-foreground">Pattern {index}</p>
+      <h2 className="mt-1 mb-1 text-title text-foreground">{name}</h2>
       <p className="mb-6 text-xs text-muted-foreground">
         {labels.detailPrefix}{" "}
         <code className="text-foreground">{storyPath}</code>
@@ -76,11 +74,11 @@ function ListingPatternsStory() {
         <section>
           <h2 className="mb-2 text-base font-semibold text-foreground">Shell & chrome</h2>
           <ul className="list-disc space-y-1 pl-5">
-            <li>AppChromeShell — header/footer verre canonique</li>
-            <li>AppChrome — footer, nav, user menu, mesh</li>
-            <li>AppSidebar — rail + drawers + context panel</li>
-            <li>LandingShell — LandingPageShell + corps auth</li>
-            <li>AppShellComposition — sidebar + contenu dashboard</li>
+            <li>AppChromeShell, en-tête et pied de page canoniques</li>
+            <li>AppChrome : pied de page, navigation, menu utilisateur, fond</li>
+            <li>AppSidebar : rail, tiroirs, panneau de contexte</li>
+            <li>LandingShell : LandingPageShell et corps des pages d'entrée</li>
+            <li>AppShellComposition : barre latérale et tableau de bord</li>
           </ul>
         </section>
         <section>
@@ -98,7 +96,7 @@ function ListingPatternsStory() {
         <section>
           <h2 className="mb-2 text-base font-semibold text-foreground">Auth</h2>
           <ul className="list-disc space-y-1 pl-5">
-            <li>Auth — register, forgot-password, OAuth onboarding</li>
+            <li>Auth : inscription, mot de passe oublié, onboarding OAuth</li>
           </ul>
         </section>
         <section>
@@ -129,13 +127,11 @@ function EmptyStatePatternStory() {
   return (
     <div className="p-8">
       <PatternSection index={1} name="EmptyState" storyPath="Patterns/EmptyState">
-        <PatternDemoCardShell>
-          <p className="m-0 text-lg font-semibold">{empty.feedTitle}</p>
-          <p className="m-0 text-sm text-muted-foreground">
-            {empty.catalogDescription}
-          </p>
-          <Button variant="outline">{empty.feedCta}</Button>
-        </PatternDemoCardShell>
+        <EmptyState
+          title={empty.feedTitle}
+          description={empty.catalogDescription}
+          action={<Button variant="outline">{empty.feedCta}</Button>}
+        />
       </PatternSection>
     </div>
   );
@@ -156,20 +152,29 @@ function ErrorAlertPatternStory() {
   );
 }
 
+function FeedItemTags() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Badge variant="secondary">mentor</Badge>
+      <Badge variant="outline">turborepo</Badge>
+    </div>
+  );
+}
+
 function FeedItemCardPatternStory() {
   const labels = useMvpPatternLabels().catalog;
 
   return (
     <div className="p-8">
       <PatternSection index={3} name="FeedItemCard" storyPath="Patterns/FeedItemCard">
-        <PatternDemoCardShell className="hover:border-primary/50">
-          <p className="m-0 text-lg font-semibold">{labels.feedItemTitle}</p>
-          <p className="m-0 text-sm text-muted-foreground">{labels.feedItemAuthor}</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Badge variant="secondary">mentor</Badge>
-            <Badge variant="outline">turborepo</Badge>
-          </div>
-        </PatternDemoCardShell>
+        <Rows>
+          <li>
+            <Row node={<Node />} footer={<FeedItemTags />}>
+              <p className="m-0 text-subheading">{labels.feedItemTitle}</p>
+              <p className="mt-1 mb-0 text-meta text-muted-foreground">{labels.feedItemAuthor}</p>
+            </Row>
+          </li>
+        </Rows>
       </PatternSection>
     </div>
   );
@@ -203,13 +208,7 @@ function PageHeaderPatternStory() {
   return (
     <div className="p-8">
       <PatternSection index={5} name="PageHeader" storyPath="Patterns/PageHeader">
-        <header>
-          <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-            {labels.feedEyebrow}
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold">{labels.feedTitle}</h1>
-          <p className="text-muted-foreground">{labels.catalogDescription}</p>
-        </header>
+        <PageHeader title={labels.feedTitle} description={labels.catalogDescription} />
       </PatternSection>
     </div>
   );

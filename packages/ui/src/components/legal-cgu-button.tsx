@@ -4,22 +4,26 @@ import { cn } from "../lib/utils";
 
 type LegalCguButtonProps = {
   label: string;
+  /** Full name when the label is only part of a sentence. */
+  ariaLabel?: string;
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   className?: string;
 };
 
-/** CGU text link — primary violet, aligned with auth inline links. */
+/** Text link to the terms, aligned with the other inline links. */
 export function LegalCguButton({
   label,
+  ariaLabel,
   onClick,
   className,
 }: LegalCguButtonProps) {
   return (
     <button
       type="button"
+      aria-label={ariaLabel}
       onClick={onClick}
       className={cn(
-        "text-sm font-medium text-primary transition-colors hover:underline",
+        "link cursor-pointer text-sm",
         className,
       )}
     >

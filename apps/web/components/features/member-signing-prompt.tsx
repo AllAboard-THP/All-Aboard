@@ -255,7 +255,7 @@ export function MemberSigningPrompt() {
 
   return (
     <div
-      className="grid gap-2 rounded-md border border-border p-3 text-sm"
+      className="grid gap-2 rounded-lg border border-ice-line bg-ice-fill p-4 text-sm"
       data-testid="member-signing-prompt"
     >
       {pending > 0 ?

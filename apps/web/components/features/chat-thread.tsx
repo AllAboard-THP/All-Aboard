@@ -34,7 +34,14 @@ import {
   type ChatSafetyLabels,
 } from "@allaboard/ui/patterns/chat-safety";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 import type { AppLocale } from "@/i18n/routing";
@@ -69,6 +76,7 @@ import {
 } from "@/lib/chat-safety-client";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { APP_TIME_ZONE } from "@/lib/app-time-zone";
+import { formatDay } from "@/lib/format-datetime";
 import { buildConversationWsUrl } from "@/lib/public-api-url";
 import { stripImageMetadata } from "@/lib/chat-image-upload";
 import { fetchOlderMessages, prependOlder } from "@/lib/chat-search-client";
@@ -88,6 +96,10 @@ type Props = {
   locale: AppLocale;
   peerDisplayName: string;
   peerAvatarUrl?: string;
+  /** What the conversation is about, as in the inbox. */
+  topic?: string;
+  /** Way back to the inbox, on a phone. */
+  back?: ReactNode;
   /** #241: the other participant, for report and block. */
   peerId?: string;
   blockedByMe?: boolean;
@@ -182,6 +194,8 @@ export function ChatThread({
   locale,
   peerDisplayName,
   peerAvatarUrl,
+  topic,
+  back,
   peerId,
   blockedByMe: initialBlockedByMe = false,
   canSend: initialCanSend = true,
@@ -395,7 +409,8 @@ export function ChatThread({
         return;
       }
     }
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // "nearest" scrolls the list only: the page itself must not move.
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages]);
 
   useEffect(() => {
@@ -864,7 +879,8 @@ export function ChatThread({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="chat-thread">
-      <header className="flex items-center gap-3 border-b border-border px-4 py-3">
+      <header className="flex h-[4.5rem] shrink-0 items-center gap-3 border-b border-border bg-card px-5">
+        {back}
         {peerAvatar ? (
           // eslint-disable-next-line @next/next/no-img-element -- peer avatar URL
           <img
@@ -875,14 +891,19 @@ export function ChatThread({
         ) : (
           <div
             aria-hidden
-            className="flex size-10 items-center justify-center rounded-full border border-border bg-muted text-sm font-semibold text-muted-foreground"
+            className="flex size-10 items-center justify-center rounded-full border border-arrival-line bg-accent text-sm font-[600] text-accent-foreground"
           >
             {participantInitials(peerDisplayName)}
           </div>
         )}
-        <h2 className="m-0 text-base font-semibold text-foreground">
-          {peerDisplayName}
-        </h2>
+        <div className="min-w-0">
+          <h2 className="text-subheading m-0 truncate text-foreground">
+            {peerDisplayName}
+          </h2>
+          {topic ? (
+            <p className="m-0 truncate text-meta text-muted-foreground">{topic}</p>
+          ) : null}
+        </div>
         {peerId ? (
           <div className="ml-auto">
             <ChatConversationMenu
@@ -901,14 +922,14 @@ export function ChatThread({
 
       <div
         ref={listRef}
-        className="flex-1 overflow-y-auto p-4 space-y-4"
+        className="flex flex-1 flex-col gap-4 overflow-y-auto p-5 max-sm:px-4 [&>:first-child]:mt-auto"
         aria-label={t("threadMessagesAria")}
       >
         {hasOlder ? (
           <div className="flex flex-col items-center gap-1">
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               size="sm"
               onClick={() => void loadOlder()}
               disabled={loadingOlder}
@@ -923,7 +944,9 @@ export function ChatThread({
             ) : null}
           </div>
         ) : null}
-        {messages.map((msg) => {
+        {messages.map((msg, index) => {
+          const day = formatDay(msg.createdAt, locale);
+          const previous = messages[index - 1];
           const isMine = msg.userId === currentUser.userId;
           const avatar = isMine
             ? currentUser.avatarUrl?.trim() || null
@@ -935,156 +958,165 @@ export function ChatThread({
           const editing = editingId === msg.id;
 
           return (
-            <div
-              key={msg.id}
-              className={cn(
-                "flex items-end gap-2 rounded-lg transition-colors duration-500 data-[highlight=true]:bg-primary/10",
-                isMine ? "flex-row-reverse" : "flex-row",
-              )}
-              data-testid="chat-message"
-              id={`chat-message-${msg.id}`}
-            >
-              {!isMine &&
-                (avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={avatar}
-                    alt={name}
-                    className="mb-1 size-7 shrink-0 rounded-full object-cover"
-                  />
-                ) : (
-                  <div
-                    aria-hidden
-                    className="mb-1 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground"
-                  >
-                    {participantInitials(name)}
-                  </div>
-                ))}
+            <Fragment key={msg.id}>
+              {!previous || formatDay(previous.createdAt, locale) !== day ? (
+                <p
+                  className="m-0 flex items-center gap-3 py-1 text-meta text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+                  data-testid="chat-day"
+                >
+                  {day}
+                </p>
+              ) : null}
               <div
                 className={cn(
-                  "flex max-w-[70%] flex-col gap-0.5",
-                  isMine ? "items-end" : "items-start",
+                  "reveal-scope flex items-start gap-2.5 rounded-lg transition-colors duration-500 data-[highlight=true]:bg-primary/10",
+                  isMine ? "flex-row-reverse" : "flex-row",
                 )}
+                data-testid="chat-message"
+                id={`chat-message-${msg.id}`}
               >
-                {msg.replyTo && !deleted ? (
-                  <ChatReplyQuote
-                    reply={{
-                      authorName:
-                        msg.replyTo.userId === currentUser.userId
-                          ? currentUser.displayName
-                          : msg.replyTo.userName,
-                      kind: msg.replyTo.kind,
-                      deleted: msg.replyTo.deleted,
-                      ...(msg.replyTo.excerpt ? { excerpt: msg.replyTo.excerpt } : {}),
+                {!isMine &&
+                  (avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatar}
+                      alt={name}
+                      className="mt-2 size-7 shrink-0 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden
+                      className="mt-2 flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-[0.65rem] font-[600] text-accent-foreground"
+                    >
+                      {participantInitials(name)}
+                    </div>
+                  ))}
+                <div
+                  className={cn(
+                    "flex max-w-[70%] flex-col gap-0.5 max-sm:max-w-[80%]",
+                    isMine ? "items-end" : "items-start",
+                  )}
+                >
+                  {msg.replyTo && !deleted ? (
+                    <ChatReplyQuote
+                      reply={{
+                        authorName:
+                          msg.replyTo.userId === currentUser.userId
+                            ? currentUser.displayName
+                            : msg.replyTo.userName,
+                        kind: msg.replyTo.kind,
+                        deleted: msg.replyTo.deleted,
+                        ...(msg.replyTo.excerpt ? { excerpt: msg.replyTo.excerpt } : {}),
+                      }}
+                      labels={extrasLabels}
+                      mine={isMine}
+                      onJump={() => jumpTo(msg.replyTo!.id)}
+                    />
+                  ) : null}
+                  {editing ? (
+                    <ChatMessageEditor
+                      initialBody={msg.body ?? ""}
+                      labels={extrasLabels}
+                      onSave={(body) => void saveEdit(msg.id, body)}
+                      onCancel={() => {
+                        setEditingId(null);
+                        setEditError(null);
+                      }}
+                      pending={actionPending}
+                      error={editError}
+                    />
+                  ) : (
+                  <ChatMessageContent
+                    message={{
+                      kind: msg.kind,
+                      body: msg.body,
+                      attachmentUrl: msg.attachment?.url,
+                      durationMs: msg.attachment?.durationMs,
+                      attachmentName: msg.attachment?.name,
+                      sizeBytes: msg.attachment?.sizeBytes,
+                      pending: msg.optimistic,
+                      deleted,
                     }}
-                    labels={extrasLabels}
                     mine={isMine}
-                    onJump={() => jumpTo(msg.replyTo!.id)}
+                    labels={bubbleLabels}
+                    videoPlayer={
+                      msg.kind === "video" && msg.attachment && !msg.optimistic ? (
+                        <VideoMessageAnnotations
+                          conversationId={conversationId}
+                          message={msg}
+                          currentUserId={currentUser.userId}
+                          bus={annotationBus}
+                        />
+                      ) : undefined
+                    }
+                  />
+                  )}
+                  {msg.reactions?.length && !deleted ? (
+                    <ChatReactionBar
+                      reactions={msg.reactions}
+                      labels={extrasLabels}
+                      mine={isMine}
+                      disabled={!interactive}
+                      onToggle={(emoji, on) => void toggleReaction(msg, emoji, on)}
+                    />
+                  ) : null}
+                  <span className="px-1 text-meta text-muted-foreground">
+                    {formatMessageTime(msg.createdAt, locale)}
+                    {msg.editedAt && !deleted ? (
+                      <span data-testid="chat-message-edited">
+                        {" · "}
+                        {extrasLabels.edited}
+                      </span>
+                    ) : null}
+                    {seenMessageId === msg.id ? (
+                      <span data-testid="chat-message-seen">
+                        {" · "}
+                        {extrasLabels.seen}
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+                {actionable && !editing ? (
+                  <ChatMessageMenu
+                    mine={isMine}
+                    labels={safetyLabels}
+                    className="reveal mt-2"
+                    extras={
+                      interactive
+                        ? {
+                            reactLabel: extrasLabels.react,
+                            replyLabel: extrasLabels.reply,
+                            editLabel: extrasLabels.edit,
+                            reactions: CHAT_REACTION_EMOJIS,
+                            myReactions: (msg.reactions ?? [])
+                              .filter((r) => r.mine)
+                              .map((r) => r.emoji),
+                            onReact: (emoji, on) =>
+                              void toggleReaction(msg, emoji as ChatReactionChoice, on),
+                            onReply: () => setReplyTo(msg),
+                            ...(isMine && msg.kind === "text"
+                              ? {
+                                  onEdit: () => {
+                                    setEditError(null);
+                                    setEditingId(msg.id);
+                                  },
+                                }
+                              : {}),
+                          }
+                        : undefined
+                    }
+                    onDelete={() => {
+                      setActionError(null);
+                      setDeleteTarget(msg.id);
+                    }}
+                    onReport={() => {
+                      setActionError(null);
+                      setReportTarget({ kind: "message", messageId: msg.id });
+                    }}
                   />
                 ) : null}
-                {editing ? (
-                  <ChatMessageEditor
-                    initialBody={msg.body ?? ""}
-                    labels={extrasLabels}
-                    onSave={(body) => void saveEdit(msg.id, body)}
-                    onCancel={() => {
-                      setEditingId(null);
-                      setEditError(null);
-                    }}
-                    pending={actionPending}
-                    error={editError}
-                  />
-                ) : (
-                <ChatMessageContent
-                  message={{
-                    kind: msg.kind,
-                    body: msg.body,
-                    attachmentUrl: msg.attachment?.url,
-                    durationMs: msg.attachment?.durationMs,
-                    attachmentName: msg.attachment?.name,
-                    sizeBytes: msg.attachment?.sizeBytes,
-                    pending: msg.optimistic,
-                    deleted,
-                  }}
-                  mine={isMine}
-                  labels={bubbleLabels}
-                  videoPlayer={
-                    msg.kind === "video" && msg.attachment && !msg.optimistic ? (
-                      <VideoMessageAnnotations
-                        conversationId={conversationId}
-                        message={msg}
-                        currentUserId={currentUser.userId}
-                        bus={annotationBus}
-                      />
-                    ) : undefined
-                  }
-                />
-                )}
-                {msg.reactions?.length && !deleted ? (
-                  <ChatReactionBar
-                    reactions={msg.reactions}
-                    labels={extrasLabels}
-                    mine={isMine}
-                    disabled={!interactive}
-                    onToggle={(emoji, on) => void toggleReaction(msg, emoji, on)}
-                  />
-                ) : null}
-                <span className="px-1 text-[10px] text-muted-foreground">
-                  {formatMessageTime(msg.createdAt, locale)}
-                  {msg.editedAt && !deleted ? (
-                    <span data-testid="chat-message-edited">
-                      {" · "}
-                      {extrasLabels.edited}
-                    </span>
-                  ) : null}
-                  {seenMessageId === msg.id ? (
-                    <span data-testid="chat-message-seen">
-                      {" · "}
-                      {extrasLabels.seen}
-                    </span>
-                  ) : null}
-                </span>
               </div>
-              {actionable && !editing ? (
-                <ChatMessageMenu
-                  mine={isMine}
-                  labels={safetyLabels}
-                  className="mb-5 self-end"
-                  extras={
-                    interactive
-                      ? {
-                          reactLabel: extrasLabels.react,
-                          replyLabel: extrasLabels.reply,
-                          editLabel: extrasLabels.edit,
-                          reactions: CHAT_REACTION_EMOJIS,
-                          myReactions: (msg.reactions ?? [])
-                            .filter((r) => r.mine)
-                            .map((r) => r.emoji),
-                          onReact: (emoji, on) =>
-                            void toggleReaction(msg, emoji as ChatReactionChoice, on),
-                          onReply: () => setReplyTo(msg),
-                          ...(isMine && msg.kind === "text"
-                            ? {
-                                onEdit: () => {
-                                  setEditError(null);
-                                  setEditingId(msg.id);
-                                },
-                              }
-                            : {}),
-                        }
-                      : undefined
-                  }
-                  onDelete={() => {
-                    setActionError(null);
-                    setDeleteTarget(msg.id);
-                  }}
-                  onReport={() => {
-                    setActionError(null);
-                    setReportTarget({ kind: "message", messageId: msg.id });
-                  }}
-                />
-              ) : null}
-            </div>
+            </Fragment>
           );
         })}
         <div ref={bottomRef} />
@@ -1093,13 +1125,13 @@ export function ChatThread({
       {hasNewer ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-5 py-2.5 text-sm text-muted-foreground"
           data-testid="chat-newer-hidden"
         >
           <span>{t("newerHidden")}</span>
           <Link
             href={`/messages/${conversationId}`}
-            className="font-medium text-primary hover:underline"
+            className="link"
             data-testid="chat-go-latest"
           >
             {t("goToLatest")}

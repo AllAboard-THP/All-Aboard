@@ -14,6 +14,7 @@ One **canonical source** per topic. Task backlog and priorities: [GitHub Project
 | Wire Web ↔ API (env, `/feed`, smoke journal) | [guides/web-api-integration.md](guides/web-api-integration.md) |
 | Deploy or configure Dokploy | [deployment/](deployment/README.md) |
 | Contribute UI / Storybook | [design-system/README.md](design-system/README.md) |
+| Palette, type, components to use | [design-system/art-direction.md](design-system/art-direction.md) |
 | Read an architecture decision | [adr/README.md](adr/README.md) |
 | Find notes for a GitHub issue | [tasks/README.md](tasks/README.md) |
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { BookmarkIcon, HeartIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AuthMeResponse } from "@allaboard/types";
 import { useTranslations } from "next-intl";
@@ -33,6 +34,8 @@ type Props = {
   /** Skip bookmark prefetch when the list is already bookmarked (e.g. /me/bookmarks). */
   defaultBookmarked?: boolean;
   loginReturnPath: string;
+  /** In a list: icons and count only on a phone. */
+  compact?: boolean;
   className?: string;
 };
 
@@ -41,6 +44,7 @@ export function PostSocialActions({
   initialLikesCount = 0,
   defaultBookmarked,
   loginReturnPath,
+  compact = false,
   className,
 }: Props) {
   const t = useTranslations("social");
@@ -118,7 +122,7 @@ export function PostSocialActions({
         <p className="m-0 text-xs text-muted-foreground">
           {t.rich("loginHint", {
             link: () => (
-              <Link href={loginHref} className="text-primary underline">
+              <Link href={loginHref} className="link">
                 {t("loginLink")}
               </Link>
             ),
@@ -133,27 +137,33 @@ export function PostSocialActions({
       className={cn("flex flex-col gap-1", className)}
       data-testid="post-social-actions"
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="-mx-2 flex flex-wrap items-center gap-1">
         <Button
           type="button"
-          variant="ghost"
+          variant="choice"
           size="sm"
+          className="h-8 px-2 text-meta has-[>svg]:px-2 aria-pressed:border-transparent aria-pressed:bg-transparent [&_svg]:size-3.5"
           disabled={pending || authQuery.isPending}
           aria-pressed={liked === true}
           aria-label={t("likeAria", { count: likesCount })}
           data-testid="post-like-button"
-          className={cn(
-            "h-8 px-2 text-xs",
-            liked === true && "text-destructive hover:text-destructive",
-          )}
           onClick={() => likeMutation.mutate()}
         >
-          {t("likeLabel", { count: likesCount })}
+          <HeartIcon className={cn(liked && "fill-current")} />
+          <span className={compact ? "max-sm:sr-only" : undefined}>
+            {t("likeLabel", { count: likesCount })}
+          </span>
+          {compact && likesCount > 0 ? (
+            <span className="tabular-nums sm:hidden" aria-hidden>
+              {likesCount}
+            </span>
+          ) : null}
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="choice"
           size="sm"
+          className="h-8 px-2 text-meta has-[>svg]:px-2 aria-pressed:border-transparent aria-pressed:bg-transparent [&_svg]:size-3.5"
           disabled={pending || authQuery.isPending}
           aria-pressed={bookmarked === true}
           aria-label={
@@ -162,13 +172,12 @@ export function PostSocialActions({
               : t("bookmarkAddAria")
           }
           data-testid="post-bookmark-button"
-          className={cn(
-            "h-8 px-2 text-xs",
-            bookmarked === true && "text-primary hover:text-primary",
-          )}
           onClick={() => bookmarkMutation.mutate()}
         >
-          {bookmarked ? t("bookmarkedLabel") : t("bookmarkLabel")}
+          <BookmarkIcon className={cn(bookmarked && "fill-current")} />
+          <span className={compact ? "max-sm:sr-only" : undefined}>
+            {bookmarked ? t("bookmarkedLabel") : t("bookmarkLabel")}
+          </span>
         </Button>
       </div>
       {actionError ? (

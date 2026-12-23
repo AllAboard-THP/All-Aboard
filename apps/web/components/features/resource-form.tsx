@@ -13,6 +13,7 @@ import {
 import { Button } from "@allaboard/ui/components/button";
 import { Input } from "@allaboard/ui/components/input";
 import { Label } from "@allaboard/ui/components/label";
+import { NativeSelect } from "@allaboard/ui/components/native-select";
 import { Textarea } from "@allaboard/ui/components/textarea";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import {
@@ -144,7 +145,7 @@ export function ResourceForm({ mode, subjects, resourceId, initialItem }: Props)
         <AlertDescription>
           {t.rich("formLoginRequiredDescription", {
             link: () => (
-              <Link href={loginHref} className="text-primary underline">
+              <Link href={loginHref} className="link">
                 {t("formLoginRequiredLink")}
               </Link>
             ),
@@ -171,7 +172,7 @@ export function ResourceForm({ mode, subjects, resourceId, initialItem }: Props)
         : t("formSubmitPropose");
 
   return (
-    <div className="grid gap-4" data-testid="resource-form">
+    <div className="grid gap-5" data-testid="resource-form">
       <div className="grid gap-2">
         <Label htmlFor="resource-title">{t("formTitle")}</Label>
         <Input
@@ -187,11 +188,10 @@ export function ResourceForm({ mode, subjects, resourceId, initialItem }: Props)
           <Label htmlFor="resource-subject">{t("formSubject")}</Label>
           <span className="text-xs text-destructive">{t("formSubjectRequired")}</span>
         </div>
-        <select
+        <NativeSelect
           id="resource-subject"
           value={subjectId}
           onChange={(e) => setSubjectId(e.target.value)}
-          className="border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         >
           <option value="">{t("formSubjectPlaceholder")}</option>
           {subjects.map((subject) => (
@@ -199,11 +199,11 @@ export function ResourceForm({ mode, subjects, resourceId, initialItem }: Props)
               {subject.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <p className="m-0 text-sm text-muted-foreground">
           <button
             type="button"
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className="link cursor-pointer"
             onClick={() => setSubjectRequestOpen(true)}
             data-testid="resource-form-subject-request-trigger"
           >
@@ -241,7 +241,7 @@ export function ResourceForm({ mode, subjects, resourceId, initialItem }: Props)
         <p className="m-0 text-sm text-destructive">{errorMessage}</p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2 pt-2">
+      <div className="flex flex-wrap gap-2 pt-1">
         <Button
           type="button"
           disabled={

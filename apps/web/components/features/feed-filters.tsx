@@ -1,17 +1,27 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { ChevronDownIcon } from "lucide-react";
 import type { Subject } from "@allaboard/types";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@allaboard/ui/components/button";
+import { ChoiceRow } from "@allaboard/ui/components/choice-row";
 import { Input } from "@allaboard/ui/components/input";
+import { SearchSubmit } from "@allaboard/ui/components/search-submit";
+import { cn } from "@allaboard/ui/lib/utils";
 
 import { useRouter } from "@/i18n/navigation";
 import {
   feedHref,
   type FeedPageParams,
 } from "@/lib/feed-search-params";
+
+/**
+ * The busiest subjects, one click away on one line. A button unfolds the others;
+ * on a phone the row slides and shows them all.
+ */
+const SUBJECTS_SHOWN = 5;
 
 type Props = {
   subjects: Subject[];
@@ -23,6 +33,7 @@ export function FeedFilters({ subjects, params }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState(params.q ?? "");
+  const [allShown, setAllShown] = useState(false);
 
   useEffect(() => {
     setSearch(params.q ?? "");
@@ -64,41 +75,56 @@ export function FeedFilters({ subjects, params }: Props) {
   const hasActiveFilters = Boolean(params.subject || params.tag || params.q);
 
   return (
-    <div className="mb-6 space-y-4" data-testid="feed-filters">
+    <div className="flex flex-col gap-4" data-testid="feed-filters">
       {subjects.length > 0 ? (
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label={t("subjectFilterAria")}
-        >
-          {subjects.map((subject) => {
+        <ChoiceRow role="group" aria-label={t("subjectFilterAria")}>
+          <Button
+            type="button"
+            size="sm"
+            variant="choice"
+            aria-pressed={!params.subject}
+            disabled={isPending}
+            onClick={() => navigate({ ...params, page: 1, subject: undefined })}
+          >
+            {t("allSubjects")}
+          </Button>
+          {subjects.map((subject, index) => {
             const selected = params.subject === subject.slug;
+            const folded = !allShown && !selected && index >= SUBJECTS_SHOWN;
             return (
               <Button
                 key={subject.id}
                 type="button"
                 size="sm"
-                variant={selected ? "default" : "outline"}
+                variant="choice"
+                className={folded ? "sm:hidden" : undefined}
                 aria-pressed={selected}
                 disabled={isPending}
                 onClick={() => handleSubjectClick(subject.slug)}
-                style={
-                  selected
-                    ? {
-                        backgroundColor: subject.accentColor,
-                        borderColor: subject.accentColor,
-                      }
-                    : {
-                        borderColor: `${subject.accentColor}66`,
-                        color: subject.accentColor,
-                      }
-                }
               >
                 {subject.name}
               </Button>
             );
           })}
-        </div>
+          {subjects.length > SUBJECTS_SHOWN ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="choice"
+              className="gap-1 pr-2.5 max-sm:hidden"
+              aria-expanded={allShown}
+              onClick={() => setAllShown((shown) => !shown)}
+            >
+              {allShown
+                ? t("fewerSubjects")
+                : t("moreSubjects", { count: subjects.length - SUBJECTS_SHOWN })}
+              <ChevronDownIcon
+                className={cn("size-3.5 transition-transform duration-300", allShown && "rotate-180")}
+                aria-hidden
+              />
+            </Button>
+          ) : null}
+        </ChoiceRow>
       ) : null}
 
       <form
@@ -113,18 +139,15 @@ export function FeedFilters({ subjects, params }: Props) {
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t("searchPlaceholder")}
           aria-label={t("searchAria")}
-          className="max-w-md flex-1"
+          className="min-w-0 flex-1"
           autoComplete="off"
           disabled={isPending}
         />
-        <Button type="submit" variant="secondary" size="sm" disabled={isPending}>
-          {t("searchSubmit")}
-        </Button>
+        <SearchSubmit label={t("searchSubmit")} disabled={isPending} />
         {hasActiveFilters ? (
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
+            variant="quiet"
             disabled={isPending}
             onClick={clearFilters}
           >
@@ -139,7 +162,7 @@ export function FeedFilters({ subjects, params }: Props) {
           {" · "}
           <button
             type="button"
-            className="text-primary underline"
+            className="link cursor-pointer"
             onClick={() =>
               navigate({
                 ...params,

@@ -114,7 +114,7 @@ export function HelpRequestOwnerActions({
 
   return (
     <div
-      className="mb-6 flex flex-wrap items-center gap-2"
+      className="flex flex-wrap items-center gap-2"
       data-testid="help-request-owner-actions"
     >
       {!isResolved ? (
@@ -129,7 +129,7 @@ export function HelpRequestOwnerActions({
           {resolveMutation.isPending ? tCommon("updating") : t("markResolved")}
         </Button>
       ) : (
-        <Badge variant="secondary" data-testid="help-request-resolved-badge">
+        <Badge data-testid="help-request-resolved-badge">
           {t("statusResolved")}
         </Badge>
       )}
@@ -146,7 +146,7 @@ export function HelpRequestOwnerActions({
           {mentorMutation.isPending ? tCommon("sending") : t("requestMentor")}
         </Button>
       ) : (
-        <Badge variant="outline" data-testid="help-request-mentor-requested-badge">
+        <Badge variant="info" data-testid="help-request-mentor-requested-badge">
           {t("mentorRequested")}
         </Badge>
       )}
@@ -157,7 +157,7 @@ export function HelpRequestOwnerActions({
       {!confirmDelete ? (
         <Button
           type="button"
-          variant="destructive"
+          variant="quiet"
           size="sm"
           disabled={deleteMutation.isPending}
           onClick={() => setConfirmDelete(true)}
@@ -167,7 +167,7 @@ export function HelpRequestOwnerActions({
         </Button>
       ) : (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2"
+          className="flex flex-wrap items-center gap-2 rounded-md border border-coral-line bg-coral-fill px-3 py-2"
           data-testid="help-request-delete-confirm"
         >
           <span className="text-sm text-foreground">{t("deleteConfirm")}</span>

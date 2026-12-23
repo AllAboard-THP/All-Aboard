@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 
 import { Button } from "@allaboard/ui/components/button";
-import { cn } from "@allaboard/ui/lib/utils";
 
 import { MentorNavLink } from "@/components/features/mentor-nav-link";
 import { MessagesNavLink } from "@/components/features/messages-nav-link";
@@ -57,10 +56,9 @@ export function AppShellNav() {
         return (
           <Button
             key={href}
-            variant="ghost"
+            variant="choice"
             size="sm"
             asChild
-            className={cn(active && "bg-accent text-accent-foreground")}
           >
             <Link href={href} aria-current={active ? "page" : undefined}>
               {label}

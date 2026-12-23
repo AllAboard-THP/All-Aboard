@@ -1,21 +1,17 @@
 "use client";
 
 import type { AdminSubjectRequestItem } from "@allaboard/types";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
-import { cn } from "@allaboard/ui/lib/utils";
+import { ChoiceRow } from "@allaboard/ui/components/choice-row";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Node, Row, RowFooter, Rows, RowText, RowTitle } from "@allaboard/ui/components/rows";
 
 import { AdminSubjectRequestActions } from "@/components/features/admin-subject-request-actions";
+import type { AppLocale } from "@/i18n/routing";
+import { formatShortDateTime } from "@/lib/format-datetime";
 
 type TabKey = "pending" | "approved" | "rejected";
 
@@ -23,7 +19,6 @@ type Props = {
   pending: AdminSubjectRequestItem[];
   approved: AdminSubjectRequestItem[];
   rejected: AdminSubjectRequestItem[];
-  localeDateFormatter: (iso: string) => string;
 };
 
 const TABS: TabKey[] = ["pending", "approved", "rejected"];
@@ -32,9 +27,9 @@ export function AdminSubjectRequestsPanel({
   pending,
   approved,
   rejected,
-  localeDateFormatter,
 }: Props) {
   const t = useTranslations("admin.subjectRequests");
+  const locale = useLocale() as AppLocale;
   const [tab, setTab] = useState<TabKey>("pending");
 
   const buckets: Record<TabKey, AdminSubjectRequestItem[]> = {
@@ -58,8 +53,7 @@ export function AdminSubjectRequestsPanel({
 
   return (
     <>
-      <div
-        className="mb-6 flex flex-wrap gap-2"
+      <ChoiceRow
         role="tablist"
         aria-label={t("title")}
         data-testid="admin-subject-requests-tabs"
@@ -69,62 +63,55 @@ export function AdminSubjectRequestsPanel({
             key={key}
             type="button"
             size="sm"
-            variant={tab === key ? "default" : "outline"}
+            variant="choice"
             role="tab"
             aria-selected={tab === key}
             data-testid={`admin-subject-tab-${key}`}
             onClick={() => setTab(key)}
           >
-            {tabLabels[key]}
-            {tabCounts[key] > 0 ? (
-              <Badge variant="secondary" className={cn("ml-2")}>
-                {tabCounts[key]}
-              </Badge>
-            ) : null}
+            {tabCounts[key] > 0 ? `${tabLabels[key]}\u00a0${tabCounts[key]}` : tabLabels[key]}
           </Button>
         ))}
-      </div>
+      </ChoiceRow>
 
-      <Card data-testid="admin-subject-requests-list">
-        <CardHeader className="border-b border-border">
-          <CardTitle className="text-lg">{tabLabels[tab]}</CardTitle>
-        </CardHeader>
-        {items.length > 0 ? (
-          <CardContent className="p-0">
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className="border-b border-border p-5 last:border-b-0"
+      {items.length > 0 ? (
+        <Rows data-testid="admin-subject-requests-list">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Row
                 data-testid="admin-subject-request-row"
+                node={<Node on={tab === "approved"} />}
+                head={<RowTitle as="p">{item.name}</RowTitle>}
+                footer={
+                  <RowFooter
+                    meta={
+                      <>
+                        <span>
+                          {t("author", {
+                            name: item.authorDisplayName ?? item.authorEmail ?? item.authorId,
+                          })}
+                        </span>
+                        <span>{formatShortDateTime(item.createdAt, locale)}</span>
+                      </>
+                    }
+                  >
+                    {item.status === "pending" ? (
+                      <AdminSubjectRequestActions
+                        requestId={item.id}
+                        currentStatus={item.status}
+                      />
+                    ) : null}
+                  </RowFooter>
+                }
               >
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <p className="m-0 font-semibold">{item.name}</p>
-                  <Badge variant="outline">{tabLabels[tab]}</Badge>
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    {localeDateFormatter(item.createdAt)}
-                  </span>
-                </div>
-                {item.description ? (
-                  <p className="mb-2 text-sm text-muted-foreground">{item.description}</p>
-                ) : null}
-                <p className="mb-4 text-xs text-muted-foreground">
-                  {t("author", {
-                    name: item.authorDisplayName ?? item.authorEmail ?? item.authorId,
-                  })}
-                </p>
-                <AdminSubjectRequestActions
-                  requestId={item.id}
-                  currentStatus={item.status}
-                />
-              </div>
-            ))}
-          </CardContent>
-        ) : (
-          <CardContent>
-            <CardDescription>{t("empty")}</CardDescription>
-          </CardContent>
-        )}
-      </Card>
+                {item.description ? <RowText>{item.description}</RowText> : null}
+              </Row>
+            </li>
+          ))}
+        </Rows>
+      ) : (
+        <EmptyState data-testid="admin-subject-requests-list" title={t("empty")} />
+      )}
     </>
   );
 }

@@ -40,6 +40,7 @@ pnpm verify:commit
 
 - [ ] Title and `tags` consistent with existing stories (Button, Card, …)
 - [ ] Visible variants (default, destructive, disabled, …)
+- [ ] Built from the shared components, not from copied markup
 - [ ] `pnpm build:storybook` green
 - [ ] SB sidebar: entry visible after build
 
@@ -70,7 +71,9 @@ shadcn "page" blocks: `apps/web/components/blocks/`.
 ## 4. Modify tokens
 
 - Single file: `packages/ui/src/styles/globals.css`
-- Format: `:root` variables + `@theme inline` mapping (Tailwind v4).
+- Format: `:root` variables holding complete colours (`#c2ffed`, not `160 100% 88%`) + `@theme inline` mapping (Tailwind v4). Use `var(--border)`, never `hsl(var(--border))`.
+- Meaning of each colour, type scale, surfaces: [art-direction.md](art-direction.md).
+- The landing reads these variables: check `/` as well.
 - Re-check: `pnpm storybook`, `pnpm --filter web build`, no purged classes in prod.
 
 ---

@@ -27,7 +27,7 @@ export default async function SubjectPage({ params, searchParams }: PageProps) {
           name: slug,
           slug,
           icon: "",
-          accentColor: "#6366f1",
+          accentColor: "var(--arrival)",
           postsCount: 0,
         }}
         feed={null}

@@ -3,7 +3,9 @@ import { getTranslations } from "next-intl/server";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@allaboard/ui/components/avatar";
 import { Badge } from "@allaboard/ui/components/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@allaboard/ui/components/card";
+import { PlusOnes } from "@allaboard/ui/components/plus-ones";
+import { Row, RowFooter, RowText, RowTitle } from "@allaboard/ui/components/rows";
+import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { Link } from "@/i18n/navigation";
 
@@ -13,58 +15,57 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-/** One project in the hub: title, owner, summary, skills, +1s, GitHub badge. */
+/** One project in the hub: title, summary, owner, skills, +1s, GitHub badge. */
 export async function ProjectHubCard({ project }: { project: Project }) {
   const t = await getTranslations("projects.hub");
   const tVotes = await getTranslations("profile.public.projects");
+  const skills = project.skills.map((skill) => skill.label);
+  if (project.githubRepoUrl) skills.push(t("githubBadge"));
 
   return (
-    <Card className="h-full" data-testid="project-hub-card">
-      <CardHeader className="gap-2">
-        <CardTitle className="text-lg">
-          <Link
-            href={`/projects/${project.id}`}
-            className="text-foreground hover:text-primary hover:underline"
-          >
-            {project.title}
-          </Link>
-        </CardTitle>
-        <Link
-          href={`/users/${project.owner.id}`}
-          className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <Avatar className="size-6">
-            {project.owner.avatarUrl ?
-              <AvatarImage src={project.owner.avatarUrl} alt="" />
+    <Row
+      as="article"
+      data-testid="project-hub-card"
+      head={
+        <RowTitle>
+          <Link href={`/projects/${project.id}`}>{typesetTitle(project.title)}</Link>
+        </RowTitle>
+      }
+      status={
+        project.voteCount > 0 || project.lookingForHelp ?
+          <>
+            {project.lookingForHelp ?
+              <Badge data-testid="project-looking-for-help">{t("lookingForHelp")}</Badge>
             : null}
-            <AvatarFallback className="text-[0.65rem]">
-              {initials(project.owner.displayName)}
-            </AvatarFallback>
-          </Avatar>
-          <span>{project.owner.displayName}</span>
-        </Link>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <p className="m-0 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-          {project.summary}
-        </p>
-        <div className="flex flex-wrap items-center gap-1">
-          {project.lookingForHelp ?
-            <Badge data-testid="project-looking-for-help">{t("lookingForHelp")}</Badge>
+            {project.voteCount > 0 ?
+              <PlusOnes className="text-[1.35rem]" text={tVotes("votes", { count: project.voteCount })} />
+            : null}
+          </>
+        : undefined
+      }
+      footer={
+        <RowFooter
+          meta={
+            <Link href={`/users/${project.owner.id}`} className="inline-flex items-center gap-2">
+              <Avatar className="size-6">
+                {project.owner.avatarUrl ?
+                  <AvatarImage src={project.owner.avatarUrl} alt="" />
+                : null}
+                <AvatarFallback className="text-[0.65rem]">
+                  {initials(project.owner.displayName)}
+                </AvatarFallback>
+              </Avatar>
+              {project.owner.displayName}
+            </Link>
+          }
+        >
+          {skills.length > 0 ?
+            <span className="text-meta text-muted-foreground">{skills.join(", ")}</span>
           : null}
-          {project.voteCount > 0 ?
-            <Badge variant="secondary">{tVotes("votes", { count: project.voteCount })}</Badge>
-          : null}
-          {project.githubRepoUrl ?
-            <Badge variant="outline">{t("githubBadge")}</Badge>
-          : null}
-          {project.skills.map((skill) => (
-            <Badge key={skill.id} variant="outline">
-              {skill.label}
-            </Badge>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+        </RowFooter>
+      }
+    >
+      <RowText className="line-clamp-2">{project.summary}</RowText>
+    </Row>
   );
 }

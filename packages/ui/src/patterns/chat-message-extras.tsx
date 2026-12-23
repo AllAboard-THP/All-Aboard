@@ -111,9 +111,9 @@ export function ChatReactionBar({
           className={cn(
             "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs tabular-nums transition-colors",
             reaction.mine
-              ? "border-primary/60 bg-primary/15 text-foreground"
-              : "border-border bg-muted text-muted-foreground hover:bg-accent",
-            "disabled:cursor-default disabled:hover:bg-muted",
+              ? "border-arrival-line bg-accent text-foreground"
+              : "border-border bg-card text-muted-foreground hover:border-arrival-line",
+            "enabled:cursor-pointer disabled:cursor-default disabled:hover:border-border",
           )}
         >
           <span aria-hidden>{reaction.emoji}</span>
@@ -143,9 +143,9 @@ export function ChatReplyQuote({
       disabled={!onJump || reply.deleted}
       data-testid="chat-reply-quote"
       className={cn(
-        "flex max-w-full flex-col items-start rounded-lg border-l-2 border-primary/60 bg-muted/60 px-2.5 py-1 text-left text-xs",
+        "flex max-w-full flex-col items-start rounded-md border border-border bg-background px-3 py-1.5 text-left text-xs",
         mine ? "self-end" : "self-start",
-        "enabled:hover:bg-muted",
+        "enabled:cursor-pointer enabled:hover:border-arrival-line",
       )}
     >
       <span className="font-medium text-foreground">{reply.authorName}</span>
@@ -250,7 +250,7 @@ export function ChatMessageEditor({
           }
         }}
         data-testid="chat-message-editor-input"
-        className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="field w-full resize-none px-3 py-2 text-sm"
       />
       {error ? (
         <p role="alert" className="m-0 text-xs text-destructive">

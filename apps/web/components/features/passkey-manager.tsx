@@ -6,13 +6,7 @@ import { useState } from "react";
 
 import type { PasskeyCredentialSummary } from "@allaboard/types";
 import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { SectionHeader } from "@allaboard/ui/components/page-header";
 
 import {
   ApiRequestError,
@@ -86,12 +80,9 @@ export function PasskeyManager({ locale }: Props) {
   const items = credentialsQuery.data?.items ?? [];
 
   return (
-    <Card data-testid="passkey-manager">
-      <CardHeader>
-        <CardTitle className="text-lg">{t("title")}</CardTitle>
-        <CardDescription>{t("description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <section className="grid gap-4 border-t border-border pt-6" data-testid="passkey-manager">
+      <SectionHeader title={t("title")} description={t("description")} />
+      <div className="grid gap-4">
         {credentialsQuery.isError ? (
           <p className="m-0 text-sm text-destructive" role="alert">
             {t("loadError")}
@@ -129,6 +120,7 @@ export function PasskeyManager({ locale }: Props) {
         <Button
           type="button"
           variant="outline"
+          className="justify-self-start"
           disabled={
             credentialsQuery.isPending ||
             addMutation.isPending ||
@@ -139,8 +131,8 @@ export function PasskeyManager({ locale }: Props) {
         >
           {addMutation.isPending ? tCommon("sending") : t("addDevice")}
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -171,11 +163,11 @@ function PasskeyCredentialRow({
 
   return (
     <li
-      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3"
       data-testid="passkey-credential-row"
     >
       <div className="min-w-0">
-        <p className="m-0 text-sm font-medium text-foreground">{label}</p>
+        <p className="m-0 text-sm font-[600] text-foreground">{label}</p>
         <p className="m-0 text-xs text-muted-foreground">
           {t("createdAt", {
             date: formatDateTime(item.createdAt, locale),
@@ -221,7 +213,7 @@ function PasskeyCredentialRow({
         </div>
       : <Button
           type="button"
-          variant="destructive"
+          variant="quiet"
           size="sm"
           disabled={revokeDisabled}
           onClick={() => setConfirming(true)}

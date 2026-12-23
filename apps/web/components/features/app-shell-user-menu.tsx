@@ -119,7 +119,7 @@ export function AppShellUserMenu({
           aria-label={t("ariaLabel", { name: displayName })}
           data-testid="app-shell-user-menu-trigger"
         >
-          <Avatar size="default" className="size-9 border border-border">
+          <Avatar size="default" className="size-9 border border-arrival-line">
             {avatarSrc ? (
               <AvatarImage src={avatarSrc} alt={displayName} />
             ) : null}
@@ -141,7 +141,7 @@ export function AppShellUserMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="font-normal">
-          <p className="truncate text-sm font-semibold">{displayName}</p>
+          <p className="m-0 truncate">{displayName}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
@@ -163,7 +163,7 @@ export function AppShellUserMenu({
                 <Link href="/mentor" className="flex w-full items-center justify-between">
                   <span>{t("mentor")}</span>
                   {mentorUnreadCount > 0 ? (
-                    <Badge variant="destructive">{mentorUnreadCount}</Badge>
+                    <Badge variant="count">{mentorUnreadCount}</Badge>
                   ) : null}
                 </Link>
               </DropdownMenuItem>
@@ -178,7 +178,7 @@ export function AppShellUserMenu({
                 <Link href="/admin" data-testid="user-menu-admin-link" className="flex w-full items-center justify-between">
                   <span>{t("admin")}</span>
                   {adminPendingCountState > 0 ? (
-                    <Badge variant="destructive">{adminPendingCountState}</Badge>
+                    <Badge variant="count">{adminPendingCountState}</Badge>
                   ) : null}
                 </Link>
               </DropdownMenuItem>
@@ -187,7 +187,6 @@ export function AppShellUserMenu({
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          variant="destructive"
           disabled={pending}
           onSelect={(event) => {
             event.preventDefault();

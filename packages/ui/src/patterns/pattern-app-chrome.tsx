@@ -139,10 +139,8 @@ export function AppChrome({
           className={cn(
             "relative z-10 min-w-0 flex-1",
             sidebarVisible
-              ? cn("px-4 py-6 sm:px-6 lg:px-8", mobileChrome && "pb-24 md:pb-8")
-              : cn(
-                  "w-full pb-8 pt-[6rem] sm:pt-24",
-                ),
+              ? cn("px-5 py-8 sm:px-8", mobileChrome && "pb-24 md:pb-8")
+              : "w-full px-5 py-10 sm:px-8 lg:px-12",
           )}
         >
           {sidebarVisible ? (

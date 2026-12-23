@@ -109,7 +109,7 @@ export const annotatedVideoLabelsFr: AnnotatedVideoLabels = {
   later: "Une seconde plus tard",
   pointArea: "Pointer une zone",
   removeArea: "Retirer la zone",
-  drawHint: "Tracez un rectangle sur l'image.",
+  drawHint: "Tracez un rectangle sur l’image.",
   bodyPlaceholder: "Votre question ou remarque…",
   send: "Envoyer",
   cancel: "Annuler",
@@ -124,8 +124,8 @@ export const annotatedVideoLabelsFr: AnnotatedVideoLabels = {
   edited: "modifiée",
   deletedAnnotation: "Annotation supprimée",
   deletedReply: "Réponse supprimée",
-  empty: "Aucune annotation pour l'instant.",
-  error: "L'action n'a pas abouti. Réessayez.",
+  empty: "Aucune annotation pour l’instant.",
+  error: "L’action n’a pas abouti. Réessayez.",
   close: "Fermer",
 };
 
@@ -386,14 +386,14 @@ export function AnnotatedVideoPlayer({
           <div
             aria-hidden
             data-testid="annotation-rect"
-            className="pointer-events-none absolute rounded-sm border-2 border-amber-400 bg-amber-400/15 shadow-[0_0_0_1px_rgba(0,0,0,0.4)]"
+            className="pointer-events-none absolute rounded-sm border-2 border-primary bg-primary/10 shadow-[0_0_0_1px_rgba(0,0,0,0.4)]"
             style={rectToBox(shownRect, box)}
           />
         ) : null}
         {draft?.drawing ? (
           <div
             data-testid="annotation-draw-surface"
-            className="absolute inset-0 cursor-crosshair touch-none rounded-lg ring-2 ring-amber-400/70"
+            className="absolute inset-0 cursor-crosshair touch-none rounded-lg ring-2 ring-primary/70"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -444,7 +444,7 @@ export function AnnotatedVideoPlayer({
             <span
               data-testid="annotations-unread"
               aria-label={`${unreadCount} ${labels.unread}`}
-              className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground tabular-nums"
+              className="rounded-full bg-primary px-1.5 text-[0.72rem] font-semibold text-primary-foreground tabular-nums"
             >
               {unreadCount}
             </span>
@@ -557,8 +557,8 @@ function Timeline({
           onClick={() => onSelect(annotation)}
           className={cn(
             "absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            annotation.deleted || annotation.resolved ? "bg-muted-foreground/50" : "bg-amber-500",
-            annotation.id === selectedId && "size-4 ring-2 ring-amber-400",
+            annotation.deleted || annotation.resolved ? "bg-rail" : "bg-primary",
+            annotation.id === selectedId && "size-4 ring-2 ring-primary/50",
           )}
           style={{ left: `${markerPercent(annotation.atMs, totalMs)}%` }}
         />
@@ -566,7 +566,7 @@ function Timeline({
       {draftAtMs != null ? (
         <span
           aria-hidden
-          className="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-amber-500"
+          className="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-primary"
           style={{ left: `${markerPercent(draftAtMs, totalMs)}%` }}
         />
       ) : null}
@@ -807,7 +807,7 @@ function AnnotationItem({
       data-resolved={annotation.resolved || undefined}
       className={cn(
         "flex flex-col gap-1.5 rounded-md border p-2 text-sm",
-        selected ? "border-amber-400" : "border-border",
+        selected ? "border-primary" : "border-border",
         annotation.resolved && "opacity-75",
       )}
     >
@@ -815,7 +815,7 @@ function AnnotationItem({
         <button
           type="button"
           onClick={onSelect}
-          className="rounded bg-amber-500/15 px-1.5 font-mono text-xs tabular-nums text-amber-700 hover:bg-amber-500/25 dark:text-amber-300"
+          className="cursor-pointer rounded-sm border border-arrival-line bg-accent px-1.5 font-mono text-xs tabular-nums text-accent-foreground hover:border-primary"
         >
           {formatRecorderClock(annotation.atMs)}
         </button>
@@ -850,7 +850,7 @@ function AnnotationItem({
         <p className="m-0 whitespace-pre-wrap">
           {annotation.body}
           {annotation.edited ? (
-            <span className="ml-1 text-[10px] text-muted-foreground">({labels.edited})</span>
+            <span className="ml-1 text-xs text-muted-foreground">({labels.edited})</span>
           ) : null}
         </p>
       )}
@@ -875,7 +875,7 @@ function AnnotationItem({
       ) : null}
 
       {annotation.replies.length > 0 ? (
-        <ul className="m-0 flex list-none flex-col gap-1 border-l-2 border-border pl-2">
+        <ul className="m-0 flex list-none flex-col gap-1 pl-3">
           {annotation.replies.map((item) => (
             <ReplyItem
               key={item.id}
@@ -951,16 +951,16 @@ function ReplyItem({
         <span className="whitespace-pre-wrap">
           {reply.body}
           {reply.edited ? (
-            <span className="ml-1 text-[10px] text-muted-foreground">({labels.edited})</span>
+            <span className="ml-1 text-xs text-muted-foreground">({labels.edited})</span>
           ) : null}
         </span>
       )}
       {reply.mine && !reply.deleted && editing === null ? (
         <span className="flex gap-2">
-          <button type="button" className="text-[11px] text-muted-foreground hover:underline" disabled={busy} onClick={() => setEditing(reply.body ?? "")}>
+          <button type="button" className="text-xs text-muted-foreground transition-colors duration-300 hover:text-foreground" disabled={busy} onClick={() => setEditing(reply.body ?? "")}>
             {labels.edit}
           </button>
-          <button type="button" className="text-[11px] text-destructive hover:underline" disabled={busy} onClick={() => void onDelete()}>
+          <button type="button" className="text-xs text-destructive transition-colors duration-300 hover:text-foreground" disabled={busy} onClick={() => void onDelete()}>
             {labels.delete}
           </button>
         </span>

@@ -1,18 +1,12 @@
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { Card, CardContent } from "@allaboard/ui/components/card";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import {
   HelpRequestForm,
   type HelpRequestFormProject,
 } from "@/components/features/help-request-form";
-import { MarketingPageShell } from "@/components/features/marketing-page-shell";
 import { Link } from "@/i18n/navigation";
 import { fetchAuthMe, fetchProject } from "@/lib/api-server";
 import { initPageLocale } from "@/lib/init-page-locale";
@@ -44,34 +38,25 @@ export default async function NewHelpRequestPage({ params, searchParams }: PageP
   const t = await getTranslations("helpNew");
 
   return (
-    <MarketingPageShell maxWidth="narrow">
+    <Page>
+      <PageHeader
+        back={
+          <Link href="/feed">
+            {t("backHome")}
+          </Link>
+        }
+        title={t("title")}
+        description={t("description")}
+      />
       <Card>
-        <CardHeader>
-          <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-            {t("eyebrow")}
-          </p>
-          <CardTitle className="text-2xl">{t("title")}</CardTitle>
-          <CardDescription>
-            {t("description")}{" "}
-            <code className="text-foreground">/api/help-requests</code>.
-          </CardDescription>
-        </CardHeader>
         <CardContent>
           <HelpRequestForm
             key={project?.id ?? "none"}
             project={project}
             returnTo={projectId ? `/help/new?project=${projectId}` : "/help/new"}
           />
-          <p className="mt-5">
-            <Link
-              href="/feed"
-              className="text-sm font-semibold text-primary hover:underline"
-            >
-              {t("backHome")}
-            </Link>
-          </p>
         </CardContent>
       </Card>
-    </MarketingPageShell>
+    </Page>
   );
 }

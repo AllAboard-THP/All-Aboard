@@ -66,12 +66,15 @@ export type LegacyLabels = {
     hasAccount: string;
     signIn: string;
     forgotTitle: string;
+    /** Words of the title set in mint. */
+    forgotTitleAccent: string;
     forgotSubtitle: string;
     forgotSubmit: string;
     continueWithGoogle: string;
     orContinueWithEmail: string;
     oauthError: string;
     onboardingTitle: string;
+    onboardingTitleAccent: string;
     onboardingSubtitle: string;
     onboardingSubmit: string;
     profileCompleteTitle: string;
@@ -279,13 +282,13 @@ export const legacyLabelsFr: LegacyLabels = {
   },
   landing: {
     eyebrow: "Entraide étudiante en temps réel",
-    headingLead: "L'espace où les",
+    headingLead: "L’espace où les",
     headingLine2Prefix: "étudiants ",
-    headingAccent: "s'aident vraiment",
-    headingAccentPrimary: "s'aident",
+    headingAccent: "s’aident vraiment",
+    headingAccentPrimary: "s’aident",
     headingAccentSecondary: "vraiment",
     description:
-      "Publiez une requête, recevez des réponses ciblées, obtenez de l'aide de professionnels confirmés, échangez vos savoirs !",
+      "Publiez une requête, recevez des réponses ciblées, obtenez de l’aide de professionnels confirmés, échangez vos savoirs !",
     pills: ["Feed social ciblé", "Chat temps réel", "Exploration par matière"],
   },
   subjectCard: {
@@ -309,7 +312,7 @@ export const legacyLabelsFr: LegacyLabels = {
     registerEyebrow: "Création de compte",
     registerHeading: "Entre dans une communauté qui résout vraiment.",
     registerDescription:
-      "Inscris-toi pour publier des requêtes, aider d'autres étudiants et basculer en messagerie instantanée.",
+      "Inscris-toi pour publier des requêtes, aider d’autres étudiants et basculer en messagerie instantanée.",
     registerTitle: "Créer un compte",
     registerSubtitle:
       "Le strict minimum pour commencer — tu complèteras ton profil ensuite.",
@@ -326,6 +329,7 @@ export const legacyLabelsFr: LegacyLabels = {
     hasAccount: "Déjà un compte ?",
     signIn: "Connecte-toi",
     forgotTitle: "Mot de passe oublié ?",
+    forgotTitleAccent: "oublié ?",
     forgotSubtitle:
       "Entrez votre email pour recevoir les instructions de réinitialisation.",
     forgotSubmit: "Réinitialiser mon mot de passe",
@@ -333,17 +337,18 @@ export const legacyLabelsFr: LegacyLabels = {
     orContinueWithEmail: "ou",
     oauthError: "La connexion Google a échoué. Réessayez.",
     onboardingTitle: "Finalise ton profil",
+    onboardingTitleAccent: "ton profil",
     onboardingSubtitle:
-      "Quelques informations et l'acceptation des CGU pour terminer ton inscription.",
-    onboardingSubmit: "Terminer l'inscription",
+      "Quelques informations et l’acceptation des CGU pour terminer ton inscription.",
+    onboardingSubmit: "Terminer l’inscription",
     profileCompleteTitle: "Compléter mon profil",
     profileCompleteSubtitle:
       "Tu peux modifier ces informations à tout moment depuis ton espace.",
     profileCompleteSubmit: "Enregistrer",
     acceptCgu:
-      "J'ai lu et j'accepte les conditions générales d'utilisation",
-    acceptCguPrefix: "J'ai lu et j'accepte les",
-    acceptCguTermsLink: "conditions générales d'utilisation",
+      "J’ai lu et j’accepte les conditions générales d’utilisation",
+    acceptCguPrefix: "J’ai lu et j’accepte les",
+    acceptCguTermsLink: "conditions générales d’utilisation",
     registerEmailTaken: "Cet email est déjà utilisé.",
     registerPasswordMismatch: "Les mots de passe ne correspondent pas.",
     registerGenericError:
@@ -382,7 +387,7 @@ export const legacyLabelsFr: LegacyLabels = {
     upcomingTitle: "À venir",
     filterAll: "Tous",
     filterGeneral: "Général",
-    registerCta: "S'inscrire",
+    registerCta: "S’inscrire",
     onlineBadge: "En ligne",
   },
   messages: {
@@ -400,14 +405,14 @@ export const legacyLabelsFr: LegacyLabels = {
     statsRating: "Note moyenne",
     tabPosts: "Requêtes",
     tabReplies: "Réponses",
-    postsEmpty: "Ce membre n'a pas encore publié de requêtes.",
-    repliesEmpty: "Ce membre n'a encore pas répondu à des requêtes.",
+    postsEmpty: "Ce membre n’a pas encore publié de requêtes.",
+    repliesEmpty: "Ce membre n’a encore pas répondu à des requêtes.",
     replyOnPrefix: "Sur :",
     publishedPrefix: "publiée",
   },
   admin: {
     title: "Tableau de bord Admin",
-    subtitle: "Gérez l'application et les utilisateurs",
+    subtitle: "Gérez l’application et les utilisateurs",
     stats: {
       posts: "Posts publiés",
       users: "Utilisateurs",
@@ -446,12 +451,12 @@ export const legacyLabelsFr: LegacyLabels = {
     },
     subjectRequest: {
       title: "Proposer une nouvelle matière",
-      subtitle: "Votre demande sera examinée par l'équipe AllAboard",
+      subtitle: "Votre demande sera examinée par l’équipe AllAboard",
       nameLabel: "Nom de la matière",
       namePlaceholder: "Ex: Philosophie, Architecture, Marketing…",
       whyLabel: "Pourquoi cette matière ?",
       whyPlaceholder:
-        "Décrivez brièvement l'intérêt d'ajouter cette matière à la plateforme…",
+        "Décrivez brièvement l’intérêt d’ajouter cette matière à la plateforme…",
       info: "Si approuvée, la matière sera disponible pour tous les étudiants.",
       cancel: "Annuler",
       submit: "Envoyer la demande",
@@ -459,9 +464,9 @@ export const legacyLabelsFr: LegacyLabels = {
     cgu: {
       welcome: "Bienvenue sur AllAboard",
       subtitle: "Avant de continuer, une dernière étape",
-      body: "Pour accéder à AllAboard, vous devez lire et accepter nos Conditions Générales d'Utilisation, notre Politique de confidentialité ainsi que nos Mentions légales.",
+      body: "Pour accéder à AllAboard, vous devez lire et accepter nos Conditions Générales d’Utilisation, notre Politique de confidentialité ainsi que nos Mentions légales.",
       checkbox:
-        "J'ai lu et j'accepte les Conditions Générales d'Utilisation, la Politique de confidentialité et les Mentions légales de AllAboard.",
+        "J’ai lu et j’accepte les Conditions Générales d’Utilisation, la Politique de confidentialité et les Mentions légales de AllAboard.",
       submit: "Accéder à AllAboard",
     },
   },
@@ -477,10 +482,10 @@ export const legacyLabelsFr: LegacyLabels = {
       "Validez les ressources soumises par la communauté dans vos domaines de compétence.",
     statsPublished: "Ressources publiées",
     statsPending: "Ressources à valider",
-    statsHelp: "Demandes d'aide",
+    statsHelp: "Demandes d’aide",
     actionRequired: "Action requise",
-    helpPanelTitle: "Demandes d'aide",
-    helpEmpty: "Aucune demande d'aide pour le moment.",
+    helpPanelTitle: "Demandes d’aide",
+    helpEmpty: "Aucune demande d’aide pour le moment.",
     helpCta: "Aider",
     validationPanelTitle: "Ressources à valider",
     approve: "Approuver",
@@ -565,7 +570,7 @@ export const legacyLabelsEn: LegacyLabels = {
     requests: (count) =>
       `${count.toLocaleString("en-US")} requests`,
     proposeTitle: "Suggest a subject",
-    proposeDescription: "Can't find your subject? Request to add it!",
+    proposeDescription: "Can’t find your subject? Request to add it!",
     proposeAction: "Submit a request",
   },
   auth: {
@@ -576,7 +581,7 @@ export const legacyLabelsEn: LegacyLabels = {
     rememberMe: "Remember me",
     forgotPassword: "Forgot password?",
     submit: "Sign in",
-    noAccount: "Don't have an account?",
+    noAccount: "Don’t have an account?",
     signUp: "Sign up",
     registerEyebrow: "Create an account",
     registerHeading: "Join a community that actually solves problems.",
@@ -598,12 +603,14 @@ export const legacyLabelsEn: LegacyLabels = {
     hasAccount: "Already have an account?",
     signIn: "Sign in",
     forgotTitle: "Forgot your password?",
+    forgotTitleAccent: "your password?",
     forgotSubtitle: "Enter your email to receive reset instructions.",
     forgotSubmit: "Reset my password",
     continueWithGoogle: "Continue with Google",
     orContinueWithEmail: "or",
     oauthError: "Google sign-in failed. Please try again.",
     onboardingTitle: "Complete your profile",
+    onboardingTitleAccent: "your profile",
     onboardingSubtitle:
       "A few details and accepting the terms to finish signing up.",
     onboardingSubmit: "Finish sign-up",
@@ -667,8 +674,8 @@ export const legacyLabelsEn: LegacyLabels = {
     statsRating: "Average rating",
     tabPosts: "Requests",
     tabReplies: "Replies",
-    postsEmpty: "This member hasn't published any requests yet.",
-    repliesEmpty: "This member hasn't replied to any requests yet.",
+    postsEmpty: "This member hasn’t published any requests yet.",
+    repliesEmpty: "This member hasn’t replied to any requests yet.",
     replyOnPrefix: "On:",
     publishedPrefix: "published",
   },

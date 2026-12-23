@@ -9,15 +9,13 @@ import { Alert, AlertDescription } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
 import { Input } from "@allaboard/ui/components/input";
 import { Label } from "@allaboard/ui/components/label";
+import { NativeSelect } from "@allaboard/ui/components/native-select";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { createMission, updateMission } from "@/lib/mission-client";
 import { MISSION_KINDS } from "@/lib/missions-search-params";
-
-const SELECT_CLASS =
-  "border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none";
 
 export const GITHUB_REPO_RE =
   /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}\/?$/;
@@ -117,9 +115,8 @@ export function MissionForm({ skills, initial }: Props) {
     >
       <div className="grid gap-2">
         <Label htmlFor="mission-kind">{t("kind")}</Label>
-        <select
+        <NativeSelect
           id="mission-kind"
-          className={SELECT_CLASS}
           value={kind}
           onChange={(event) => setKind(event.target.value as MissionKind)}
         >
@@ -128,7 +125,7 @@ export function MissionForm({ skills, initial }: Props) {
               {tMissions(`kind.${value}`)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
 
       <div className="grid gap-2">
@@ -153,7 +150,7 @@ export function MissionForm({ skills, initial }: Props) {
         />
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="mission-places">{t("places")}</Label>
           <Input
@@ -177,7 +174,7 @@ export function MissionForm({ skills, initial }: Props) {
         </div>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="mission-starts">{t("startsAt")}</Label>
           <Input
@@ -211,7 +208,7 @@ export function MissionForm({ skills, initial }: Props) {
 
       {skills.length > 0 ?
         <fieldset className="m-0 grid gap-2 border-0 p-0">
-          <legend className="mb-2 text-sm font-medium">{t("skills")}</legend>
+          <legend className="mb-2.5 text-sm font-[600]">{t("skills")}</legend>
           <div className="flex flex-wrap gap-2">
             {skills.map((skill) => {
               const selected = skillIds.includes(skill.id);
@@ -220,7 +217,8 @@ export function MissionForm({ skills, initial }: Props) {
                   key={skill.id}
                   type="button"
                   size="sm"
-                  variant={selected ? "default" : "outline"}
+                  variant="choice"
+                  className="border-border"
                   aria-pressed={selected}
                   onClick={() => toggleSkill(skill.id)}
                 >

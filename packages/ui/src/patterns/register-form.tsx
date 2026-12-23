@@ -57,7 +57,7 @@ export function AcceptCguField({
         id={id}
         checked={checked}
         onCheckedChange={(value) => onCheckedChange(value === true)}
-        className="mt-0.5 shrink-0 border-white/30 bg-white/5"
+        className="mt-0.5"
       />
       <label htmlFor={id} className="cursor-pointer text-sm leading-snug">
         <span className="text-muted-foreground">{labels.auth.acceptCguPrefix} </span>
@@ -105,7 +105,7 @@ export function DedicatedRegisterForm({
   const isLanding = variant === "landing";
   const inputClass = isLanding
     ? REGISTER_LANDING_INPUT_CLASS
-    : "rounded-xl border-white/10 bg-white/5";
+    : undefined;
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -158,7 +158,7 @@ export function DedicatedRegisterForm({
               REGISTER_LANDING_CARD_WIDTH_CLASS,
               LANDING_LOGIN_CARD_CLASS,
             )
-          : "rounded-[2rem] p-8 md:p-10",
+          : "p-6 sm:p-7",
         className,
       )}
     >
@@ -168,12 +168,7 @@ export function DedicatedRegisterForm({
           isLanding ? "shrink-0 text-center" : undefined,
         )}
       >
-        <CardTitle
-          className={cn(
-            isLanding ? "text-xl sm:text-2xl" : "text-3xl",
-            isLanding && "text-center",
-          )}
-        >
+        <CardTitle className={cn("text-title", isLanding && "text-center")}>
           {labels.auth.registerTitle}
         </CardTitle>
       </CardHeader>
@@ -186,7 +181,6 @@ export function DedicatedRegisterForm({
         <GoogleSignInButton
           label={labels.auth.continueWithGoogle}
           onClick={handleGoogleSignIn}
-          className={isLanding ? "h-10 rounded-xl" : undefined}
         />
         <div className="flex w-full items-center gap-3">
           <Separator className="flex-1" />
@@ -242,10 +236,7 @@ export function DedicatedRegisterForm({
             />
             <p
               id="register-password-hint"
-              className={cn(
-                "text-muted-foreground",
-                isLanding ? "text-[11px] leading-tight" : "text-xs",
-              )}
+              className="m-0 text-xs leading-snug text-muted-foreground"
             >
               {labels.auth.passwordHint}
             </p>
@@ -278,7 +269,7 @@ export function DedicatedRegisterForm({
               <p className="text-sm text-destructive">{displayedError}</p>
             ) : null}
             <Button
-              variant="landingSubmit"
+              size="cta"
               className={REGISTER_LANDING_SUBMIT_BUTTON_CLASS}
               disabled={!canSubmit}
               onClick={handleSubmit}
@@ -305,7 +296,7 @@ export function DedicatedRegisterForm({
         <CardFooter className="flex-col gap-4 px-0">
           <Button
             variant="default"
-            className="w-full rounded-xl"
+            className="w-full"
             disabled={!canSubmit}
             onClick={handleSubmit}
           >

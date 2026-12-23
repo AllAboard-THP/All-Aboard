@@ -8,17 +8,14 @@ import type {
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
-import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { Card, CardContent } from "@allaboard/ui/components/card";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { PanelNote } from "@allaboard/ui/components/panel";
+import { Row, RowFooter, RowText, RowTitle, Rows } from "@allaboard/ui/components/rows";
 
-import { PostCard, type PostCardLabels } from "@/components/features/post-card";
+import { PostCard } from "@/components/features/post-card";
+import { ProfileAvatar } from "@/components/features/profile-avatar";
 import { StartConversationButton } from "@/components/features/start-conversation-button";
 import {
   UserCertificationsCard,
@@ -30,7 +27,10 @@ import { UserProfilePagination } from "@/components/features/user-profile-pagina
 import { UserResourceScoreCard } from "@/components/features/user-resource-score-card";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
+import { excerpt } from "@/lib/excerpt";
 import { formatDateTime } from "@/lib/format-datetime";
+import { getPostCardLabels } from "@/lib/post-card-labels";
+import { roleLabel } from "@/lib/role-label";
 import {
   publicUserHref,
   type PublicUserPageParams,
@@ -51,28 +51,6 @@ type Props = {
   resourceScore?: UserResourceScoreResponse | null;
 };
 
-function profileAvatarSrc(
-  profile: PublicUserResponse["profile"],
-): string | null {
-  if (profile.avatarUrl?.trim()) return profile.avatarUrl.trim();
-  return null;
-}
-
-function profileInitials(profile: PublicUserResponse["profile"]): string {
-  const source = profile.displayName.trim() || "?";
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
-}
-
-function excerpt(body: string, maxLength: number): string {
-  const trimmed = body.trim();
-  if (trimmed.length <= maxLength) return trimmed;
-  return `${trimmed.slice(0, maxLength).trimEnd()}…`;
-}
-
 function ResponseListItem({
   item,
   locale,
@@ -83,26 +61,20 @@ function ResponseListItem({
   label: string;
 }) {
   return (
-    <Card data-testid="user-response-item">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">
-          <Link
-            href={`/requests/${item.helpRequestId}`}
-            className="text-foreground hover:text-primary hover:underline"
-          >
-            {label}
-          </Link>
-        </CardTitle>
-        <CardDescription>
-          {formatDateTime(item.createdAt ?? new Date(0).toISOString(), locale)}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="pt-0">
-        <p className="m-0 text-sm leading-relaxed text-muted-foreground">
-          {excerpt(item.body, 280)}
-        </p>
-      </CardContent>
-    </Card>
+    <Row
+      as="article"
+      data-testid="user-response-item"
+      footer={
+        <RowFooter
+          meta={<span>{formatDateTime(item.createdAt ?? new Date(0).toISOString(), locale)}</span>}
+        />
+      }
+    >
+      <RowTitle as="h3">
+        <Link href={`/requests/${item.helpRequestId}`}>{label}</Link>
+      </RowTitle>
+      <RowText>{excerpt(item.body, 280)}</RowText>
+    </Row>
   );
 }
 
@@ -117,128 +89,59 @@ export async function UserPublicContent({
   resourceScore,
 }: Props) {
   const t = await getTranslations("profile.public");
-  const tPostCard = await getTranslations("postCard");
   const tFeed = await getTranslations("feed");
+  const tRoles = await getTranslations("admin.users");
   const locale = (await getLocale()) as AppLocale;
   const { profile } = data;
-  const avatarSrc = profileAvatarSrc(profile);
 
-  const postCardLabels: PostCardLabels = {
-    author: (authorId) => tPostCard("author", { authorId }),
-    formatDate: (iso) => formatDateTime(iso, locale),
-    responsesCount: (count) => tPostCard("responsesCount", { count }),
-    likesCount: (count) => tPostCard("likesCount", { count }),
-    urgent: tPostCard("urgent"),
-    resolved: tPostCard("resolved"),
-    filterByTagAria: (tag) => tPostCard("filterByTagAria", { tag }),
-    forProject: (title) => tPostCard("forProject", { title }),
-  };
+  const postCardLabels = await getPostCardLabels(locale);
 
   const posts = data.tab === "posts" ? (data.items as HelpRequest[]) : [];
   const responses = data.tab === "responses" ? (data.items as Response[]) : [];
   const canMessage = viewerId && viewerId !== userId;
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-6">
-      <header className="mb-6">
-        <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-4">
-            {avatarSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element -- user-provided avatar URL
-              <img
-                src={avatarSrc}
-                alt={profile.displayName}
-                className="size-20 rounded-full border border-border object-cover"
-              />
-            ) : (
-              <div
-                aria-hidden
-                className="flex size-20 items-center justify-center rounded-full border border-border bg-muted text-xl font-semibold text-muted-foreground"
-              >
-                {profileInitials(profile)}
-              </div>
-            )}
-            <div>
-              <h1 className="m-0 text-3xl font-semibold text-foreground">
-                {profile.displayName}
-              </h1>
-              {profile.headline ? (
-                <p className="mt-1 mb-0 text-sm text-muted-foreground">
-                  {profile.headline}
-                </p>
-              ) : null}
-              {profile.educationLevel ? (
-                <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                  {t("educationLevel", { level: profile.educationLevel })}
-                </p>
-              ) : null}
-              <Badge variant="secondary" className="mt-2">
-                {profile.role}
-              </Badge>
-              {canMessage ?
-                <div className="mt-3">
-                  <StartConversationButton
-                    recipientId={userId}
-                    recipientName={profile.displayName}
-                  />
-                </div>
-              : null}
-            </div>
-          </div>
-        </div>
-      </header>
+    <Page>
+      <PageHeader
+        leading={<ProfileAvatar name={profile.displayName} src={profile.avatarUrl} />}
+        title={profile.displayName}
+        description={profile.headline}
+        meta={
+          <>
+            <span className="text-copy">{roleLabel(profile.role, (key) => tRoles(key))}</span>
+            {profile.educationLevel ? (
+              <span>{profile.educationLevel}</span>
+            ) : null}
+            {profile.stats.responsesCount > 0 ? (
+              <span>{t("responsesTotal", { count: profile.stats.responsesCount })}</span>
+            ) : null}
+            {profile.stats.postsCount > 0 ? (
+              <span>{t("postsTotal", { count: profile.stats.postsCount })}</span>
+            ) : null}
+            {profile.competenceSubjects?.length ? (
+              <span>
+                {t("subjects", {
+                  subjects: profile.competenceSubjects.map((subject) => subject.name).join(", "),
+                })}
+              </span>
+            ) : null}
+          </>
+        }
+        actions={
+          canMessage ?
+            <StartConversationButton
+              recipientId={userId}
+              recipientName={profile.displayName}
+            />
+          : undefined
+        }
+      />
 
       {profile.bio ? (
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="text-lg">{t("aboutTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="m-0 leading-relaxed text-muted-foreground">
-              {profile.bio}
-            </p>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <div className="mb-6 grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="pt-6 text-center">
-            <p className="m-0 text-3xl font-bold text-primary">
-              {profile.stats.postsCount}
-            </p>
-            <p className="mt-1 mb-0 text-xs text-muted-foreground">
-              {t("statsPosts")}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6 text-center">
-            <p className="m-0 text-3xl font-bold text-primary">
-              {profile.stats.responsesCount}
-            </p>
-            <p className="mt-1 mb-0 text-xs text-muted-foreground">
-              {t("statsResponses")}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {profile.competenceSubjects && profile.competenceSubjects.length > 0 ? (
-        <div className="mb-6 flex flex-wrap gap-2">
-          {profile.competenceSubjects.map((subject) => (
-            <Badge
-              key={subject.id}
-              variant="outline"
-              style={{
-                borderColor: `${subject.accentColor}66`,
-                color: subject.accentColor,
-              }}
-            >
-              {subject.name}
-            </Badge>
-          ))}
-        </div>
+        <section aria-label={t("aboutTitle")}>
+          <h2 className="text-heading m-0 text-foreground">{t("aboutTitle")}</h2>
+          <p className="mt-2 mb-0 max-w-[36rem] leading-[1.65] text-copy">{profile.bio}</p>
+        </section>
       ) : null}
 
       {certifications ?
@@ -268,59 +171,49 @@ export async function UserPublicContent({
         />
       : null}
 
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant={params.tab === "posts" ? "default" : "outline"}
-              size="sm"
-              asChild
+      <Card className="gap-0 pb-0">
+        <div className="flex flex-wrap gap-2 px-(--gutter) pb-5">
+          <Button variant="choice" size="sm" asChild>
+            <Link
+              href={publicUserHref(userId, { ...params, tab: "posts", page: 1 })}
+              aria-current={params.tab === "posts" ? "page" : undefined}
             >
-              <Link href={publicUserHref(userId, { ...params, tab: "posts", page: 1 })}>
-                {t("tabPosts")}
-              </Link>
-            </Button>
-            <Button
-              variant={params.tab === "responses" ? "default" : "outline"}
-              size="sm"
-              asChild
+              {t("tabPosts")}
+            </Link>
+          </Button>
+          <Button variant="choice" size="sm" asChild>
+            <Link
+              href={publicUserHref(userId, {
+                ...params,
+                tab: "responses",
+                page: 1,
+              })}
+              aria-current={params.tab === "responses" ? "page" : undefined}
             >
-              <Link
-                href={publicUserHref(userId, {
-                  ...params,
-                  tab: "responses",
-                  page: 1,
-                })}
-              >
-                {t("tabResponses")}
-              </Link>
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
+              {t("tabResponses")}
+            </Link>
+          </Button>
+        </div>
+        <CardContent className="inset-rule px-0">
           {data.tab === "posts" && posts.length === 0 ? (
-            <p className="m-0 py-8 text-center text-sm text-muted-foreground">
-              {t("emptyPosts")}
-            </p>
+            <PanelNote>{t("emptyPosts")}</PanelNote>
           ) : null}
           {data.tab === "responses" && responses.length === 0 ? (
-            <p className="m-0 py-8 text-center text-sm text-muted-foreground">
-              {t("emptyResponses")}
-            </p>
+            <PanelNote>{t("emptyResponses")}</PanelNote>
           ) : null}
 
           {data.tab === "posts" && posts.length > 0 ? (
-            <ul className="m-0 flex list-none flex-col gap-4 p-0">
+            <Rows bare>
               {posts.map((item) => (
                 <li key={item.id}>
                   <PostCard item={item} labels={postCardLabels} />
                 </li>
               ))}
-            </ul>
+            </Rows>
           ) : null}
 
           {data.tab === "responses" && responses.length > 0 ? (
-            <ul className="m-0 flex list-none flex-col gap-4 p-0">
+            <Rows bare>
               {responses.map((item) => (
                 <li key={item.id}>
                   <ResponseListItem
@@ -330,24 +223,24 @@ export async function UserPublicContent({
                   />
                 </li>
               ))}
-            </ul>
+            </Rows>
           ) : null}
-
-          <UserProfilePagination
-            userId={userId}
-            params={params}
-            page={data.pagination.page}
-            limit={data.pagination.limit}
-            total={data.pagination.total}
-          />
         </CardContent>
       </Card>
 
-      <div className="mt-6">
+      <UserProfilePagination
+        userId={userId}
+        params={params}
+        page={data.pagination.page}
+        limit={data.pagination.limit}
+        total={data.pagination.total}
+      />
+
+      <div>
         <Button variant="outline" asChild>
           <Link href="/">{tFeed("backToFeed")}</Link>
         </Button>
       </div>
-    </div>
+    </Page>
   );
 }

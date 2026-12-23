@@ -31,7 +31,7 @@ export const legacyResources: LegacyResource[] = [
     id: "2",
     title: "Modéliser un schéma PostgreSQL pour débutants",
     excerpt:
-      "Tables, clés étrangères et migrations : une base solide avant d'écrire la moindre requête.",
+      "Tables, clés étrangères et migrations : une base solide avant d’écrire la moindre requête.",
     authorName: "Inès P.",
     authorInitials: "IP",
     subjectSlug: db.slug,

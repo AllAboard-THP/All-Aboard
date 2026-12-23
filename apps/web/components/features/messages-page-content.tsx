@@ -3,6 +3,7 @@ import type {
   ConversationInboxItem,
   MessagesListResponse,
 } from "@allaboard/types";
+import { ArrowLeftIcon } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import {
@@ -10,6 +11,9 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { SailMark } from "@allaboard/ui/components/sail-mark";
+import { cn } from "@allaboard/ui/lib/utils";
 
 import { ChatThread } from "@/components/features/chat-thread";
 import { MessagesInbox } from "@/components/features/messages-inbox";
@@ -64,16 +68,25 @@ export async function MessagesPageContent({
   const showMobileThread = Boolean(selectedConversationId);
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 md:p-6">
+    <Page width="wide" className="pb-0">
+      {/* A short screen, or a conversation on a phone, keeps its height for the messages. */}
+      <PageHeader
+        title={t("title")}
+        className={cn("[@media(max-height:47rem)]:sr-only", showMobileThread && "max-md:sr-only")}
+      />
       <div
-        className="flex h-[calc(100vh-10rem)] min-h-[28rem] overflow-hidden rounded-xl border border-border bg-card"
+        className={cn(
+          "surface-card flex h-[calc(100dvh-16.5rem)] min-h-[28rem] overflow-hidden [@media(max-height:47rem)]:h-[calc(100dvh-10.5rem)]",
+          showMobileThread &&
+            "max-sm:-mx-5 max-sm:-mt-5 max-sm:h-[calc(100dvh-4.25rem)] max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0",
+        )}
         data-testid="messages-shell"
       >
         <aside
           className={
             showMobileThread ?
-              "hidden w-full flex-col border-r border-border md:flex md:w-80"
-            : "flex w-full flex-col border-r border-border md:w-80"
+              "hidden w-full flex-col border-r border-border md:flex md:w-[21rem]"
+            : "flex w-full flex-col border-r border-border md:w-[21rem]"
           }
         >
           {inboxError ? (
@@ -108,15 +121,6 @@ export async function MessagesPageContent({
             </div>
           : selectedConversationId ?
             <div className="flex min-h-0 flex-1 flex-col">
-              <div className="border-b border-border px-4 py-2 md:hidden">
-                <Link
-                  href="/messages"
-                  className="text-sm text-primary hover:underline"
-                  data-testid="messages-back-to-inbox"
-                >
-                  {t("backToInbox")}
-                </Link>
-              </div>
               <ChatThread
                 conversationId={selectedConversationId}
                 initialMessages={threadMessages}
@@ -125,6 +129,18 @@ export async function MessagesPageContent({
                 peerDisplayName={peerDisplayName}
                 peerAvatarUrl={peerAvatarUrl}
                 peerId={selectedItem?.otherParticipant.id ?? peerFromMessages?.userId}
+                topic={selectedItem?.topic}
+                back={
+                  <Link
+                    href="/messages"
+                    aria-label={t("backToInbox")}
+                    title={t("backToInbox")}
+                    className="-ml-2 flex size-9 shrink-0 items-center justify-center rounded-md text-copy transition-colors duration-300 hover:text-primary md:hidden"
+                    data-testid="messages-back-to-inbox"
+                  >
+                    <ArrowLeftIcon className="size-5" aria-hidden />
+                  </Link>
+                }
                 blockedByMe={messages?.blockedByMe ?? selectedItem?.blockedByMe ?? false}
                 canSend={messages?.canSend ?? selectedItem?.canSend ?? true}
                 peerLastReadAt={messages?.peerLastReadAt}
@@ -134,14 +150,15 @@ export async function MessagesPageContent({
               />
             </div>
           : <div
-              className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground"
+              className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center text-muted-foreground"
               data-testid="messages-empty-thread"
             >
-              <p className="m-0 text-sm">{t("selectConversation")}</p>
+              <SailMark className="h-14 w-auto opacity-50" />
+              <p className="m-0">{t("selectConversation")}</p>
             </div>
           }
         </section>
       </div>
-    </div>
+    </Page>
   );
 }

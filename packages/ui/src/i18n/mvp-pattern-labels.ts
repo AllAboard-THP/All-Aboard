@@ -106,14 +106,14 @@ export type MvpPatternLabels = {
 
 export const mvpPatternLabelsFr: MvpPatternLabels = {
   emptyState: {
-    feedTitle: "Aucune demande pour l'instant",
-    feedDescription: "Soyez le premier à publier une demande d'aide.",
+    feedTitle: "Aucune demande pour l’instant",
+    feedDescription: "Soyez le premier à publier une demande d’aide.",
     feedCta: "Publier une demande",
-    responsesTitle: "Aucune réponse pour l'instant",
+    responsesTitle: "Aucune réponse pour l’instant",
     responsesDescription:
       "Les mentors pourront répondre lorsque la demande sera visible.",
     notFoundTitle: "Demande introuvable",
-    notFoundDescriptionBefore: "Aucune demande ne correspond à l'identifiant ",
+    notFoundDescriptionBefore: "Aucune demande ne correspond à l’identifiant ",
     notFoundDescriptionAfter: "",
     notFoundId: "req-unknown",
     backToFeed: "Retour au feed",
@@ -146,13 +146,13 @@ export const mvpPatternLabelsFr: MvpPatternLabels = {
     feedEyebrow: "All-Aoard",
     feedTitle: "Feed communautaire",
     feedDescription:
-      "Parcourez les demandes d'aide publiées par la communauté.",
+      "Parcourez les demandes d’aide publiées par la communauté.",
     feedCta: "Nouvelle demande",
     mentorEyebrow: "Mentor",
     mentorTitle: "Demandes à traiter",
     mentorDescription:
       "Connecté en tant que alice — demandes taguées mentor/domaine.",
-    detailEyebrow: "Demande d'aide",
+    detailEyebrow: "Demande d’aide",
     detailTitle: "Comment structurer un monorepo Turborepo ?",
     detailMeta: "Auteur : bob · 26 mai 2026, 14:30",
     catalogDescription: "Description de page.",

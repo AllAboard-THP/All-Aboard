@@ -15,7 +15,7 @@ import {
   hitHref,
   searchConversations,
 } from "@/lib/chat-search-client";
-import { formatDateTime } from "@/lib/format-datetime";
+import { formatShortDateTime } from "@/lib/format-datetime";
 
 const DEBOUNCE_MS = 300;
 
@@ -100,7 +100,7 @@ export function MessagesSearchField({
 }) {
   const t = useTranslations("messages");
   return (
-    <div className="relative mt-3">
+    <div className="relative">
       <Icon
         path={SEARCH_PATH}
         className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -173,18 +173,18 @@ export function MessagesSearchResults({
           <li key={`${hit.source}-${hit.messageId}-${hit.annotationId ?? ""}-${hit.createdAt}`}>
             <Link
               href={hitHref(hit)}
-              className="flex flex-col gap-0.5 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/60"
+              className="flex flex-col gap-0.5 rounded-md px-3 py-2.5 transition-colors duration-300 hover:bg-muted"
               data-testid="messages-search-hit"
             >
               <span className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm font-medium">
+                <span className="truncate text-sm font-[600] text-foreground">
                   {hit.otherParticipant.displayName}
                 </span>
-                <span className="shrink-0 text-[10px] text-muted-foreground">
-                  {formatDateTime(hit.createdAt, locale)}
+                <span className="shrink-0 text-[0.72rem] text-muted-foreground">
+                  {formatShortDateTime(hit.createdAt, locale)}
                 </span>
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {hit.source === "message"
                   ? hit.authorName
                   : t(hit.source === "annotation" ? "searchInAnnotation" : "searchInReply", {
@@ -194,7 +194,7 @@ export function MessagesSearchResults({
               <span className="line-clamp-3 text-xs text-muted-foreground">
                 {excerptParts(hit).map((part, index) =>
                   part.match ? (
-                    <mark key={index} className="rounded-sm bg-primary/25 px-0.5 text-foreground">
+                    <mark key={index} className="rounded-[0.2rem] bg-primary/20 px-0.5 text-primary">
                       {part.text}
                     </mark>
                   ) : (
@@ -209,7 +209,7 @@ export function MessagesSearchResults({
       {state.hasMore ? (
         <Button
           type="button"
-          variant="ghost"
+          variant="quiet"
           size="sm"
           className="mx-4 mb-3"
           onClick={onLoadMore}

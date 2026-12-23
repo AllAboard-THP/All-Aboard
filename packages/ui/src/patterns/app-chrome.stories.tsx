@@ -7,7 +7,7 @@ import { AppChromeFooter } from "./app-chrome-shell";
 import { APP_STAGE_CLASS } from "./landing-layout";
 import { cn } from "../lib/utils";
 import { LandingPublicHeader } from "./landing-public-header";
-import { AppFooter, AppNavBar, StatCard, UserMenu } from "./legacy-ui";
+import { AppFooter, AppNavBar, UserMenu } from "./legacy-ui";
 import {
   patternStoryParameters,
   withPatternStoryFrame,
@@ -76,19 +76,6 @@ function AppMeshStory() {
   );
 }
 
-function StatCardsStory() {
-  const labels = useLegacyLabels();
-  const isEn = labels.nav.feed === "Home";
-
-  return (
-    <div className="grid max-w-3xl grid-cols-2 gap-4 md:grid-cols-3">
-      <StatCard value={128} label={isEn ? "Users" : "Utilisateurs"} tone="primary" />
-      <StatCard value={14} label={isEn ? "Pending" : "En attente"} tone="orange" />
-      <StatCard value={6} label={isEn ? "Reports" : "Signalements"} tone="yellow" />
-    </div>
-  );
-}
-
 export const AppFooterDefault: Story = {
   name: "AppFooter",
   decorators: [withPatternStoryFrame("full")],
@@ -122,10 +109,4 @@ export const AppChromeUserMenuDefault: Story = {
 export const AppAbstractMesh: Story = {
   name: "AppAbstractBackground",
   render: () => <AppMeshStory />,
-};
-
-export const StatCardRow: Story = {
-  name: "StatCard",
-  decorators: [withPatternStoryFrame()],
-  render: () => <StatCardsStory />,
 };

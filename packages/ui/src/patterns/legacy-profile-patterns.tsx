@@ -5,6 +5,7 @@ import { Mail } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/avatar";
 import { Badge } from "../components/badge";
 import { Button } from "../components/button";
+import { Stat, StatStrip } from "../components/stat-strip";
 import {
   Tabs,
   TabsContent,
@@ -16,12 +17,11 @@ import {
   type LegacyLabels,
 } from "../i18n/legacy-labels";
 import { cn } from "@allaboard/ui/lib/utils";
-import { APP_GLASS_CARD_CLASS } from "./landing-layout";
+import { SURFACE_CARD_CLASS } from "./landing-layout";
 import {
   legacyProfile,
   type LegacyProfile,
 } from "./fixtures/legacy-profile";
-import { StatCard } from "./legacy-ui";
 import { legacyDemoToast } from "./legacy-story-feedback";
 
 export function ProfileHeaderCard({
@@ -50,7 +50,7 @@ export function ProfileHeaderCard({
   return (
     <div
       className={cn(
-        "glass flex flex-col items-center justify-between gap-6 rounded-2xl p-6 md:flex-row",
+        "chapter-rule flex flex-col items-start justify-between gap-6 pt-7 md:flex-row md:items-center",
         className,
       )}
     >
@@ -63,7 +63,7 @@ export function ProfileHeaderCard({
         </Avatar>
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <h1 className="text-3xl font-bold">{profile.name}</h1>
+            <h1 className="text-title">{profile.name}</h1>
             {roleBadgeLabel ? (
               <Badge variant="secondary">{roleBadgeLabel}</Badge>
             ) : null}
@@ -90,7 +90,7 @@ export function ProfileHeaderCard({
         ) : null}
         {showMessageCta ? (
           <Button
-            className="rounded-xl"
+            
             onClick={
               onMessageClick ??
               (() => legacyDemoToast(labels.profile.sendMessage))
@@ -115,23 +115,11 @@ export function ProfileStatGrid({
   className?: string;
 }) {
   return (
-    <div className={cn("grid grid-cols-1 gap-4 md:grid-cols-3", className)}>
-      <StatCard
-        value={profile.postsCount}
-        label={labels.profile.statsPosts}
-        tone="primary"
-      />
-      <StatCard
-        value={profile.repliesCount}
-        label={labels.profile.statsReplies}
-        tone="primary"
-      />
-      <StatCard
-        value={profile.rating}
-        label={labels.profile.statsRating}
-        tone="accent"
-      />
-    </div>
+    <StatStrip className={className}>
+      <Stat value={profile.postsCount} label={labels.profile.statsPosts} />
+      <Stat value={profile.repliesCount} label={labels.profile.statsReplies} />
+      <Stat value={profile.rating} label={labels.profile.statsRating} />
+    </StatStrip>
   );
 }
 
@@ -145,8 +133,8 @@ export function ProfileAboutCard({
   className?: string;
 }) {
   return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-6", className)}>
-      <h2 className="mb-3 text-xl font-semibold">{labels.profile.aboutTitle}</h2>
+    <div className={cn(SURFACE_CARD_CLASS, "p-6", className)}>
+      <h2 className="mb-3 text-heading">{labels.profile.aboutTitle}</h2>
       <p className="leading-relaxed text-muted-foreground">{profile.bio}</p>
     </div>
   );
@@ -162,18 +150,16 @@ export function ProfileActivityTabs({
   className?: string;
 }) {
   return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-6", className)}>
+    <div className={cn(SURFACE_CARD_CLASS, "p-6", className)}>
       <Tabs defaultValue="posts">
-        <TabsList className="mb-6 h-auto gap-2 bg-transparent p-0">
+        <TabsList className="mb-5">
           <TabsTrigger
             value="posts"
-            className="rounded-xl px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=inactive]:bg-white/5 data-[state=inactive]:text-muted-foreground"
           >
             {labels.profile.tabPosts}
           </TabsTrigger>
           <TabsTrigger
             value="replies"
-            className="rounded-xl px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=inactive]:bg-white/5 data-[state=inactive]:text-muted-foreground"
           >
             {labels.profile.tabReplies}
           </TabsTrigger>
@@ -184,7 +170,7 @@ export function ProfileActivityTabs({
             profile.posts.map((post) => (
               <div
                 key={post.id}
-                className="rounded-xl border border-white/10 p-4"
+                className="rounded-lg border border-border p-4"
               >
                 <h3 className="font-semibold text-primary">{post.title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -207,7 +193,7 @@ export function ProfileActivityTabs({
             profile.replies.map((reply) => (
               <div
                 key={reply.id}
-                className="rounded-xl border border-white/10 p-4"
+                className="rounded-lg border border-border p-4"
               >
                 <p className="mb-2 text-sm text-muted-foreground">
                   <strong>{labels.profile.replyOnPrefix}</strong> {reply.postTitle}

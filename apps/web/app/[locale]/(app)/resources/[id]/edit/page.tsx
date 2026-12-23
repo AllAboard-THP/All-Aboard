@@ -1,13 +1,9 @@
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { Card, CardContent } from "@allaboard/ui/components/card";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { ResourceForm } from "@/components/features/resource-form";
 import { Link } from "@/i18n/navigation";
 import { fetchResource, fetchSubjects } from "@/lib/api-server";
@@ -31,35 +27,33 @@ export default async function EditResourcePage({ params }: PageProps) {
 
   if (!resourceResult.ok) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
-        <Card data-testid="resource-edit-not-found">
-          <CardHeader>
-            <CardTitle className="text-2xl">{t("notFoundTitle")}</CardTitle>
-            <CardDescription>{t("notFoundDescription", { id })}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link
-              href="/resources"
-              className="text-sm font-semibold text-primary hover:underline"
-            >
+      <Page>
+        <EmptyState
+          data-testid="resource-edit-not-found"
+          title={t("notFoundTitle")}
+          description={t("notFoundDescription", { id })}
+          action={
+            <Link href="/resources" className="link">
               {t("backToList")}
             </Link>
-          </CardContent>
-        </Card>
-      </div>
+          }
+        />
+      </Page>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-6">
+    <Page>
+      <PageHeader
+        back={
+          <Link href={`/resources/${id}`}>
+            {t("editBackToDetail")}
+          </Link>
+        }
+        title={t("editTitle")}
+        description={t("editDescription")}
+      />
       <Card>
-        <CardHeader>
-          <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-            {t("detailEyebrow")}
-          </p>
-          <CardTitle className="text-2xl">{t("editTitle")}</CardTitle>
-          <CardDescription>{t("editDescription")}</CardDescription>
-        </CardHeader>
         <CardContent>
           <ResourceForm
             mode="edit"
@@ -67,16 +61,8 @@ export default async function EditResourcePage({ params }: PageProps) {
             initialItem={resourceResult.data.item}
             subjects={subjectsResult.ok ? subjectsResult.data.items : []}
           />
-          <p className="mt-5">
-            <Link
-              href={`/resources/${id}`}
-              className="text-sm font-semibold text-primary hover:underline"
-            >
-              {t("editBackToDetail")}
-            </Link>
-          </p>
         </CardContent>
       </Card>
-    </div>
+    </Page>
   );
 }

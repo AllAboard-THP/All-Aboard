@@ -14,7 +14,6 @@ import {
   MessageCircle,
   MessagesSquare,
   Paperclip,
-  Plus,
   Send,
   User,
   Zap,
@@ -36,13 +35,13 @@ import {
   type LegacyLabels,
   type LegacyNavLink,
 } from "../i18n/legacy-labels";
+import { SubjectCell, SubjectTag as PlainSubjectTag } from "../components/subject";
 import { cn } from "@allaboard/ui/lib/utils";
 
 import { AppChromeBrand, AppChromeHeader, AppChromeHeaderRow } from "./app-chrome-shell";
 import {
   APP_CHROME_BRAND_MARK_CLASS,
   APP_CHROME_BRAND_WORDMARK_CLASS,
-  APP_GLASS_CARD_CLASS,
   LANDING_EDGE_PADDING_CLASS,
 } from "./landing-layout";
 import {
@@ -106,36 +105,22 @@ export function BrandLogo({
   );
 }
 
+/** Quiet line above a title. Sentence case: the landing has no capitals labels. */
 export function Eyebrow({
   children,
   className,
-  chromeText = false,
-  variant = "default",
 }: {
   children: ReactNode;
   className?: string;
-  chromeText?: boolean;
-  /** Landing hero — lavender glow on photo background. */
-  variant?: "default" | "landing";
 }) {
   return (
-    <p
-      className={cn(
-        "mb-4 uppercase",
-        variant === "landing"
-          ? "landing-hero-eyebrow landing-hero-hover-zoom"
-          : cn(
-              "text-xs tracking-[0.3em]",
-              chromeText ? "landing-chrome-text--eyebrow" : "text-primary",
-            ),
-        className,
-      )}
-    >
+    <p className={cn("text-label mt-0 mb-3 text-muted-foreground", className)}>
       {children}
     </p>
   );
 }
 
+/** Landing title: paper ink, then the accent in the mint gradient. */
 export function GradientHeading({
   lead,
   line2Prefix,
@@ -144,8 +129,6 @@ export function GradientHeading({
   accentSecondary,
   className,
   allowWrap = false,
-  chromeText = false,
-  landingHero = false,
 }: {
   lead: string;
   line2Prefix: string;
@@ -155,51 +138,24 @@ export function GradientHeading({
   className?: string;
   /** When true, lines wrap inside narrow columns (e.g. landing grid). */
   allowWrap?: boolean;
-  /** Metallic chrome on lead + line2; accent keeps brand gradient. */
-  chromeText?: boolean;
-  /** Photo landing — white title, purple + gradient accent split. */
-  landingHero?: boolean;
 }) {
-  const lineClass = cn(
-    "block text-pretty",
-    allowWrap ? "text-balance" : "whitespace-nowrap",
-  );
-  const lightLine = landingHero
-    ? "landing-hero-title-light"
-    : chromeText
-      ? "landing-chrome-text"
-      : undefined;
-  const useAccentSplit =
-    landingHero && accentPrimary != null && accentSecondary != null;
+  const lineClass = cn("block", allowWrap ? "text-balance" : "whitespace-nowrap");
+  const splitAccent = accentPrimary != null && accentSecondary != null;
 
   return (
-    <h1
-      className={cn(
-        "text-[clamp(1.75rem,3.6vw,3.25rem)] leading-[1.12] font-bold tracking-tight text-foreground",
-        landingHero && "landing-hero-heading font-extrabold",
-        className,
-      )}
-    >
-      {useAccentSplit ? (
-        <>
-          <span className={cn(lineClass, lightLine)}>{lead.trimEnd()}</span>
-          <span className={lineClass}>
-            <span className={lightLine}>{line2Prefix}</span>
-            <span className="landing-hero-accent-purple">{accentPrimary}</span>
-          </span>
-          <span className={lineClass}>
-            <span className="gradient-text">{accentSecondary}</span>.
-          </span>
-        </>
-      ) : (
-        <>
-          <span className={cn(lineClass, lightLine)}>{lead}</span>
-          <span className={lineClass}>
-            <span className={lightLine}>{line2Prefix}</span>
-            <span className="gradient-text">{accent}</span>.
-          </span>
-        </>
-      )}
+    <h1 className={cn("text-title m-0 text-foreground", className)}>
+      <span className={lineClass}>{lead.trimEnd()}</span>
+      <span className={lineClass}>
+        {line2Prefix}
+        <span className="arrival-text">
+          {splitAccent ? accentPrimary : `${accent}.`}
+        </span>
+      </span>
+      {splitAccent ? (
+        <span className={lineClass}>
+          <span className="arrival-text">{accentSecondary}.</span>
+        </span>
+      ) : null}
     </h1>
   );
 }
@@ -218,38 +174,22 @@ export function FeaturePill({
   className?: string;
 }) {
   const Icon = pillIcons[iconIndex];
-  const iconClass =
-    iconIndex === 0
-      ? "text-primary"
-      : iconIndex === 1
-        ? "text-accent"
-        : "text-cyan-400";
 
   return (
     <span
       className={cn(
-        "subject-chip group inline-flex cursor-default items-center gap-2 rounded-full text-gray-200 shadow-none",
-        size === "lg"
-          ? "px-5 py-2.5 text-base sm:px-6 sm:py-3"
-          : "px-4 py-2 text-sm",
-        "transition-[transform,background-color,border-color] duration-200 ease-out",
-        "hover:scale-105 hover:border-white/30 hover:bg-white/12",
-        "motion-reduce:transition-none motion-reduce:hover:scale-100",
+        "inline-flex items-center gap-2 text-copy",
+        size === "lg" ? "text-base" : "text-sm",
         className,
       )}
     >
-      <Icon
-        className={cn(
-          size === "lg" ? "size-5" : "size-4",
-          "transition-[filter,transform] duration-200 group-hover:scale-110 group-hover:brightness-125",
-          iconClass,
-        )}
-      />
+      <Icon className="size-4 text-arrival-soft" aria-hidden />
       {label}
     </span>
   );
 }
 
+/** Subject name, with its icon when there is one. */
 export function SubjectTag({
   name,
   accentColor,
@@ -261,19 +201,17 @@ export function SubjectTag({
   icon?: LucideIcon;
   className?: string;
 }) {
+  if (!Icon) {
+    return <PlainSubjectTag name={name} className={className} />;
+  }
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
+        "inline-flex items-center gap-1.5 text-meta font-[600] whitespace-nowrap text-copy",
         className,
       )}
-      style={{
-        color: accentColor,
-        borderColor: `${accentColor}33`,
-        backgroundColor: `${accentColor}18`,
-      }}
     >
-      {Icon ? <Icon className="size-3" /> : null}
+      <Icon className="size-3.5" style={{ color: accentColor }} aria-hidden />
       {name}
     </span>
   );
@@ -288,34 +226,29 @@ export function SubjectCard({
   labels?: LegacyLabels;
   className?: string;
 }) {
-  const Icon = subject.icon;
-
   return (
     <button
       type="button"
       className={cn(
-        "glass group block w-full rounded-2xl p-6 text-left transition-colors hover:bg-white/5",
+        "surface-card surface-link flex w-full cursor-pointer items-start gap-4 p-5 text-left",
         className,
       )}
       onClick={() => legacyDemoToast(subject.name)}
     >
-      <div
-        className="mb-4 flex size-14 items-center justify-center rounded-2xl transition-transform group-hover:scale-110"
-        style={{
-          backgroundColor: `${subject.accentColor}1F`,
-          color: subject.accentColor,
-        }}
-      >
-        <Icon className="size-7" />
-      </div>
-      <h3 className="mb-2 text-xl font-bold">{subject.name}</h3>
-      <p className="mb-4 text-sm text-muted-foreground">{subject.description}</p>
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">
-          {labels.subjectCard.requests(subject.requestCount)}
+      <SubjectCell
+        label={subject.name.slice(0, 2)}
+        color={subject.accentColor}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="text-subheading block text-foreground">{subject.name}</span>
+        <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+          {subject.description}
         </span>
-        <ArrowRight className="size-4 text-primary transition-transform group-hover:translate-x-1" />
-      </div>
+        <span className="mt-2 flex items-center justify-between text-meta text-primary">
+          {labels.subjectCard.requests(subject.requestCount)}
+          <ArrowRight className="size-4" aria-hidden />
+        </span>
+      </span>
     </button>
   );
 }
@@ -333,7 +266,7 @@ export function ProposeSubjectCard({
     <button
       type="button"
       className={cn(
-        "glass group block w-full rounded-2xl border-2 border-dashed border-white/10 p-6 text-left transition-colors hover:border-primary/50 hover:bg-white/5",
+        "surface-link flex w-full cursor-pointer items-start gap-4 rounded-xl border border-dashed border-rail p-5 text-left",
         className,
       )}
       onClick={() =>
@@ -342,21 +275,19 @@ export function ProposeSubjectCard({
           : legacyDemoToast(labels.subjectCard.proposeTitle)
       }
     >
-      <div className="mb-4 size-14 rounded-2xl bg-gradient-to-br from-primary to-accent p-[2px] transition-transform group-hover:scale-110">
-        <div className="flex size-full items-center justify-center rounded-2xl bg-card">
-          <Plus className="size-7 text-primary" />
-        </div>
-      </div>
-      <h3 className="mb-2 text-xl font-bold">{labels.subjectCard.proposeTitle}</h3>
-      <p className="mb-4 text-sm text-muted-foreground">
-        {labels.subjectCard.proposeDescription}
-      </p>
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">
-          {labels.subjectCard.proposeAction}
+      <SubjectCell label="+" />
+      <span className="min-w-0 flex-1">
+        <span className="text-subheading block text-foreground">
+          {labels.subjectCard.proposeTitle}
         </span>
-        <Send className="size-4 text-primary transition-transform group-hover:translate-x-1" />
-      </div>
+        <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+          {labels.subjectCard.proposeDescription}
+        </span>
+        <span className="mt-2 flex items-center justify-between text-meta text-primary">
+          {labels.subjectCard.proposeAction}
+          <Send className="size-4" aria-hidden />
+        </span>
+      </span>
     </button>
   );
 }
@@ -373,7 +304,7 @@ export function SubjectCardGrid({
   return (
     <div
       className={cn(
-        "grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3",
+        "grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3",
         className,
       )}
     >
@@ -384,33 +315,6 @@ export function SubjectCardGrid({
         labels={labels}
         onProposeClick={onProposeSubjectClick}
       />
-    </div>
-  );
-}
-
-export function StatCard({
-  value,
-  label,
-  tone = "primary",
-  className,
-}: {
-  value: string | number;
-  label: string;
-  tone?: "primary" | "accent" | "emerald" | "orange" | "yellow";
-  className?: string;
-}) {
-  const toneClass = {
-    primary: "text-primary",
-    accent: "text-accent",
-    emerald: "text-emerald-400",
-    orange: "text-orange-400",
-    yellow: "text-yellow-400",
-  }[tone];
-
-  return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-4 text-center md:p-6", className)}>
-      <p className={cn("text-3xl font-bold", toneClass)}>{value}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -470,7 +374,7 @@ export function AppFooter({
             <button
               key={key}
               type="button"
-              className="transition-colors hover:text-foreground"
+              className="cursor-pointer transition-colors duration-300 hover:text-primary"
               title={LEGAL_LINK_HREFS[key]}
               onClick={() =>
                 onLegalLinkClick
@@ -551,7 +455,7 @@ export function AppNavBar({
                       <Icon className="size-4" />
                       {labels.nav[link]}
                       {link === "messages" && messageCount > 0 ? (
-                        <span className="absolute -top-2 -right-3 flex size-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] text-accent-foreground">
+                        <span className="absolute -top-2 -right-3 flex size-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-[620] text-primary-foreground">
                           {messageCount}
                         </span>
                       ) : null}
@@ -600,14 +504,14 @@ export function UserMenu({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="rounded-full focus-visible:outline-none">
-          <Avatar className="size-10 border-2 border-primary">
-            <AvatarFallback className="bg-muted text-sm">{userInitials}</AvatarFallback>
+        <button type="button" className="cursor-pointer rounded-full">
+          <Avatar className="size-10 border border-arrival-line">
+            <AvatarFallback>{userInitials}</AvatarFallback>
           </Avatar>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="glass w-56 rounded-xl p-2">
-        <div className="mb-2 border-b border-white/10 px-3 py-2">
+      <DropdownMenuContent align="end" className="w-56">
+        <div className="mb-1.5 border-b border-border px-2.5 py-2">
           <p className="text-sm font-semibold">{userName}</p>
           {userEmail ? (
             <p className="text-xs text-muted-foreground">{userEmail}</p>
@@ -627,9 +531,9 @@ export function UserMenu({
         </DropdownMenuItem>
         {isMentor ? (
           <>
-            <DropdownMenuSeparator className="my-2 bg-white/10" />
+            <DropdownMenuSeparator className="my-1.5" />
             <DropdownMenuItem
-              className="font-medium text-emerald-400 focus:text-emerald-400"
+              className="font-medium text-primary"
               onSelect={() => legacyDemoToast(labels.userMenu.mentorSpace)}
             >
               <GraduationCap data-icon="inline-start" />
@@ -639,9 +543,9 @@ export function UserMenu({
         ) : null}
         {isAdmin ? (
           <>
-            <DropdownMenuSeparator className="my-2 bg-white/10" />
+            <DropdownMenuSeparator className="my-1.5" />
             <DropdownMenuItem
-              className="font-medium text-yellow-400 focus:text-yellow-400"
+              className="font-medium text-primary"
               onSelect={() => legacyDemoToast(labels.userMenu.adminDashboard)}
             >
               <Crown data-icon="inline-start" />
@@ -649,7 +553,7 @@ export function UserMenu({
             </DropdownMenuItem>
           </>
         ) : null}
-        <DropdownMenuSeparator className="my-2 bg-white/10" />
+        <DropdownMenuSeparator className="my-1.5" />
         <DropdownMenuItem
           variant="destructive"
           onSelect={() => legacyDemoToast(labels.userMenu.signOut)}

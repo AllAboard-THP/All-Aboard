@@ -174,7 +174,7 @@ export function HelpRequestEditForm({ requestId, initialItem }: Props) {
         <AlertDescription>
           {tForm.rich("loginRequiredDescription", {
             link: () => (
-              <Link href={loginHref} className="text-primary underline">
+              <Link href={loginHref} className="link">
                 {tForm("loginRequiredLink")}
               </Link>
             ),
@@ -194,7 +194,7 @@ export function HelpRequestEditForm({ requestId, initialItem }: Props) {
   }
 
   return (
-    <div className="grid gap-4" data-testid="help-request-edit-form">
+    <div className="grid gap-5" data-testid="help-request-edit-form">
       <HelpRequestFormFields
         idPrefix="help-edit"
         values={values}

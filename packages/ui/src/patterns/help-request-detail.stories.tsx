@@ -6,13 +6,7 @@ import {
   AlertTitle,
 } from "../components/alert";
 import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
+import { Page, PageHeader } from "../components/page-header";
 import { Skeleton } from "../components/skeleton";
 import { useAlertLabels, useMvpPatternLabels } from "../i18n/storybook-locale";
 import { CommentCard } from "./legacy-feed-patterns";
@@ -35,15 +29,9 @@ function LoadedStory() {
   const pageLabels = useMvpPatternLabels().pageHeader;
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
-      <header>
-        <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-          {pageLabels.detailEyebrow}
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold">{pageLabels.detailTitle}</h1>
-        <p className="text-muted-foreground">{pageLabels.detailMeta}</p>
-      </header>
-      <div className="space-y-4">
+    <Page>
+      <PageHeader title={pageLabels.detailTitle} meta={<span>{pageLabels.detailMeta}</span>} />
+      <div className="flex flex-col gap-4">
         <CommentCard
           authorName="Yann L."
           authorInitials="YL"
@@ -61,7 +49,7 @@ function LoadedStory() {
           body="Tu peux aussi isoler la logique dans un hook dédié pour clarifier le composant."
         />
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -103,23 +91,23 @@ function NotFoundStory() {
   const emptyLabels = useMvpPatternLabels().emptyState;
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">{emptyLabels.notFoundTitle}</CardTitle>
-          <CardDescription>
+    <Page>
+      <PageHeader
+        title={emptyLabels.notFoundTitle}
+        description={
+          <>
             {emptyLabels.notFoundDescriptionBefore}
             <code className="text-foreground">{emptyLabels.notFoundId}</code>
             {emptyLabels.notFoundDescriptionAfter}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </>
+        }
+        actions={
           <Button type="button" variant="outline">
             {emptyLabels.backToFeed}
           </Button>
-        </CardContent>
-      </Card>
-    </div>
+        }
+      />
+    </Page>
   );
 }
 

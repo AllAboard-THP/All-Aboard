@@ -16,28 +16,13 @@ import {
   legacyLabelsFr,
   type LegacyLabels,
 } from "../i18n/legacy-labels";
+import { Badge } from "../components/badge";
 import { cn } from "@allaboard/ui/lib/utils";
-import { StatCard } from "./legacy-ui";
-import { APP_GLASS_CARD_CLASS } from "./landing-layout";
+import { Stat, StatStrip } from "../components/stat-strip";
+import { SURFACE_CARD_CLASS } from "./landing-layout";
 import { legacyDemoToast } from "./legacy-story-feedback";
 
 type AdminActionTone = "primary" | "yellow" | "emerald" | "accent" | "orange";
-
-const actionToneClass: Record<AdminActionTone, string> = {
-  primary: "bg-primary/20 text-primary hover:bg-primary/30",
-  yellow: "bg-yellow-500/20 text-yellow-400 hover:bg-yellow-500/30",
-  emerald: "bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30",
-  accent: "bg-accent/20 text-accent hover:bg-accent/30",
-  orange: "bg-orange-500/20 text-orange-400 hover:bg-orange-500/30",
-};
-
-const badgeToneClass: Record<AdminActionTone, string> = {
-  primary: "bg-primary text-primary-foreground",
-  yellow: "bg-yellow-400 text-black",
-  emerald: "bg-emerald-500 text-white",
-  accent: "bg-accent text-accent-foreground",
-  orange: "bg-orange-400 text-black",
-};
 
 export function AdminActionButton({
   label,
@@ -56,8 +41,7 @@ export function AdminActionButton({
     <button
       type="button"
       className={cn(
-        "flex items-center gap-2 rounded-lg p-4 text-left text-sm font-medium transition-colors",
-        actionToneClass[tone],
+        "surface-link flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-secondary p-4 text-left text-sm font-[600] text-foreground hover:text-primary",
         className,
       )}
       onClick={() => legacyDemoToast(label)}
@@ -65,14 +49,9 @@ export function AdminActionButton({
       <Icon className="size-4 shrink-0" />
       <span>{label}</span>
       {badge && badge > 0 ? (
-        <span
-          className={cn(
-            "ml-auto rounded-full px-2 py-0.5 text-xs font-semibold",
-            badgeToneClass[tone],
-          )}
-        >
+        <Badge variant={tone === "orange" ? "destructive" : "count"} className="ml-auto">
           {badge}
-        </span>
+        </Badge>
       ) : null}
     </button>
   );
@@ -88,21 +67,13 @@ export function AdminStatsGrid({
   const stats = labels.admin.stats;
 
   return (
-    <div className="mb-12 grid grid-cols-2 gap-6 md:grid-cols-4">
-      <StatCard value={312} label={stats.posts} tone="primary" />
-      <StatCard value={184} label={stats.users} tone="accent" />
-      <StatCard value={4} label={stats.subjectRequests} tone="yellow" />
-      <StatCard value={7} label={stats.pendingResources} tone="emerald" />
-      <StatCard
-        value={flaggedCount}
-        label={stats.moderation}
-        tone="orange"
-        className={cn(
-          "col-span-2 md:col-span-1",
-          flaggedCount > 0 && "ring-1 ring-orange-400/40",
-        )}
-      />
-    </div>
+    <StatStrip>
+      <Stat value={312} label={stats.posts} />
+      <Stat value={184} label={stats.users} />
+      <Stat value={4} label={stats.subjectRequests} active />
+      <Stat value={7} label={stats.pendingResources} active />
+      <Stat value={flaggedCount} label={stats.moderation} active={flaggedCount > 0} />
+    </StatStrip>
   );
 }
 
@@ -114,8 +85,8 @@ export function AdminActionGrid({
   const actions = labels.admin.actions;
 
   return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-6")}>
-      <h2 className="mb-4 text-2xl font-bold">{labels.admin.actionsTitle}</h2>
+    <div className={cn(SURFACE_CARD_CLASS, "p-(--gutter)")}>
+      <h2 className="mt-0 mb-5 text-heading">{labels.admin.actionsTitle}</h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <AdminActionButton label={actions.managePosts} icon={Trash2} />
         <AdminActionButton label={actions.viewUsers} icon={Users} />

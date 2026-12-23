@@ -6,6 +6,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
+import { Page } from "@allaboard/ui/components/page-header";
 
 import { MyListContent } from "@/components/features/my-list-content";
 import { Link } from "@/i18n/navigation";
@@ -20,7 +21,7 @@ export default async function MyPostsPage() {
 
   if (!token) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert data-testid="my-posts-unauthenticated">
           <AlertTitle>{t("loginRequiredTitle")}</AlertTitle>
           <AlertDescription>
@@ -28,7 +29,7 @@ export default async function MyPostsPage() {
               link: () => (
                 <Link
                   href="/login?returnTo=%2Fme%2Fposts"
-                  className="text-primary underline"
+                  className="link"
                 >
                   {t("loginRequiredLink")}
                 </Link>
@@ -36,7 +37,7 @@ export default async function MyPostsPage() {
             })}
           </AlertDescription>
         </Alert>
-      </div>
+      </Page>
     );
   }
 

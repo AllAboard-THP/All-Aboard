@@ -18,7 +18,9 @@ import {
   CardTitle,
 } from "@allaboard/ui/components/card";
 import { Label } from "@allaboard/ui/components/label";
+import { NativeSelect } from "@allaboard/ui/components/native-select";
 import { Textarea } from "@allaboard/ui/components/textarea";
+import { cn } from "@allaboard/ui/lib/utils";
 
 import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
 import { txExplorerUrl } from "@/lib/intuition-proof";
@@ -111,17 +113,20 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
     vote?.signature?.status === "confirmed" ? txExplorerUrl(vote.signature.txHash) : null;
 
   return (
-    <Card className="mt-6" data-testid="resource-votes">
+    <Card data-testid="resource-votes">
       <CardHeader>
-        <CardTitle className="text-lg">{t("title")}</CardTitle>
+        <CardTitle>{t("title")}</CardTitle>
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-          <p className="m-0 text-base font-medium" data-testid="resource-votes-up">
+          <p
+            className={cn("m-0 font-[600]", state.up > 0 ? "text-honey" : "text-muted-foreground")}
+            data-testid="resource-votes-up"
+          >
             {t("upCount", { count: state.up })}
           </p>
-          <p className="m-0 text-base font-medium" data-testid="resource-votes-down">
+          <p className="m-0 text-muted-foreground" data-testid="resource-votes-down">
             {t("downCount", { count: state.down })}
           </p>
         </div>
@@ -156,7 +161,7 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
                 href={voteUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-sm text-primary underline-offset-4 hover:underline"
+                className="link w-fit text-sm"
                 data-testid="resource-vote-proof"
               >
                 {t("voteOnChain")}
@@ -199,7 +204,7 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
+                variant="quiet"
                 disabled={pending}
                 data-testid="resource-vote-withdraw"
                 onClick={() => withdraw.mutate()}
@@ -212,7 +217,7 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
 
         {viewer.canVote && downOpen ?
           <form
-            className="flex flex-col gap-3 rounded-lg border border-border p-4"
+            className="flex flex-col gap-4 border-t border-border pt-5"
             data-testid="resource-vote-down-form"
             onSubmit={(event) => {
               event.preventDefault();
@@ -227,11 +232,10 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
           >
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={reasonId}>{t("reasonLabel")}</Label>
-              <select
+              <NativeSelect
                 id={reasonId}
                 value={reason}
                 onChange={(event) => setReason(event.target.value as ResourceVoteReason | "")}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                 data-testid="resource-vote-reason"
               >
                 <option value="">{t("reasonPlaceholder")}</option>
@@ -240,7 +244,7 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
                     {t(`reasons.${key}`)}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={commentId}>{t("commentLabel")}</Label>
@@ -298,7 +302,7 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
                 href={proofUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-primary underline-offset-4 hover:underline"
+                className="link"
               >
                 {t("proofLink")}
               </a>

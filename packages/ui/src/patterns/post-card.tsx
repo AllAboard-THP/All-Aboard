@@ -25,8 +25,9 @@ import {
   postCardLabelsFr,
   type PostCardLabels,
 } from "../i18n/post-card-labels";
+import { SubjectTag as PlainSubjectTag } from "../components/subject";
 import { cn } from "@allaboard/ui/lib/utils";
-import { APP_GLASS_CARD_CLASS } from "./landing-layout";
+import { SURFACE_CARD_CLASS } from "./landing-layout";
 import { legacyDemoToast } from "./legacy-story-feedback";
 
 export type { PostCardLabels } from "../i18n/post-card-labels";
@@ -74,21 +75,18 @@ export type PostCardProps = {
 };
 
 function SubjectTag({ subject }: { subject: PostCardSubjectTag }) {
+  if (!subject.icon) {
+    return <PlainSubjectTag name={subject.name} />;
+  }
   return (
-    <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold"
-      style={{
-        color: subject.accentColor,
-        borderColor: `${subject.accentColor}33`,
-        backgroundColor: `${subject.accentColor}18`,
-      }}
-    >
+    <span className="inline-flex items-center gap-2 text-meta font-[600] text-copy">
       {subject.icon}
       {subject.name}
     </span>
   );
 }
 
+/** Code cut into the panel, in mint, as in the landing discussion. */
 export function PostCardCodeBlock({
   language,
   snippet,
@@ -96,21 +94,14 @@ export function PostCardCodeBlock({
   className,
 }: PostCardCodeBlock & { copyLabel?: string; className?: string }) {
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-xl border border-white/10",
-        className,
-      )}
-    >
-      <div className="flex items-center justify-between border-b border-white/10 bg-black/40 px-4 py-2">
-        <span className="font-mono text-xs text-muted-foreground">
-          {language}
-        </span>
+    <div className={cn("code-well relative overflow-hidden", className)}>
+      <div className="flex items-center justify-between px-4 pt-2.5">
+        <span className="text-meta text-muted-foreground">{language}</span>
         <Button
           type="button"
           variant="ghost"
           size="xs"
-          className="h-auto px-0 text-xs text-muted-foreground hover:text-foreground"
+          className="-mr-2 text-muted-foreground"
           onClick={() => {
             void navigator.clipboard.writeText(snippet);
           }}
@@ -119,7 +110,7 @@ export function PostCardCodeBlock({
           {copyLabel}
         </Button>
       </div>
-      <pre className="m-0 overflow-x-auto bg-black/30 p-4 text-sm leading-relaxed text-foreground">
+      <pre className="m-0 overflow-x-auto px-4 pt-1.5 pb-4 text-[0.84rem] leading-relaxed">
         <code className="font-mono whitespace-pre">{snippet}</code>
       </pre>
     </div>
@@ -148,7 +139,7 @@ export function PostCardActionsMenu({
           <Ellipsis />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="glass min-w-[150px] rounded-xl">
+      <DropdownMenuContent align="end" className="min-w-[150px]">
         {canEdit ? (
           <DropdownMenuItem onSelect={() => legacyDemoToast(labels.edit)}>
             <Pencil data-icon="inline-start" />
@@ -227,18 +218,18 @@ export function PostCardBody({
     <div className={cn("p-6", className)}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Avatar className="size-12 border-2 border-primary/30">
+            <Avatar className="size-11">
               {authorAvatarUrl ? (
                 <AvatarImage src={authorAvatarUrl} alt={authorName} />
               ) : null}
-              <AvatarFallback className="bg-muted text-sm font-medium">
+              <AvatarFallback>
                 {initials}
               </AvatarFallback>
             </Avatar>
             <div className="flex flex-col gap-0.5">
               <span className="font-semibold text-foreground">{authorName}</span>
               <span className="feed-post-meta text-xs text-muted-foreground">
-                {postedAt} • {educationLevel}
+                {postedAt} · {educationLevel}
               </span>
             </div>
           </div>
@@ -251,7 +242,7 @@ export function PostCardBody({
           ) : null}
         </div>
 
-        <h3 className="mb-2 text-lg font-semibold text-foreground">
+        <h3 className="mb-2 text-subheading text-foreground">
           {onTitleClick ? (
             <button
               type="button"
@@ -276,15 +267,12 @@ export function PostCardBody({
           ) : (
             <SubjectTag subject={subject} />
           )}
-          {hashtags.length > 0 ? (
-            <span className="select-none text-xs text-white/15">·</span>
-          ) : null}
           {hashtags.map((tag) =>
             onHashtagClick ? (
               <button
                 key={tag}
                 type="button"
-                className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
+                className="cursor-pointer text-meta text-muted-foreground transition-colors duration-300 hover:text-primary"
                 onClick={() => onHashtagClick(tag)}
               >
                 #{tag}
@@ -292,15 +280,15 @@ export function PostCardBody({
             ) : (
               <span
                 key={tag}
-                className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-muted-foreground"
+                className="text-meta text-muted-foreground"
               >
                 #{tag}
               </span>
             ),
           )}
           {urgent ? (
-            <span className="rounded-full border border-orange-400/30 bg-orange-400/10 px-3 py-1 text-xs font-medium text-orange-400">
-              🔥 {labels.urgent}
+            <span className="rounded-sm border border-coral-line bg-coral-fill px-2 py-0.5 text-xs font-[600] text-destructive">
+              {labels.urgent}
             </span>
           ) : null}
         </div>
@@ -321,8 +309,8 @@ export function PostCardBody({
               className={cn(
                 "flex items-center gap-2 text-sm transition-colors",
                 isLiked
-                  ? "text-pink-500"
-                  : "text-muted-foreground hover:text-pink-500",
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-primary",
               )}
               onClick={() => {
                 setIsLiked((current) => {
@@ -369,8 +357,8 @@ export function PostCardBody({
               className={cn(
                 "flex items-center gap-2 transition-colors",
                 isBookmarked
-                  ? "text-blue-400"
-                  : "text-muted-foreground hover:text-blue-400",
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-primary",
               )}
               aria-label={labels.bookmarkAria}
               onClick={() => setIsBookmarked((current) => !current)}
@@ -400,8 +388,8 @@ export function PostCard({
   return (
     <article
       className={cn(
-        APP_GLASS_CARD_CLASS,
-        "w-full max-w-2xl rounded-2xl text-left shadow-none",
+        SURFACE_CARD_CLASS,
+        "w-full max-w-2xl text-left",
         className,
       )}
     >

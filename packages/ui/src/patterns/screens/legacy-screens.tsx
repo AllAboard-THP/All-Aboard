@@ -50,15 +50,10 @@ import type { LegacyRecentlyViewedPost } from "../fixtures/legacy-feed-thread";
 import { MessagesInboxLayout } from "../legacy-messages-patterns";
 import { ProfilePrivatePageDemo } from "../profile-page-screen";
 import { Button } from "../../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../components/card";
+import { Card, CardContent } from "../../components/card";
 import { Input } from "../../components/input";
 import { Label } from "../../components/label";
+import { Page, PageHeader } from "../../components/page-header";
 import { LandingForgotPasswordBody } from "../landing-forgot-password-body";
 import { LandingHeroBody } from "../landing-hero-body";
 import { LandingPresentationBody } from "../landing-presentation-body";
@@ -80,7 +75,6 @@ import {
   FEED_THREE_COLUMN_GRID_CLASS,
 } from "../feed-concept-background";
 import { legacyDemoToast } from "../legacy-story-feedback";
-import { GraduationCap } from "lucide-react";
 
 import { MentorDashboardScreen as MentorDashboardPage } from "../mentor-dashboard-screen";
 
@@ -138,16 +132,13 @@ export function ExploreSubjectsScreen({
 
   return (
     <AppChrome activeLink="explore" mobileChrome={mobileChrome} sidebarActiveId="subjects">
-      <div className="animate-fade-in">
-        <div className="mb-8">
-          <h2 className="mb-2 text-3xl font-bold">{labels.explore.title}</h2>
-          <p className="text-muted-foreground">{labels.explore.subtitle}</p>
-        </div>
+      <Page>
+        <PageHeader title={labels.explore.title} description={labels.explore.subtitle} />
         <SubjectCardGrid
           labels={labels}
           onProposeSubjectClick={() => setSubjectRequestOpen(true)}
         />
-      </div>
+      </Page>
       <SubjectRequestModal
         open={subjectRequestOpen}
         onOpenChange={setSubjectRequestOpen}
@@ -165,15 +156,14 @@ export function ResourcesListScreen({
 
   return (
     <AppChrome activeLink="resources" mobileChrome={mobileChrome} sidebarActiveId="resources">
-      <div className="mx-auto max-w-4xl animate-fade-in">
+      <Page>
         <ResourcesPageHeader labels={labels} />
         <SearchBar
           placeholder={labels.resources.searchPlaceholder}
           buttonLabel={labels.resources.searchButton}
-          className="mb-6"
         />
         <ResourceCardList resources={resources} />
-      </div>
+      </Page>
     </AppChrome>
   );
 }
@@ -185,14 +175,11 @@ export function AdminDashboardScreen({
 
   return (
     <AppChrome activeLink="feed" isAdmin mobileChrome={mobileChrome} sidebarActiveId="dashboard">
-      <div className="animate-fade-in">
-        <div className="mb-8">
-          <h1 className="mb-2 text-4xl font-bold">{labels.admin.title}</h1>
-          <p className="text-muted-foreground">{labels.admin.subtitle}</p>
-        </div>
+      <Page>
+        <PageHeader title={labels.admin.title} description={labels.admin.subtitle} />
         <AdminStatsGrid labels={labels} />
         <AdminActionGrid labels={labels} />
-      </div>
+      </Page>
     </AppChrome>
   );
 }
@@ -222,14 +209,14 @@ export function EventsListScreen({ mobileChrome = false }: { mobileChrome?: bool
 
   return (
     <AppChrome activeLink="events" mobileChrome={mobileChrome}>
-      <div className="mx-auto max-w-4xl animate-fade-in">
+      <Page>
         <EventsPageHeader labels={labels} />
         <EventsListWithFilters
           events={events}
           labels={labels}
           showPagination
         />
-      </div>
+      </Page>
     </AppChrome>
   );
 }
@@ -356,15 +343,21 @@ export function HelpNewScreen({ mobileChrome = false }: { mobileChrome?: boolean
 
   return (
     <AppChrome activeLink="feed" mobileChrome={mobileChrome} sidebarActiveId="newRequest">
-      <div className="mx-auto w-full max-w-lg animate-fade-in">
+      <Page>
+        <PageHeader
+          back={
+            <button
+              type="button"
+              className="link cursor-pointer"
+              onClick={() => legacyDemoToast(emptyLabels.backToFeed)}
+            >
+              {emptyLabels.backToFeed}
+            </button>
+          }
+          title={pageLabels.feedCta}
+          description={pageLabels.feedDescription}
+        />
         <Card>
-          <CardHeader>
-            <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-              {pageLabels.feedEyebrow}
-            </p>
-            <CardTitle className="text-2xl">{pageLabels.feedCta}</CardTitle>
-            <CardDescription>{pageLabels.feedDescription}</CardDescription>
-          </CardHeader>
           <CardContent>
             <div className="grid gap-4">
               <div className="grid gap-2">
@@ -391,24 +384,15 @@ export function HelpNewScreen({ mobileChrome = false }: { mobileChrome?: boolean
               </div>
               <Button
                 type="button"
-                className="w-full"
+                className="justify-self-start"
                 onClick={() => legacyDemoToast(formLabels.submitButton)}
               >
                 {formLabels.submitButton}
               </Button>
             </div>
-            <p className="mt-5">
-              <button
-                type="button"
-                className="text-sm font-semibold text-primary hover:underline"
-                onClick={() => legacyDemoToast(emptyLabels.backToFeed)}
-              >
-                {emptyLabels.backToFeed}
-              </button>
-            </p>
           </CardContent>
         </Card>
-      </div>
+      </Page>
     </AppChrome>
   );
 }
@@ -418,19 +402,24 @@ export function HelpRequestDetailScreen({
 }: { mobileChrome?: boolean } = {}) {
   const labels = useLegacyLabels();
   const pageLabels = useMvpPatternLabels().pageHeader;
-  const postLabels = usePostCardLabels();
 
   return (
     <AppChrome activeLink="feed" mobileChrome={mobileChrome} sidebarActiveId="newRequest">
-      <div className="mx-auto w-full max-w-3xl animate-fade-in space-y-6">
-        <header>
-          <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-            {pageLabels.detailEyebrow}
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold">{pageLabels.detailTitle}</h1>
-          <p className="text-muted-foreground">{pageLabels.detailMeta}</p>
-        </header>
-        <div className="space-y-4">
+      <Page>
+        <PageHeader
+          back={
+            <button
+              type="button"
+              className="link cursor-pointer"
+              onClick={() => legacyDemoToast(labels.nav.feed)}
+            >
+              {labels.nav.feed}
+            </button>
+          }
+          title={pageLabels.detailTitle}
+          meta={<span>{pageLabels.detailMeta}</span>}
+        />
+        <div className="flex flex-col gap-4">
           <CommentCard
             authorName="Yann L."
             authorInitials="YL"
@@ -448,14 +437,7 @@ export function HelpRequestDetailScreen({
             body="Tu peux aussi isoler la logique dans un hook dédié pour clarifier le composant."
           />
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => legacyDemoToast(postLabels.copy)}
-        >
-          {labels.nav.feed}
-        </Button>
-      </div>
+      </Page>
     </AppChrome>
   );
 }
@@ -466,7 +448,7 @@ export function LegalCguScreen() {
 
   return (
     <AppChrome showNav={false} showSidebar={false}>
-      <div className="animate-fade-in px-4 py-10">
+      <div className="animate-fade-in">
         <LegalPageLayout content={content} labels={labels} />
       </div>
     </AppChrome>
@@ -479,7 +461,7 @@ export function LegalPrivacyScreen() {
 
   return (
     <AppChrome showNav={false} showSidebar={false}>
-      <div className="animate-fade-in px-4 py-10">
+      <div className="animate-fade-in">
         <LegalPageLayout content={content} labels={labels} />
       </div>
     </AppChrome>
@@ -492,7 +474,7 @@ export function LegalMentionsScreen() {
 
   return (
     <AppChrome showNav={false} showSidebar={false}>
-      <div className="animate-fade-in px-4 py-10">
+      <div className="animate-fade-in">
         <LegalPageLayout content={content} labels={labels} />
       </div>
     </AppChrome>
@@ -508,18 +490,12 @@ export function MentorDashboardScreen({
 
     return (
       <AppChrome activeLink="feed" isAdmin isMentor showMentorDot mobileChrome sidebarActiveId="mentor">
-        <div className="mx-auto max-w-4xl animate-fade-in">
-          <div className="mb-8">
-            <h1 className="mb-1 flex items-center gap-3 text-3xl font-bold">
-              <GraduationCap className="size-7 text-emerald-400" />
-              {labels.mentor.title}
-            </h1>
-            <p className="text-muted-foreground">{labels.mentor.subtitle}</p>
-          </div>
-          <MentorStatsGrid fixture={fixture} labels={labels} className="mb-8" />
+        <Page>
+          <PageHeader title={labels.mentor.title} description={labels.mentor.subtitle} />
+          <MentorStatsGrid fixture={fixture} labels={labels} />
           <MentorHelpPanel posts={fixture.helpPosts} labels={labels} />
           <MentorValidationPanel resources={fixture.pendingResources} labels={labels} />
-        </div>
+        </Page>
       </AppChrome>
     );
   }
@@ -535,9 +511,7 @@ export function AdminModerationScreen({
 
   return (
     <AppChrome activeLink="feed" isAdmin mobileChrome={mobileChrome} sidebarActiveId="dashboard">
-      <div className="animate-fade-in">
-        <AdminModerationQueue fixture={fixture} labels={labels} />
-      </div>
+      <AdminModerationQueue fixture={fixture} labels={labels} />
     </AppChrome>
   );
 }
@@ -550,9 +524,7 @@ export function AdminUsersScreen({
 
   return (
     <AppChrome activeLink="feed" isAdmin mobileChrome={mobileChrome} sidebarActiveId="dashboard">
-      <div className="animate-fade-in">
-        <AdminUsersTable users={users} labels={labels} />
-      </div>
+      <AdminUsersTable users={users} labels={labels} />
     </AppChrome>
   );
 }
@@ -575,7 +547,7 @@ export function FeedThreeColumnScreen({ mobileChrome = false }: { mobileChrome?:
           title,
           subjectName,
           accentColor,
-          timeAgo: isEn ? "just now" : "à l'instant",
+          timeAgo: isEn ? "just now" : "à l’instant",
         };
 
         return [
@@ -607,7 +579,7 @@ export function FeedThreeColumnScreen({ mobileChrome = false }: { mobileChrome?:
         title: item.title,
         subjectName: item.subjectName,
         accentColor: item.accentColor,
-        timeAgo: isEn ? "just now" : "à l'instant",
+        timeAgo: isEn ? "just now" : "à l’instant",
       };
 
       return [
@@ -626,7 +598,7 @@ export function FeedThreeColumnScreen({ mobileChrome = false }: { mobileChrome?:
       mobileChrome={mobileChrome}
       mainInnerLayout="feed"
     >
-      <div className="relative pb-24 lg:pb-8">
+      <div className="@container relative pb-24 lg:pb-8">
         <div className={FEED_THREE_COLUMN_GRID_CLASS}>
           <div className={FEED_LEFT_RAIL_COLUMN_CLASS}>
             <FeedSidebarRecentViewed

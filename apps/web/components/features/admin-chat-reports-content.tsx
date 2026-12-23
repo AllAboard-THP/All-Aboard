@@ -8,8 +8,17 @@ import {
 } from "@allaboard/ui/components/alert";
 import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
-import { Card, CardContent, CardDescription } from "@allaboard/ui/components/card";
-import { cn } from "@allaboard/ui/lib/utils";
+import { ChoiceRow } from "@allaboard/ui/components/choice-row";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import {
+  Node,
+  Row,
+  RowFooter,
+  RowMeta,
+  Rows,
+  RowText,
+  RowTitle,
+} from "@allaboard/ui/components/rows";
 
 import { AdminChatReportActions } from "@/components/features/admin-chat-report-actions";
 import { AdminPageShell } from "@/components/features/admin-page-shell";
@@ -18,6 +27,8 @@ import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
 
 const FILTERS = ["open", "resolved", "dismissed", "all"] as const;
+
+const REPORT_BADGE = { open: "info", resolved: "default", dismissed: "outline" } as const;
 
 type Props = {
   status: (typeof FILTERS)[number];
@@ -36,21 +47,18 @@ function ReportedMessage({
 }) {
   const message = report.message;
   if (!message) {
-    return <p className="m-0 text-sm text-muted-foreground">{t("personReported")}</p>;
+    return <p className="mt-1.5 mb-0 text-sm text-muted-foreground">{t("personReported")}</p>;
   }
   return (
     <div
-      className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3"
+      className="mt-3 flex flex-col gap-1.5 rounded-sm bg-background px-4 py-3"
       data-testid="admin-chat-report-message"
     >
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <RowMeta>
         <span>{t(`kind.${message.kind}`)}</span>
-        <span>·</span>
         <span>{formatDateTime(message.createdAt, locale)}</span>
-        {message.deletedSince ? (
-          <Badge variant="outline">{t("deletedSince")}</Badge>
-        ) : null}
-      </div>
+        {message.deletedSince ? <span>{t("deletedSince")}</span> : null}
+      </RowMeta>
       {message.attachment?.mimeType.startsWith("image/") ? (
         // eslint-disable-next-line @next/next/no-img-element -- signed media URL
         <img
@@ -63,7 +71,7 @@ function ReportedMessage({
           href={message.attachment.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sm text-primary underline"
+          className="link w-fit text-sm"
         >
           {t("openPdf")}
         </a>
@@ -72,12 +80,16 @@ function ReportedMessage({
           controls
           preload="metadata"
           src={message.attachment.url}
-          className="aspect-video w-full max-w-md rounded-md bg-black object-contain"
+          className="aspect-video w-full max-w-md rounded-md bg-background object-contain"
         />
       ) : message.attachment ? (
         <audio controls preload="metadata" src={message.attachment.url} className="w-full max-w-md" />
       ) : null}
-      {message.body ? <p className="m-0 whitespace-pre-wrap text-sm">{message.body}</p> : null}
+      {message.body ? (
+        <p className="m-0 text-[0.95rem] leading-relaxed whitespace-pre-wrap text-foreground">
+          {message.body}
+        </p>
+      ) : null}
       {!message.body && !message.attachment ? (
         <p className="m-0 text-sm italic text-muted-foreground">{t("mediaReleased")}</p>
       ) : null}
@@ -92,21 +104,14 @@ export async function AdminChatReportsContent({ status, reports, error }: Props)
   const items = reports ?? [];
 
   return (
-    <AdminPageShell testId="admin-chat-reports-page">
-      <header className="mb-6">
-        <h1 className="mb-2 text-3xl font-semibold">{t("title")}</h1>
-        <p className="m-0 text-muted-foreground">{t("description")}</p>
-      </header>
-
-      <nav aria-label={t("filterAria")} className="mb-6 flex flex-wrap gap-2">
+    <AdminPageShell
+      testId="admin-chat-reports-page"
+      title={t("title")}
+      description={t("description")}
+    >
+      <ChoiceRow as="nav" aria-label={t("filterAria")}>
         {FILTERS.map((filter) => (
-          <Button
-            key={filter}
-            variant="ghost"
-            size="sm"
-            asChild
-            className={cn(filter === status && "bg-accent text-accent-foreground")}
-          >
+          <Button key={filter} variant="choice" size="sm" asChild>
             <Link
               href={`/admin/chat-reports?status=${filter}`}
               aria-current={filter === status ? "page" : undefined}
@@ -116,69 +121,77 @@ export async function AdminChatReportsContent({ status, reports, error }: Props)
             </Link>
           </Button>
         ))}
-      </nav>
+      </ChoiceRow>
 
       {error ? (
-        <Alert variant="destructive" className="mb-6" data-testid="admin-chat-reports-error">
+        <Alert variant="destructive" data-testid="admin-chat-reports-error">
           <AlertTitle>{tAdmin("loadErrorTitle")}</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
 
       {reports && items.length === 0 ? (
-        <Card>
-          <CardContent>
-            <CardDescription data-testid="admin-chat-reports-empty">{t("empty")}</CardDescription>
-          </CardContent>
-        </Card>
+        <EmptyState data-testid="admin-chat-reports-empty" title={t("empty")} />
       ) : null}
 
-      <div className="flex flex-col gap-4">
-        {items.map((report) => (
-          <Card key={report.id} data-testid="admin-chat-report">
-            <CardContent className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={report.status === "open" ? "destructive" : "secondary"}>
-                  {t(`status.${report.status}`)}
-                </Badge>
-                <Badge variant="outline">{t(`reason.${report.reason}`)}</Badge>
-                <span className="ml-auto text-xs text-muted-foreground">
-                  {formatDateTime(report.createdAt, locale)}
-                </span>
-              </div>
-              <p className="m-0 text-sm">
-                {t.rich("who", {
-                  reporter: report.reporter.displayName,
-                  reported: report.reportedUser.displayName,
-                  strong: (chunks) => <strong>{chunks}</strong>,
-                })}
-                <span className="block text-xs text-muted-foreground">
-                  {report.reporter.email} → {report.reportedUser.email}
-                </span>
-              </p>
-              {report.details ? (
-                <blockquote className="m-0 border-l-2 border-border pl-3 text-sm text-muted-foreground">
-                  {report.details}
-                </blockquote>
-              ) : null}
-              <ReportedMessage report={report} t={t} locale={locale} />
-              {report.handledBy && report.handledAt ? (
-                <p className="m-0 text-xs text-muted-foreground">
-                  {t("handledBy", {
-                    name: report.handledBy.displayName,
-                    date: formatDateTime(report.handledAt, locale),
-                  })}
-                </p>
-              ) : null}
-              <AdminChatReportActions
-                reportId={report.id}
-                status={report.status}
-                canDeleteMessage={Boolean(report.message?.id && !report.message.deletedSince)}
-              />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {items.length > 0 ? (
+        <Rows>
+          {items.map((report) => (
+            <li key={report.id}>
+              <Row
+                data-testid="admin-chat-report"
+                node={<Node on={report.status !== "open"} />}
+                head={
+                  <RowTitle>
+                    {t.rich("who", {
+                      reporter: report.reporter.displayName,
+                      reported: report.reportedUser.displayName,
+                      strong: (chunks) => chunks,
+                    })}
+                  </RowTitle>
+                }
+                status={
+                  <Badge variant={REPORT_BADGE[report.status]}>{t(`status.${report.status}`)}</Badge>
+                }
+                footer={
+                  <RowFooter
+                    meta={
+                      <>
+                        <span>{formatDateTime(report.createdAt, locale)}</span>
+                        {report.handledBy && report.handledAt ? (
+                          <span>
+                            {t("handledBy", {
+                              name: report.handledBy.displayName,
+                              date: formatDateTime(report.handledAt, locale),
+                            })}
+                          </span>
+                        ) : null}
+                      </>
+                    }
+                  >
+                    <AdminChatReportActions
+                      reportId={report.id}
+                      status={report.status}
+                      canDeleteMessage={Boolean(
+                        report.message?.id && !report.message.deletedSince,
+                      )}
+                    />
+                  </RowFooter>
+                }
+              >
+                <RowMeta className="mt-1">
+                  <b>{t(`reason.${report.reason}`)}</b>
+                  <span>
+                    {report.reporter.email} → {report.reportedUser.email}
+                  </span>
+                </RowMeta>
+                {report.details ? <RowText>{report.details}</RowText> : null}
+                <ReportedMessage report={report} t={t} locale={locale} />
+              </Row>
+            </li>
+          ))}
+        </Rows>
+      ) : null}
     </AdminPageShell>
   );
 }

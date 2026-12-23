@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { Button } from "@allaboard/ui/components/button";
-import { cn } from "@allaboard/ui/lib/utils";
+import { ChoiceRow } from "@allaboard/ui/components/choice-row";
 
 import { Link, usePathname } from "@/i18n/navigation";
 import { ADMIN_SUB_NAV, isAdminSubNavActive } from "@/lib/admin-sub-nav";
@@ -15,19 +15,18 @@ export function AdminSubNav() {
   return (
     <nav
       aria-label={t("ariaLabel")}
-      className="border-b border-border px-4 pb-3 pt-4 sm:px-6"
+      className="mt-5"
       data-testid="admin-sub-nav"
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <ChoiceRow className="gap-x-6 gap-y-0">
         {ADMIN_SUB_NAV.map(({ href, navKey, exact }) => {
           const active = isAdminSubNavActive(pathname, href, exact);
           return (
             <Button
               key={href}
-              variant="ghost"
+              variant="choiceText"
               size="sm"
               asChild
-              className={cn(active && "bg-accent text-accent-foreground")}
             >
               <Link href={href} aria-current={active ? "page" : undefined}>
                 {t(navKey)}
@@ -35,7 +34,7 @@ export function AdminSubNav() {
             </Button>
           );
         })}
-      </div>
+      </ChoiceRow>
     </nav>
   );
 }

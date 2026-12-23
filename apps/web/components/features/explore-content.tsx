@@ -1,4 +1,5 @@
 import type { Subject } from "@allaboard/types";
+import { ArrowRightIcon } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import {
@@ -6,15 +7,10 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { HoneycombCell } from "@allaboard/ui/components/subject";
 
-import { SubjectIcon } from "@/components/features/subject-icon";
 import { SubjectRequestExploreCard } from "@/components/features/subject-request-explore-card";
 import { Link } from "@/i18n/navigation";
 
@@ -25,21 +21,11 @@ type Props = {
 
 export async function ExploreContent({ subjects, error }: Props) {
   const t = await getTranslations("explore");
-  const tCommon = await getTranslations("common");
+  const busiest = Math.max(1, ...subjects.map((subject) => subject.postsCount));
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-6">
-      <header className="mb-8">
-        <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-          {tCommon("brand")}
-        </p>
-        <h1 className="mt-2 mb-2 text-3xl font-semibold text-foreground md:text-4xl">
-          {t("title")}
-        </h1>
-        <p className="m-0 max-w-prose text-base text-muted-foreground">
-          {t("description")}
-        </p>
-      </header>
+    <Page>
+      <PageHeader title={t("title")} description={t("description")} />
 
       {error ? (
         <Alert variant="destructive" data-testid="explore-ssr-error">
@@ -50,13 +36,13 @@ export async function ExploreContent({ subjects, error }: Props) {
 
       {!error && subjects.length === 0 ? (
         <section aria-label={t("sectionAria")}>
-          <Card className="mb-6" data-testid="explore-empty">
-            <CardHeader>
-              <CardTitle className="text-lg">{t("emptyTitle")}</CardTitle>
-              <CardDescription>{t("emptyDescription")}</CardDescription>
-            </CardHeader>
-          </Card>
-          <ul className="grid list-none grid-cols-1 gap-6 p-0 md:grid-cols-2 lg:grid-cols-3">
+          <EmptyState
+            className="mb-4"
+            data-testid="explore-empty"
+            title={t("emptyTitle")}
+            description={t("emptyDescription")}
+          />
+          <ul className="surface-card m-0 list-none p-0">
             <SubjectRequestExploreCard />
           </ul>
         </section>
@@ -65,51 +51,47 @@ export async function ExploreContent({ subjects, error }: Props) {
       {!error && subjects.length > 0 ? (
         <section aria-label={t("sectionAria")}>
           <ul
-            className="grid list-none grid-cols-1 gap-6 p-0 md:grid-cols-2 lg:grid-cols-3"
+            className="surface-card cell-grid m-0 list-none grid-cols-1 p-0 sm:auto-rows-fr sm:grid-cols-2"
             data-testid="explore-subject-grid"
           >
             {subjects.map((subject) => (
               <li key={subject.id} data-testid={`explore-subject-${subject.slug}`}>
-                <Card className="h-full transition-colors hover:border-primary/50">
-                  <Link
-                    href={`/subjects/${subject.slug}`}
-                    className="flex h-full flex-col rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label={t("cardLinkAria", { name: subject.name })}
+                <Link
+                  href={`/subjects/${subject.slug}`}
+                  className="group flex h-full items-start gap-4 px-(--gutter) py-5 transition-colors duration-300 hover:bg-accent"
+                  aria-label={t("cardLinkAria", { name: subject.name })}
+                >
+                  <HoneycombCell
+                    color={subject.accentColor}
+                    level={(0.7 * subject.postsCount) / busiest}
                   >
-                    <CardHeader className="gap-4">
-                      <SubjectIcon
-                        icon={subject.icon}
-                        accentColor={subject.accentColor}
-                        name={subject.name}
-                      />
-                      <div className="space-y-1">
-                        <CardTitle className="text-xl">{subject.name}</CardTitle>
-                        {subject.description ? (
-                          <CardDescription className="line-clamp-3 text-sm">
-                            {subject.description}
-                          </CardDescription>
-                        ) : null}
-                      </div>
-                    </CardHeader>
-                    <CardContent className="mt-auto flex items-center justify-between pt-0 text-sm text-muted-foreground">
-                      <span>
-                        {t("postsCount", { count: subject.postsCount })}
-                      </span>
-                      <span
-                        className="text-primary transition-transform group-hover:translate-x-0.5"
+                    <span className="text-[1.05rem] font-[560] tabular-nums">
+                      {subject.postsCount}
+                    </span>
+                  </HoneycombCell>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex items-center justify-between gap-3 text-subheading font-[560] text-foreground transition-colors duration-300 group-hover:text-primary">
+                      {subject.name}
+                      <ArrowRightIcon
+                        className="size-4 shrink-0 text-muted-foreground transition-colors duration-300 group-hover:text-primary"
+                        strokeWidth={1.6}
                         aria-hidden
-                      >
-                        →
+                      />
+                    </span>
+                    <span className="sr-only">{t("postsCount", { count: subject.postsCount })}</span>
+                    {subject.description ? (
+                      <span className="mt-1 line-clamp-2 text-sm leading-relaxed text-pretty text-muted-foreground">
+                        {subject.description}
                       </span>
-                    </CardContent>
-                  </Link>
-                </Card>
+                    ) : null}
+                  </span>
+                </Link>
               </li>
             ))}
             <SubjectRequestExploreCard />
           </ul>
         </section>
       ) : null}
-    </div>
+    </Page>
   );
 }

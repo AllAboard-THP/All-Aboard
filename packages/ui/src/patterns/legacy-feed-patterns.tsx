@@ -18,6 +18,7 @@ import {
   legacyLabelsFr,
   type LegacyLabels,
 } from "../i18n/legacy-labels";
+import { SubjectTag } from "../components/subject";
 import { cn } from "@allaboard/ui/lib/utils";
 import { legacySubjects } from "./fixtures/legacy-subjects";
 import type { LegacyFeedComment, LegacyRecentlyViewedPost } from "./fixtures/legacy-feed-thread";
@@ -30,9 +31,8 @@ import {
   FEED_POST_THREAD_PANEL_CLASS,
   FEED_POST_THREAD_PANEL_OPEN_CLASS,
   FEED_REPLY_FOOTER_CLASS,
-  FEED_POST_GLASS_CARD_CLASS,
   FEED_RAIL_LIST_ITEM_CLASS,
-  FEED_STAGE_GLASS_CARD_CLASS,
+  SURFACE_CARD_CLASS,
 } from "./landing-layout";
 import { FEED_SIDE_RAIL_PANEL_CLASS } from "./feed-concept-background";
 import { legacyDemoToast } from "./legacy-story-feedback";
@@ -108,7 +108,7 @@ export function QuickReply({
       <div className="flex flex-1 gap-2">
         <Input
           placeholder={placeholder}
-          className="rounded-xl border-white/10 bg-black/30"
+         
           value={value}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
@@ -118,7 +118,7 @@ export function QuickReply({
           }}
         />
         <Button
-          className="shrink-0 rounded-xl"
+          className="shrink-0"
           disabled={!value.trim()}
           onClick={handleSubmit}
         >
@@ -145,16 +145,16 @@ export function SidebarPanel({
   return (
     <div
       className={cn(
-        FEED_STAGE_GLASS_CARD_CLASS,
-        "flex w-full min-w-0 flex-col rounded-2xl p-7 sm:p-8 lg:p-9",
+        SURFACE_CARD_CLASS,
+        "flex w-full min-w-0 flex-col p-5 sm:p-6",
         className,
       )}
     >
       <div className="mb-6 flex shrink-0 items-center gap-2.5">
-        <Icon className="size-6 text-primary" />
-        <h3 className="text-lg font-semibold text-gray-200">{title}</h3>
+        <Icon className="size-5 text-arrival-soft" aria-hidden />
+        <h3 className="text-subheading text-foreground">{title}</h3>
         {count !== undefined ? (
-          <span className="ml-auto rounded-full bg-orange-500/20 px-2.5 py-1 text-sm font-medium text-orange-400">
+          <span className="ml-auto rounded-full bg-primary px-2 text-xs leading-5 font-[620] text-primary-foreground">
             {count}
           </span>
         ) : null}
@@ -175,7 +175,7 @@ export function SidebarEmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
-      <Icon className={cn("mx-auto mb-4 block size-12", iconClassName)} />
+      <Icon className={cn("mb-4 block size-8", iconClassName)} />
       <p className="max-w-[16rem] text-base leading-relaxed">{message}</p>
     </div>
   );
@@ -186,7 +186,6 @@ export function UnansweredListItem({
   authorName,
   authorInitials,
   subjectName,
-  accentColor,
   timeAgo,
   onClick,
 }: {
@@ -194,7 +193,6 @@ export function UnansweredListItem({
   authorName: string;
   authorInitials: string;
   subjectName: string;
-  accentColor: string;
   timeAgo: string;
   onClick?: () => void;
 }) {
@@ -210,21 +208,13 @@ export function UnansweredListItem({
       }}
     >
       <div className="mb-2 flex items-center gap-2">
-        <span
-          className="rounded-full px-2.5 py-1 text-xs font-medium"
-          style={{
-            color: accentColor,
-            backgroundColor: `${accentColor}18`,
-          }}
-        >
-          {subjectName}
-        </span>
+        <SubjectTag name={subjectName} />
         <span className="ml-auto text-xs text-muted-foreground">{timeAgo}</span>
       </div>
-      <p className="line-clamp-2 text-base leading-snug text-gray-200">{title}</p>
+      <p className="line-clamp-2 text-base leading-snug text-foreground">{title}</p>
       <div className="mt-3 flex items-center gap-2.5">
-        <Avatar className="size-8 border border-white/10">
-          <AvatarFallback className="text-[11px]">{authorInitials}</AvatarFallback>
+        <Avatar className="size-8 border border-border">
+          <AvatarFallback className="text-xs">{authorInitials}</AvatarFallback>
         </Avatar>
         <span className="text-sm font-medium text-muted-foreground">{authorName}</span>
       </div>
@@ -236,13 +226,11 @@ export function ContributionListItem({
   postTitle,
   commentBody,
   subjectName,
-  accentColor,
   timeAgo,
 }: {
   postTitle: string;
   commentBody: string;
   subjectName: string;
-  accentColor: string;
   timeAgo: string;
 }) {
   return (
@@ -252,15 +240,7 @@ export function ContributionListItem({
       onClick={() => legacyDemoToast(postTitle)}
     >
       <div className="mb-2 flex items-center gap-2">
-        <span
-          className="rounded-full px-2.5 py-1 text-xs font-medium"
-          style={{
-            color: accentColor,
-            backgroundColor: `${accentColor}18`,
-          }}
-        >
-          {subjectName}
-        </span>
+        <SubjectTag name={subjectName} />
         <span className="ml-auto text-xs text-muted-foreground">{timeAgo}</span>
       </div>
       <p className="line-clamp-1 text-base text-muted-foreground">{postTitle}</p>
@@ -289,7 +269,7 @@ export function FeedSearchCard({
       <div className="relative">
         <Input
           placeholder={labels.feed.searchPlaceholder}
-          className="h-12 rounded-2xl border-white/10 bg-white/5 pr-12 text-base sm:h-14"
+          className="h-12 pr-12"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -351,7 +331,7 @@ export function ScrollToTopFab({
       type="button"
       aria-label={ariaLabel}
       className={cn(
-        "fixed right-5 bottom-24 z-40 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-all md:bottom-8",
+        "fixed right-5 bottom-24 z-40 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-float transition-all md:bottom-8",
         isVisible
           ? "translate-y-0 opacity-100"
           : "pointer-events-none translate-y-4 opacity-0",
@@ -368,7 +348,7 @@ export function ScrollToTopFab({
 }
 
 const javascriptSubjectIcon = (
-  <span className="inline-block size-2.5 rounded-sm bg-yellow-400" aria-hidden />
+  <span className="node" style={{ "--node": "#eab308" } as React.CSSProperties} aria-hidden />
 );
 
 export function FeedPostWithThread({
@@ -419,7 +399,7 @@ export function FeedPostWithThread({
           id,
           authorName: isEn ? "You" : "Vous",
           authorInitials: isEn ? "YO" : "VO",
-          timeAgo: isEn ? "just now" : "à l'instant",
+          timeAgo: isEn ? "just now" : "à l’instant",
           body,
         },
       ];
@@ -431,8 +411,8 @@ export function FeedPostWithThread({
   return (
     <article
       className={cn(
-        FEED_POST_GLASS_CARD_CLASS,
-        "w-full rounded-2xl text-left shadow-none",
+        SURFACE_CARD_CLASS,
+        "w-full text-left",
       )}
     >
       <PostCardBody
@@ -575,7 +555,6 @@ export function FeedSidebarUnanswered({
             authorName={item.authorName}
             authorInitials={item.authorInitials}
             subjectName={subject.name}
-            accentColor={subject.accentColor}
             timeAgo={item.timeAgo}
             onClick={() =>
               onItemClick?.({
@@ -640,20 +619,12 @@ export function FeedSidebarRecentViewed({
             onClick={() => onItemClick?.(item.id)}
           >
             <div className="mb-2 flex items-center gap-2">
-              <span
-                className="rounded-full px-2.5 py-1 text-xs font-medium"
-                style={{
-                  color: item.accentColor,
-                  backgroundColor: `${item.accentColor}18`,
-                }}
-              >
-                {item.subjectName}
-              </span>
+              <SubjectTag name={item.subjectName} />
               <span className="ml-auto text-xs text-muted-foreground">
                 {item.timeAgo}
               </span>
             </div>
-            <p className="line-clamp-2 text-base leading-snug text-gray-200">{item.title}</p>
+            <p className="line-clamp-2 text-base leading-snug text-foreground">{item.title}</p>
           </button>
         ))}
       </div>
@@ -702,7 +673,6 @@ export function FeedSidebarContributions({
             postTitle={item.postTitle}
             commentBody={item.commentBody}
             subjectName={subject.name}
-            accentColor={subject.accentColor}
             timeAgo={item.timeAgo}
           />
         ))}

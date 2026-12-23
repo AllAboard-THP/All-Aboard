@@ -8,6 +8,7 @@ import type { AuthMeResponse, Subject, UpdateUserMeBody } from "@allaboard/types
 import { Button } from "@allaboard/ui/components/button";
 import { Input } from "@allaboard/ui/components/input";
 import { Label } from "@allaboard/ui/components/label";
+import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { MemberAccountCard } from "@/components/features/member-account-card";
@@ -114,7 +115,7 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
         onSubmit={submit}
         data-testid="profile-form"
       >
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <div className="grid gap-2">
             <Label htmlFor="profile-full-name">{t("fullName")}</Label>
             <Input
@@ -166,8 +167,8 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
         </div>
 
         {isMentor && subjects.length > 0 ? (
-          <fieldset className="grid gap-3 rounded-lg border border-border p-4">
-            <legend className="px-1 text-sm font-medium">{t("competences")}</legend>
+          <fieldset className="m-0 grid gap-3 border-0 p-0">
+            <legend className="mb-3 p-0 text-sm font-[600]">{t("competences")}</legend>
             <p className="m-0 text-xs text-muted-foreground">
               {t("competencesHint")}
             </p>
@@ -177,13 +178,11 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
                 return (
                   <label
                     key={subject.id}
-                    className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm has-checked:border-primary has-checked:bg-primary/5"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-md border border-border px-3 py-2 text-sm text-copy transition-colors duration-300 hover:border-arrival-line has-checked:border-arrival-line has-checked:bg-accent has-checked:text-accent-foreground"
                   >
-                    <input
-                      type="checkbox"
+                    <NativeCheck
                       checked={checked}
                       onChange={() => toggleSubject(subject.id)}
-                      className="size-4 rounded border-input"
                     />
                     <span>{subject.name}</span>
                   </label>
@@ -193,23 +192,19 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
           </fieldset>
         ) : null}
 
-        <fieldset className="grid gap-3 rounded-lg border border-border p-4">
-          <legend className="px-1 text-sm font-medium">{t("notifications")}</legend>
-          <label className="flex cursor-pointer items-start gap-2 text-sm">
-            <input
-              type="checkbox"
+        <fieldset className="m-0 grid gap-3 border-0 p-0">
+          <legend className="mb-3 p-0 text-sm font-[600]">{t("notifications")}</legend>
+          <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
+            <NativeCheck
               checked={notifyOnMessage}
               onChange={(e) => setNotifyOnMessage(e.target.checked)}
-              className="mt-0.5 size-4 rounded border-input"
             />
             <span>{t("notifyOnMessage")}</span>
           </label>
-          <label className="flex cursor-pointer items-start gap-2 text-sm">
-            <input
-              type="checkbox"
+          <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
+            <NativeCheck
               checked={notifyOnComment}
               onChange={(e) => setNotifyOnComment(e.target.checked)}
-              className="mt-0.5 size-4 rounded border-input"
             />
             <span>{t("notifyOnComment")}</span>
           </label>
@@ -226,7 +221,11 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
           </p>
         ) : null}
 
-        <Button type="submit" disabled={mutation.isPending || !fullName.trim()}>
+        <Button
+          type="submit"
+          className="justify-self-start"
+          disabled={mutation.isPending || !fullName.trim()}
+        >
           {mutation.isPending ? tCommon("updating") : t("save")}
         </Button>
       </form>

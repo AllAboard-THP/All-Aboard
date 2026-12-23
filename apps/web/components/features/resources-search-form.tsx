@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { Button } from "@allaboard/ui/components/button";
 import { Input } from "@allaboard/ui/components/input";
+import { SearchSubmit } from "@allaboard/ui/components/search-submit";
 
 import { useRouter } from "@/i18n/navigation";
 import {
@@ -51,7 +52,7 @@ export function ResourcesSearchForm({ params }: Props) {
   }
 
   return (
-    <div className="mb-6 space-y-2" data-testid="resources-search-form">
+    <div className="flex flex-col gap-2" data-testid="resources-search-form">
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={handleSearchSubmit}
@@ -64,18 +65,15 @@ export function ResourcesSearchForm({ params }: Props) {
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t("searchPlaceholder")}
           aria-label={t("searchAria")}
-          className="max-w-md flex-1"
+          className="min-w-0 flex-1"
           autoComplete="off"
           disabled={isPending}
         />
-        <Button type="submit" variant="secondary" size="sm" disabled={isPending}>
-          {t("searchSubmit")}
-        </Button>
+        <SearchSubmit label={t("searchSubmit")} disabled={isPending} />
         {params.q ? (
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
+            variant="quiet"
             disabled={isPending}
             onClick={clearSearch}
           >

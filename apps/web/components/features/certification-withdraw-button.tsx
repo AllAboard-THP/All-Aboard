@@ -50,9 +50,9 @@ export function CertificationWithdrawButton({
     : null;
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-start gap-1">
       {confirming ?
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">
             {published ? t("withdrawConfirmPublished") : t("withdrawConfirm")}
           </span>
@@ -78,8 +78,9 @@ export function CertificationWithdrawButton({
         </div>
       : <Button
           type="button"
-          size="sm"
-          variant="ghost"
+          size="xs"
+          variant="quiet"
+          className="-my-1.5 text-meta"
           data-testid="certification-withdraw"
           onClick={() => setConfirming(true)}
         >

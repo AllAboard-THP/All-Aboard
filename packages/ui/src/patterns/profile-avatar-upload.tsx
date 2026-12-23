@@ -275,7 +275,7 @@ export function ProfileAvatarUploadField({
           {hasAvatar && onRemove ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="quiet"
               size="sm"
               disabled={disabled || uploading || cropping}
               onClick={() => void onRemove()}
