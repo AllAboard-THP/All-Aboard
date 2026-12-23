@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Slices 9 to 11 (co-contributors) are specified, not built ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)).
 
 ---
 
@@ -120,6 +120,7 @@ Same split as ADR 0011 §2: the operator creates the terms, the member deposits.
 - **When the terms are created**: **at the first +1** (outbox event `project.terms_requested`), not at creation. Any member can create projects, so creating terms at creation would let anyone spend operator funds (about 0.2 tTRUST per project, plus the person atom the first time).
 - **Flag**: `INTUITION_PROJECT_VOTES_ENABLED` gates the terms and the deposits. **On by default** (decided 2026-12-19), unlike resource votes: a project +1 is part of the profile CV. `false` keeps +1s in Postgres only.
 - **Deletion**: unsigned deposits of the project's +1s are cancelled; signed positions stay on-chain as history.
+- **Checked for real on dev (2026-12-23)**: the operator created the project's terms at its first +1, and the voter's own account signed the deposit, then the redeem. The check found that the page left the signing prompt as soon as the +1 was withdrawn, so the redeem was never signed and the deposit stayed on-chain. Fixed in [#278](https://github.com/AllAboard-THP/All-Aboard/pull/278).
 
 ---
 
@@ -149,6 +150,14 @@ Specified 2026-12-22 in [Slice 8](#slice-8--looking-for-help-specified-2026-12-2
 | Slice | Scope | Migration | Web3 |
 | --- | --- | --- | --- |
 | 8 — Looking for help (**built**) | `help_requests.project_id`, "Ask for help" on the project, "Looking for help" badge and hub filter, project link on the request and the feed card | Yes | None |
+
+Specified 2026-12-23 in [Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23):
+
+| Slice | Scope | Migration | Web3 |
+| --- | --- | --- | --- |
+| 9 — Team | Invitations by the owner, consent, team shown on the project and on each profile, help requests by co-contributors | Yes | None |
+| 10 — +1 for the team | A +1 includes the whole team, vouches count for the skills each co-contributor ticked | Yes | None |
+| 11 — Claims of co-contributors | One `contributedTo` claim per co-contributor, one deposit per person | Yes | Testnet |
 
 ---
 
@@ -222,7 +231,7 @@ It reuses help requests as they are instead of adding a second help system: answ
 | Question | Decision |
 | --- | --- |
 | Scope | **A help request linked to the project.** Contribution spots (places, skills wanted, applications) wait for co-contributors (idea 7) |
-| Who can link a request to a project | **The owner only.** "Looking for help" means the author needs it |
+| Who can link a request to a project | **The owner only.** "Looking for help" means the author needs it. Co-contributors too from slice 9 (decided 2026-12-23) |
 | How long a project shows as looking for help | **30 days** after the request is created, or until it is resolved if that comes first |
 
 ### Journey
@@ -297,16 +306,214 @@ Nothing. Help requests are not published, and the project's claim does not chang
 
 ---
 
+## Slices 9 to 11 — Co-contributors, specified 2026-12-23
+
+**Why.** Many projects are made by several people: school projects, hackathons, open source. Today only the member who created the page gets the credit, and the others cannot show the work on their own profile. These slices let the owner name the people they worked with. Each one confirms, shows the project on their profile, and gets their own `contributedTo` claim once someone outside the team gives the project a +1. It is idea 7 of [projects-ideas.md](projects-ideas.md) and answers open question 3.
+
+In this section, the **team** is the owner and the co-contributors who accepted.
+
+### Decisions (2026-12-23)
+
+| Question | Decision |
+| --- | --- |
+| Who can invite | **The owner only.** They also cancel invitations and remove co-contributors |
+| Consent | **The invited member accepts or declines.** Nobody appears on a project, or gets a claim on Intuition, without accepting. A co-contributor can leave at any time |
+| What a +1 supports | **The whole team** at the time of the +1: one click, one deposit per person |
+| Rights of a co-contributor | **Ask for help for the project**, under their own name. Editing, inviting and deleting stay with the owner. This widens the "owner only" rule of slice 8 |
+| Contribution spots (places, skills wanted, applications) | **Later.** An accepted application could then add a co-contributor under the rules below |
+
+The other rules below were settled while writing this spec, and can be changed when it is reviewed.
+
+### Journey
+
+1. Alice built "Bike map" with Bob. On the project she opens "Team", picks Bob among the people she has chatted with, and invites him.
+2. Bob sees a count on the "Projects" sidebar entry. On `/dashboard/projects` he reads the invitation: what will be public, and what can go on Intuition. He ticks the project's skills he worked with, and accepts.
+3. The project page says "By Alice, with Bob". The project shows on Bob's profile too.
+4. Bob is stuck on the map tiles. He clicks "Ask for help" on the project.
+5. Carol gives the project a +1 and vouches for TypeScript. The button told her that the +1 supports Alice and Bob. The count goes up by one.
+6. All-Aboard creates the missing claims. Carol's account deposits on Alice's claim and on Bob's.
+7. TypeScript is one of the skills Bob ticked: his profile says "Recognised through their projects: 1 member", and so does Alice's.
+
+### Rules
+
+**Inviting**
+
+- The owner invites from the project's team page, among the people they have a conversation with, or from a member's profile ("Invite to a project"). There is no member search in the app, and this work does not add one.
+- **5 co-contributors at most** per project. Pending invitations hold a seat, so accepting never fails because the team is full.
+- **10 invitations per owner** in a rolling 24 hours, all projects together.
+- An invitation has no text, so there is nothing to moderate. It expires after **30 days**, computed on read, which frees the seat.
+- Invitations are private: only the owner, the invited member and admins see them.
+- No push and no automatic chat message. The invited member sees a count on the "Projects" sidebar entry, the invitation at the top of `/dashboard/projects`, and a banner on the project page. After inviting, the owner gets a "Write to Bob" link to the conversation.
+
+**Accepting or declining**
+
+- Before accepting, the member reads: their name and photo will show on a public page, which search engines are asked not to index; the project will show on their profile; once someone gives the project a +1, the link between their profile address and the project can be written on Intuition, **where it cannot be erased, even if they leave**. The Intuition sentence is there from slice 9, so that members who accept before slice 11 have agreed to it.
+- If the member had given the project a +1, accepting withdraws it, with its skills. The screen says so. The daily +1 limit never blocks this withdrawal. On-chain, it is an ordinary withdrawal, signed by the member.
+- Declining tells the owner nothing more than "Declined" on the team page. A member who declined or left cannot be invited to the same project again for 30 days.
+
+**Leaving and removal**
+
+- A co-contributor leaves from the project page or `/dashboard/projects`. The owner or an admin can remove one. Both take effect at once: the name leaves the page, the project leaves the profile, its vouches stop counting for them.
+- Their help requests for the project lose the link and become ordinary requests, so the project does not keep a call its owner cannot close. This is the one exception to "the link does not change" (slice 8).
+- Former co-contributors are ordinary members again: they can give the project a +1.
+- The owner cannot leave. They can delete the project. Handing a project over to someone else is out of scope.
+
+**Rights**
+
+| Action | Owner | Co-contributor | Pending invitation | Admin |
+| --- | --- | --- | --- | --- |
+| Edit the project | Yes | No | No | No |
+| Delete the project | Yes | No | No | Yes |
+| Invite | Yes | No | No | No |
+| Cancel an invitation, remove someone | Yes | Themselves only (leave) | Themselves only (decline) | Yes |
+| Ask for help for the project | Yes | Yes | No | No |
+| Give a +1 | No | No | Yes, withdrawn if they accept | Yes, unless on the team |
+
+**+1 and the team**
+
+- A co-contributor cannot +1 the project, like the owner: **400** `self_vote`.
+- A +1 supports the owner and every co-contributor on the team when it is given. The panel names them next to the button. The voter does not pick.
+- The project's count stays the **number of voters**, whatever the size of the team. It is the same number on every team member's profile.
+- **A +1 never extends by itself.** When someone joins later, earlier voters did not vouch for them. Those voters see "Your +1 does not include Bob" with an "Include Bob" button. It counts as one action for the daily limit. Without this rule, an owner could collect +1s and then add friends to them.
+- Withdrawing the +1 withdraws it for everyone, former co-contributors included.
+
+**Skills**
+
+- When accepting, a co-contributor ticks which of the project's skills they worked with, possibly none. They can change them later. Otherwise a designer would be credited with TypeScript.
+- "Recognised through their projects" counts, for a co-contributor, distinct voters whose active +1 includes them and vouches for a skill they ticked. The skill must still be on the project.
+- For the owner nothing changes: every skill of the project counts, since they chose the list.
+- A voter counts once per skill on a profile, over all the projects the member owns or contributes to. Still never added to peer +1 counts.
+- Being on the same team does not open skill +1s between members. The existing eligibility rule stays.
+
+**Showing**
+
+- **Project page**, public: "By Alice, with Bob and Carol", each name leading to the profile. Share metadata does not name the team.
+- **Team page** (`/projects/[id]/team`), owner and admins: co-contributors and invitations with their status, "Invite" (owner only), "Cancel", "Remove".
+- **Hub card**: the owner, then "+2" when there are co-contributors.
+- **Profile card**: projects the member owns or contributes to, newest first. A contributed one says "With Alice".
+- **`/dashboard/projects`**: invitations, then the projects. A contributed one has "Ask for help", "View" and "Leave", without "Edit".
+
+**Edge cases**
+
+- **Blocked members**: inviting is refused when either one blocked the other (**403** `blocked`, as in the chat). Blocking cancels a pending invitation between the two. It does not break up an existing team: either can leave, or the owner can remove the other.
+- **Project deleted**: it leaves every team member's profile, and its invitations disappear. The confirmation says how many co-contributors lose it.
+- **Someone returns** after leaving or being removed: same invitation flow. The +1s that included them count again.
+- **Account deleted**: the member leaves the team with it. An owner's projects go with their account, as today.
+- **Minors**: the app does not know members' ages, so the rules are the same for everyone: consent first, `noindex`, only a URL on-chain, no name in share metadata.
+
+### Data model
+
+**`project_contributors`** (slice 9)
+
+| Column | Notes |
+| --- | --- |
+| `id` | uuid |
+| `project_id`, `user_id` | Unique together, cascade on both. Never the owner (checked by the API). An invitation after an earlier one reuses the row |
+| `status` | `pending` \| `accepted` \| `declined` \| `cancelled` \| `left` \| `removed` |
+| `invited_at` | Start of the 30-day expiry and of the daily limit |
+| `status_changed_at` | Last answer, departure or removal. Start of the 30-day wait before a new invitation |
+| `created_at`, `updated_at` | |
+| `claim_triple_id`, `terms_tx_hash`, `terms_published_at`, `publish_attempts`, `publish_error`, `next_publish_at` | Slice 11, as on `projects` |
+
+Indexes on `(user_id, status)` for the profile and invitations, and `(project_id, status)` for the team.
+
+**`project_contributor_skills`** (slice 10): `(contributor_id, skill_id)`, unique together, cascade on the contributor. A member who accepted in slice 9 has none until they tick them. A skill removed from the project stops counting; the row stays, as for votes.
+
+**`project_vote_contributors`** (slice 10): the co-contributors a +1 includes. The owner is always included and has no row.
+
+| Column | Notes |
+| --- | --- |
+| `id` | uuid. The `source_id` of the deposit in slice 11 |
+| `vote_id`, `contributor_id` | Unique together, cascade on both |
+| `revoked_at` | Set when the +1 is withdrawn, cleared when it is given again |
+| `created_at` | |
+
+These rows are **kept and reopened, never deleted and recreated**. A redeem takes back the whole position an account holds on a claim, so a new row with a new id could let an old redeem take the new deposit with it.
+
+### API
+
+| Route | Slice | Change |
+| --- | --- | --- |
+| `GET /projects/:id/contributors` | 9 | Owner or admin: team and invitations, with their status |
+| `POST /projects/:id/contributors` | 9 | Owner: `{ userId }`. **400** `self_invite`; **403** `forbidden`, `blocked`; **404** `user_not_found`; **409** `already_invited`, `already_contributor`, `team_full`, `invitation_declined` (declined or left less than 30 days ago); **429** `rate_limited` |
+| `PATCH /projects/:id/contributors/me` | 9 | The member: `{ status: "accepted" \| "declined" \| "left" }`. Cancelled or expired invitation: **409** `invitation_not_pending`. Slice 10 adds `skillIds` (**400** `skill_not_on_project`), also accepted alone |
+| `DELETE /projects/:id/contributors/:userId` | 9 | Owner or admin: cancels the invitation or removes the co-contributor |
+| `GET /me/project-invitations` | 9 | Pending invitations of the viewer, for the count and the dashboard |
+| `GET /projects`, `GET /users/:id/projects`, `GET /projects/:id` | 9 | `Project` gains `contributors` (accepted only: id, display name, avatar), loaded in one batched query. Slice 11 adds each one's `proof` |
+| `GET /projects/:id` | 9 | With a session, `viewerInvitation` when one is pending |
+| `GET /users/:id/projects` | 9 | Also returns the projects the member contributes to |
+| `POST /help-requests` | 9 | `projectId` accepted from the owner and co-contributors. Others still get **403** `project_not_owned` |
+| `PUT /projects/:id/vote` | 9, 10 | `self_vote` for the team (9). A new +1 includes the whole team; on an active +1, `{ includeTeam: true }` adds those who joined since (10) |
+| `GET /projects/:id`, vote responses | 10 | `viewerVoteMissingIds`: co-contributors the viewer's +1 does not include |
+| `GET /users/:id/project-skill-vouches` | 10 | Also counts projects the member contributes to |
+
+Accepting and voting check the team inside their transaction, on a locked project row, so that a member cannot join and +1 at the same moment. Each API PR updates `openapi.yaml` and [web-api-integration.md](../guides/web-api-integration.md).
+
+### On Intuition (slice 11)
+
+The shape is the one of [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19): one more triple per co-contributor, `(co-contributor) contributedTo (project)`, on the same project atom. No new predicate. The slice adds a paragraph to the ADR.
+
+- **When the claim is created**: at the **first +1 that includes the co-contributor**, by the operator, through an outbox event `project_contributor.terms_requested`. Neither the invitation nor the acceptance creates anything on-chain, so creating projects and teams still spends no operator funds. If the member left before the event is processed, nothing is created.
+- **Who signs**: the voter, with one deposit per person on the team. The co-contributor signs nothing. A team of 6 makes 6 rows, under the 10 that one operation can hold, so one signature or a session key without a prompt. As with the first +1 today, a deposit waits until its claim exists.
+- **Rows**: the owner's deposit stays a `project_vote` row. Each co-contributor's deposit is a `member_attestations` row with `source_type = project_vote_contributor` and the `project_vote_contributors` id, reconciled with `reconcileMemberPosition`, which holds one position per source. Session keys accept this source.
+- **Proof of the voter's +1**: shown as confirmed once all its deposits are. The link leads to the deposit on the owner's claim.
+- **Someone leaves**: their unsigned deposits are cancelled. The claim and the signed deposits stay as history; voters are not asked to sign anything. A voter who withdraws later redeems everything they hold for this project, this claim included. If the member returns, the cancelled deposits of active +1s are queued again.
+- **Project deleted**: unsigned deposits of both sources are cancelled, signed ones stay.
+- **Flag**: `INTUITION_PROJECT_VOTES_ENABLED`, as for the owner's claim. `false` keeps everything in Postgres.
+- **+1s given before slice 11**: their deposits for co-contributors are queued when the claim is created, at the next +1 that includes them.
+
+**Cost on testnet**
+
+| What | Who pays | Cost |
+| --- | --- | --- |
+| Project alone, first +1 | Operator | About 0.2 tTRUST (project atom, owner's claim), plus 0.1 for the owner's person atom the first time |
+| Each co-contributor | Operator | About 0.1 tTRUST (claim), plus 0.1 for their person atom the first time. Once per person and project |
+| A +1 on a team of 3 | Voter's sponsored balance | 0.03 tTRUST in deposits instead of 0.01, returned to their account on withdrawal, less about 1% in fees each way |
+
+- **Cap on operator funds**: **10 co-contributor claims at most over the life of a project**, so that changing the team again and again does not create claims without end. Beyond that, co-contributors show in the app without a proof.
+- A full team of 6 multiplies a voter's deposits by 6: up to 1.2 tTRUST for 20 actions in a day, against 0.2 today. It stays in the member's account as positions. The daily limit does not change on testnet; review it before mainnet.
+
+### Delivery
+
+| Slice | Scope | Migration | Web3 |
+| --- | --- | --- | --- |
+| 9 — Team | `project_contributors`, invitations, team page, accept, decline, leave, remove, names on the page, hub and profiles, help requests by co-contributors, no self +1 | Yes | None (joining can queue the withdrawal of the member's own +1) |
+| 10 — +1 for the team | `project_vote_contributors`, `project_contributor_skills`, "Include Bob", vouches on co-contributors' profiles | Yes | None |
+| 11 — Claims of co-contributors | Publisher columns on `project_contributors`, claims by the operator, deposits and redeems per person, proof links, cap | Yes | Testnet |
+
+One PR each, in this order. Between 9 and 10, a +1 still supports the owner only and the page does not say otherwise; those voters can include the team once 10 is out. Each migration's journal `when` must be greater than every one on `Dev` when its PR merges ([database-migrations.md](../guides/database-migrations.md)).
+
+### Tests
+
+- **API, slice 9**: only the owner invites; each refusal of the table above; expired invitations free a seat; a pending invitation never appears in a public response; accepting withdraws the member's +1, also over the daily limit; co-contributor and owner get `self_vote`, a former co-contributor does not; leaving and removal hide the project from the profile and unlink their help requests; blocking cancels a pending invitation; an admin removes but does not invite; reads work without a session.
+- **API, slice 10**: a +1 includes the team of that moment; someone who joins later is not included until the voter asks; withdrawal and a new +1 reuse the same rows; vouches count only ticked skills, distinct voters, and members still on the team; the project count does not change with the team's size.
+- **API, slice 11**: no term is created by inviting or accepting; the first +1 that includes someone requests their claim, once; one deposit per person; withdrawal redeems them all, former co-contributors included; leaving cancels unsigned rows only; the cap of 10; the flag off. Golden-id test for a co-contributor's claim in `packages/blockchain`.
+- **Web**: team page, acceptance screen with the Intuition sentence and the +1 warning, names next to the +1 button, "Include Bob", dashboard without "Edit" on contributed projects.
+- **Browser**: the journey above from end to end with three accounts, in French and English, and at 390 px wide. For slice 11, a real +1 and a real withdrawal on dev, checked on the explorer.
+
+### Out of scope
+
+- Contribution spots and applications, and requests to join a project.
+- Invitation links, member search, inviting someone who has no account.
+- Edit rights for co-contributors, and handing the project over to another owner.
+- A role or a text per co-contributor ("design", "backend"): the ticked skills say it for now.
+- Letting the voter pick which team members to support.
+- Push or email notifications for invitations.
+- Checking contributions against the commits of the GitHub repository (idea 5).
+
+---
+
 ## Open questions
 
 1. ~~Turn the on-chain +1 on or keep it off by default?~~ **On by default** (decided 2026-12-19).
 2. **Unauthenticated GitHub API**: 60 requests per hour per server IP. A token (`GITHUB_TOKEN`, no scope) raises it to 5,000. The API reads it when set (slice 2); to decide whether dev and production get one.
-3. **Co-contributors**: other members listed on a project, each with their own `contributedTo` claim. Out of scope for now; the graph shape allows it. Contribution spots (places and skills wanted) are to be decided with it (2026-12-22).
+3. ~~Co-contributors~~: invited by the owner, each with their own `contributedTo` claim, slices 9 to 11 (specified 2026-12-23). Contribution spots (places and skills wanted) come later.
 4. ~~Contents of `/projects`~~: list with sort and skill filter, slice 6 (specified 2026-12-20).
 5. ~~Skills evidence~~: yes, through the +1 by skill, slice 7 (specified 2026-12-20).
 6. ~~Indexing of public project pages~~: `noindex` until members have a visibility setting (decided 2026-12-20).
 7. ~~Who can vouch for a skill~~: anyone but the owner (decided 2026-12-20). Restricting it to members who hold the skill can come later.
 8. ~~Skill vouches on-chain~~: Postgres only for now (decided 2026-12-20). `(project) hasTag (skill)` claims stay an option for later.
+9. **Accepting without Intuition**: should a co-contributor, or an owner, be able to show a project and refuse the on-chain claim? Not in slices 9 to 11: accepting covers both. To decide with the visibility setting (question 6), before mainnet.
 
 ---
 
