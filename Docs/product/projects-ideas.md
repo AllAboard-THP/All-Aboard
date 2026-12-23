@@ -4,15 +4,15 @@
 
 Related: [projects.md](projects.md) (source of truth for what is specified and built).
 
-| # | Idea | Effort | State on 2026-12-22 |
+| # | Idea | Effort | State on 2026-12-23 |
 |---|------|--------|---------------------|
 | 1 | Public, shareable project page | S | Built (slice 5) |
 | 2 | Fill the `/projects` page | S | Built (slice 6; "looking for help" filter in slice 8) |
 | 3 | A more visual page | S | To do |
 | 4 | +1 by skill | M | Built (slice 7) |
 | 5 | Verified GitHub repository | M | To do |
-| 6 | "This project is looking for help" | M | Built ([slice 8](projects.md#slice-8--looking-for-help-specified-2026-12-22)): linked help request. Contribution spots wait for idea 7 |
-| 7 | Co-contributors | M | To do |
+| 6 | "This project is looking for help" | M | Built ([slice 8](projects.md#slice-8--looking-for-help-specified-2026-12-22)): linked help request. Contribution spots come after idea 7 (decided 2026-12-23) |
+| 7 | Co-contributors | M | Specified, not built ([slices 9 to 11](projects.md#slices-9-to-11--co-contributors-specified-2026-12-23)) |
 | 8 | Project news in the feed | M | To do |
 | 9 | AI help when filling in a project | S | To do |
 
@@ -94,4 +94,4 @@ Start with a trio, in this order (all three are built since):
 2. **The `/projects` page (idea 2)**: it finally gives the navigation entry some content.
 3. **The +1 by skill (idea 4)**: it gives the vote meaning and feeds the CV, which is the promise of the product.
 
-Next would come "looking for help" (idea 6) and co-contributors (idea 7), which turn projects into activity rather than a showcase.
+Next came "looking for help" (idea 6, built) and co-contributors (idea 7, specified on 2026-12-23), which turn projects into activity rather than a showcase.
