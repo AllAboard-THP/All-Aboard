@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -17,6 +17,7 @@ import { MemberSigningPrompt } from "@/components/features/member-signing-prompt
 import { Link } from "@/i18n/navigation";
 import { txExplorerUrl } from "@/lib/intuition-proof";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import { MEMBER_SIGNING_QUERY_KEY } from "@/lib/member-signing-client";
 import { voteForProject, withdrawProjectVote } from "@/lib/project-client";
 
 type Props = {
@@ -57,6 +58,7 @@ export function ProjectVotePanel({
 }: Props) {
   const t = useTranslations("projects.vote");
   const tErrors = useTranslations("errors");
+  const queryClient = useQueryClient();
   const [count, setCount] = useState(initialCount);
   const [voted, setVoted] = useState(initialVoted);
   const [signature, setSignature] = useState(initialSignature);
@@ -81,6 +83,8 @@ export function ProjectVotePanel({
       return voteForProject(projectId, action.skillIds);
     },
     onSuccess: (state) => {
+      // A +1 queues a deposit to sign, a withdrawal a redeem (ADR 0011 §2c).
+      void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
       if (state) return apply(state);
       // Withdrawn: the +1 and its skills go.
       setCount((value) => Math.max(0, value - 1));
@@ -206,8 +210,9 @@ export function ProjectVotePanel({
           {error}
         </p>
       : null}
-      {voted && !isOwner ?
-        // The viewer's +1s still to confirm on Intuition (ADR 0011 §3).
+      {signedIn && !isOwner ?
+        // The viewer's +1s and withdrawals still to confirm (ADR 0011 §3):
+        // it must stay after a withdrawal, whose redeem is signed too.
         <MemberSigningPrompt />
       : null}
       {proof ?
