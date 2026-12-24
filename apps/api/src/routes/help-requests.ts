@@ -217,16 +217,18 @@ export function registerHelpRequestRoutes(
         .where(eq(responses.helpRequestId, id))
         .orderBy(responses.createdAt);
 
-      let visibleRows = viewerIsAdmin
+      // Moderation first: every later filter and count starts from these rows.
+      const allowedRows = viewerIsAdmin
         ? responseRows
         : responseRows.filter((r) => !r.flaggedForModeration);
+      let visibleRows = allowedRows;
       if (filterByCertifications) {
         const certByAuthorId = await certificationTagsByAuthorIds(
           db,
-          responseRows.map((r) => r.authorId),
+          allowedRows.map((r) => r.authorId),
         );
         const requestTags = loaded.helpRequest.tags ?? [];
-        visibleRows = responseRows.filter((r) =>
+        visibleRows = allowedRows.filter((r) =>
           responseVisibleUnderCertificationFilter(
             r.authorId,
             loaded.helpRequest.authorId,
@@ -259,7 +261,7 @@ export function registerHelpRequestRoutes(
           ? {
               certificationFilter: {
                 applied: true as const,
-                totalCount: responseRows.length,
+                totalCount: allowedRows.length,
                 visibleCount: visibleRows.length,
               },
             }

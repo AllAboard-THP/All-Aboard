@@ -899,6 +899,56 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(authors).not.toContain(charlieUserId);
     });
 
+    it("GET /help-requests/:id hides replies under moderation from mentors, with or without the filter", async () => {
+      const bobToken = app.jwt.sign({ sub: "bob@dev.local", role: "student" });
+      const createRes = await app.inject({
+        method: "POST",
+        url: "/help-requests",
+        headers: { authorization: `Bearer ${bobToken}` },
+        payload: { title: `Moderated reply ${randomUUID()}`, tags: ["react"] },
+      });
+      const { item } = JSON.parse(createRes.payload) as { item: { id: string } };
+      // Alice is certified in react: only moderation can hide her second reply.
+      await db.insert(responses).values([
+        { helpRequestId: item.id, authorId: aliceUserId, body: "Visible reply" },
+        {
+          helpRequestId: item.id,
+          authorId: aliceUserId,
+          body: "Reply under moderation",
+          flaggedForModeration: true,
+        },
+      ]);
+
+      const detailAs = async (role: "mentor" | "admin", query = "") => {
+        const sub = role === "mentor" ? "alice@dev.local" : "admin@dev.local";
+        const token = app.jwt.sign({ sub, role });
+        const res = await app.inject({
+          method: "GET",
+          url: `/help-requests/${item.id}${query}`,
+          headers: { authorization: `Bearer ${token}` },
+        });
+        expect(res.statusCode).toBe(200);
+        const detail = JSON.parse(res.payload) as {
+          responses: Array<{ body: string }>;
+          certificationFilter?: { totalCount: number; visibleCount: number };
+        };
+        return {
+          bodies: detail.responses.map((r) => r.body).sort(),
+          filter: detail.certificationFilter,
+        };
+      };
+
+      expect(await detailAs("mentor")).toEqual({ bodies: ["Visible reply"] });
+      // Not counted either: the page would say certifications hide it.
+      expect(await detailAs("mentor", "?filterByCertifications=true")).toEqual({
+        bodies: ["Visible reply"],
+        filter: { applied: true, totalCount: 1, visibleCount: 1 },
+      });
+      expect(await detailAs("admin")).toEqual({
+        bodies: ["Reply under moderation", "Visible reply"],
+      });
+    });
+
     it("GET /auth/me rejects sessions for a missing account", async () => {
       const token = app.jwt.sign({ sub: randomUUID(), role: "student" });
       const res = await app.inject({

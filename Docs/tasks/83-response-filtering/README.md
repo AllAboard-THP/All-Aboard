@@ -13,6 +13,8 @@ On `GET /help-requests/:id?filterByCertifications=true` (**mentor** JWT only):
 - Keep a response if the author is the **requester** (`help_requests.author_id`), or
 - If the author shares at least one certification tag with `help_requests.tags` (case-insensitive comparison).
 
+Replies under moderation are left out first, as without the filter: they are neither returned nor counted.
+
 Response includes `certificationFilter: { applied, totalCount, visibleCount }`.
 
 ## Auth
