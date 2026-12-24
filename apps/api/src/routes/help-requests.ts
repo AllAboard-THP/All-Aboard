@@ -153,7 +153,7 @@ export function registerHelpRequestRoutes(
       }
 
       const { id } = request.params as { id: string };
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -419,7 +419,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -542,7 +542,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -585,6 +585,9 @@ export function registerHelpRequestRoutes(
       const parsed = createResponseBodySchema.safeParse(request.body);
       if (!parsed.success) {
         return reply.code(400).send({ error: "invalid_body" });
+      }
+      if (!isUuid(id)) {
+        return reply.code(404).send({ error: "not_found" });
       }
       const helpRows = await db
         .select({ id: helpRequests.id })
@@ -652,6 +655,9 @@ export function registerHelpRequestRoutes(
       const parsed = updateResponseBodySchema.safeParse(request.body);
       if (!parsed.success) {
         return reply.code(400).send({ error: "invalid_body" });
+      }
+      if (!isUuid(responseId)) {
+        return reply.code(404).send({ error: "not_found" });
       }
       const rows = await db
         .select()
@@ -726,7 +732,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded || loaded.helpRequest.deletedAt) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -763,6 +769,9 @@ export function registerHelpRequestRoutes(
         id: string;
         responseId: string;
       };
+      if (!isUuid(responseId)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
       const rows = await db
         .select()
         .from(responses)

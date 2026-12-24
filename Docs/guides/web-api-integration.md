@@ -87,10 +87,11 @@ Type source of truth: [packages/types/src/index.ts](../packages/types/src/index.
 | `unauthorized` | 401 | JWT missing or invalid (`POST /help-requests`) |
 | `invalid_credentials` | 401 | Incorrect login password |
 | `duplicate` | 409 | Title already exists (`existingId` present) |
-| `not_found` | 404 | Request not found (`GET /help-requests/:id`) |
+| `not_found` | 404 | Request not found, or id that is not a UUID (`GET /help-requests/:id`) |
 | `database_unavailable` | 503 | `DATABASE_URL` missing or DB unreachable |
 | `login_not_configured` | 503 | Login unavailable (no DB + no dev fallback) |
 | `insert_failed` | 500 | Insert failed (rare) |
+| `internal_error` | 500 | Unexpected error; details are in the API log only |
 
 ### `GET /health`
 

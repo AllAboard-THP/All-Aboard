@@ -11,7 +11,7 @@ import {
   type AtomTerm,
   type TripleTerm,
 } from "@allaboard/blockchain";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, DrizzleQueryError, eq, inArray, isNull } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
 import { certifications, outboxEvents, skills } from "../db/schema.js";
 import type { IntuitionChain, TxReceipt } from "./chain.js";
@@ -186,7 +186,8 @@ export async function processCertificationEvents(
         .update(certifications)
         .set({
           publishAttempts: attempts,
-          publishError: message,
+          // Shown on the admin page: no SQL there, the log below keeps it.
+          publishError: err instanceof DrizzleQueryError ? "database_error" : message,
           nextPublishAt: new Date(now().getTime() + publishBackoffMs(attempts)),
         })
         .where(eq(certifications.id, cert.id));

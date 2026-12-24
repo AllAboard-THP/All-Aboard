@@ -221,7 +221,7 @@ export function registerAdminRoutes(
       if (!requireAdmin(request, reply)) return;
 
       const { id } = request.params as { id: string };
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded?.helpRequest.flaggedForModeration) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -248,7 +248,7 @@ export function registerAdminRoutes(
       if (!requireAdmin(request, reply)) return;
 
       const { id } = request.params as { id: string };
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded?.helpRequest.flaggedForModeration) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -273,6 +273,9 @@ export function registerAdminRoutes(
       if (!requireAdmin(request, reply)) return;
 
       const { id } = request.params as { id: string };
+      if (!isUuid(id)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
       const rows = await db
         .select()
         .from(responses)
@@ -303,6 +306,9 @@ export function registerAdminRoutes(
       if (!requireAdmin(request, reply)) return;
 
       const { id } = request.params as { id: string };
+      if (!isUuid(id)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
       const rows = await db
         .select()
         .from(responses)
@@ -385,6 +391,9 @@ export function registerAdminRoutes(
       if (typeof body?.active !== "boolean") {
         return reply.code(400).send({ error: "invalid_body" });
       }
+      if (!isUuid(id)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
 
       const [updated] = await db
         .update(denylistPatterns)
@@ -410,6 +419,9 @@ export function registerAdminRoutes(
       if (!requireAdmin(request, reply)) return;
 
       const { id } = request.params as { id: string };
+      if (!isUuid(id)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
       const deleted = await db
         .delete(denylistPatterns)
         .where(eq(denylistPatterns.id, id))
@@ -677,6 +689,9 @@ export function registerAdminRoutes(
       }
 
       const { id } = request.params as { id: string };
+      if (!isUuid(id)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
       const newRole = parsed.data.admin ? ("admin" as const) : ("student" as const);
       const [updated] = await db
         .update(users)
@@ -719,6 +734,9 @@ export function registerAdminRoutes(
       if (!requireAdmin(request, reply)) return;
 
       const { id } = request.params as { id: string };
+      if (!isUuid(id)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
       const rows = await db
         .select({ role: users.role })
         .from(users)
@@ -820,6 +838,9 @@ export function registerAdminRoutes(
       }
 
       const { id } = request.params as { id: string };
+      if (!isUuid(id)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
       const [updated] = await db
         .update(subjectRequests)
         .set({

@@ -6,6 +6,7 @@ import type {
   ResourcesListResponse,
   UpdateResourceResponse,
 } from "@allaboard/types";
+import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   memberAttestations,
@@ -176,7 +177,7 @@ export function registerResourceRoutes(
         return reply.code(503).send({ error: "database_unavailable" });
       }
       const { id } = request.params as { id: string };
-      const bundle = await loadResourceBundle(db, id);
+      const bundle = isUuid(id) ? await loadResourceBundle(db, id) : null;
       if (!bundle) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -227,7 +228,7 @@ export function registerResourceRoutes(
       }
 
       const { id } = request.params as { id: string };
-      const bundle = await loadResourceBundle(db, id);
+      const bundle = isUuid(id) ? await loadResourceBundle(db, id) : null;
       if (!bundle) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -293,7 +294,7 @@ export function registerResourceRoutes(
         return reply.code(503).send({ error: "database_unavailable" });
       }
       const { id } = request.params as { id: string };
-      const bundle = await loadResourceBundle(db, id);
+      const bundle = isUuid(id) ? await loadResourceBundle(db, id) : null;
       if (!bundle) {
         return reply.code(404).send({ error: "not_found" });
       }

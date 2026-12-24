@@ -6,6 +6,7 @@ import type {
   MentorFeedItem,
   MentorFeedResponse,
 } from "@allaboard/types";
+import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   helpRequests,
@@ -262,7 +263,7 @@ export function registerMentorRoutes(
       }
 
       const { id } = request.params as { id: string };
-      const bundle = await loadResourceBundle(db, id);
+      const bundle = isUuid(id) ? await loadResourceBundle(db, id) : null;
       if (!bundle || bundle.resource.status !== "pending") {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -320,7 +321,7 @@ export function registerMentorRoutes(
       }
 
       const { id } = request.params as { id: string };
-      const bundle = await loadResourceBundle(db, id);
+      const bundle = isUuid(id) ? await loadResourceBundle(db, id) : null;
       if (!bundle || bundle.resource.status !== "pending") {
         return reply.code(404).send({ error: "not_found" });
       }

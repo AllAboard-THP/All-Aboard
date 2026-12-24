@@ -214,6 +214,9 @@ export function registerConversationRoutes(
         return reply.code(404).send({ error: "user_not_found" });
       }
 
+      if (!isUuid(conversationId)) {
+        return reply.code(404).send({ error: "conversation_not_found" });
+      }
       const allowed = await isConversationParticipant(
         db,
         conversationId,
@@ -298,6 +301,9 @@ export function registerConversationRoutes(
         return reply.code(404).send({ error: "user_not_found" });
       }
 
+      if (!isUuid(conversationId)) {
+        return reply.code(404).send({ error: "conversation_not_found" });
+      }
       const allowed = await isConversationParticipant(
         db,
         conversationId,
@@ -581,6 +587,9 @@ export function registerConversationRoutes(
         return reply.code(404).send({ error: "user_not_found" });
       }
 
+      if (!isUuid(conversationId)) {
+        return reply.code(404).send({ error: "conversation_not_found" });
+      }
       const allowed = await isConversationParticipant(
         db,
         conversationId,
@@ -623,6 +632,9 @@ export function registerConversationRoutes(
         return reply.code(404).send({ error: "user_not_found" });
       }
 
+      if (!isUuid(conversationId)) {
+        return reply.code(404).send({ error: "conversation_not_found" });
+      }
       const allowed = await isConversationParticipant(
         db,
         conversationId,
