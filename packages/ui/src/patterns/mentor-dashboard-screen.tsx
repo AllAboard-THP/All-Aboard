@@ -1,9 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { GraduationCap } from "lucide-react";
 
 import { AllAboardLogoMark } from "../components/allaboard-logo-mark";
+import { Page, PageHeader } from "../components/page-header";
+import { Stat, StatStrip } from "../components/stat-strip";
+import { typeset } from "../lib/typeset";
 import { cn } from "../lib/utils";
 import {
   legacyLabelsEn,
@@ -28,7 +30,6 @@ import {
 } from "./legacy-mentor-patterns";
 import {
   APP_CHROME_HEADER_SIDEBAR_GRID_CLASS,
-  APP_GLASS_CARD_CLASS,
   APP_STAGE_CLASS,
   LANDING_EDGE_PADDING_CLASS,
 } from "./landing-layout";
@@ -42,42 +43,9 @@ export type MentorDashboardVariant = "standalone" | "content";
 
 function DashboardStage({ children }: { children: ReactNode }) {
   return (
-    <div className={cn(APP_STAGE_CLASS, "dashboard-stage relative flex min-h-[100dvh] flex-col")}>
+    <div className={cn(APP_STAGE_CLASS, "relative flex min-h-[100dvh] flex-col")}>
       <AppAbstractBackground />
       <div className="relative z-10 flex min-h-[100dvh] flex-col">{children}</div>
-    </div>
-  );
-}
-
-function MentorStatCard({
-  value,
-  label,
-  tone = "emerald",
-  highlight = false,
-}: {
-  value: string | number;
-  label: string;
-  tone?: "emerald" | "yellow" | "orange";
-  highlight?: boolean;
-}) {
-  const valueClass = {
-    emerald: "text-emerald-400",
-    yellow: "text-yellow-400",
-    orange: "text-orange-400",
-  }[tone];
-
-  return (
-    <div
-      className={cn(
-        "dashboard-stat-card flex-1",
-        highlight && tone === "yellow" && "ring-1 ring-yellow-400/40",
-        highlight && tone === "orange" && "ring-1 ring-red-400/40",
-      )}
-    >
-      <p className={cn("text-2xl font-bold sm:text-3xl", valueClass)}>{value}</p>
-      <p className="landing-eyebrow mt-1 text-[10px] text-muted-foreground normal-case tracking-wide">
-        {label}
-      </p>
     </div>
   );
 }
@@ -155,7 +123,7 @@ function MentorDashboardFooter({
               key={link.id}
               type="button"
               onClick={onDemoClick}
-              className="dashboard-hover-link rounded-md px-2 py-1 text-sm text-muted-foreground"
+              className="cursor-pointer text-sm text-muted-foreground transition-colors duration-300 hover:text-primary"
             >
               {link.label}
             </button>
@@ -176,59 +144,40 @@ function MentorDashboardMain({
   locale?: "fr" | "en";
 }) {
   const panelLabels = mentorLegacyLabels(labels, locale);
-  const hasPending = fixture.pendingCount > 0;
-  const hasHelp = fixture.helpCount > 0;
 
   return (
-    <div className="animate-fade-in mx-auto max-w-6xl space-y-6">
-      <div className="space-y-3">
-        <span className="dashboard-date-badge">{fixture.dateLabel}</span>
-        <div>
-          <h1 className="landing-hero-heading flex flex-wrap items-center gap-3 text-3xl font-bold tracking-tight sm:text-4xl">
-            <GraduationCap className="size-8 shrink-0 text-emerald-400 sm:size-9" aria-hidden />
-            <span className="landing-chrome-text">{labels.header.greetingPrefix}</span>{" "}
-            <span className="gradient-text">
-              {fixture.firstName}
-              {labels.header.greetingSuffix}
-            </span>
-          </h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground">{labels.header.subtitle}</p>
-        </div>
-      </div>
+    <Page width="wide">
+      <PageHeader
+        title={typeset(`${labels.header.greetingPrefix} ${fixture.firstName}${labels.header.greetingSuffix}`)}
+        description={labels.header.subtitle}
+        meta={<span>{fixture.dateLabel}</span>}
+      />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <MentorStatCard
-          value={fixture.publishedCount}
-          label={labels.header.statPublished}
-          tone="emerald"
-        />
-        <MentorStatCard
+      <StatStrip>
+        <Stat value={fixture.publishedCount} label={labels.header.statPublished} />
+        <Stat
           value={fixture.pendingCount}
           label={labels.header.statPending}
-          tone="yellow"
-          highlight={hasPending}
+          active={fixture.pendingCount > 0}
         />
-        <MentorStatCard
+        <Stat
           value={fixture.helpCount}
           label={labels.header.statHelp}
-          tone="orange"
-          highlight={hasHelp}
+          active={fixture.helpCount > 0}
         />
-      </div>
+      </StatStrip>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <MentorHelpPanel
           posts={fixture.helpPosts}
           labels={panelLabels}
-          className={cn(APP_GLASS_CARD_CLASS, "dashboard-glass-card mb-0 border-0 shadow-none")}
         />
         <MentorValidationPanel
           resources={fixture.pendingResources}
           labels={panelLabels}
-          className="dashboard-glass-card shadow-none"
         />
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -269,7 +218,7 @@ export function MentorDashboardScreen({
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <AppChromeSidebar activeId="mentor" showMentorDot />
 
-          <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <main className="relative z-10 min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
             <MentorDashboardMain labels={labels} fixture={fixture} locale={locale} />
           </main>
         </div>

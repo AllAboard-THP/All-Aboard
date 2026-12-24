@@ -49,12 +49,12 @@ export const mediaRecorderPanelLabelsFr: MediaRecorderPanelLabels = {
   previewVideo: "Aperçu de la vidéo",
   remaining: "Temps restant",
   permissionDenied: "Accès au micro ou à la caméra refusé.",
-  insecureContext: "L'enregistrement nécessite une connexion sécurisée (HTTPS).",
+  insecureContext: "L’enregistrement nécessite une connexion sécurisée (HTTPS).",
   notSupported: "Ce navigateur ne peut pas enregistrer ce message.",
   fileTooLarge: "Le fichier dépasse la taille maximale autorisée.",
-  noData: "Aucun son ni image n'a été enregistré.",
+  noData: "Aucun son ni image n’a été enregistré.",
   screenUnsupported:
-    "La capture d'écran n'est pas disponible sur ce navigateur. C'est souvent le cas sur Safari mobile.",
+    "La capture d’écran n’est pas disponible sur ce navigateur. C’est souvent le cas sur Safari mobile.",
 };
 
 export type MediaRecorderPanelProps = {
@@ -125,7 +125,7 @@ export function MediaRecorderPanel({
       data-slot="media-recorder-panel"
       data-phase={phase}
       className={cn(
-        "flex w-full max-w-md flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground shadow-sm",
+        "flex w-full max-w-md flex-col gap-3 surface-card p-4 text-card-foreground",
         className,
       )}
     >
@@ -214,7 +214,7 @@ export function MediaRecorderPanel({
       {showCaptureActions &&
       !screenCaptureSupported &&
       !(error === "not_supported" && mode === "screen") ? (
-        <p className="text-xs text-muted-foreground">{labels.screenUnsupported}</p>
+        <p className="text-meta text-muted-foreground">{labels.screenUnsupported}</p>
       ) : null}
     </div>
   );
@@ -222,7 +222,7 @@ export function MediaRecorderPanel({
 
 function LimitHint({ ms }: { ms: number }) {
   return (
-    <span className="text-xs font-normal tabular-nums opacity-80">
+    <span className="text-meta font-normal tabular-nums opacity-80">
       {formatRecorderClock(ms)}
     </span>
   );

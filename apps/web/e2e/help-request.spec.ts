@@ -18,7 +18,7 @@ async function loginAsBob(page: import("@playwright/test").Page) {
 async function createHelpRequest(page: import("@playwright/test").Page, title: string) {
   await loginAsBob(page);
   await page.goto("/help/new");
-  await expect(page.getByText("Publier une demande d'aide")).toBeVisible();
+  await expect(page.getByText("Publier une demande d’aide")).toBeVisible();
   await expect(page.getByRole("button", { name: "Publier" })).toBeVisible({
     timeout: 15_000,
   });
@@ -38,7 +38,7 @@ test.describe("parcours création demande", () => {
 
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByTestId("responses-empty")).toBeVisible();
-    await expect(page.getByText("Auteur :")).toBeVisible();
+    await expect(page.getByText("Par", { exact: true })).toBeVisible();
     // The author shows by name, linked to their public profile (not the raw uuid).
     const authorLink = page.getByRole("link", { name: "Bob Dev" });
     await expect(authorLink).toBeVisible();

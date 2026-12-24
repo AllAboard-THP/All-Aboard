@@ -11,6 +11,7 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
+import { Card, CardContent } from "@allaboard/ui/components/card";
 import {
   buildHelpRequestPayload,
   HelpRequestFormFields,
@@ -174,7 +175,7 @@ export function HelpRequestEditForm({ requestId, initialItem }: Props) {
         <AlertDescription>
           {tForm.rich("loginRequiredDescription", {
             link: () => (
-              <Link href={loginHref} className="text-primary underline">
+              <Link href={loginHref} className="link">
                 {tForm("loginRequiredLink")}
               </Link>
             ),
@@ -194,31 +195,33 @@ export function HelpRequestEditForm({ requestId, initialItem }: Props) {
   }
 
   return (
-    <div className="grid gap-4" data-testid="help-request-edit-form">
-      <HelpRequestFormFields
-        idPrefix="help-edit"
-        values={values}
-        onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-        subjects={subjectsQuery.data ?? []}
-        suggestTagsPending={suggestTagsMutation.isPending}
-        onSuggestTags={() => suggestTagsMutation.mutate()}
-        suggestTagsError={suggestTagsError}
-      />
-      {errorMessage ? (
-        <p className="m-0 text-sm text-destructive">{errorMessage}</p>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          disabled={mutation.isPending || authQuery.isPending || !values.title.trim()}
-          onClick={() => submit()}
-        >
-          {mutation.isPending ? tCommon("sending") : t("editSave")}
-        </Button>
-        <Button type="button" variant="outline" asChild>
-          <Link href={`/requests/${requestId}`}>{t("editCancel")}</Link>
-        </Button>
-      </div>
-    </div>
+    <Card>
+      <CardContent className="grid gap-5" data-testid="help-request-edit-form">
+        <HelpRequestFormFields
+          idPrefix="help-edit"
+          values={values}
+          onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+          subjects={subjectsQuery.data ?? []}
+          suggestTagsPending={suggestTagsMutation.isPending}
+          onSuggestTags={() => suggestTagsMutation.mutate()}
+          suggestTagsError={suggestTagsError}
+        />
+        {errorMessage ? (
+          <p className="m-0 text-sm text-destructive">{errorMessage}</p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            disabled={mutation.isPending || authQuery.isPending || !values.title.trim()}
+            onClick={() => submit()}
+          >
+            {mutation.isPending ? tCommon("sending") : t("editSave")}
+          </Button>
+          <Button type="button" variant="outline" asChild>
+            <Link href={`/requests/${requestId}`}>{t("editCancel")}</Link>
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

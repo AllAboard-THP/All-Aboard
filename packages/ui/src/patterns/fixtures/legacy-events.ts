@@ -22,7 +22,7 @@ export const legacyEvents: LegacyEvent[] = [
     category: "Général",
     online: true,
     description:
-      "48 h pour prototyper une solution d'entraide étudiante avec mentors et jury produit.",
+      "48 h pour prototyper une solution d’entraide étudiante avec mentors et jury produit.",
     location: "En ligne",
     organizer: "AllAboard",
     externalUrl: "#",

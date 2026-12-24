@@ -89,7 +89,7 @@ describe("MissionApplyPanel", () => {
     fireEvent.change(screen.getByLabelText("Pourquoi toi ?"), { target: { value: "Me" } });
     fireEvent.click(screen.getByRole("button", { name: "Candidater" }));
     expect(
-      await screen.findByText("Cette mission n'accepte plus de candidatures."),
+      await screen.findByText("Cette mission n’accepte plus de candidatures."),
     ).toBeTruthy();
   });
 

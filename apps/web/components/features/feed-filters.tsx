@@ -5,8 +5,9 @@ import type { Subject } from "@allaboard/types";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@allaboard/ui/components/button";
-import { Input } from "@allaboard/ui/components/input";
+import { SearchField } from "@allaboard/ui/components/search-field";
 
+import { FilterMenu } from "@/components/features/filter-menu";
 import { useRouter } from "@/i18n/navigation";
 import {
   feedHref,
@@ -34,15 +35,6 @@ export function FeedFilters({ subjects, params }: Props) {
     });
   }
 
-  function handleSubjectClick(slug: string) {
-    const nextSubject = params.subject === slug ? undefined : slug;
-    navigate({
-      ...params,
-      page: 1,
-      subject: nextSubject,
-    });
-  }
-
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const q = search.trim();
@@ -62,69 +54,45 @@ export function FeedFilters({ subjects, params }: Props) {
   }
 
   const hasActiveFilters = Boolean(params.subject || params.tag || params.q);
+  const subjectOptions = [
+    {
+      key: "all",
+      label: t("allSubjects"),
+      href: feedHref({ ...params, page: 1, subject: undefined }),
+      active: !params.subject,
+    },
+    ...subjects.map((subject) => ({
+      key: subject.id,
+      label: subject.name,
+      href: feedHref({ ...params, page: 1, subject: subject.slug }),
+      active: params.subject === subject.slug,
+    })),
+  ];
 
   return (
-    <div className="mb-6 space-y-4" data-testid="feed-filters">
-      {subjects.length > 0 ? (
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label={t("subjectFilterAria")}
-        >
-          {subjects.map((subject) => {
-            const selected = params.subject === subject.slug;
-            return (
-              <Button
-                key={subject.id}
-                type="button"
-                size="sm"
-                variant={selected ? "default" : "outline"}
-                aria-pressed={selected}
-                disabled={isPending}
-                onClick={() => handleSubjectClick(subject.slug)}
-                style={
-                  selected
-                    ? {
-                        backgroundColor: subject.accentColor,
-                        borderColor: subject.accentColor,
-                      }
-                    : {
-                        borderColor: `${subject.accentColor}66`,
-                        color: subject.accentColor,
-                      }
-                }
-              >
-                {subject.name}
-              </Button>
-            );
-          })}
-        </div>
-      ) : null}
-
+    <div className="flex flex-col gap-4" data-testid="feed-filters">
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={handleSearchSubmit}
         role="search"
       >
-        <Input
-          type="search"
+        <SearchField
+          className="min-w-[12rem]"
           name="q"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t("searchPlaceholder")}
           aria-label={t("searchAria")}
-          className="max-w-md flex-1"
-          autoComplete="off"
+          submitLabel={t("searchSubmit")}
           disabled={isPending}
         />
-        <Button type="submit" variant="secondary" size="sm" disabled={isPending}>
-          {t("searchSubmit")}
-        </Button>
+        {subjects.length > 0 ? (
+          <FilterMenu name={t("subject")} label={t("subjectFilterAria")} options={subjectOptions} />
+        ) : null}
         {hasActiveFilters ? (
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
+            variant="quiet"
             disabled={isPending}
             onClick={clearFilters}
           >
@@ -139,7 +107,7 @@ export function FeedFilters({ subjects, params }: Props) {
           {" · "}
           <button
             type="button"
-            className="text-primary underline"
+            className="link cursor-pointer"
             onClick={() =>
               navigate({
                 ...params,

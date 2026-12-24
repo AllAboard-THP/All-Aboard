@@ -143,7 +143,7 @@ function PublicProfilePageStory() {
         <ProfileAboutReadOnly
           title={pageLabels.aboutTitle}
           bio={identity.bio}
-          emptyLabel="Cette personne n'a pas encore rédigé de bio."
+          emptyLabel="Cette personne n’a pas encore rédigé de bio."
         />
       }
       sidebar={

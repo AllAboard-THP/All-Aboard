@@ -33,7 +33,8 @@ const labels: PostCardLabels = {
   responsesCount: (count) => `${count} réponses`,
   likesCount: (count) => `${count} likes`,
   urgent: "Urgent",
-  resolved: "Résolu",
+  resolved: "Résolue",
+  inDiscussion: "En discussion",
   filterByTagAria: (tag) => `Filtrer par ${tag}`,
   forProject: (title) => `Pour le projet : ${title}`,
 };
@@ -54,6 +55,22 @@ describe("PostCard", () => {
     );
     const link = screen.getByRole("link", { name: "Pour le projet : Bike map" });
     expect(link.getAttribute("href")).toBe("/projects/p-1");
+  });
+
+  it("leaves the author out when only an account id is known", () => {
+    renderWithI18n(
+      <PostCard
+        item={{
+          id: "req-1",
+          title: "Mon index n'est pas utilisé",
+          authorId: "7cc5b34a-a7d8-403a-a53c-6f8dfa2890dd",
+          createdAt: "2026-05-26T12:30:00.000Z",
+        }}
+        labels={labels}
+      />,
+    );
+    expect(screen.queryByText(/7cc5b34a/)).toBeNull();
+    expect(screen.queryByText(/Auteur/)).toBeNull();
   });
 
   it("renders title link, metadata, subject, tags, and stats", () => {

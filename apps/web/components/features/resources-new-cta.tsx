@@ -28,7 +28,7 @@ export function ResourcesNewCta() {
   const label = canPublish ? t("newCtaMentor") : t("newCtaStudent");
 
   return (
-    <Button size="sm" asChild data-testid="resources-new-cta">
+    <Button asChild data-testid="resources-new-cta">
       <Link href="/resources/new">{label}</Link>
     </Button>
   );

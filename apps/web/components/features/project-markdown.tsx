@@ -56,57 +56,59 @@ function omitNode<P extends { node?: unknown }>(props: P): Omit<P, "node"> {
 
 const components: Components = {
   h1: (props) => (
-    <h2 className="mt-6 mb-3 text-2xl font-semibold text-foreground first:mt-0" {...omitNode(props)} />
+    <h2 className="mt-8 mb-3 text-[1.5rem] leading-tight font-[600] tracking-[-0.03em] text-foreground first:mt-0" {...omitNode(props)} />
   ),
   h2: (props) => (
-    <h3 className="mt-6 mb-3 text-xl font-semibold text-foreground first:mt-0" {...omitNode(props)} />
+    <h3 className="text-heading mt-8 mb-2.5 text-foreground first:mt-0" {...omitNode(props)} />
   ),
   h3: (props) => (
-    <h4 className="mt-5 mb-2 text-lg font-semibold text-foreground first:mt-0" {...omitNode(props)} />
+    <h4 className="text-subheading mt-6 mb-2 text-foreground first:mt-0" {...omitNode(props)} />
   ),
   h4: (props) => (
-    <h5 className="mt-4 mb-2 text-base font-semibold text-foreground first:mt-0" {...omitNode(props)} />
+    <h5 className="mt-4 mb-2 text-base font-[620] text-foreground first:mt-0" {...omitNode(props)} />
   ),
   h5: (props) => (
-    <h6 className="mt-4 mb-2 text-sm font-semibold text-foreground first:mt-0" {...omitNode(props)} />
+    <h6 className="mt-4 mb-2 text-sm font-[620] text-foreground first:mt-0" {...omitNode(props)} />
   ),
   h6: (props) => (
-    <h6 className="mt-4 mb-2 text-sm font-semibold text-muted-foreground first:mt-0" {...omitNode(props)} />
+    <h6 className="mt-4 mb-2 text-sm font-[620] text-muted-foreground first:mt-0" {...omitNode(props)} />
   ),
-  p: (props) => <p className="my-3 leading-relaxed" {...omitNode(props)} />,
+  p: (props) => <p className="my-3 leading-[1.7]" {...omitNode(props)} />,
   a: ({ href, ...props }) =>
     href?.startsWith("#") ?
       <a
         href={href}
-        className="font-medium text-primary underline-offset-2 hover:underline"
+        className="link"
         {...omitNode(props)}
       />
     : <a
         href={href}
         target="_blank"
         rel="noopener noreferrer nofollow"
-        className="font-medium text-primary underline-offset-2 hover:underline"
+        className="link"
         {...omitNode(props)}
       />,
-  ul: (props) => <ul className="my-3 list-disc pl-6" {...omitNode(props)} />,
-  ol: (props) => <ol className="my-3 list-decimal pl-6" {...omitNode(props)} />,
+  ul: (props) => <ul className="my-3 list-disc pl-6 marker:text-arrival-soft" {...omitNode(props)} />,
+  ol: (props) => <ol className="my-3 list-decimal pl-6 marker:text-arrival-soft" {...omitNode(props)} />,
   li: (props) => <li className="my-1" {...omitNode(props)} />,
   blockquote: (props) => (
-    <blockquote className="my-3 border-l-2 border-border pl-4 text-muted-foreground" {...omitNode(props)} />
+    <blockquote className="mx-0 my-4 rounded-md bg-background px-4 py-1 text-copy" {...omitNode(props)} />
   ),
   code: ({ className, ...props }) => (
     <code
       className={
-        className ?? "rounded bg-muted px-1 py-0.5 font-mono text-[0.9em] text-foreground"
+        className ?? "rounded-sm bg-background px-1.5 py-0.5 font-mono text-[0.88em] text-primary"
       }
       {...omitNode(props)}
     />
   ),
   pre: (props) => (
-    <pre
-      className="my-3 overflow-x-auto rounded-md bg-muted p-4 font-mono text-sm leading-relaxed"
-      {...omitNode(props)}
-    />
+    <div className="code-well my-4">
+      <pre
+        className="m-0 overflow-x-auto px-4 py-3.5 font-mono text-[0.84rem] leading-relaxed"
+        {...omitNode(props)}
+      />
+    </div>
   ),
   hr: (props) => <hr className="my-6 border-border" {...omitNode(props)} />,
   table: (props) => (
@@ -115,9 +117,9 @@ const components: Components = {
     </div>
   ),
   th: (props) => (
-    <th className="border border-border px-3 py-1.5 text-left font-semibold" {...omitNode(props)} />
+    <th className="border-b border-border py-2 pr-6 text-left font-[600] text-foreground" {...omitNode(props)} />
   ),
-  td: (props) => <td className="border border-border px-3 py-1.5" {...omitNode(props)} />,
+  td: (props) => <td className="border-b border-border py-2 pr-6" {...omitNode(props)} />,
   img: ({ src, alt, ...props }) =>
     typeof src === "string" && src.startsWith("https://") ?
       // eslint-disable-next-line @next/next/no-img-element -- remote README images, unknown hosts
@@ -141,7 +143,7 @@ const components: Components = {
  */
 export function ProjectMarkdown({ source }: { source: string }) {
   return (
-    <div className="text-base break-words text-foreground" data-testid="project-markdown">
+    <div className="text-base break-words text-copy" data-testid="project-markdown">
       <Markdown
         skipHtml
         remarkPlugins={[remarkGfm]}

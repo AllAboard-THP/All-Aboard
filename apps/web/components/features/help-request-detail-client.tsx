@@ -16,14 +16,13 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { Card, CardContent } from "@allaboard/ui/components/card";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
 import { Label } from "@allaboard/ui/components/label";
+import { NativeCheck } from "@allaboard/ui/components/native-check";
+import { SectionHeader } from "@allaboard/ui/components/page-header";
+import { Node } from "@allaboard/ui/components/rows";
+import { MemberText } from "@allaboard/ui/patterns/member-text";
 import { Textarea } from "@allaboard/ui/components/textarea";
 import {
   authorDisplayLabel,
@@ -41,6 +40,7 @@ import {
   mapApiError,
   throwFromApiResponse,
 } from "@/lib/map-api-error";
+import { REPLY_ANCHOR } from "@/lib/reply-anchor";
 type Props = {
   requestId: string;
   initialDetail: HelpRequestDetailResponse;
@@ -148,17 +148,11 @@ function ResponseItem({
   if (!isAuthor) {
     return (
       <Card>
-        <CardContent className="pt-6">
-          <p className="m-0 text-sm text-foreground">{response.body}</p>
-          <p
-            className="mt-2 mb-0 text-xs text-muted-foreground"
-            data-testid="response-author"
-          >
-            <AuthorName
-              item={response}
-              className="font-medium text-foreground hover:text-primary hover:underline"
-            />
+        <CardContent>
+          <p className="mt-0 mb-2 text-sm" data-testid="response-author">
+            <AuthorName item={response} className="link-quiet font-[600]" />
           </p>
+          <MemberText text={response.body} copyLabel={t("copyCode")} />
           {viewerAskedRequest && response.authorProfileId ? (
             <Button variant="outline" size="sm" className="mt-3" asChild>
               <Link
@@ -179,7 +173,7 @@ function ResponseItem({
 
   return (
     <Card data-testid="response-item-owned">
-      <CardContent className="grid gap-3 pt-6">
+      <CardContent className="grid gap-3">
         {editing ? (
           <>
             <Label htmlFor={`response-edit-${response.id}`}>
@@ -218,16 +212,10 @@ function ResponseItem({
           </>
         ) : (
           <>
-            <p className="m-0 text-sm text-foreground">{response.body}</p>
-            <p
-              className="m-0 text-xs text-muted-foreground"
-              data-testid="response-author"
-            >
-              <AuthorName
-                item={response}
-                className="font-medium text-foreground hover:text-primary hover:underline"
-              />
+            <p className="-mb-1 mt-0 text-sm" data-testid="response-author">
+              <AuthorName item={response} className="link-quiet font-[600]" />
             </p>
+            <MemberText text={response.body} copyLabel={t("copyCode")} />
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -363,16 +351,14 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
     <>
       {isMentor ? (
         <div
-          className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/30 px-4 py-3"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3"
           data-testid="mentor-cert-filter-panel"
         >
           <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
-            <input
-              type="checkbox"
+            <NativeCheck
               checked={filterByCertifications}
               onChange={(e) => setFilterByCertifications(e.target.checked)}
               data-testid="mentor-cert-filter-toggle"
-              className="size-4 rounded border-input"
             />
             {t("certFilter")}
           </label>
@@ -389,35 +375,29 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
 
       {q.isFetching && !q.isPending ? (
         <p
-          className="mb-3 text-sm text-muted-foreground"
+          className="m-0 text-sm text-muted-foreground"
           data-testid="help-request-refetching"
         >
           {tCommon("updating")}
         </p>
       ) : null}
 
-      <section aria-label={t("responsesSection")} className="mb-6">
-        <h2 className="mb-3 text-lg font-semibold text-foreground">
-          {t("responsesSection")}
-        </h2>
+      <section aria-label={t("responsesSection")} className="flex flex-col gap-4">
+        <SectionHeader title={t("responsesSection")} />
         {responses.length === 0 ? (
-          <Card data-testid="responses-empty">
-            <CardHeader>
-              <CardTitle className="text-base">
-                {t("responsesEmptyTitle")}
-              </CardTitle>
-              <CardDescription>
-                {t("responsesEmptyDescription")}
-              </CardDescription>
-            </CardHeader>
-          </Card>
+          <EmptyState
+            data-testid="responses-empty"
+            title={t("responsesEmptyTitle")}
+            description={t("responsesEmptyDescription")}
+          />
         ) : (
           <ul
-            className="flex list-none flex-col gap-3 p-0"
+            className="node-rail m-0 list-none p-0"
             data-testid="responses-list"
           >
             {responses.map((r) => (
               <li key={r.id} data-testid="response-item">
+                <Node />
                 <ResponseItem
                   response={r}
                   requestId={requestId}
@@ -430,17 +410,19 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
         )}
       </section>
 
-      <section aria-label={t("replySection")} className="mb-6">
-        <h2 className="mb-3 text-lg font-semibold text-foreground">
-          {t("replySection")}
-        </h2>
+      <section
+        id={REPLY_ANCHOR}
+        aria-label={t("replySection")}
+        className="flex scroll-mt-28 flex-col gap-4"
+      >
+        <SectionHeader title={t("replySection")} />
         {!isAuthenticated && !authQuery.isPending ? (
           <Alert data-testid="reply-login-required">
             <AlertTitle>{tForm("loginRequiredTitle")}</AlertTitle>
             <AlertDescription>
               {tForm.rich("loginRequiredDescription", {
                 link: () => (
-                  <Link href={loginHref} className="text-primary underline">
+                  <Link href={loginHref} className="link">
                     {tForm("loginRequiredLink")}
                   </Link>
                 ),
@@ -449,7 +431,7 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
           </Alert>
         ) : (
           <Card data-testid="response-form">
-            <CardContent className="grid gap-4 pt-6">
+            <CardContent className="grid gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="response-body">{t("replyBody")}</Label>
                 <Textarea
@@ -464,6 +446,7 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
               ) : null}
               <Button
                 type="button"
+                className="justify-self-start"
                 disabled={mutation.isPending || !body.trim()}
                 onClick={() => submit()}
               >

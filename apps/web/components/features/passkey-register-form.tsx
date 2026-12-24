@@ -7,7 +7,9 @@ import { useState } from "react";
 import { Button } from "@allaboard/ui/components/button";
 import { Input } from "@allaboard/ui/components/input";
 import { Label } from "@allaboard/ui/components/label";
+import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { LegalCguButton } from "@allaboard/ui/components/legal-cgu-button";
+import { AuthSwitch } from "@allaboard/ui/patterns/auth-layout";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
   ApiRequestError,
@@ -87,23 +89,28 @@ export function PasskeyRegisterForm({ returnTo = "/", onCguClick }: Props) {
           autoComplete="email"
         />
       </div>
-      <label className="flex cursor-pointer items-start gap-2 text-sm text-foreground">
-        <input
-          type="checkbox"
+      <label className="flex w-fit cursor-pointer items-start gap-2.5 text-sm text-foreground">
+        <NativeCheck
           checked={acceptCgu}
           onChange={(e) => setAcceptCgu(e.target.checked)}
           data-testid="register-accept-cgu"
-          className="mt-0.5 size-4 rounded border-input"
+          aria-label={t("acceptCgu")}
+          className="mt-px"
         />
-        <span>{t("acceptCgu")}</span>
+        <span>
+          {onCguClick
+            ? t.rich("acceptCguLinked", {
+                cgu: (chunks) => (
+                  <LegalCguButton
+                    label={String(chunks)}
+                    ariaLabel={t("readCgu")}
+                    onClick={onCguClick}
+                  />
+                ),
+              })
+            : t("acceptCgu")}
+        </span>
       </label>
-      {onCguClick ? (
-        <LegalCguButton
-          label={t("readCgu")}
-          onClick={onCguClick}
-          className="justify-self-start"
-        />
-      ) : null}
       {errorMessage ? (
         <p className="m-0 text-sm text-destructive" role="alert">
           {errorMessage}
@@ -111,20 +118,21 @@ export function PasskeyRegisterForm({ returnTo = "/", onCguClick }: Props) {
       ) : null}
       <Button
         type="submit"
+        size="cta"
         disabled={mutation.isPending || !canSubmit}
-        className="w-full"
+        className="my-1.5 w-full"
       >
         {mutation.isPending ? tCommon("sending") : t("registerSubmit")}
       </Button>
-      <p className="m-0 text-center text-sm text-muted-foreground">
+      <AuthSwitch>
         {t("hasAccount")}{" "}
         <Link
           href={`/login${returnTo !== "/" ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`}
-          className="font-medium text-primary underline"
+          className="link"
         >
           {t("loginLink")}
         </Link>
-      </p>
+      </AuthSwitch>
     </form>
   );
 }

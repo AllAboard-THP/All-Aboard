@@ -133,7 +133,7 @@ describe("HelpRequestEditForm", () => {
     fireEvent.change(screen.getByLabelText("Titre de la demande"), {
       target: { value: "Updated title" },
     });
-    fireEvent.change(screen.getByLabelText("Tags (optionnel, séparés par virgule)"), {
+    fireEvent.change(screen.getByLabelText("Tags (séparés par une virgule)"), {
       target: { value: "nextjs" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));

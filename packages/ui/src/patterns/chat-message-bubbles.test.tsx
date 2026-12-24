@@ -16,14 +16,14 @@ describe("chat message bubbles", () => {
       <AudioBubble
         src="https://example.com/fixtures/voice.webm"
         durationMs={12_000}
-        caption="À tout à l'heure"
+        caption="À tout à l’heure"
         labels={labels}
       />,
     );
 
     expect(screen.getByLabelText("Message vocal").tagName).toBe("AUDIO");
     expect(screen.getByText("0:12")).toBeTruthy();
-    expect(screen.getByText("À tout à l'heure")).toBeTruthy();
+    expect(screen.getByText("À tout à l’heure")).toBeTruthy();
   });
 
   it("shows a sending badge on a pending video", () => {
@@ -74,7 +74,7 @@ describe("chat message bubbles", () => {
         labels={labels}
       />,
     );
-    const link = screen.getByLabelText("Ouvrir l'image en grand") as HTMLAnchorElement;
+    const link = screen.getByLabelText("Ouvrir l’image en grand") as HTMLAnchorElement;
     expect(link.href).toBe("https://r2/x.png");
     expect(link.target).toBe("_blank");
     expect(screen.getByAltText("erreur.png")).toBeTruthy();

@@ -10,6 +10,7 @@ import type {
 } from "@allaboard/ui/patterns/fixtures/student-dashboard";
 
 import type { AppLocale } from "@/i18n/routing";
+import { excerpt } from "@/lib/excerpt";
 import { formatRelativeTime } from "@/lib/format-relative-time";
 
 export type StudentDashboardCopy = {
@@ -18,7 +19,6 @@ export type StudentDashboardCopy = {
   todoReplies: (count: number) => string;
   todoUnread: string;
   messageFrom: (name: string) => string;
-  activityReply: (title: string) => string;
 };
 
 export type StudentDashboardSource = {
@@ -91,13 +91,12 @@ function buildTodos(
 function buildRecentActivity(
   feedItems: HelpRequest[],
   locale: AppLocale,
-  copy: StudentDashboardCopy,
 ): DashboardActivityItem[] {
   return feedItems.slice(0, 5).map((item) => ({
     id: `feed-${item.id}`,
     kind: "reply",
-    title: copy.activityReply(item.title),
-    excerpt: item.body?.trim() ? item.body.trim().slice(0, 120) : undefined,
+    title: item.title,
+    excerpt: excerpt(item.body, 120) || undefined,
     href: `/requests/${item.id}`,
     timeAgo: formatRelativeTime(item.createdAt, locale),
   }));
@@ -132,11 +131,7 @@ export function mapStudentDashboardFixture(
     dateLabel: source.copy.dateLabel,
     summaryLine: source.copy.summaryLine(activeRequests, unreadMessages),
     todos,
-    recentActivity: buildRecentActivity(
-      source.feedItems,
-      source.locale,
-      source.copy,
-    ),
+    recentActivity: buildRecentActivity(source.feedItems, source.locale),
     shortcuts: SHORTCUTS,
     badgeCounts: {
       dashboard: dashboardCount > 0 ? dashboardCount : undefined,

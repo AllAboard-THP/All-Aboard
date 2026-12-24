@@ -87,7 +87,7 @@ function DuplicateErrorStory() {
     <Alert variant="destructive">
       <AlertTitle>{labels.duplicateTitle}</AlertTitle>
       <AlertDescription>
-        <span className="font-medium text-primary underline">
+        <span className="link">
           {labels.duplicateLink}
         </span>
       </AlertDescription>

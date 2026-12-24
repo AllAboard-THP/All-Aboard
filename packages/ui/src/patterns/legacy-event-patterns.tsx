@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Calendar, ExternalLink, Hourglass, MapPin, Building2 } from "lucide-react";
+import { ExternalLink, Hourglass, MapPin, Building2 } from "lucide-react";
 
-import { Button } from "../components/button";
+import { Button, buttonVariants } from "../components/button";
+import { PageHeader } from "../components/page-header";
 import {
   legacyLabelsFr,
   type LegacyLabels,
@@ -14,7 +15,7 @@ import {
   type LegacyEvent,
 } from "./fixtures/legacy-events";
 import { legacySubjects } from "./fixtures/legacy-subjects";
-import { APP_GLASS_CARD_CLASS } from "./landing-layout";
+import { SURFACE_CARD_CLASS } from "./landing-layout";
 import { legacyDemoToast } from "./legacy-story-feedback";
 
 const EVENTS_PAGE_SIZE = 2;
@@ -52,34 +53,34 @@ export function EventCard({
   return (
     <article
       className={cn(
-        APP_GLASS_CARD_CLASS,
-        "rounded-2xl p-5",
+        SURFACE_CARD_CLASS,
+        "p-5",
         className,
       )}
     >
       <div className="flex items-start gap-4">
-        <div className="min-w-[56px] shrink-0 rounded-xl bg-white/10 px-3 py-2 text-center">
-          <p className="text-xl leading-none font-bold text-accent">
+        <div className="min-w-14 shrink-0 rounded-md border border-border bg-background px-3 py-2 text-center">
+          <p className="text-xl leading-none text-foreground">
             {event.dateDay}
           </p>
-          <p className="text-xs text-muted-foreground uppercase">
+          <p className="m-0 text-xs text-muted-foreground">
             {event.dateMonth}
           </p>
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold transition-colors hover:text-accent">
+            <h3 className="font-semibold transition-colors duration-300 hover:text-primary">
               {event.title}
             </h3>
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs">
+            <span className="rounded-sm border border-border bg-secondary px-2 py-0.5 text-xs text-copy">
               {event.eventType}
             </span>
-            <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-xs text-indigo-300">
+            <span className="rounded-sm border border-ice-line bg-ice-fill px-2 py-0.5 text-xs text-ice">
               {event.category}
             </span>
             {event.online ? (
-              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-emerald-400">
+              <span className="rounded-sm border border-arrival-line bg-accent px-2 py-0.5 text-xs text-primary">
                 {labels.events.onlineBadge}
               </span>
             ) : null}
@@ -109,7 +110,8 @@ export function EventCard({
           <Button
             type="button"
             size="xs"
-            className="shrink-0 bg-accent/20 text-accent hover:bg-accent/30"
+            variant="outline"
+            className="shrink-0"
             onClick={() => legacyDemoToast(labels.events.registerCta)}
           >
             {labels.events.registerCta}
@@ -184,12 +186,8 @@ export function FilterPillBar({
           <button
             key={pill.id}
             type="button"
-            className={cn(
-              "rounded-full px-3 py-1 text-sm transition-colors",
-              active
-                ? "bg-primary text-primary-foreground"
-                : "bg-white/10 text-muted-foreground hover:bg-white/20",
-            )}
+            aria-pressed={active}
+            className={buttonVariants({ variant: "choice", size: "sm" })}
             onClick={() => setActiveId(pill.id)}
           >
             {pill.label}
@@ -237,7 +235,7 @@ export function PaginationBar({
       <button
         type="button"
         disabled={currentPage <= 1}
-        className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/10 disabled:opacity-40"
+        className="cursor-pointer rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-300 hover:text-primary disabled:opacity-40"
         onClick={() => setPage(Math.max(1, currentPage - 1))}
       >
         ‹
@@ -246,12 +244,8 @@ export function PaginationBar({
         <button
           key={page}
           type="button"
-          className={cn(
-            "min-w-8 rounded-lg px-3 py-1.5 text-sm transition-colors",
-            page === currentPage
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:bg-white/10",
-          )}
+          aria-current={page === currentPage ? "page" : undefined}
+          className={buttonVariants({ variant: "choice", size: "sm" })}
           onClick={() => setPage(page)}
         >
           {page}
@@ -260,7 +254,7 @@ export function PaginationBar({
       <button
         type="button"
         disabled={currentPage >= totalPages}
-        className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/10 disabled:opacity-40"
+        className="cursor-pointer rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors duration-300 hover:text-primary disabled:opacity-40"
         onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
       >
         ›
@@ -277,13 +271,11 @@ export function EventsPageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-8", className)}>
-      <h1 className="mb-2 flex items-center gap-3 text-3xl font-bold">
-        <Calendar className="size-7 text-accent" />
-        {labels.events.title}
-      </h1>
-      <p className="text-muted-foreground">{labels.events.subtitle}</p>
-    </div>
+    <PageHeader
+      className={cn("mb-8", className)}
+      title={labels.events.title}
+      description={labels.events.subtitle}
+    />
   );
 }
 
@@ -300,8 +292,8 @@ export function EventsUpcomingSection({
 }) {
   return (
     <section className={className}>
-      <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-        <Hourglass className="size-4 text-accent" />
+      <h2 className="mb-4 flex items-center gap-2 text-subheading">
+        <Hourglass className="size-4 text-arrival-soft" aria-hidden />
         {labels.events.upcomingTitle}
       </h2>
       <EventCardList events={events} labels={labels} />

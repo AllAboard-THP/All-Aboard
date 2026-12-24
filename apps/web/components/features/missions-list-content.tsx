@@ -3,12 +3,10 @@ import { getTranslations } from "next-intl/server";
 
 import { Alert, AlertDescription, AlertTitle } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { ChoiceRow } from "@allaboard/ui/components/choice-row";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { Rows } from "@allaboard/ui/components/rows";
 
 import { MissionCard } from "@/components/features/mission-card";
 import { Link } from "@/i18n/navigation";
@@ -27,7 +25,6 @@ type Props = {
 
 export async function MissionsListContent({ items, error, params, canPost }: Props) {
   const t = await getTranslations("missions");
-  const tCommon = await getTranslations("common");
 
   const filters: { label: string; href: string; active: boolean }[] = [
     { label: t("filterAll"), href: missionsHref({ status: params.status }), active: !params.kind },
@@ -39,43 +36,38 @@ export async function MissionsListContent({ items, error, params, canPost }: Pro
   ];
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-6">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-            {tCommon("brand")}
-          </p>
-          <h1 className="mt-2 mb-2 text-3xl font-semibold text-foreground md:text-4xl">
-            {t("title")}
-          </h1>
-          <p className="m-0 max-w-prose text-base text-muted-foreground">
-            {t("description")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link href="/dashboard/missions">{t("dashboardLink")}</Link>
-          </Button>
-          {canPost ?
-            <Button asChild data-testid="missions-new-cta">
-              <Link href="/missions/new">{t("newCta")}</Link>
+    <Page>
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href="/dashboard/missions">{t("dashboardLink")}</Link>
             </Button>
-          : null}
-        </div>
-      </header>
+            {canPost ?
+              <Button asChild data-testid="missions-new-cta">
+                <Link href="/missions/new">{t("newCta")}</Link>
+              </Button>
+            : null}
+          </>
+        }
+      />
 
-      <nav aria-label={t("filtersAria")} className="mb-4 flex flex-wrap gap-2">
+      <ChoiceRow as="nav" aria-label={t("filtersAria")}>
         {filters.map((filter) => (
           <Button
             key={filter.href}
             size="sm"
-            variant={filter.active ? "default" : "outline"}
+            variant="choice"
             asChild
           >
-            <Link href={filter.href}>{filter.label}</Link>
+            <Link href={filter.href} aria-current={filter.active ? "page" : undefined}>
+              {filter.label}
+            </Link>
           </Button>
         ))}
-        <Button size="sm" variant="ghost" asChild>
+        <Button size="sm" variant="quiet" className="sm:ml-auto!" asChild>
           <Link
             href={missionsHref({
               ...params,
@@ -85,7 +77,7 @@ export async function MissionsListContent({ items, error, params, canPost }: Pro
             {params.status === "completed" ? t("showCurrent") : t("showCompleted")}
           </Link>
         </Button>
-      </nav>
+      </ChoiceRow>
 
       {error ?
         <Alert variant="destructive" data-testid="missions-load-error">
@@ -95,25 +87,22 @@ export async function MissionsListContent({ items, error, params, canPost }: Pro
       : null}
 
       {!error && items.length === 0 ?
-        <Card data-testid="missions-empty">
-          <CardHeader>
-            <CardTitle className="text-lg">{t("emptyTitle")}</CardTitle>
-            <CardDescription>
-              {canPost ? t("emptyDescriptionMentor") : t("emptyDescription")}
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          data-testid="missions-empty"
+          title={t("emptyTitle")}
+          description={canPost ? t("emptyDescriptionMentor") : t("emptyDescription")}
+        />
       : null}
 
       {!error && items.length > 0 ?
-        <ul className="m-0 flex list-none flex-col gap-4 p-0" data-testid="missions-list">
+        <Rows data-testid="missions-list">
           {items.map((mission) => (
             <li key={mission.id}>
               <MissionCard mission={mission} />
             </li>
           ))}
-        </ul>
+        </Rows>
       : null}
-    </div>
+    </Page>
   );
 }

@@ -7,6 +7,7 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
+import { Page } from "@allaboard/ui/components/page-header";
 
 import { ProfileContent } from "@/components/features/profile-content";
 import { Link } from "@/i18n/navigation";
@@ -24,20 +25,20 @@ export default async function ProfilePage() {
 
   if (!token) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert data-testid="profile-unauthenticated">
           <AlertTitle>{t("loginRequiredTitle")}</AlertTitle>
           <AlertDescription>
             {t.rich("loginRequiredDescription", {
               link: () => (
-                <Link href="/login?returnTo=%2Fprofile" className="text-primary underline">
+                <Link href="/login?returnTo=%2Fprofile" className="link">
                   {t("loginRequiredLink")}
                 </Link>
               ),
             })}
           </AlertDescription>
         </Alert>
-      </div>
+      </Page>
     );
   }
 
@@ -48,17 +49,17 @@ export default async function ProfilePage() {
 
   if (!meResult.ok) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert variant="destructive" data-testid="profile-load-error">
           <AlertTitle>{t("loadErrorTitle")}</AlertTitle>
           <AlertDescription>{meResult.error}</AlertDescription>
         </Alert>
-        <div className="mt-4">
+        <div>
           <Button variant="outline" asChild>
             <Link href="/">{tFeed("backToFeed")}</Link>
           </Button>
         </div>
-      </div>
+      </Page>
     );
   }
 

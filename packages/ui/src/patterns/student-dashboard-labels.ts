@@ -118,7 +118,7 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
     messages: "Messages",
     mentor: "Espace mentor",
     profile: "Mon profil",
-    adminOverview: "Vue d'ensemble",
+    adminOverview: "Vue d’ensemble",
     adminUsers: "Utilisateurs",
     adminModeration: "Modération",
     settings: "Paramètres",
@@ -138,7 +138,7 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
       resources: { title: "Ressources", all: "Toutes les ressources" },
       newRequest: {
         title: "Nouvelle demande",
-        description: "Publie une question pour l'entraide.",
+        description: "Publie une question pour l’entraide.",
         create: "Créer une demande",
         backToFeed: "Retour au fil",
       },
@@ -159,7 +159,7 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
       admin: {
         title: "Administration",
         description: "Modération et gestion des comptes.",
-        overview: "Vue d'ensemble",
+        overview: "Vue d’ensemble",
         users: "Utilisateurs",
         moderation: "Modération",
       },
@@ -168,18 +168,18 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
   header: {
     greetingPrefix: "Bonjour",
     greetingSuffix: " !",
-    subtitle: "Reprends là où tu t'es arrêtée.",
+    subtitle: "Reprends là où tu en étais.",
     primaryCta: "Nouvelle demande",
   },
   inbox: {
     title: "À faire",
     empty: "Tout est à jour.",
-    emptyCta: "Parcourir l'entraide",
+    emptyCta: "Parcourir l’entraide",
     overflow: (count) => `+${count} autres`,
   },
   activity: {
     title: "Activité récente",
-    viewAll: "Voir tout le fil",
+    viewAll: "Voir tout le feed",
     empty: "Aucune activité récente.",
     kinds: {
       reply: "Réponse",
@@ -275,7 +275,7 @@ export const studentDashboardLabelsEn: StudentDashboardLabels = {
   },
   inbox: {
     title: "To do",
-    empty: "You're all caught up.",
+    empty: "You’re all caught up.",
     emptyCta: "Browse peer help",
     overflow: (count) => `+${count} more`,
   },

@@ -6,21 +6,17 @@ import type {
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
-import { Badge } from "@allaboard/ui/components/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { PlusOnes } from "@allaboard/ui/components/plus-ones";
+import { Recognition } from "@allaboard/ui/components/recognition";
+import { Node, Row, RowMeta, Rows, RowText, RowTitle } from "@allaboard/ui/components/rows";
+import { cn } from "@allaboard/ui/lib/utils";
 
 import { CertificationWithdrawButton } from "@/components/features/certification-withdraw-button";
 import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
 import { SkillCertificationForm } from "@/components/features/skill-certification-form";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { formatDateTime } from "@/lib/format-datetime";
+import { formatShortDateTime } from "@/lib/format-datetime";
 import { CERTIFICATIONS_ANCHOR } from "@/lib/certifications-anchor";
 import { certificationDisclosure, certificationProofUrl } from "@/lib/intuition-proof";
 
@@ -67,132 +63,151 @@ export async function UserCertificationsCard({
     groups.flatMap((group) => group.items.map((item) => item.proof)),
   );
 
+  const received = groups.reduce((sum, group) => sum + group.count, 0);
+  const hasFooter =
+    groups.length === 0 ||
+    projectVouches.length > 0 ||
+    Boolean(disclosure) ||
+    Boolean(eligibility) ||
+    (Boolean(viewerId) && !isOwnProfile);
+
   return (
-    <Card
+    <section
       id={CERTIFICATIONS_ANCHOR}
-      className="mb-6 scroll-mt-24"
+      className="flex scroll-mt-28 flex-col gap-4"
       data-testid="user-certifications"
     >
-      <CardHeader>
-        <CardTitle className="text-lg">{t("title")}</CardTitle>
-        <CardDescription>{t("description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {groups.length === 0 ?
-          <p className="m-0 text-sm text-muted-foreground">
-            {isOwnProfile ? t("emptyOwn") : t("empty")}
-          </p>
-        : <ul className="m-0 flex list-none flex-col gap-4 p-0">
+      <Recognition
+        figure={
+          received > 0 ? <PlusOnes figure text={t("count", { count: received })} /> : undefined
+        }
+      >
+        <h2 className="text-heading m-0 text-foreground">{t("title")}</h2>
+        <p className="mt-1.5 mb-0 max-w-[26rem] text-sm leading-relaxed text-copy">
+          {t("description")}
+        </p>
+      </Recognition>
+
+      <div className="surface-card overflow-hidden">
+        {groups.length > 0 ?
+          <Rows bare>
             {groups.map((group) => (
-              <li key={group.skill.id} data-testid="certification-group">
-                <div className="mb-2 flex items-center gap-2">
-                  <Badge variant="secondary">{group.skill.label}</Badge>
-                  {group.count > 0 ?
-                    <span className="text-sm text-muted-foreground">
-                      {t("count", { count: group.count })}
-                    </span>
+              <li key={group.skill.id}>
+                <Row
+                  data-testid="certification-group"
+                  node={<Node on={group.count > 0} color="var(--honey)" />}
+                  head={<RowTitle as="h3">{group.skill.label}</RowTitle>}
+                  status={
+                    group.count > 0 ?
+                      <PlusOnes className="text-[1.35rem]" text={t("count", { count: group.count })} />
+                    : undefined
+                  }
+                >
+                  {vouchesBySkill.has(group.skill.id) ?
+                    <RowMeta className="mt-1" data-testid="certification-project-vouches">
+                      {t("projectVouches", { count: vouchesBySkill.get(group.skill.id)! })}
+                    </RowMeta>
                   : null}
-                </div>
-                {vouchesBySkill.has(group.skill.id) ?
-                  <p
-                    className="mt-0 mb-2 pl-2 text-sm text-muted-foreground"
-                    data-testid="certification-project-vouches"
-                  >
-                    {t("projectVouches", { count: vouchesBySkill.get(group.skill.id)! })}
-                  </p>
-                : null}
-                <ul className="m-0 flex list-none flex-col gap-2 p-0 pl-2">
-                  {group.items.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex items-start justify-between gap-3 border-l border-border pl-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="m-0 text-sm">
-                          <Link
-                            href={`/users/${item.attester.id}`}
-                            className="font-medium text-foreground hover:text-primary hover:underline"
-                          >
-                            {item.attester.displayName}
-                          </Link>{" "}
-                          <span className="text-xs text-muted-foreground">
-                            {formatDateTime(item.createdAt, locale)}
-                          </span>
-                        </p>
-                        {item.comment ?
-                          <p className="mt-1 mb-0 text-sm leading-relaxed text-muted-foreground">
-                            {item.comment}
-                          </p>
-                        : null}
-                        {item.proof ?
-                          <p className="mt-1 mb-0 text-xs text-muted-foreground">
-                            {certificationProofUrl(item.proof) ?
-                              <a
-                                href={certificationProofUrl(item.proof)!}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary hover:underline"
-                                data-testid="certification-proof-link"
-                              >
-                                {t("proofLink")}
-                              </a>
-                            : <span data-testid="certification-proof-published">
-                                {t("proofPublished")}
-                              </span>
-                            }
-                          </p>
-                        : null}
-                      </div>
-                      {viewerId && item.attester.id === viewerId ?
-                        <CertificationWithdrawButton
-                          recipientId={userId}
-                          certificationId={item.id}
-                          published={Boolean(item.proof)}
-                        />
-                      : null}
-                    </li>
-                  ))}
-                </ul>
+                  {group.items.length > 0 ?
+                    <ul className="m-0 mt-2.5 flex list-none flex-col gap-3 p-0">
+                      {group.items.map((item) => (
+                        <li key={item.id}>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <RowMeta className="facts gap-x-0">
+                                <Link href={`/users/${item.attester.id}`} className="link-quiet">
+                                  {item.attester.displayName}
+                                </Link>
+                                <span>{formatShortDateTime(item.createdAt, locale)}</span>
+                              </RowMeta>
+                              {viewerId && item.attester.id === viewerId ?
+                                <CertificationWithdrawButton
+                                  recipientId={userId}
+                                  certificationId={item.id}
+                                  published={Boolean(item.proof)}
+                                />
+                              : null}
+                            </div>
+                            {item.comment ?
+                              <RowText className="mt-0.5">{item.comment}</RowText>
+                            : null}
+                            {item.proof ?
+                              <RowMeta className="mt-0.5">
+                                {certificationProofUrl(item.proof) ?
+                                  <a
+                                    href={certificationProofUrl(item.proof)!}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    data-testid="certification-proof-link"
+                                  >
+                                    {t("proofLink")}
+                                  </a>
+                                : <span data-testid="certification-proof-published">
+                                    {t("proofPublished")}
+                                  </span>
+                                }
+                              </RowMeta>
+                            : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  : null}
+                </Row>
               </li>
             ))}
-          </ul>
-        }
-
-        {projectVouches.length > 0 ?
-          <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-            {t("projectVouchesNote")}
-          </p>
+          </Rows>
         : null}
 
-        {disclosure ?
-          <p
-            className="m-0 text-xs leading-relaxed text-muted-foreground"
-            data-testid="certification-proof-disclosure"
-          >
-            {t(disclosure)}
-          </p>
-        : null}
-
-        {viewerId && !isOwnProfile ?
-          // The viewer's own +1s, still to sign on Intuition (ADR 0011 §3).
-          <MemberSigningPrompt />
-        : null}
-
-        {eligibility ?
-          eligibility.eligible ?
-            <SkillCertificationForm
-              recipientId={userId}
-              recipientName={displayName}
-              skills={remainingSkills}
-            />
-          : <p
-              className="m-0 text-sm text-muted-foreground"
-              data-testid="certification-not-eligible"
-            >
-              {t("notEligible", { name: displayName })}
+        <div
+          className={cn(
+            "flex flex-col gap-5 px-(--gutter) py-6",
+            groups.length > 0 && "inset-rule",
+            !hasFooter && "hidden",
+          )}
+        >
+          {groups.length === 0 ?
+            <p className="m-0 text-sm text-copy">
+              {isOwnProfile ? t("emptyOwn") : t("empty")}
             </p>
-        : null}
-      </CardContent>
-    </Card>
+          : null}
+
+          {projectVouches.length > 0 ?
+            <p className="m-0 text-meta leading-relaxed text-muted-foreground">
+              {t("projectVouchesNote")}
+            </p>
+          : null}
+
+          {disclosure ?
+            <p
+              className="m-0 text-meta leading-relaxed text-muted-foreground"
+              data-testid="certification-proof-disclosure"
+            >
+              {t(disclosure)}
+            </p>
+          : null}
+
+          {viewerId && !isOwnProfile ?
+            // The viewer's own +1s, still to sign on Intuition (ADR 0011 §3).
+            <MemberSigningPrompt />
+          : null}
+
+          {eligibility ?
+            eligibility.eligible ?
+              <SkillCertificationForm
+                recipientId={userId}
+                recipientName={displayName}
+                skills={remainingSkills}
+              />
+            : <p
+                className="m-0 text-sm text-muted-foreground"
+                data-testid="certification-not-eligible"
+              >
+                {t("notEligible", { name: displayName })}
+              </p>
+          : null}
+        </div>
+      </div>
+    </section>
   );
 }

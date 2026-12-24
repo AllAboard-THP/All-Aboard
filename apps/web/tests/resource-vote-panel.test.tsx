@@ -77,7 +77,7 @@ describe("ResourceVotePanel on-chain (#216)", () => {
     expect(vote.getAttribute("href")).toBe(`https://testnet.explorer.intuition.systems/tx/${TX}`);
     expect(vote.textContent).toBe("Your vote on Intuition ↗");
     const proof = screen.getByTestId("resource-votes-proof");
-    expect(proof.textContent).toContain("deposit from the voter's own account");
+    expect(proof.textContent).toContain("deposit from the voter’s own account");
     expect(proof.querySelector("a")?.getAttribute("href")).toBe(
       `https://testnet.explorer.intuition.systems/tx/${TX}`,
     );

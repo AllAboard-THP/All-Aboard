@@ -6,13 +6,7 @@ import { PostSocialActions } from "@/components/features/post-social-actions";
 import { renderWithI18n } from "./i18n-test-utils";
 
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({
-    children,
-    href,
-  }: {
-    children: React.ReactNode;
-    href: string;
-  }) => <a href={href}>{children}</a>,
+  Link: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 
 vi.mock("@/lib/social-client", () => ({
@@ -63,6 +57,20 @@ describe("PostSocialActions", () => {
       expect(screen.getByTestId("post-social-login-hint")).toBeTruthy();
     });
     expect(screen.getByRole("link").getAttribute("href")).toContain("/login");
+  });
+
+  it("gives a signed-out reader one link per row in a list", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 }),
+    );
+
+    renderActions({ compact: true });
+
+    const link = await screen.findByTestId("post-social-login-hint");
+    expect(screen.getAllByRole("link")).toEqual([link]);
+    expect(link.getAttribute("href")).toContain("/login");
+    expect(link.getAttribute("aria-label")).toBe("Se connecter pour aimer ou sauvegarder");
+    expect(link.textContent).toBe("2");
   });
 
   it("renders like and bookmark controls when authenticated", async () => {

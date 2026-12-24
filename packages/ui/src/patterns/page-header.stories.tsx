@@ -1,16 +1,28 @@
 import type { Meta, StoryObj } from "@storybook/react";
 
+import { Avatar, AvatarFallback } from "../components/avatar";
+import { Badge } from "../components/badge";
 import { Button } from "../components/button";
+import { Page, PageHeader } from "../components/page-header";
+import { SubjectCell } from "../components/subject";
 import { useMvpPatternLabels } from "../i18n/storybook-locale";
-import { Separator } from "../components/separator";
+import { patternStoryParameters } from "./pattern-story-frame";
 
 const meta = {
   title: "Patterns/PageHeader",
-  parameters: {
-    layout: "fullscreen",
-  },
+  component: PageHeader,
+  parameters: patternStoryParameters,
   tags: ["autodocs"],
-} satisfies Meta;
+  decorators: [
+    (Story) => (
+      <div className="p-6">
+        <Page>
+          <Story />
+        </Page>
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof PageHeader>;
 
 export default meta;
 
@@ -20,72 +32,74 @@ function FeedHeroStory() {
   const labels = useMvpPatternLabels().pageHeader;
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
-      <header className="mb-6">
-        <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-          {labels.feedEyebrow}
-        </p>
-        <h1 className="mt-2 mb-2 text-3xl font-semibold text-foreground md:text-4xl">
-          {labels.feedTitle}
-        </h1>
-        <p className="m-0 max-w-prose text-base text-muted-foreground">
-          {labels.feedDescription}
-        </p>
-        <div className="mt-4">
-          <Button>{labels.feedCta}</Button>
-        </div>
-      </header>
-      <Separator />
-    </div>
+    <PageHeader
+      title={labels.feedTitle}
+      description={labels.feedDescription}
+      actions={<Button>{labels.feedCta}</Button>}
+    />
   );
 }
 
 function MentorHeroStory() {
   const labels = useMvpPatternLabels().pageHeader;
 
-  return (
-    <div className="mx-auto max-w-3xl p-6">
-      <header className="mb-6">
-        <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-          {labels.mentorEyebrow}
-        </p>
-        <h1 className="mt-2 mb-2 text-3xl font-semibold text-foreground">
-          {labels.mentorTitle}
-        </h1>
-        <p className="m-0 text-muted-foreground">{labels.mentorDescription}</p>
-      </header>
-      <Separator />
-    </div>
-  );
+  return <PageHeader title={labels.mentorTitle} description={labels.mentorDescription} />;
 }
 
 function DetailHeroStory() {
-  const labels = useMvpPatternLabels().pageHeader;
+  const labels = useMvpPatternLabels();
 
   return (
-    <div className="mx-auto max-w-3xl p-6">
-      <header className="mb-6">
-        <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-          {labels.detailEyebrow}
-        </p>
-        <h1 className="mt-2 mb-2 text-3xl font-semibold text-foreground">
-          {labels.detailTitle}
-        </h1>
-        <p className="text-base text-muted-foreground">{labels.detailMeta}</p>
-      </header>
-      <Separator />
-    </div>
+    <PageHeader
+      back={
+        <a href="#feed">
+          {labels.emptyState.backToFeed}
+        </a>
+      }
+      title={labels.pageHeader.detailTitle}
+      meta={
+        <>
+          <span>{labels.pageHeader.detailMeta}</span>
+          <Badge variant="destructive">Urgent</Badge>
+        </>
+      }
+    />
   );
 }
 
 export const FeedHero: Story = {
+  args: { title: "" },
   render: () => <FeedHeroStory />,
 };
 
 export const MentorHero: Story = {
+  args: { title: "" },
   render: () => <MentorHeroStory />,
 };
 
 export const DetailHero: Story = {
+  args: { title: "" },
   render: () => <DetailHeroStory />,
+};
+
+export const SubjectHero: Story = {
+  args: {
+    title: "PostgreSQL",
+    description: "Requêtes, index, modélisation et migrations.",
+    leading: <SubjectCell label="PG" icon="database" color="#60a5fa" lit />,
+    meta: <span>12 demandes</span>,
+  },
+};
+
+export const ProfileHero: Story = {
+  args: {
+    title: "Alice Dev",
+    description: "Mentor, web et API.",
+    leading: (
+      <Avatar className="size-16">
+        <AvatarFallback>AD</AvatarFallback>
+      </Avatar>
+    ),
+    actions: <Button variant="outline">Envoyer un message</Button>,
+  },
 };

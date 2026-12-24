@@ -55,14 +55,34 @@ export function AdminChatReportActions({ reportId, status, canDeleteMessage }: P
           <AlertDescription>{tErrors(errorKey)}</AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {status === "open" ? (
           <>
+            <Button
+              type="button"
+              size="sm"
+              variant="soft"
+              disabled={pending}
+              data-testid={`admin-chat-report-resolve-${reportId}`}
+              onClick={() => mutation.mutate({ status: "resolved" })}
+            >
+              {t("resolve")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="quiet"
+              disabled={pending}
+              data-testid={`admin-chat-report-dismiss-${reportId}`}
+              onClick={() => mutation.mutate({ status: "dismissed" })}
+            >
+              {t("dismiss")}
+            </Button>
             {canDeleteMessage ? (
               <Button
                 type="button"
                 size="sm"
-                variant="destructive"
+                variant="quietDanger"
                 disabled={pending}
                 data-testid={`admin-chat-report-delete-${reportId}`}
                 onClick={() => {
@@ -73,25 +93,6 @@ export function AdminChatReportActions({ reportId, status, canDeleteMessage }: P
                 {t("resolveAndDelete")}
               </Button>
             ) : null}
-            <Button
-              type="button"
-              size="sm"
-              disabled={pending}
-              data-testid={`admin-chat-report-resolve-${reportId}`}
-              onClick={() => mutation.mutate({ status: "resolved" })}
-            >
-              {t("resolve")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={pending}
-              data-testid={`admin-chat-report-dismiss-${reportId}`}
-              onClick={() => mutation.mutate({ status: "dismissed" })}
-            >
-              {t("dismiss")}
-            </Button>
           </>
         ) : (
           <Button

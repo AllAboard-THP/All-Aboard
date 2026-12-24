@@ -75,12 +75,12 @@ export function AdminUserRoleActions({ userId, role }: Props) {
           <AlertDescription>{tErrors(errorKey)}</AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-x-2">
         <Button
           type="button"
-          size="sm"
-          variant="ghost"
-          className="h-auto justify-start px-0 text-xs"
+          variant="quiet"
+          size="xs"
+          className="text-meta"
           disabled={pending}
           data-testid={`admin-user-admin-toggle-${userId}`}
           onClick={handleAdminToggle}
@@ -90,9 +90,9 @@ export function AdminUserRoleActions({ userId, role }: Props) {
         {!isAdmin ? (
           <Button
             type="button"
-            size="sm"
-            variant="ghost"
-            className="h-auto justify-start px-0 text-xs"
+            variant="quiet"
+            size="xs"
+            className="text-meta"
             disabled={pending}
             data-testid={`admin-user-mentor-toggle-${userId}`}
             onClick={() => mentorMutation.mutate()}

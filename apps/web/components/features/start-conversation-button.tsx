@@ -49,7 +49,6 @@ export function StartConversationButton({
     <div className="flex flex-col gap-2">
       <Button
         type="button"
-        size="sm"
         disabled={mutation.isPending}
         data-testid="start-conversation-button"
         onClick={() => mutation.mutate()}

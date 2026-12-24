@@ -1,8 +1,6 @@
 import { getTranslations } from "next-intl/server";
 
-import { Button } from "@allaboard/ui/components/button";
-
-import { Link } from "@/i18n/navigation";
+import { PagePagination } from "@/components/features/page-pagination";
 import {
   resourcesPageHref,
   type ResourcesPageParams,
@@ -28,42 +26,19 @@ export async function ResourcesPagination({
     return null;
   }
 
-  const hasPrev = page > 1;
-  const hasNext = page < totalPages;
-
   return (
-    <nav
-      className="mt-6 flex flex-wrap items-center justify-between gap-3"
-      aria-label={t("paginationAria")}
-      data-testid="resources-pagination"
-    >
-      <p className="m-0 text-sm text-muted-foreground">
-        {t("paginationSummary", { page, totalPages, total })}
-      </p>
-      <div className="flex gap-2">
-        {hasPrev ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link href={resourcesPageHref(params, page - 1)}>
-              {t("paginationPrev")}
-            </Link>
-          </Button>
-        ) : (
-          <Button variant="outline" size="sm" disabled>
-            {t("paginationPrev")}
-          </Button>
-        )}
-        {hasNext ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link href={resourcesPageHref(params, page + 1)}>
-              {t("paginationNext")}
-            </Link>
-          </Button>
-        ) : (
-          <Button variant="outline" size="sm" disabled>
-            {t("paginationNext")}
-          </Button>
-        )}
-      </div>
-    </nav>
+    <PagePagination
+      ariaLabel={t("paginationAria")}
+      testId="resources-pagination"
+      summary={t("paginationSummary", { page, totalPages, total })}
+      previous={{
+        label: t("paginationPrev"),
+        href: page > 1 ? resourcesPageHref(params, page - 1) : undefined,
+      }}
+      next={{
+        label: t("paginationNext"),
+        href: page < totalPages ? resourcesPageHref(params, page + 1) : undefined,
+      }}
+    />
   );
 }

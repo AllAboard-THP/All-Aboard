@@ -68,8 +68,8 @@ export function AdminDenylistCreateForm() {
           <AlertDescription>{tErrors(errorKey)}</AlertDescription>
         </Alert>
       ) : null}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-2">
           <Label htmlFor="denylist-label">{t("labelField")}</Label>
           <Input
             id="denylist-label"
@@ -78,14 +78,14 @@ export function AdminDenylistCreateForm() {
             disabled={mutation.isPending}
           />
         </div>
-        <div className="space-y-2">
+        <div className="grid gap-2">
           <Label htmlFor="denylist-pattern">{t("patternField")}</Label>
           <Input
             id="denylist-pattern"
             value={pattern}
             onChange={(event) => setPattern(event.target.value)}
             disabled={mutation.isPending}
-            className="font-mono text-sm"
+            className="font-mono text-[0.84rem] md:text-[0.84rem]"
           />
         </div>
       </div>

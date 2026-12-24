@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  BookOpen,
   Briefcase,
+  CircleUserRound,
   Compass,
   FolderGit2,
   GraduationCap,
@@ -65,7 +65,7 @@ export const APP_SIDEBAR_NAV: AppSidebarNavDef[] = [
   { id: "missions", href: "/missions", icon: Briefcase, group: "community" },
   { id: "projects", href: "/projects", icon: FolderGit2, group: "community" },
   { id: "messages", href: "/messages", icon: MessageSquare, group: "community" },
-  { id: "profile", href: "/profile", icon: BookOpen, group: "community" },
+  { id: "profile", href: "/profile", icon: CircleUserRound, group: "community" },
 ];
 
 /** Visible when role is mentor or admin. */
@@ -141,7 +141,9 @@ export function isAppSidebarItemActive(pathname: string | null, href: string): b
     return (
       path === "/feed" ||
       path.startsWith("/feed/") ||
-      path.startsWith("/requests/")
+      path.startsWith("/requests/") ||
+      // A public profile opens from a request and leads back to the feed.
+      path.startsWith("/users/")
     );
   }
 
@@ -162,7 +164,7 @@ export function isAppSidebarItemActive(pathname: string | null, href: string): b
   }
 
   if (href === "/profile") {
-    return path === "/profile" || path.startsWith("/profile/");
+    return path === "/profile" || path.startsWith("/profile/") || path.startsWith("/me/");
   }
 
   if (href === "/admin/users") {
@@ -174,7 +176,13 @@ export function isAppSidebarItemActive(pathname: string | null, href: string): b
   }
 
   if (href === "/admin") {
-    return path === "/admin";
+    // The sections without an entry of their own belong to the overview.
+    return (
+      path === "/admin" ||
+      (path.startsWith("/admin/") &&
+        !isAppSidebarItemActive(path, "/admin/users") &&
+        !isAppSidebarItemActive(path, "/admin/moderation"))
+    );
   }
 
   return path === href || path.startsWith(`${href}/`);

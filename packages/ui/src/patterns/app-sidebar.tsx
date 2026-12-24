@@ -60,6 +60,8 @@ export type AppSidebarProps = {
   mentorDot?: boolean;
   contextPanel?: AppSidebarContextPanel | null;
   contextLinkLabels?: Record<string, string>;
+  /** Page being read, to mark its link in the context block. */
+  currentHref?: string;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   prefersReducedMotion?: boolean;
@@ -85,6 +87,7 @@ export function AppSidebar({
   mentorDot,
   contextPanel,
   contextLinkLabels = {},
+  currentHref,
   expanded: expandedProp,
   onExpandedChange,
   prefersReducedMotion: prefersReducedMotionProp,
@@ -144,6 +147,13 @@ export function AppSidebar({
     sidebarContext?.setExpanded(next);
   }, [expanded, forceExpanded, onExpandedChange, sidebarContext]);
 
+  // The block at the bottom only brings links that the navigation does not have.
+  const extraPanel = useMemo(() => {
+    const known = new Set(flatItems.map((item) => item.href).filter(Boolean));
+    const links = contextPanel?.links.filter((link) => !link.href || !known.has(link.href)) ?? [];
+    return contextPanel && links.length > 0 ? { ...contextPanel, links } : null;
+  }, [contextPanel, flatItems]);
+
   let staggerIndex = 0;
 
   return (
@@ -166,7 +176,7 @@ export function AppSidebar({
       onClick={handleShellClick}
     >
       <nav
-        className="pointer-events-none flex min-h-0 flex-1 flex-col overflow-y-auto py-3"
+        className="pointer-events-none flex min-h-0 flex-1 flex-col py-4"
         aria-label={labels.navigationGroup}
       >
         {expanded ? (
@@ -219,10 +229,11 @@ export function AppSidebar({
           </div>
         )}
 
-        {contextPanel ? (
+        {extraPanel ? (
           <AppSidebarContextPanelSection
-            panel={contextPanel}
+            panel={extraPanel}
             linkLabels={contextLinkLabels}
+            currentHref={currentHref}
             expanded={expanded}
             LinkComponent={LinkComponent}
             onItemClick={onItemClick}
@@ -251,7 +262,7 @@ export function AppSidebarMobileTrigger({
     <button
       type="button"
       className={cn(
-        "dashboard-hover-link inline-flex size-10 items-center justify-center rounded-xl text-muted-foreground md:hidden",
+        "nav-entry inline-flex size-10 cursor-pointer items-center justify-center md:hidden",
         className,
       )}
       aria-label={label}

@@ -131,7 +131,7 @@ export function ProjectForm({ skills, initial }: Props) {
           maxLength={SUMMARY_MAX}
           onChange={(event) => setSummary(event.target.value)}
         />
-        <p className="m-0 text-xs text-muted-foreground">{t("summaryHint")}</p>
+        <p className="m-0 text-meta text-muted-foreground">{t("summaryHint")}</p>
       </div>
 
       <div className="grid gap-2">
@@ -155,10 +155,10 @@ export function ProjectForm({ skills, initial }: Props) {
             {readmeImport.isPending ? t("importing") : t("importReadme")}
           </Button>
           {readmeImport.isSuccess ?
-            <p className="m-0 text-xs text-muted-foreground" role="status">
+            <p className="m-0 text-meta text-muted-foreground" role="status">
               {t("imported", { path: readmeImport.data.path })}
             </p>
-          : <p className="m-0 text-xs text-muted-foreground">{t("importHint")}</p>}
+          : <p className="m-0 text-meta text-muted-foreground">{t("importHint")}</p>}
         </div>
       </div>
 
@@ -172,12 +172,12 @@ export function ProjectForm({ skills, initial }: Props) {
           className="font-mono text-sm"
           onChange={(event) => setBodyMarkdown(event.target.value)}
         />
-        <p className="m-0 text-xs text-muted-foreground">{t("bodyHint")}</p>
+        <p className="m-0 text-meta text-muted-foreground">{t("bodyHint")}</p>
       </div>
 
       {skills.length > 0 ?
         <fieldset className="m-0 grid gap-2 border-0 p-0">
-          <legend className="mb-2 text-sm font-medium">{t("skills")}</legend>
+          <legend className="mb-2.5 text-sm font-[600]">{t("skills")}</legend>
           <div className="flex flex-wrap gap-2">
             {skills.map((skill) => {
               const selected = skillIds.includes(skill.id);
@@ -186,7 +186,8 @@ export function ProjectForm({ skills, initial }: Props) {
                   key={skill.id}
                   type="button"
                   size="sm"
-                  variant={selected ? "default" : "outline"}
+                  variant="choice"
+                  className="border-border"
                   aria-pressed={selected}
                   onClick={() => toggleSkill(skill.id)}
                 >
@@ -204,7 +205,7 @@ export function ProjectForm({ skills, initial }: Props) {
         </Alert>
       : null}
 
-      <div className="flex justify-end">
+      <div>
         <Button type="submit" disabled={mutation.isPending}>
           {initial ? t("save") : t("publish")}
         </Button>

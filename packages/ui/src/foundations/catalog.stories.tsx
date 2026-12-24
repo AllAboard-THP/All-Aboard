@@ -89,10 +89,8 @@ function CatalogSection({
 }) {
   return (
     <section className="border-b border-border px-6 py-10 last:border-b-0">
-      <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-        {String(index).padStart(2, "0")} · Primitive
-      </p>
-      <h2 className="mt-2 mb-1 text-2xl font-semibold text-foreground">{name}</h2>
+      <p className="m-0 text-meta text-muted-foreground">Primitive {index}</p>
+      <h2 className="mt-1 mb-1 text-title text-foreground">{name}</h2>
       <p className="mb-6 font-mono text-xs text-muted-foreground">{importPath}</p>
       <div className="max-w-2xl">{children}</div>
     </section>

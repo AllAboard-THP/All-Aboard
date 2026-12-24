@@ -1,22 +1,18 @@
+import { SubjectCell } from "@allaboard/ui/components/subject";
+
 type Props = {
   icon: string;
   accentColor: string;
   name: string;
+  /** On the page of the subject itself. */
+  lit?: boolean;
+  /** Share of the busiest subject, 0 to 1. */
+  level?: number;
 };
 
-export function SubjectIcon({ icon, accentColor, name }: Props) {
+/** The subject in a honeycomb cell: its icon when known, else two letters. */
+export function SubjectIcon({ icon, accentColor, name, lit, level }: Props) {
   const label = icon.trim().length > 0 ? icon.slice(0, 2).toUpperCase() : name.slice(0, 2).toUpperCase();
 
-  return (
-    <div
-      className="flex size-14 shrink-0 items-center justify-center rounded-2xl text-sm font-bold uppercase tracking-wide"
-      style={{
-        backgroundColor: `${accentColor}1f`,
-        color: accentColor,
-      }}
-      aria-hidden
-    >
-      {label}
-    </div>
-  );
+  return <SubjectCell label={label} icon={icon} color={accentColor} lit={lit} level={level} />;
 }

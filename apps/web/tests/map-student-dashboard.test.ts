@@ -13,7 +13,6 @@ describe("mapStudentDashboardFixture", () => {
     todoReplies: (count: number) => `${count} replies`,
     todoUnread: "Unread",
     messageFrom: (name: string) => `Message from ${name}`,
-    activityReply: (title: string) => `Activity on ${title}`,
   };
 
   it("maps active requests and unread messages into todos and badges", () => {
@@ -50,7 +49,7 @@ describe("mapStudentDashboardFixture", () => {
           title: "Python modules",
           authorId: "bob-2",
           createdAt: "2026-06-16T12:00:00.000Z",
-          body: "How do I split files?",
+          body: "How do I split `files`?",
         },
       ],
       locale: "fr",
@@ -63,6 +62,8 @@ describe("mapStudentDashboardFixture", () => {
     expect(fixture.todos[0]?.href).toBe("/requests/req-1");
     expect(fixture.todos[1]?.href).toBe("/messages/conv-1");
     expect(fixture.recentActivity).toHaveLength(1);
+    expect(fixture.recentActivity[0]?.title).toBe("Python modules");
+    expect(fixture.recentActivity[0]?.excerpt).toBe("How do I split files?");
     expect(fixture.badgeCounts?.messages).toBe(1);
     expect(fixture.badgeCounts?.dashboard).toBe(2);
   });

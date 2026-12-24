@@ -3,13 +3,13 @@ import { cn } from "@allaboard/ui/lib/utils";
 import { LandingNetworkField } from "./landing-network-field";
 
 /**
- * Marketing landing stage — indigo/fuchsia network on the dark stage.
- * Replaces the mural photo. Auth pages keep `AppAbstractBackground`.
+ * Previous landing stage, kept for the Storybook screens: a node mesh on the
+ * light of the current landing. The pages use `AppAbstractBackground`.
  */
 export function LandingConceptBackground({ className }: { className?: string }) {
   return (
     <div
-      className={cn("landing-network-stage pointer-events-none fixed inset-0 z-0 overflow-hidden", className)}
+      className={cn("stage-light pointer-events-none fixed inset-0 z-0 overflow-hidden", className)}
       aria-hidden
       data-testid="landing-concept-background"
     >

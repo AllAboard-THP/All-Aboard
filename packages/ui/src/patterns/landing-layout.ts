@@ -2,7 +2,7 @@
 export const LANDING_EDGE_PADDING_CLASS =
   "w-full px-4 sm:pl-5 sm:pr-6 lg:pl-8 lg:pr-10 xl:pl-10 xl:pr-14";
 
-/** Root wrapper for in-app pages on `AppAbstractBackground` (standard landing glass applies). */
+/** Root wrapper for in-app pages on `AppAbstractBackground`. */
 export const APP_STAGE_CLASS = "app-stage";
 
 /**
@@ -12,29 +12,23 @@ export const APP_STAGE_CLASS = "app-stage";
  * See `.cursor/rules/app-chrome-shell.mdc` and `Docs/design-system/app-shell.md`.
  */
 
-/** @deprecated Prefer APP_SHELL_*_CHROME_CLASS — lighter legacy glass (`.landing-chrome`). */
-export const LANDING_GLASS_CHROME_CLASS = "landing-chrome border-white/10";
+/** Header surface, the same on the landing and in the app (`.landing-shell-chrome`). */
+export const APP_SHELL_HEADER_CHROME_CLASS =
+  "landing-shell-chrome landing-shell-chrome--header";
 
-/** Landing shell chrome — Connexion-card glass surface (`.landing-shell-chrome`). */
-export const LANDING_SHELL_GLASS_MOTION_CLASS = "motion-reduce:transition-none";
+/** Footer surface, the same on the landing and in the app. */
+export const APP_SHELL_FOOTER_CHROME_CLASS =
+  "landing-shell-chrome landing-shell-chrome--footer";
 
-/** Shared header glass — same surface as landing Connexion card + shell. */
-export const APP_SHELL_HEADER_CHROME_CLASS = `landing-shell-chrome landing-shell-chrome--header ${LANDING_SHELL_GLASS_MOTION_CLASS}`;
-
-/** Shared footer glass — same surface as landing Connexion card + shell. */
-export const APP_SHELL_FOOTER_CHROME_CLASS = `landing-shell-chrome landing-shell-chrome--footer ${LANDING_SHELL_GLASS_MOTION_CLASS}`;
-
-/** Shared sidebar glass — same surface, right-edge separator on desktop. */
-export const APP_SHELL_SIDEBAR_CHROME_CLASS = `landing-shell-chrome landing-shell-chrome--sidebar ${LANDING_SHELL_GLASS_MOTION_CLASS}`;
+/** Sidebar surface: same chrome, hairline on the right from `md`. */
+export const APP_SHELL_SIDEBAR_CHROME_CLASS =
+  "landing-shell-chrome landing-shell-chrome--sidebar";
 
 /** Collapsed rail width (icon-only). */
 export const APP_SIDEBAR_WIDTH_COLLAPSED = "4rem";
 
 /** Expanded drawer width — primary navigation + context panel. */
 export const APP_SIDEBAR_WIDTH_EXPANDED = "18rem";
-
-/** Header grid column synced with `--app-sidebar-width` (set by AppSidebarProvider). */
-export const APP_SIDEBAR_GRID_CLASS = "md:grid-cols-[var(--app-sidebar-width)_minmax(0,1fr)]";
 
 /**
  * Header grid when sidebar is present — leading column grows with brand (logo + wordmark)
@@ -46,43 +40,32 @@ export const APP_CHROME_HEADER_SIDEBAR_GRID_CLASS =
 /** Sidebar shell width transition — see `.app-sidebar-shell` in globals.css. */
 export const APP_SIDEBAR_SHELL_CLASS = "app-sidebar-shell w-full md:w-[var(--app-sidebar-width)]";
 
-/** @deprecated Use `.landing-shell-chrome:hover` — kept for one-off imports. */
-export const LANDING_CHROME_HOVER_HIGHLIGHT_CLASS =
-  "transition-[filter] duration-200 ease-out hover:brightness-110 motion-reduce:transition-none";
-
 /** Fixed app header shell (feed + in-app pages). */
 export const APP_CHROME_HEADER_CLASS = `fixed top-0 z-50 w-full ${APP_SHELL_HEADER_CHROME_CLASS}`;
-
-/** Landing shell header — same glass as Connexion card. */
-export const LANDING_SHELL_HEADER_CLASS = `fixed top-0 z-50 w-full ${APP_SHELL_HEADER_CHROME_CLASS}`;
 
 /** App footer chrome (feed + in-app pages). */
 export const APP_CHROME_FOOTER_CLASS = APP_SHELL_FOOTER_CHROME_CLASS;
 
-/** Landing shell footer — same glass as Connexion card. */
+/** Landing shell footer. */
 export const LANDING_SHELL_FOOTER_CLASS = APP_SHELL_FOOTER_CHROME_CLASS;
 
-/** Landing header auth — ghost link; glass hover (no purple accent fill). */
-export const LANDING_HEADER_GHOST_BUTTON_CLASS = "rounded-full";
+/** Landing header auth: plain link. */
+export const LANDING_HEADER_GHOST_BUTTON_CLASS = "h-8 rounded-full border-0 px-3 leading-none";
 
-/** Landing header auth — outline pill on glass chrome. */
+/** Landing header auth: outlined pill. */
 export const LANDING_HEADER_OUTLINE_BUTTON_CLASS =
-  "min-w-[7.5rem] rounded-full px-4";
-
-/** Landing header auth — active sign-up pill (matches Connexion card CTA). */
-export const LANDING_HEADER_SUBMIT_BUTTON_CLASS =
-  "min-w-[7.5rem] h-8 rounded-full px-4 text-sm font-semibold";
+  "h-8 min-w-[7.5rem] rounded-full px-4 leading-none";
 
 /** Header inner row — same alignment as `LandingPublicHeader`. */
 export const APP_CHROME_HEADER_ROW_CLASS =
   `flex min-h-[4.25rem] w-full items-center justify-between gap-4 sm:min-h-[4.75rem] ${LANDING_EDGE_PADDING_CLASS}`;
 
 /** Header brand mark — portrait SVG; height-led sizing keeps aspect ratio. */
-export const APP_CHROME_BRAND_MARK_CLASS = "h-12 w-auto shrink-0 sm:h-14";
+export const APP_CHROME_BRAND_MARK_CLASS = "h-10 w-auto shrink-0 sm:h-14";
 
-/** Header brand wordmark — gradient logotype beside mark. */
+/** Header brand wordmark: the only place for the indigo to pink gradient. */
 export const APP_CHROME_BRAND_WORDMARK_CLASS =
-  "app-chrome-brand-wordmark gradient-text min-w-0 text-2xl font-bold tracking-tight sm:text-3xl";
+  "app-chrome-brand-wordmark gradient-text min-w-0 text-[1.05rem] font-bold tracking-tight sm:text-3xl";
 
 /** Footer inner row — same alignment as landing shell footer. */
 export const APP_CHROME_FOOTER_ROW_CLASS =
@@ -91,30 +74,15 @@ export const APP_CHROME_FOOTER_ROW_CLASS =
 /** Offset below fixed header (logo + tagline) — landing hero / shell. */
 export const LANDING_HEADER_OFFSET_CLASS = "pt-[4.75rem] sm:pt-20";
 
-/** In-app main — header clearance + extra gap before body cards (feed, resources, …). */
-export const APP_CHROME_MAIN_OFFSET_CLASS = "pt-[6rem] sm:pt-24";
-
-/** Main landmark below fixed header (edge padding + optional inner max width). */
-export const APP_CHROME_MAIN_CLASS = `flex-1 w-full ${APP_CHROME_MAIN_OFFSET_CLASS} ${LANDING_EDGE_PADDING_CLASS}`;
-
-/** Feed main — balanced side padding (between flush rails and heavy gutters). */
-export const APP_CHROME_FEED_EDGE_PADDING_CLASS =
-  "w-full px-4 sm:px-5 lg:px-6 xl:px-8";
-
-export const APP_CHROME_FEED_MAIN_CLASS = `flex-1 w-full ${APP_CHROME_MAIN_OFFSET_CLASS} ${APP_CHROME_FEED_EDGE_PADDING_CLASS}`;
-
-export const APP_CHROME_MAIN_INNER_CLASS = "mx-auto w-full max-w-7xl";
+/** Same left edge as the landing and the sign-in pages. */
+export const APP_CHROME_MAIN_INNER_CLASS = "mx-auto w-full max-w-[82rem]";
 
 /** Feed three-column — wide stage with a soft max width. */
 export const APP_CHROME_FEED_INNER_CLASS = "mx-auto w-full min-w-0 max-w-[100rem]";
 
 /** Shell footer spacing aligned with landing. */
 export const APP_CHROME_FOOTER_SHELL_CLASS =
-  "mt-auto shrink-0 border-t border-white/5 py-6 sm:py-8";
-
-/** Tagline under wordmark — same stack as UI, no chrome / no eyebrow caps. */
-export const LANDING_HEADER_TAGLINE_CLASS =
-  "text-xs font-normal leading-snug tracking-normal text-muted-foreground normal-case sm:text-sm";
+  "mt-auto shrink-0 py-6 sm:py-8";
 
 /** Symmetric horizontal padding for landing hero — aligned with header/footer edges. */
 export const LANDING_HERO_PADDING_CLASS = LANDING_EDGE_PADDING_CLASS;
@@ -123,8 +91,8 @@ export const LANDING_HERO_PADDING_CLASS = LANDING_EDGE_PADDING_CLASS;
 export const LANDING_HERO_SECTION_CLASS =
   "relative flex min-h-0 flex-1 flex-col justify-center py-4 sm:py-6";
 
-/** Landing body — hero stage (auth-grid + vertical center + chrome-aligned padding). */
-export const LANDING_HERO_BODY_CLASS = `auth-grid ${LANDING_HERO_SECTION_CLASS} ${LANDING_HERO_PADDING_CLASS}`;
+/** Landing body: hero stage, vertically centred, padded like the chrome. */
+export const LANDING_HERO_BODY_CLASS = `z-[1] ${LANDING_HERO_SECTION_CLASS} ${LANDING_HERO_PADDING_CLASS}`;
 
 /** Hero grid wrapper — full-width stage between header and footer. */
 export const LANDING_HERO_CONTAINER_CLASS =
@@ -153,81 +121,50 @@ export const LANDING_HERO_LOGIN_COLUMN_CLASS =
 export const LANDING_HERO_LOGIN_SLOT_CLASS =
   "w-[min(100%,28rem)] sm:w-[30rem] lg:w-[34rem] xl:w-[36rem]";
 
-/** Hero title + subtitle — see `.landing-hero-hover-zoom` in globals.css. */
-export const LANDING_HERO_HOVER_ZOOM_CLASS = "landing-hero-hover-zoom";
-
-export const LANDING_HERO_HEADING_CLASS =
-  `text-[clamp(2.5rem,4.8vw,5.25rem)] leading-[1.05] ${LANDING_HERO_HOVER_ZOOM_CLASS}`;
+export const LANDING_HERO_HEADING_CLASS = "text-display";
 
 export const LANDING_HERO_DESCRIPTION_CLASS =
-  `landing-hero-description text-pretty text-xl leading-relaxed sm:text-2xl lg:text-[clamp(1.125rem,1.35vw,1.5rem)] ${LANDING_HERO_HOVER_ZOOM_CLASS}`;
+  "text-lead max-w-[36rem] text-pretty text-copy";
 
 /** Auth card width — fills its parent slot (`LANDING_HERO_LOGIN_SLOT_CLASS` on landing). */
 export const LANDING_AUTH_CARD_WIDTH_CLASS = "w-full";
 
-/** Login card — auto height (Google OAuth adds footer content). */
-export const LANDING_LOGIN_CARD_WIDTH_CLASS = LANDING_AUTH_CARD_WIDTH_CLASS;
-
 /** Login card inner layout. */
 export const LANDING_LOGIN_CARD_LAYOUT_CLASS =
-  "flex shrink-0 flex-col justify-center gap-5 rounded-[2rem] border-white/10 p-6 shadow-none sm:gap-6 sm:p-8 lg:gap-7 lg:p-10";
+  "flex shrink-0 flex-col justify-center gap-6 p-6 sm:p-8";
 
 /** Register card — denser than login so the full form fits without inner scroll. */
 export const REGISTER_LANDING_CARD_LAYOUT_CLASS =
-  "flex shrink-0 flex-col justify-center gap-3 rounded-[2rem] border-white/10 p-5 shadow-none sm:gap-4 sm:p-6 lg:p-7";
+  "flex shrink-0 flex-col justify-center gap-4 p-5 sm:p-7";
 
 /** Register page card width — compact generic signup form. */
 export const REGISTER_LANDING_CARD_WIDTH_CLASS = "w-full max-w-lg";
 
-/** Canonical glass surface — `.app-glass-card` in globals.css (feed search rail style). */
-export const APP_GLASS_CARD_CLASS =
-  "app-glass-card motion-reduce:transition-none";
-
-/** Landing Connexion card — glass surface (see `.landing-auth-glass-surface` in globals.css). */
-export const LANDING_AUTH_GLASS_CARD_CLASS =
-  "landing-auth-glass-surface landing-auth-glass-card motion-reduce:transition-none";
-
-/** @deprecated Use LANDING_AUTH_GLASS_CARD_CLASS on landing; APP_GLASS_CARD_CLASS elsewhere. */
-export const LANDING_GLASS_CARD_CLASS = LANDING_AUTH_GLASS_CARD_CLASS;
-
-/** @deprecated Use APP_GLASS_CARD_CLASS — kept for existing imports. */
-export const FEED_STAGE_GLASS_CARD_CLASS = APP_GLASS_CARD_CLASS;
-
-/** @deprecated Use APP_GLASS_CARD_CLASS — kept for existing imports. */
-export const FEED_POST_GLASS_CARD_CLASS = APP_GLASS_CARD_CLASS;
+/** Panel surface: `.surface-card` in globals.css, the one used by `Card`. */
+export const SURFACE_CARD_CLASS = "surface-card";
 
 /** Rail list rows — scaled closer to center post typography. */
 export const FEED_RAIL_LIST_ITEM_CLASS =
-  "w-full rounded-2xl bg-white/5 p-5 text-left transition-colors hover:bg-white/10 lg:p-6";
+  "w-full rounded-lg p-4 text-left transition-colors duration-300 hover:bg-accent";
 
-/** Login card — landing light glass (not feed `.app-glass-card`). */
-export const LANDING_LOGIN_CARD_CLASS = LANDING_AUTH_GLASS_CARD_CLASS;
+/** Sign-in and sign-up panel: lifted off the stage by a neutral shadow. */
+export const LANDING_LOGIN_CARD_CLASS = "surface-card surface-card--raised";
 
-/** Glass pill fields — `.landing-glass-input` in globals.css (minimal white highlight on hover/focus). */
-export const LANDING_GLASS_INPUT_CLASS =
-  "landing-glass-input h-11 rounded-xl sm:h-12 focus-visible:ring-0";
+/** Taller fields for the sign-in and sign-up panels. */
+export const LANDING_INPUT_CLASS = "h-11 sm:h-12";
 
 /** Register fields — compact height to avoid card scroll on auth aux pages. */
 export const REGISTER_LANDING_INPUT_CLASS =
-  "landing-glass-input h-10 rounded-xl focus-visible:ring-0";
+  "h-10";
 
-/** Landing auth primary CTA — glass pill (`.landing-glass-button`), aligned with inputs. */
-export const LANDING_AUTH_SUBMIT_BUTTON_CLASS =
-  "h-12 w-full rounded-2xl font-semibold";
+/** Sign-in and sign-up action, with `size="cta"`. */
+export const LANDING_AUTH_SUBMIT_BUTTON_CLASS = "w-full";
 
-/** Register CGU row — nudged right to align with input columns above. */
-export const REGISTER_LANDING_CGU_ROW_CLASS =
-  "mx-auto w-full max-w-md pl-4 sm:pl-5";
+/** Terms row, aligned with the fields above. */
+export const REGISTER_LANDING_CGU_ROW_CLASS = "w-full";
 
-/** Auth landing field labels — slight inset for visual comfort above glass inputs. */
-export const AUTH_LANDING_LABEL_INSET_CLASS = "pl-3 sm:pl-4";
-
-/** Register submit — full-width glass CTA with readable disabled state. */
-export const REGISTER_LANDING_SUBMIT_BUTTON_CLASS =
-  "h-11 w-full rounded-2xl font-semibold disabled:opacity-100 disabled:border-white/15 disabled:bg-white/[0.03] disabled:text-muted-foreground/60";
-
-/** Google / secondary auth CTA on landing — same glass surface as submit. */
-export const LANDING_GLASS_BUTTON_CLASS = "landing-glass-button";
+/** Register submit, with `size="cta"`. */
+export const REGISTER_LANDING_SUBMIT_BUTTON_CLASS = "w-full";
 
 /** Collapsible feed thread inside unified post card — see globals.css `.feed-thread-panel`. */
 export const FEED_POST_THREAD_PANEL_CLASS = "feed-thread-panel";

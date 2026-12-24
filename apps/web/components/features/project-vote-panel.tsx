@@ -12,6 +12,8 @@ import type {
   Skill,
 } from "@allaboard/types";
 import { Button } from "@allaboard/ui/components/button";
+import { PlusOnes } from "@allaboard/ui/components/plus-ones";
+import { Recognition } from "@allaboard/ui/components/recognition";
 
 import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
 import { Link } from "@/i18n/navigation";
@@ -123,113 +125,122 @@ export function ProjectVotePanel({
   const canPick = signedIn && !isOwner && skills.length > 0;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3" data-testid="project-vote-panel">
-        <p className="m-0 text-sm font-medium text-foreground" data-testid="project-vote-count">
-          {t("count", { count })}
-        </p>
-        {isOwner ?
-          null
-        : !signedIn ?
-          <Link
-            href={`/login?returnTo=${encodeURIComponent(`/projects/${projectId}`)}`}
-            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-            data-testid="project-vote-sign-in"
-          >
-            {t("signInToVote")}
-          </Link>
-        : <Button
-            type="button"
-            size="sm"
-            variant={voted ? "default" : "outline"}
-            aria-pressed={voted}
-            disabled={mutation.isPending}
-            data-testid="project-vote-button"
-            onClick={() =>
-              mutation.mutate(voted ? { kind: "withdraw" } : { kind: "vote", skillIds: ticked })
-            }
-          >
-            {voted ? t("withdraw") : t("cta")}
-          </Button>
-        }
-        {voteUrl ?
-          <a
-            href={voteUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="text-sm text-primary underline-offset-4 hover:underline"
-            data-testid="project-vote-proof"
-          >
-            {t("voteOnChain")}
-          </a>
-        : null}
-      </div>
-
-      {vouched.length > 0 ?
-        <ul
-          className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-muted-foreground"
-          data-testid="project-skill-vouches"
+    <Recognition
+      figure={<PlusOnes figure data-testid="project-vote-count" text={t("count", { count })} />}
+    >
+      <div className="flex max-w-[34rem] flex-col gap-4">
+        <h2 className="text-heading m-0 text-foreground">{t("backers", { count })}</h2>
+        <div
+          className="flex flex-wrap items-center gap-x-5 gap-y-3 empty:hidden"
+          data-testid="project-vote-panel"
         >
-          {vouched.map((skill) => (
-            <li key={skill.id}>
-              {skill.label} · {countFor(skill.id)}
-            </li>
-          ))}
-        </ul>
-      : null}
-
-      {canPick ?
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0" data-testid="project-vote-skills">
-          <legend className="mb-1 text-xs text-muted-foreground">
-            {voted ? t("skillsVoted") : t("skillsBefore")}
-          </legend>
-          <div className="flex flex-wrap gap-2">
-            {skills.map((skill) => {
-              const selected = ticked.includes(skill.id);
-              return (
-                <Button
-                  key={skill.id}
-                  type="button"
-                  size="sm"
-                  variant={selected ? "secondary" : "ghost"}
-                  aria-pressed={selected}
-                  disabled={mutation.isPending}
-                  onClick={() => toggle(skill.id)}
-                >
-                  {selected ? "✓ " : ""}
-                  {skill.label}
-                </Button>
-              );
-            })}
-          </div>
-        </fieldset>
-      : null}
-
-      {error ?
-        <p className="m-0 text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      : null}
-      {signedIn && !isOwner ?
-        // The viewer's +1s and withdrawals still to confirm (ADR 0011 §3):
-        // it must stay after a withdrawal, whose redeem is signed too.
-        <MemberSigningPrompt />
-      : null}
-      {proof ?
-        <p className="m-0 text-xs leading-relaxed text-muted-foreground" data-testid="project-votes-proof">
-          {t("proofNote")}{" "}
-          {proofUrl ?
+          {isOwner ?
+            null
+          : !signedIn ?
+            <Link
+              href={`/login?returnTo=${encodeURIComponent(`/projects/${projectId}`)}`}
+              className="link text-sm"
+              data-testid="project-vote-sign-in"
+            >
+              {t("signInToVote")}
+            </Link>
+          : <Button
+              type="button"
+              size="sm"
+              variant={voted ? "quiet" : "default"}
+              className={voted ? "not-first:ml-0" : undefined}
+              aria-pressed={voted}
+              disabled={mutation.isPending}
+              data-testid="project-vote-button"
+              onClick={() =>
+                mutation.mutate(voted ? { kind: "withdraw" } : { kind: "vote", skillIds: ticked })
+              }
+            >
+              {voted ? t("withdraw") : t("cta")}
+            </Button>
+          }
+          {voteUrl ?
             <a
-              href={proofUrl}
+              href={voteUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-primary underline-offset-4 hover:underline"
+              className="link text-sm"
+              data-testid="project-vote-proof"
             >
-              {t("proofLink")}
+              {t("voteOnChain")}
             </a>
           : null}
-        </p>
-      : null}
-    </div>
+        </div>
+
+        {vouched.length > 0 && !canPick ?
+          <ul
+            className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-muted-foreground"
+            data-testid="project-skill-vouches"
+          >
+            {vouched.map((skill) => (
+              <li key={skill.id}>
+                {skill.label} <span className="font-[600] text-honey">+{countFor(skill.id)}</span>
+              </li>
+            ))}
+          </ul>
+        : null}
+
+        {canPick ?
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0" data-testid="project-vote-skills">
+            <legend className="mb-2 text-sm text-muted-foreground">
+              {voted ? t("skillsVoted") : t("skillsBefore")}
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {skills.map((skill) => {
+                const selected = ticked.includes(skill.id);
+                return (
+                  <Button
+                    key={skill.id}
+                    type="button"
+                    size="sm"
+                    variant="choice"
+                    className="border-border"
+                    aria-pressed={selected}
+                    disabled={mutation.isPending}
+                    onClick={() => toggle(skill.id)}
+                  >
+                    {skill.label}
+                    {countFor(skill.id) > 0 ?
+                      <span className="font-[600] text-honey tabular-nums">+{countFor(skill.id)}</span>
+                    : null}
+                  </Button>
+                );
+              })}
+            </div>
+          </fieldset>
+        : null}
+
+        {error ?
+          <p className="m-0 text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        : null}
+        {signedIn && !isOwner ?
+          // The viewer's +1s and withdrawals still to confirm (ADR 0011 §3):
+          // it must stay after a withdrawal, whose redeem is signed too.
+          <MemberSigningPrompt />
+        : null}
+        {proof ?
+          <p className="m-0 text-meta leading-relaxed text-muted-foreground" data-testid="project-votes-proof">
+            {t("proofNote")}{" "}
+            {proofUrl ?
+              <a
+                href={proofUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="link"
+              >
+                {t("proofLink")}
+              </a>
+            : null}
+          </p>
+        : null}
+      </div>
+    </Recognition>
   );
 }

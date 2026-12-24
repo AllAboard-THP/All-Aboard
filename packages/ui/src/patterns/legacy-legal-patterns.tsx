@@ -9,19 +9,18 @@ import {
   type LegalPageContent,
   type LegalSection,
 } from "./fixtures/legacy-legal-content";
-import { BrandLogo } from "./legacy-ui";
 
 function LegalSectionBlock({ section }: { section: LegalSection }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-bold text-primary">{section.title}</h2>
+      <h2 className="text-heading m-0 text-foreground">{section.title}</h2>
       {section.paragraphs.map((paragraph) => (
-        <p key={paragraph} className="leading-relaxed text-muted-foreground">
+        <p key={paragraph} className="m-0 leading-relaxed text-copy">
           {paragraph}
         </p>
       ))}
       {section.listItems ? (
-        <ul className="ml-2 list-inside list-disc space-y-2 text-muted-foreground">
+        <ul className="m-0 list-disc space-y-2 pl-5 leading-relaxed text-copy marker:text-arrival-soft">
           {section.listItems.map((item) => (
             <li key={item}>{item}</li>
           ))}
@@ -42,15 +41,15 @@ export function LegalPageLayout({
 }) {
   return (
     <article
+      data-slot="legal"
       className={cn(
-        "glass mx-auto max-w-3xl space-y-8 rounded-2xl p-8 md:p-12",
+        "chapter-rule w-full max-w-[46rem] space-y-9 pt-7 max-sm:pt-0",
         className,
       )}
     >
-      <header className="border-b border-white/10 pb-6">
-        <BrandLogo labels={labels} className="mb-3" />
-        <h1 className="mb-2 text-3xl font-extrabold">{content.title}</h1>
-        <p className="text-sm text-muted-foreground">
+      <header>
+        <h1 className="text-title honey-title m-0">{content.title}</h1>
+        <p className="mt-3 mb-0 text-sm text-muted-foreground">
           {labels.legal.updatedPrefix} {content.updatedAt}
         </p>
       </header>
@@ -61,16 +60,16 @@ export function LegalPageLayout({
         ))}
       </div>
 
-      <footer className="flex flex-wrap gap-4 border-t border-white/10 pt-6 text-sm text-muted-foreground">
-        <button type="button" className="transition-colors hover:text-foreground">
+      <footer className="flex flex-wrap gap-4 border-t border-border pt-6 text-sm text-muted-foreground">
+        <button type="button" className="cursor-pointer transition-colors duration-300 hover:text-primary">
           {labels.legal.back}
         </button>
-        <span aria-hidden>•</span>
-        <button type="button" className="transition-colors hover:text-foreground">
+        <span aria-hidden>·</span>
+        <button type="button" className="cursor-pointer transition-colors duration-300 hover:text-primary">
           {labels.legal.privacyLink}
         </button>
-        <span aria-hidden>•</span>
-        <button type="button" className="transition-colors hover:text-foreground">
+        <span aria-hidden>·</span>
+        <button type="button" className="cursor-pointer transition-colors duration-300 hover:text-primary">
           {labels.legal.legalLink}
         </button>
       </footer>

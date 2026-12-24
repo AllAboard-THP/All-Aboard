@@ -3,7 +3,10 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@allaboard/ui/components/card";
+import { Card, CardContent } from "@allaboard/ui/components/card";
+import { Page, PageColumns, PageHeader } from "@allaboard/ui/components/page-header";
+import { Node, Row, Rows, RowTitle } from "@allaboard/ui/components/rows";
+import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { ProjectDeleteButton } from "@/components/features/project-delete-button";
 import { ProjectMarkdown } from "@/components/features/project-markdown";
@@ -31,140 +34,154 @@ export async function ProjectDetailContent({
   const locale = (await getLocale()) as AppLocale;
   const isOwner = project.owner.id === viewerId;
 
-  return (
-    <div className="mx-auto w-full max-w-3xl p-6">
-      <p className="mb-4">
-        <Link
-          href={`/users/${project.owner.id}`}
-          className="text-sm font-semibold text-primary hover:underline"
+  const hasBody = Boolean(project.bodyMarkdown || project.githubRepoUrl);
+  const support = (
+    <>
+      <ProjectVotePanel
+        projectId={project.id}
+        initialCount={project.voteCount}
+        initialVoted={project.viewerHasVoted ?? false}
+        initialSignature={project.viewerVoteSignature}
+        skills={project.skills}
+        initialVouches={project.skillVouches}
+        initialViewerSkillIds={project.viewerVouchedSkillIds ?? []}
+        proof={project.proof}
+        isOwner={isOwner}
+        signedIn={signedIn}
+      />
+
+      {project.helpRequests && project.helpRequests.length > 0 ?
+        <section
+          className="surface-card surface-card--arrival"
+          aria-labelledby="project-help-title"
+          data-testid="project-help"
         >
-          {t("backToProfile", { name: project.owner.displayName })}
-        </Link>
-      </p>
-      <Card>
-        <CardHeader className="gap-2">
-          <CardTitle>
-            <h1 className="m-0 text-2xl font-semibold" data-testid="project-title">
-              {project.title}
-            </h1>
-          </CardTitle>
-          <p className="m-0 text-sm text-muted-foreground">
-            {t.rich("byOwner", {
-              date: formatDate(project.createdAt, locale),
-              owner: () => (
-                <Link
-                  href={`/users/${project.owner.id}`}
-                  className="font-medium text-primary hover:underline"
+          <div className="px-(--gutter) pt-5 pb-4">
+            <h2 id="project-help-title" className="text-heading m-0 text-foreground">
+              {t("hub.lookingForHelp")}
+            </h2>
+            {isOwner ? null : (
+              <p className="mt-1.5 mb-0 text-sm leading-relaxed text-copy">{t("help.description")}</p>
+            )}
+          </div>
+          <Rows bare className="inset-rule">
+            {project.helpRequests.map((item) => (
+              <li key={item.id}>
+                <Row
+                  className="py-4"
+                  node={<Node />}
+                  head={
+                    <RowTitle as="h3">
+                      <Link href={`/requests/${item.id}`}>{typesetTitle(item.title)}</Link>
+                    </RowTitle>
+                  }
+                  status={
+                    item.urgent ?
+                      <Badge variant="destructive">{t("help.urgent")}</Badge>
+                    : undefined
+                  }
                 >
-                  {project.owner.displayName}
+                  <p className="mt-1 mb-0 text-meta text-copy">
+                    {formatDate(item.createdAt, locale)} ·{" "}
+                    {t("help.answers", { count: item.responsesCount })}
+                  </p>
+                </Row>
+              </li>
+            ))}
+          </Rows>
+        </section>
+      : null}
+    </>
+  );
+
+  return (
+    <Page width={hasBody ? "aside" : "reading"}>
+      <PageHeader
+        back={
+          <Link href={`/users/${project.owner.id}`}>
+            {t("backToProfile", { name: project.owner.displayName })}
+          </Link>
+        }
+        title={typesetTitle(project.title)}
+        titleTestId="project-title"
+        description={typesetTitle(project.summary)}
+        meta={
+          <>
+            <span>
+              {t.rich("byOwner", {
+                date: formatDate(project.createdAt, locale),
+                owner: () => (
+                  <Link href={`/users/${project.owner.id}`} className="link-quiet">
+                    {project.owner.displayName}
+                  </Link>
+                ),
+              })}
+            </span>
+            {project.skills.length > 0 ?
+              <span>{project.skills.map((skill) => skill.label).join(", ")}</span>
+            : null}
+          </>
+        }
+        actions={
+          isOwner ?
+            <>
+              <Button variant="outline" asChild>
+                <Link href={`/projects/${project.id}/edit`}>{t("editCta")}</Link>
+              </Button>
+              <Button asChild>
+                <Link href={`/help/new?project=${project.id}`} data-testid="project-ask-help">
+                  {t("help.askCta")}
                 </Link>
-              ),
-            })}
-          </p>
-          <p className="m-0 text-base text-foreground">{project.summary}</p>
-          <ProjectVotePanel
-            projectId={project.id}
-            initialCount={project.voteCount}
-            initialVoted={project.viewerHasVoted ?? false}
-            initialSignature={project.viewerVoteSignature}
-            skills={project.skills}
-            initialVouches={project.skillVouches}
-            initialViewerSkillIds={project.viewerVouchedSkillIds ?? []}
-            proof={project.proof}
-            isOwner={isOwner}
-            signedIn={signedIn}
-          />
-          {project.skills.length > 0 ?
-            <div className="flex flex-wrap gap-1">
-              {project.skills.map((skill) => (
-                <Badge key={skill.id} variant="outline">
-                  {skill.label}
-                </Badge>
-              ))}
-            </div>
-          : null}
-          {isOwner || viewerIsAdmin ?
-            <div className="flex flex-wrap gap-2 pt-1">
-              {isOwner ?
-                <>
-                  <Button size="sm" asChild>
-                    <Link href={`/help/new?project=${project.id}`} data-testid="project-ask-help">
-                      {t("help.askCta")}
-                    </Link>
-                  </Button>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/projects/${project.id}/edit`}>{t("editCta")}</Link>
-                  </Button>
-                </>
-              : null}
-              <ProjectDeleteButton projectId={project.id} ownerId={project.owner.id} />
-            </div>
-          : null}
-        </CardHeader>
-        <CardContent className="flex flex-col gap-5">
-          {project.helpRequests && project.helpRequests.length > 0 ?
-            <section
-              className="rounded-md border border-primary/50 p-4"
-              aria-labelledby="project-help-title"
-              data-testid="project-help"
-            >
-              <h2 id="project-help-title" className="m-0 text-base font-semibold text-foreground">
-                {t("hub.lookingForHelp")}
-              </h2>
-              <p className="m-0 mt-1 text-sm text-muted-foreground">{t("help.description")}</p>
-              <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0">
-                {project.helpRequests.map((item) => (
-                  <li key={item.id} className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/requests/${item.id}`}
-                        className="font-medium break-words text-primary hover:underline"
-                      >
-                        {item.title}
-                      </Link>
-                      {item.urgent ?
-                        <Badge variant="destructive">{t("help.urgent")}</Badge>
-                      : null}
-                    </div>
-                    <p className="m-0 text-xs text-muted-foreground">
-                      {formatDate(item.createdAt, locale)} ·{" "}
-                      {t("help.answers", { count: item.responsesCount })}
+              </Button>
+            </>
+          : undefined
+        }
+      />
+
+      {hasBody ?
+        <PageColumns>
+          <aside aria-label={t("supportAria")} className="flex flex-col gap-6 [--gutter:1.25rem]">
+            {support}
+          </aside>
+          <Card>
+            <CardContent className="flex flex-col gap-6">
+              {project.bodyMarkdown ?
+                <div>
+                  <ProjectMarkdown source={project.bodyMarkdown} />
+                  {project.readmeImportedAt ?
+                    <p className="mt-5 mb-0 text-meta text-muted-foreground">
+                      {t("importedFromGithub", { date: formatDate(project.readmeImportedAt, locale) })}
                     </p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          : null}
-
-          {project.bodyMarkdown ?
-            <div className="border-t border-border pt-4">
-              <ProjectMarkdown source={project.bodyMarkdown} />
-              {project.readmeImportedAt ?
-                <p className="m-0 mt-4 text-xs text-muted-foreground">
-                  {t("importedFromGithub", { date: formatDate(project.readmeImportedAt, locale) })}
-                </p>
+                  : null}
+                </div>
               : null}
-            </div>
-          : null}
 
-          {project.githubRepoUrl ?
-            <div className="border-t border-border pt-4">
-              <a
-                href={project.githubRepoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-base font-semibold text-primary hover:underline"
-                data-testid="project-github-link"
-              >
-                {t("continueOnGithub")} →
-              </a>
-              <p className="m-0 mt-1 text-xs break-all text-muted-foreground">
-                {project.githubRepoUrl.replace(/^https:\/\/github\.com\//, "")}
-              </p>
-            </div>
-          : null}
-        </CardContent>
-      </Card>
-    </div>
+              {project.githubRepoUrl ?
+                <div className={project.bodyMarkdown ? "border-t border-border pt-5" : undefined}>
+                  <a
+                    href={project.githubRepoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link"
+                    data-testid="project-github-link"
+                  >
+                    {t("continueOnGithub")} →
+                  </a>
+                  <p className="mt-1 mb-0 text-meta break-all text-muted-foreground">
+                    {project.githubRepoUrl.replace(/^https:\/\/github\.com\//, "")}
+                  </p>
+                </div>
+              : null}
+            </CardContent>
+          </Card>
+        </PageColumns>
+      : support}
+
+      {isOwner || viewerIsAdmin ?
+        <div>
+          <ProjectDeleteButton projectId={project.id} ownerId={project.owner.id} />
+        </div>
+      : null}
+    </Page>
   );
 }

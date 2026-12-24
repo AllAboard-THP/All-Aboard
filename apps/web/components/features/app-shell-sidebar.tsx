@@ -194,6 +194,7 @@ export function AppShellSidebarContent({
       mentorDot={showMentorDot}
       contextPanel={contextPanel}
       contextLinkLabels={contextPanelLabels?.links}
+      currentHref={pathname}
       LinkComponent={AppSidebarLink}
       forceExpanded={forceExpanded}
       className={className}

@@ -13,7 +13,6 @@ import {
 import {
   LANDING_HEADER_GHOST_BUTTON_CLASS,
   LANDING_HEADER_OUTLINE_BUTTON_CLASS,
-  LANDING_HEADER_SUBMIT_BUTTON_CLASS,
 } from "./landing-layout";
 import { BrandLogo } from "./legacy-ui";
 import { legacyDemoToast } from "./legacy-story-feedback";
@@ -45,15 +44,13 @@ export function LandingPublicHeader({
       <AppChromeHeaderRow>
         <button
           type="button"
-          className="-ml-1 shrink-0 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-ml-1 shrink-0 cursor-pointer rounded-lg text-left"
           onClick={handleLogo}
           aria-label={labels.brandName}
         >
           <BrandLogo
             labels={labels}
             className="min-w-0 shrink"
-            markClassName="h-10 w-auto sm:h-14"
-            wordmarkClassName="text-[1.05rem] tracking-tight sm:text-3xl"
           />
         </button>
 
@@ -68,7 +65,7 @@ export function LandingPublicHeader({
             className={cn(
               LANDING_HEADER_GHOST_BUTTON_CLASS,
               "max-sm:px-2 max-sm:text-[13px]",
-              activeAction === "signIn" && "text-white",
+              activeAction === "signIn" && "text-primary",
             )}
             aria-current={activeAction === "signIn" ? "page" : undefined}
             onClick={handleSignIn}
@@ -77,13 +74,12 @@ export function LandingPublicHeader({
           </Button>
           <Button
             type="button"
-            variant={activeAction === "signUp" ? "landingSubmit" : "landingHeaderOutline"}
+            variant="landingHeaderOutline"
             size="sm"
             className={cn(
-              activeAction === "signUp"
-                ? LANDING_HEADER_SUBMIT_BUTTON_CLASS
-                : LANDING_HEADER_OUTLINE_BUTTON_CLASS,
+              LANDING_HEADER_OUTLINE_BUTTON_CLASS,
               "max-sm:min-w-0 max-sm:px-3 max-sm:text-[13px]",
+              activeAction === "signUp" && "border-arrival-line text-primary",
             )}
             aria-current={activeAction === "signUp" ? "page" : undefined}
             onClick={handleSignUp}

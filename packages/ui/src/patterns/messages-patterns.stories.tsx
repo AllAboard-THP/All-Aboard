@@ -209,7 +209,7 @@ export const VideoBubbleDefault: Story = {
       <VideoBubble
         src={mockVideoUrl}
         durationMs={8_000}
-        caption="Regarde l'écran, le bug est ici."
+        caption="Regarde l’écran, le bug est ici."
         labels={bubbleLabels}
       />
     </div>

@@ -18,7 +18,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   args: {
-    placeholder: "Décrivez votre demande d'aide…",
+    placeholder: "Décrivez votre demande d’aide…",
   },
 };
 

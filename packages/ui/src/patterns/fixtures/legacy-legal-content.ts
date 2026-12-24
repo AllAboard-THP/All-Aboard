@@ -13,42 +13,42 @@ export type LegalPageContent = {
 
 export const legacyLegalCguFr: LegalPageContent = {
   slug: "cgu",
-  title: "Conditions Générales d'Utilisation",
+  title: "Conditions Générales d’Utilisation",
   updatedAt: "19 mars 2026",
   sections: [
     {
       title: "1. Présentation du service",
       paragraphs: [
-        "AllAboard est une plateforme d'entraide étudiante permettant aux utilisateurs de publier des requêtes d'aide, de répondre à celles d'autres étudiants, et de communiquer en temps réel. Le service est accessible à toute personne disposant d'un compte valide.",
+        "AllAboard est une plateforme d’entraide étudiante permettant aux utilisateurs de publier des requêtes d’aide, de répondre à celles d’autres étudiants, et de communiquer en temps réel. Le service est accessible à toute personne disposant d’un compte valide.",
       ],
     },
     {
       title: "2. Acceptation des CGU",
       paragraphs: [
-        "L'utilisation de AllAboard implique l'acceptation pleine et entière des présentes Conditions Générales d'Utilisation. Tout utilisateur qui s'inscrit sur la plateforme s'engage à les respecter.",
+        "L’utilisation de AllAboard implique l’acceptation pleine et entière des présentes Conditions Générales d’Utilisation. Tout utilisateur qui s’inscrit sur la plateforme s’engage à les respecter.",
       ],
     },
     {
       title: "3. Inscription et compte utilisateur",
       paragraphs: [
-        "Pour accéder aux fonctionnalités de AllAboard, l'utilisateur doit créer un compte en fournissant une adresse e-mail valide et un mot de passe.",
-        "Toute utilisation du compte est sous la responsabilité exclusive de l'utilisateur.",
+        "Pour accéder aux fonctionnalités de AllAboard, l’utilisateur doit créer un compte en fournissant une adresse e-mail valide et un mot de passe.",
+        "Toute utilisation du compte est sous la responsabilité exclusive de l’utilisateur.",
       ],
     },
     {
       title: "4. Règles de conduite",
-      paragraphs: ["Les utilisateurs s'engagent à :"],
+      paragraphs: ["Les utilisateurs s’engagent à :"],
       listItems: [
         "Adopter un comportement respectueux envers les autres membres",
         "Ne pas publier de contenu offensant, diffamatoire, haineux ou illégal",
-        "Ne pas usurper l'identité d'une autre personne",
+        "Ne pas usurper l’identité d’une autre personne",
         "Respecter les droits de propriété intellectuelle des autres utilisateurs",
       ],
     },
     {
       title: "5. Contenu publié",
       paragraphs: [
-        "L'utilisateur est seul responsable des contenus qu'il publie sur AllAboard (posts, commentaires, messages).",
+        "L’utilisateur est seul responsable des contenus qu’il publie sur AllAboard (posts, commentaires, messages).",
         "AllAboard se réserve le droit de supprimer tout contenu ne respectant pas ces CGU, sans préavis.",
       ],
     },
@@ -61,13 +61,13 @@ export const legacyLegalCguFr: LegalPageContent = {
     {
       title: "7. Suspension et suppression de compte",
       paragraphs: [
-        "AllAboard se réserve le droit de suspendre ou supprimer le compte d'un utilisateur en cas de violation des présentes CGU.",
+        "AllAboard se réserve le droit de suspendre ou supprimer le compte d’un utilisateur en cas de violation des présentes CGU.",
       ],
     },
     {
       title: "8. Limitation de responsabilité",
       paragraphs: [
-        "AllAboard est une plateforme d'entraide entre étudiants. Les réponses publiées par les utilisateurs n'engagent pas la responsabilité de AllAboard.",
+        "AllAboard est une plateforme d’entraide entre étudiants. Les réponses publiées par les utilisateurs n’engagent pas la responsabilité de AllAboard.",
       ],
     },
     {
@@ -100,8 +100,8 @@ export const legacyLegalPrivacyFr: LegalPageContent = {
       title: "2. Données collectées",
       paragraphs: ["Nous collectons les données suivantes :"],
       listItems: [
-        "Données d'identification : nom complet, adresse e-mail",
-        "Données de profil : headline, niveau d'études, bio",
+        "Données d’identification : nom complet, adresse e-mail",
+        "Données de profil : headline, niveau d’études, bio",
         "Contenus publiés : posts, commentaires, messages",
       ],
     },
@@ -122,7 +122,7 @@ export const legacyLegalMentionsFr: LegalPageContent = {
     {
       title: "1. Éditeur du site",
       paragraphs: [
-        "AllAboard — plateforme d'entraide étudiante.",
+        "AllAboard — plateforme d’entraide étudiante.",
         "Contact : contact@allaboard.dev",
       ],
     },
@@ -191,7 +191,7 @@ export const legacyLegalCguEn: LegalPageContent = {
     {
       title: "8. Liability",
       paragraphs: [
-        "User-generated answers do not bind AllAboard's liability as a peer-help platform.",
+        "User-generated answers do not bind AllAboard’s liability as a peer-help platform.",
       ],
     },
     {

@@ -6,9 +6,9 @@ import { SubjectIcon } from "@/components/features/subject-icon";
 describe("SubjectIcon", () => {
   it("renders icon abbreviation from icon field", () => {
     render(
-      <SubjectIcon icon="js" accentColor="#f7df1e" name="JavaScript" />,
+      <SubjectIcon icon="kt" accentColor="#7f52ff" name="Kotlin" />,
     );
-    expect(screen.getByText("JS")).toBeTruthy();
+    expect(screen.getByText("KT")).toBeTruthy();
   });
 
   it("falls back to name when icon is empty", () => {

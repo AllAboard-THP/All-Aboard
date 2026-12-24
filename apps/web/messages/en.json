@@ -82,12 +82,12 @@
   "common": {
     "brand": "All-Aboard",
     "tagline": "Real-time peer tutoring",
-    "author": "Author: {authorId}",
-    "authorLabel": "Author:",
-    "tags": "Tags: {tags}",
+    "author": "By {authorId}",
+    "authorLabel": "By",
     "unknownError": "Unknown error",
     "updating": "Updating…",
-    "sending": "Sending…"
+    "sending": "Sending…",
+    "authorProfile": "Author profile"
   },
   "errors": {
     "invalidCredentials": "Invalid credentials.",
@@ -96,7 +96,7 @@
     "forbidden": "Access denied.",
     "notFound": "Resource not found.",
     "duplicate": "Duplicate detected.",
-    "conflict": "Conflict — this resource already exists.",
+    "conflict": "Conflict: this resource already exists.",
     "invalidBody": "Invalid data.",
     "invalidSubject": "Invalid subject.",
     "serviceUnavailable": "Service temporarily unavailable.",
@@ -146,18 +146,19 @@
     "projectNotOwned": "You can only ask for help on your own projects."
   },
   "auth": {
-    "loginEyebrow": "Sign in",
     "loginTitle": "Sign in with a passkey",
-    "loginDescription": "Use biometrics or your device PIN — no password.",
-    "loginHint": "Your browser may offer a saved passkey. Otherwise, use the button below.",
+    "loginTitleAccent": "with a passkey",
+    "loginDescription": "Use biometrics or your device PIN.\nNo password to remember.",
+    "loginHint": "Your browser may also offer a passkey you saved earlier.",
     "loginSubmit": "Use a passkey",
-    "registerEyebrow": "Register",
     "registerTitle": "Create an account",
-    "registerDescription": "Choose a display name and register a passkey on this device.",
+    "registerTitleAccent": "an account",
+    "registerDescription": "Enter your name and register a passkey on this device.",
     "registerSubmit": "Create my passkey",
     "fullName": "Full name",
     "emailOptional": "Email (optional, for notifications)",
     "acceptCgu": "I accept the terms of use",
+    "acceptCguLinked": "I accept the <cgu>terms of use</cgu>",
     "readCgu": "Read the terms of use",
     "hasAccount": "Already have an account?",
     "loginLink": "Sign in",
@@ -199,7 +200,7 @@
   },
   "explore": {
     "title": "Explore",
-    "description": "Browse help requests by subject. Pick a topic to open its dedicated page.",
+    "description": "Each cell holds the number of help requests. Pick a subject to open them.",
     "sectionAria": "Subject catalogue",
     "loadErrorTitle": "Unable to load subjects",
     "emptyTitle": "No subjects available",
@@ -214,14 +215,14 @@
     "emptyTitle": "No requests for this subject",
     "emptyDescription": "Be the first to publish a request in {name}.",
     "notFoundTitle": "Subject not found",
-    "notFoundDescription": "No subject matches slug \"{slug}\"."
+    "notFoundDescription": "This subject does not exist or has been renamed."
   },
   "resources": {
     "title": "Resources",
     "description": "Guides and educational resources shared by the All-Aboard community.",
     "newCtaMentor": "Publish a resource",
     "newCtaStudent": "Propose a resource",
-    "searchPlaceholder": "Search title, content, subject, or tag…",
+    "searchPlaceholder": "Title, subject, tag or content…",
     "searchAria": "Search resources",
     "searchSubmit": "Search",
     "clearSearch": "Clear search",
@@ -235,17 +236,15 @@
     "emptySearchTitle": "No results",
     "emptySearchDescription": "No resource matches \"{query}\".",
     "paginationAria": "Resources pagination",
-    "paginationSummary": "Page {page} of {totalPages} — {total, plural, one {# resource} other {# resources}}",
+    "paginationSummary": "Page {page} of {totalPages} · {total, plural, one {# resource} other {# resources}}",
     "paginationPrev": "Previous page",
     "paginationNext": "Next page",
     "backToList": "All resources",
-    "detailEyebrow": "Resource",
     "notFoundTitle": "Resource not found",
-    "notFoundDescription": "No resource matches identifier {id}.",
+    "notFoundDescription": "It may have been deleted, or the link is incomplete.",
     "statusPending": "Pending review",
     "statusRejected": "Rejected",
     "cardLinkAria": "View resource {title}",
-    "newEyebrow": "New resource",
     "newTitle": "Propose a resource",
     "newDescription": "Share a guide or educational resource with the community.",
     "editTitle": "Edit resource",
@@ -260,11 +259,9 @@
     "formTitle": "Title",
     "formTitlePlaceholder": "E.g. Introduction to sorting algorithms",
     "formSubject": "Subject",
-    "formSubjectRequired": "required",
-    "formSubjectPlaceholder": "— Select a subject —",
-    "formTags": "Sub-tags",
-    "formTagsOptional": "optional · max 6",
-    "formTagsPlaceholder": "E.g. recursion, complexity — comma-separated",
+    "formSubjectPlaceholder": "Select a subject",
+    "formTags": "Sub-tags (optional, 6 at most)",
+    "formTagsPlaceholder": "E.g. recursion, complexity (comma separated)",
     "formBody": "Content",
     "formBodyPlaceholder": "Write your educational resource here…",
     "formSubmitPublish": "Publish resource",
@@ -276,8 +273,8 @@
     "votes": {
       "title": "Community votes",
       "description": "Members active on this subject say whether the resource helped them.",
-      "upCount": "{count, plural, =0 {No +1} one {# +1 · useful} other {# +1 · useful}}",
-      "downCount": "{count, plural, =0 {No -1} one {# -1 · needs work} other {# -1 · needs work}}",
+      "upCount": "{count, plural, =0 {No +1} other {+# · useful}}",
+      "downCount": "{count, plural, =0 {No -1} other {-# · needs work}}",
       "reasons": {
         "outdated": "Outdated",
         "incorrect": "Incorrect",
@@ -305,7 +302,7 @@
       "submitPending": "Sending…",
       "cancel": "Cancel",
       "voteOnChain": "Your vote on Intuition ↗",
-      "proofNote": "Votes are published on Intuition (testnet): each one is a deposit from the voter's own account. The reason and comment of a -1 stay in All-Aboard.",
+      "proofNote": "Votes are published on Intuition (testnet): each one is a deposit from the voter’s own account. The reason and comment of a -1 stay in All-Aboard.",
       "proofLink": "Resource on Intuition ↗"
     }
   },
@@ -327,14 +324,13 @@
     "loginRequiredDescription": "Sign in with a passkey via <link></link> to suggest a subject.",
     "loginRequiredLink": "the sign-in page",
     "exploreCardTitle": "Suggest a subject",
-    "exploreCardDescription": "Can't find your subject? Ask for it to be added!",
-    "exploreCardCta": "Submit a request",
+    "exploreCardDescription": "Can’t find your subject? Ask for it to be added!",
     "exploreCardAria": "Suggest a new subject",
-    "resourcesLinkLabel": "Can't find your subject? Suggest a new one"
+    "resourcesLinkLabel": "Can’t find your subject? Suggest a new one"
   },
   "feed": {
     "title": "Community feed",
-    "description": "Browse help requests published by the community. Post your own or open a request to read replies.",
+    "description": "Browse the community’s help requests, or ask your own.",
     "sectionAria": "Help requests feed",
     "loadErrorTitle": "Unable to load feed",
     "emptyTitle": "No requests yet",
@@ -342,7 +338,8 @@
     "publishCta": "Publish a request",
     "backToFeed": "Back to feed",
     "subjectFilterAria": "Filter by subject",
-    "searchPlaceholder": "Search title, tag, content…",
+    "allSubjects": "All subjects",
+    "searchPlaceholder": "Title, tag or content…",
     "searchAria": "Search the feed",
     "searchSubmit": "Search",
     "clearFilters": "Clear filters",
@@ -350,41 +347,48 @@
     "clearTagFilter": "Remove tag filter",
     "filterPending": "Updating feed…",
     "paginationAria": "Feed pagination",
-    "paginationSummary": "Page {page} of {totalPages} — {total, plural, one {# request} other {# requests}}",
+    "paginationSummary": "Page {page} of {totalPages} · {total, plural, one {# request} other {# requests}}",
     "paginationPrev": "Previous page",
     "paginationNext": "Next page",
     "unansweredAria": "Unanswered requests",
     "unansweredTitle": "Unanswered",
-    "unansweredDescription": "Open requests waiting for a first reply."
+    "unansweredDescription": "Open requests waiting for a first reply.",
+    "subject": "Subject"
   },
   "postCard": {
-    "author": "Author: {authorId}",
+    "author": "By {authorId}",
     "responsesCount": "{count, plural, one {# reply} other {# replies}}",
     "likesCount": "{count, plural, one {# like} other {# likes}}",
     "urgent": "Urgent",
     "resolved": "Resolved",
+    "inDiscussion": "In discussion",
     "filterByTagAria": "Filter feed by tag {tag}",
-    "forProject": "For the project: {title}"
+    "forProject": "For the project: {title}",
+    "unanswered": "No reply yet"
   },
   "helpNew": {
     "eyebrow": "New request",
     "title": "Publish a help request",
-    "description": "Sign in with a passkey, then publish via the BFF",
-    "backHome": "Back to home"
+    "description": "Describe what is blocking you and what you have already tried. The community answers in the discussion.",
+    "backHome": "Back to feed"
   },
   "helpForm": {
     "title": "Request title",
     "body": "Detailed description",
-    "bodyPlaceholder": "Describe your problem and what you have already tried…",
-    "tags": "Tags (optional, comma-separated)",
-    "tagsPlaceholder": "mentor, rails",
-    "subject": "Subject (optional)",
+    "bodyPlaceholder": "E.g. my useEffect keeps sending the request. I added data to the dependencies, with no effect.",
+    "contextTitle": "To put it in context",
+    "contextOptional": "(optional)",
+    "tags": "Tags (comma separated)",
+    "tagsPlaceholder": "E.g. react, hooks",
+    "subject": "Subject",
     "subjectPlaceholder": "Choose a subject",
-    "codeSnippet": "Code snippet (optional)",
+    "codeSnippet": "Code snippet",
     "codeSnippetPlaceholder": "Paste your code here",
     "codeLanguage": "Code language",
-    "codeLanguagePlaceholder": "javascript, python…",
+    "educationLevel": "Education level",
+    "codeLanguagePlaceholder": "E.g. javascript",
     "urgent": "Urgent request",
+    "educationLevelPlaceholder": "E.g. bootcamp",
     "suggestTags": "Suggest tags",
     "duplicate": "Duplicate detected (MOC).",
     "viewExisting": "View existing request",
@@ -396,12 +400,13 @@
     "loginRequiredLink": "the sign-in page",
     "forProject": "For your project: <strong>{title}</strong>",
     "removeProject": "Remove",
-    "projectTitlePlaceholder": "E.g. Review of my login page"
+    "projectTitlePlaceholder": "E.g. Review of my login page",
+    "titlePlaceholder": "E.g. My filter throws an error on first render"
   },
   "helpRequest": {
     "eyebrow": "Help request",
     "notFoundTitle": "Request not found",
-    "notFoundDescription": "No request matches identifier {id}.",
+    "notFoundDescription": "It may have been deleted, or the link is incomplete.",
     "loadErrorTitle": "Unable to load request",
     "responsesSection": "Replies",
     "responsesEmptyTitle": "No replies yet",
@@ -428,12 +433,14 @@
     "responseDeleteConfirm": "Delete this reply?",
     "markResolved": "Mark as resolved",
     "statusResolved": "Resolved",
+    "statusInDiscussion": "In discussion",
     "requestMentor": "Request a mentor",
     "mentorRequested": "Mentor requested",
     "aiSummaryTitle": "AI summary",
     "aiSummaryPending": "Summary is being generated…",
     "copyCode": "Copy",
-    "forProject": "For the project: {title}"
+    "forProject": "For the project: {title}",
+    "questionLabel": "The request"
   },
   "legal": {
     "gateTitle": "Welcome to All-Aboard",
@@ -559,7 +566,7 @@
     },
     "inbox": {
       "title": "To do",
-      "empty": "You're all caught up.",
+      "empty": "You’re all caught up.",
       "emptyCta": "Browse peer help",
       "overflow": "+{count} more",
       "todoReplies": "{count, plural, one {# new reply} other {# new replies}}",
@@ -570,7 +577,6 @@
       "title": "Recent activity",
       "viewAll": "View full feed",
       "empty": "No recent activity.",
-      "replyOn": "Activity on “{title}”",
       "kinds": {
         "reply": "Reply",
         "resource": "Resource"
@@ -619,7 +625,7 @@
       "submittedPrefix": "Submitted"
     },
     "panels": {
-      "demoToast": "Demo — feature coming soon"
+      "demoToast": "Demo: feature coming soon"
     }
   },
   "mentor": {
@@ -633,11 +639,8 @@
     "dashboardTitle": "Mentor workspace",
     "dashboardDescription": "Review community resources and follow help requests in your subject areas.",
     "dashboardLoadErrorTitle": "Unable to load dashboard",
-    "statsPublished": "{count, plural, one {# published resource} other {# published resources}}",
-    "statsPending": "Resources to review",
-    "statsHelpQueue": "Help requests",
-    "actionRequired": "Action required in one or more sections below.",
     "helpQueueTitle": "Help requests",
+    "waitingCount": "{count} waiting",
     "helpQueueEmpty": "No help requests at the moment.",
     "helpQueueHelpCta": "Help",
     "pendingTitle": "Resources to review",
@@ -651,15 +654,15 @@
     "myResourcesEmpty": "You have not published any resources yet.",
     "feedSectionTitle": "Tagged requests",
     "feedSectionDescription": "Mentor or domain tagged requests with recent activity.",
-    "connectedAs": "Signed in as {userId} — mentor/domain tagged requests{unreadSuffix}.",
-    "unreadSuffix": " — {count} with new replies",
+    "unreadSummary": "{count, plural, one {# tagged request has a new reply} other {# tagged requests have new replies}}",
     "emptyTitle": "No tagged requests",
     "emptyDescription": "Requests with mentor or domain tags will appear here.",
     "loadErrorTitle": "Unable to load requests",
     "newResponseBadge": "New reply",
     "noResponses": "No replies",
     "responseCount": "{count, plural, one {# reply} other {# replies}}",
-    "lastResponse": " — last {date}"
+    "lastResponse": ", the last one on {date}",
+    "publishedCount": "{count} published"
   },
   "profile": {
     "eyebrow": "Account",
@@ -723,19 +726,19 @@
     },
     "public": {
       "aboutTitle": "About",
-      "educationLevel": "Level: {level}",
-      "statsPosts": "Published requests",
-      "statsResponses": "Replies given",
+      "subjects": "Helps with {subjects}",
+      "responsesTotal": "{count, plural, one {# answer given} other {# answers given}}",
+      "postsTotal": "{count, plural, one {# request published} other {# requests published}}",
       "tabPosts": "Requests",
       "tabResponses": "Replies",
       "emptyPosts": "This member has not published any requests yet.",
       "emptyResponses": "This member has not replied to any requests yet.",
-      "responseOnRequest": "Reply on request {id}",
+      "responseOnRequest": "See the request",
       "notFoundTitle": "User not found",
-      "notFoundDescription": "No profile matches id {id}.",
+      "notFoundDescription": "This account does not exist or has been deleted.",
       "loadErrorTitle": "Unable to load profile",
       "paginationAria": "Public profile pagination",
-      "paginationSummary": "Page {page} of {totalPages} — {total, plural, one {# item} other {# items}}",
+      "paginationSummary": "Page {page} of {totalPages} · {total, plural, one {# item} other {# items}}",
       "paginationPrev": "Previous page",
       "paginationNext": "Next page",
       "certifications": {
@@ -743,7 +746,7 @@
         "description": "+1s given by members this person helped.",
         "empty": "No validated skills yet.",
         "emptyOwn": "You have not received any +1 yet. They come when members you help validate a skill.",
-        "count": "{count, plural, one {# +1} other {# +1s}}",
+        "count": "+{count}",
         "give": "Give {name} a +1",
         "skillLabel": "Skill",
         "skillPlaceholder": "Choose a skill",
@@ -776,7 +779,7 @@
         "deliverable": "Deliverable",
         "proofLink": "Proof on Intuition",
         "proofPublished": "Published on Intuition",
-        "proofNote": "All-Aboard records each validation on Intuition on the mentor's behalf. A withdrawn validation stays on the chain as history."
+        "proofNote": "All-Aboard records each validation on Intuition on the mentor’s behalf. A withdrawn validation stays on the chain as history."
       },
       "projects": {
         "title": "Projects",
@@ -784,19 +787,20 @@
         "empty": "No project yet.",
         "emptyOwn": "Add your first project: a GitHub repository, a school project, a side project.",
         "addCta": "Add a project",
-        "votes": "{count, plural, one {# +1} other {# +1s}}"
+        "votes": "+{count}"
       },
       "resourceScore": {
         "title": "Resources",
         "description": "{count, plural, one {Community votes on # published resource.} other {Community votes on # published resources.}}",
-        "value": "+{up} / -{down}"
+        "value": "+{up} / -{down}",
+        "empty": "No vote yet."
       }
     }
   },
   "social": {
     "eyebrow": "Personal",
-    "likeLabel": "Like · {count}",
-    "likeAria": "Like this request — {count, plural, one {# like} other {# likes}}",
+    "likeLabel": "{count, plural, =0 {Like} other {Like · #}}",
+    "likeAria": "Like this request ({count, plural, one {# like} other {# likes}})",
     "bookmarkLabel": "Save",
     "bookmarkedLabel": "Saved",
     "bookmarkAddAria": "Add to bookmarks",
@@ -819,7 +823,8 @@
     "myBookmarksSectionAria": "Saved requests",
     "myBookmarksEmptyTitle": "No bookmarks yet",
     "myBookmarksEmptyDescription": "Click Save on a request to find it here.",
-    "myBookmarksEmptyCta": "Browse the feed"
+    "myBookmarksEmptyCta": "Browse the feed",
+    "loginToReact": "Sign in to like or save"
   },
   "messages": {
     "title": "Messages",
@@ -868,7 +873,7 @@
     "recorderStartScreen": "Choose the screen to share",
     "recorderCancel": "Cancel",
     "recorderAudioMicrophoneUnavailable": "Microphone unavailable: recording continues without your voice.",
-    "recorderAudioScreenUnavailable": "This browser does not share this screen's sound: only the microphone is recorded.",
+    "recorderAudioScreenUnavailable": "This browser does not share this screen’s sound: only the microphone is recorded.",
     "recorderAudioSilent": "No sound is being recorded.",
     "annotate": "Annotate",
     "annotations": "Annotations",
@@ -979,15 +984,14 @@
     "loadErrorTitle": "Unable to load data",
     "dashboardTitle": "Administration",
     "dashboardDescription": "Platform overview and quick access to moderation tools.",
-    "statsUsers": "Users",
-    "statsHelpRequests": "Help requests",
+    "dashboardSummary": "<u>{users, plural, one {# user} other {# users}}</u> and <r>{requests, plural, one {# help request} other {# help requests}}</r> on the platform.",
+    "waitingTitle": "To review",
+    "waitingCount": "{count, plural, =0 {Nothing waiting} other {# waiting}}",
     "statsFlagged": "Flagged content",
-    "statsSubjectRequests": "Pending subjects",
-    "statsPendingResources": "Pending resources",
-    "quickLinksTitle": "Quick actions",
+    "statsSubjectRequests": "Subject proposals",
+    "statsPendingResources": "Resources to review",
     "recentRequestsTitle": "Recent requests",
     "recentRequestsEmpty": "No recent requests.",
-    "viewRequest": "View request",
     "nav": {
       "ariaLabel": "Admin navigation",
       "dashboard": "Dashboard",
@@ -1004,7 +1008,6 @@
       "responsesTitle": "Flagged responses",
       "helpRequestsEmpty": "No flagged requests.",
       "responsesEmpty": "No flagged responses.",
-      "pendingBadge": "Pending",
       "responseTo": "Response to",
       "approve": "Approve",
       "reject": "Reject",
@@ -1015,6 +1018,7 @@
     },
     "denylist": {
       "title": "Denylist",
+      "listTitle": "Saved patterns",
       "description": "Regex patterns blocked when publishing content.",
       "createTitle": "Add pattern",
       "labelField": "Label",
@@ -1027,10 +1031,11 @@
       "inactive": "Inactive",
       "delete": "Delete",
       "deleteConfirm": "Remove this pattern from the denylist?",
-      "toggleActive": "Toggle active/inactive",
       "createErrorTitle": "Unable to create",
       "actionErrorTitle": "Action failed",
-      "actionPending": "Processing…"
+      "actionPending": "Processing…",
+      "activate": "Turn on",
+      "deactivate": "Turn off"
     },
     "users": {
       "title": "Users",
@@ -1120,11 +1125,12 @@
     "loadErrorTitle": "Could not load missions",
     "emptyTitle": "No missions yet",
     "emptyDescription": "Mentors post their missions here. Check back soon!",
-    "emptyDescriptionMentor": "Post the community's first mission.",
-    "backToList": "← All missions",
+    "emptyDescriptionMentor": "Post the community’s first mission.",
+    "backToList": "All missions",
     "postedBy": "Posted by <author></author>",
     "placesLabel": "Places",
-    "places": "{accepted}/{places} {places, plural, one {place taken} other {places taken}}",
+    "places": "{accepted} of {places} {places, plural, one {place} other {places}} taken",
+    "placesTaken": "{accepted, plural, =0 {None} other {#}} of {places} taken",
     "compensationLabel": "Pay",
     "datesLabel": "Dates",
     "repoLabel": "GitHub repository",
@@ -1157,7 +1163,7 @@
     "form": {
       "newTitle": "Post a mission",
       "editTitle": "Edit the mission",
-      "intro": "Only the mission's address is published on Intuition. The title and description stay in All-Aboard and are moderated.",
+      "intro": "Only the mission’s address is published on Intuition. The title and description stay in All-Aboard and are moderated.",
       "kind": "Mission type",
       "title": "Title",
       "titleHint": "Short and concrete, for example \"Add passkey auth to my side project\".",
@@ -1209,7 +1215,8 @@
       "by": "Posted by {author}",
       "proofPending": "Waiting to be published on Intuition",
       "proofLink": "Proof on Intuition",
-      "proofPublished": "Published on Intuition"
+      "proofPublished": "Published on Intuition",
+      "commentQuote": "“{comment}”"
     }
   },
   "memberSigning": {
@@ -1271,7 +1278,8 @@
     },
     "importedFromGithub": "Imported from the GitHub README on {date}.",
     "vote": {
-      "count": "{count, plural, =0 {No +1 yet} one {# +1} other {# +1s}}",
+      "count": "{count, plural, =0 {No +1 yet} other {+#}}",
+      "backers": "{count, plural, =0 {Nobody backs this project yet} one {One member backs this project} other {# members back this project}}",
       "cta": "+1",
       "withdraw": "Withdraw my +1",
       "voteOnChain": "My +1 on Intuition ↗",
@@ -1279,7 +1287,7 @@
       "proofLink": "Project on Intuition ↗",
       "signInToVote": "Sign in to give a +1",
       "skillsBefore": "Do you vouch for some skills? Tick them before your +1.",
-      "skillsVoted": "Skills you vouch for (saved on each click):"
+      "skillsVoted": "Skills you vouch for:"
     },
     "dashboard": {
       "title": "My projects",
@@ -1314,13 +1322,15 @@
       "pageLabel": "Page {page}",
       "lookingForHelp": "Looking for help",
       "emptyHelpTitle": "No project is looking for help right now",
-      "emptyHelpDescription": "Need help on your own project? Open it and choose “Ask for help”."
+      "emptyHelpDescription": "Need help on your own project? Open it and choose “Ask for help”.",
+      "skill": "Skill"
     },
     "help": {
       "askCta": "Ask for help",
       "description": "The author would like help or a review. Open a request to answer.",
       "urgent": "Urgent",
       "answers": "{count, plural, =0 {No answer yet} one {# answer} other {# answers}}"
-    }
+    },
+    "supportAria": "Support and help requests"
   }
 }

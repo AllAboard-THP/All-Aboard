@@ -9,6 +9,8 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 
 import { Button } from "@allaboard/ui/components/button";
+import { AuthSwitch } from "@allaboard/ui/patterns/auth-layout";
+
 import { Link, useRouter } from "@/i18n/navigation";
 import { DEFAULT_POST_LOGIN_PATH } from "@/lib/app-routes";
 import {
@@ -99,7 +101,6 @@ export function PasskeyLoginForm({ returnTo = DEFAULT_POST_LOGIN_PATH }: Props) 
         className="pointer-events-none absolute size-0 opacity-0"
         readOnly
       />
-      <p className="m-0 text-sm text-muted-foreground">{t("loginHint")}</p>
       {errorMessage ? (
         <p className="m-0 text-sm text-destructive" role="alert">
           {errorMessage}
@@ -107,18 +108,20 @@ export function PasskeyLoginForm({ returnTo = DEFAULT_POST_LOGIN_PATH }: Props) 
       ) : null}
       <Button
         type="button"
+        size="cta"
         disabled={mutation.isPending}
-        className="w-full"
+        className="mb-1.5 w-full"
         onClick={() => mutation.mutate()}
       >
         {mutation.isPending ? tCommon("sending") : t("loginSubmit")}
       </Button>
-      <p className="m-0 text-center text-sm text-muted-foreground">
+      <p className="m-0 text-sm leading-relaxed text-pretty text-muted-foreground">{t("loginHint")}</p>
+      <AuthSwitch>
         {t("noAccount")}{" "}
-        <Link href={registerHref} className="font-medium text-primary underline">
+        <Link href={registerHref} className="link">
           {t("registerLink")}
         </Link>
-      </p>
+      </AuthSwitch>
     </div>
   );
 }

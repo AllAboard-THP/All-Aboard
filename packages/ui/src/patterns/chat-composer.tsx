@@ -80,7 +80,7 @@ export const chatComposerLabelsFr: ChatComposerLabels = {
   sendPending: "Envoi…",
   sendLabel: "Votre message",
   sendPlaceholder: "Écrire un message…",
-  sendError: "Le message n'a pas pu être envoyé. Réessayez.",
+  sendError: "Le message n’a pas pu être envoyé. Réessayez.",
   retry: "Réessayer",
   uploadProgress: "Envoi du message",
   captionPlaceholder: "Ajouter une légende…",
@@ -94,27 +94,27 @@ export const chatComposerLabelsFr: ChatComposerLabels = {
   previewVideo: "Aperçu de la vidéo",
   remaining: "Temps restant",
   permissionDenied: "Accès au micro ou à la caméra refusé.",
-  insecureContext: "L'enregistrement nécessite une connexion sécurisée (HTTPS).",
+  insecureContext: "L’enregistrement nécessite une connexion sécurisée (HTTPS).",
   notSupported: "Ce navigateur ne peut pas enregistrer ce message.",
   fileTooLarge: "Le fichier dépasse la taille maximale autorisée.",
-  noData: "Aucun son ni image n'a été enregistré.",
+  noData: "Aucun son ni image n’a été enregistré.",
   screenUnsupported:
-    "La capture d'écran n'est pas disponible sur ce navigateur. C'est souvent le cas sur Safari mobile.",
-  screenSetupTitle: "Enregistrer l'écran",
+    "La capture d’écran n’est pas disponible sur ce navigateur. C’est souvent le cas sur Safari mobile.",
+  screenSetupTitle: "Enregistrer l’écran",
   screenMicrophone: "Micro (votre voix)",
-  screenSound: "Son de l'écran",
-  startScreen: "Choisir l'écran à partager",
+  screenSound: "Son de l’écran",
+  startScreen: "Choisir l’écran à partager",
   cancel: "Annuler",
   audioMicrophoneUnavailable:
-    "Micro indisponible : l'enregistrement continue sans votre voix.",
+    "Micro indisponible : l’enregistrement continue sans votre voix.",
   audioScreenUnavailable:
     "Ce navigateur ne partage pas le son de cet écran : seul le micro est enregistré.",
-  audioSilent: "Aucun son n'est enregistré.",
+  audioSilent: "Aucun son n’est enregistré.",
   attach: "Joindre une image ou un PDF",
   attachInvalidType: "Seuls les images (PNG, JPEG, WebP, GIF) et les PDF sont acceptés.",
   attachTooLarge: "Le fichier dépasse 10 Mo.",
-  attachDropHint: "Déposez l'image ou le PDF ici",
-  attachPreviewImage: "Aperçu de l'image",
+  attachDropHint: "Déposez l’image ou le PDF ici",
+  attachPreviewImage: "Aperçu de l’image",
 };
 
 /** #241 lot 3: a picked image or PDF waiting to be sent. */
@@ -251,7 +251,7 @@ export function ChatComposer({
       data-slot="chat-composer"
       data-phase={phase}
       aria-busy={phase === "uploading" || sendingText}
-      className={cn("flex w-full flex-col gap-3 border-t border-border p-4", className)}
+      className={cn("flex w-full flex-col gap-3 border-t border-border bg-card px-5 py-4", className)}
     >
       {alertMessage ? (
         <p role="alert" className="text-sm text-destructive">
@@ -325,7 +325,7 @@ export function ChatComposer({
             placeholder={labels.captionPlaceholder}
             disabled={phase === "uploading"}
             data-testid="chat-caption-input"
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="field w-full px-3 py-2 text-[0.95rem]"
           />
           {phase !== "uploading" ? (
             <div className="flex flex-wrap gap-2">
@@ -366,7 +366,7 @@ export function ChatComposer({
               placeholder={labels.captionPlaceholder}
               disabled={phase === "uploading"}
               data-testid="chat-caption-input"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="field w-full px-3 py-2 text-[0.95rem]"
             />
           </div>
         ) : null
@@ -407,50 +407,52 @@ export function ChatComposer({
               onSubmitText();
             }
           }}
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1.5"
         >
-          <CaptureButton
-            label={labels.microphone}
-            limitMs={MESSAGE_AUDIO_MAX_DURATION_MS}
-            testId="chat-record-microphone"
-            disabled={busy}
-            onClick={() => onStart("microphone")}
-          >
-            <Mic />
-          </CaptureButton>
-          <CaptureButton
-            label={labels.camera}
-            limitMs={MESSAGE_VIDEO_MAX_DURATION_MS}
-            testId="chat-record-camera"
-            disabled={busy}
-            onClick={() => onStart("camera")}
-          >
-            <Video />
-          </CaptureButton>
-          <CaptureButton
-            label={labels.screen}
-            limitMs={MESSAGE_SCREEN_MAX_DURATION_MS}
-            testId="chat-record-screen"
-            disabled={busy || !screenCaptureSupported}
-            title={screenCaptureSupported ? undefined : labels.screenUnsupported}
-            onClick={() => onStart("screen")}
-          >
-            <Monitor />
-          </CaptureButton>
-          {onAttach ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
+          <div className="-ml-2.5 flex items-center max-sm:basis-full">
+            <CaptureButton
+              label={labels.microphone}
+              limitMs={MESSAGE_AUDIO_MAX_DURATION_MS}
+              testId="chat-record-microphone"
               disabled={busy}
-              title={labels.attach}
-              aria-label={labels.attach}
-              data-testid="chat-attach"
-              onClick={onAttach}
+              onClick={() => onStart("microphone")}
             >
-              <Paperclip />
-            </Button>
-          ) : null}
+              <Mic className="size-[1.125rem]" />
+            </CaptureButton>
+            <CaptureButton
+              label={labels.camera}
+              limitMs={MESSAGE_VIDEO_MAX_DURATION_MS}
+              testId="chat-record-camera"
+              disabled={busy}
+              onClick={() => onStart("camera")}
+            >
+              <Video className="size-[1.125rem]" />
+            </CaptureButton>
+            <CaptureButton
+              label={labels.screen}
+              limitMs={MESSAGE_SCREEN_MAX_DURATION_MS}
+              testId="chat-record-screen"
+              disabled={busy || !screenCaptureSupported}
+              title={screenCaptureSupported ? undefined : labels.screenUnsupported}
+              onClick={() => onStart("screen")}
+            >
+              <Monitor className="size-[1.125rem]" />
+            </CaptureButton>
+            {onAttach ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={busy}
+                title={labels.attach}
+                aria-label={labels.attach}
+                data-testid="chat-attach"
+                onClick={onAttach}
+              >
+                <Paperclip className="size-[1.125rem]" />
+              </Button>
+            ) : null}
+          </div>
           <label className="sr-only" htmlFor="chat-message-input">
             {labels.sendLabel}
           </label>
@@ -469,11 +471,11 @@ export function ChatComposer({
             placeholder={labels.sendPlaceholder}
             disabled={busy}
             data-testid="chat-message-input"
-            className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="field h-10 min-w-0 flex-1 px-3 text-[0.95rem]"
           />
           <Button
             type="submit"
-            size="sm"
+            size="default"
             disabled={busy || input.trim().length === 0}
             data-testid="chat-send-button"
           >
@@ -506,7 +508,7 @@ function AttachmentPreview({
       <FileText className="size-8 shrink-0 text-muted-foreground" aria-hidden />
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{attachment.name}</span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-meta text-muted-foreground">
           {formatFileSize(attachment.sizeBytes)}
         </span>
       </span>
@@ -565,7 +567,7 @@ function ScreenSetup({
           onClick={onConfirm}
           data-testid="chat-start-screen"
         >
-          <Monitor />
+          <Monitor className="size-[1.125rem]" />
           {labels.startScreen}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
@@ -597,7 +599,7 @@ function CaptureButton({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="icon"
       disabled={disabled}
       title={title ?? `${label} (${limit})`}
@@ -631,7 +633,7 @@ function UploadProgress({
       >
         <div className="h-full bg-primary" style={{ width: `${safe}%` }} />
       </div>
-      <p className="m-0 text-xs text-muted-foreground">
+      <p className="m-0 text-meta text-muted-foreground">
         {labels.sendPending} {safe}%
       </p>
     </div>
@@ -883,7 +885,7 @@ export function ChatComposerSession({
     ) : null}
     {dragging ? (
       <div
-        className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-background/80 text-sm font-medium"
+        className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg border border-dashed border-primary bg-background/85 text-sm font-medium"
         data-testid="chat-drop-hint"
       >
         {labels.attachDropHint}

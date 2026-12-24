@@ -45,7 +45,7 @@ export function MobileBottomNav({
     <>
       <nav
         className={cn(
-          "glass safe-bottom fixed bottom-0 z-50 w-full border-t border-white/10 md:hidden",
+          "landing-shell-chrome landing-shell-chrome--footer safe-bottom fixed bottom-0 z-50 w-full md:hidden",
           className,
         )}
       >
@@ -74,7 +74,7 @@ export function MobileBottomNav({
             className="-mt-8 flex flex-col items-center gap-1"
             onClick={() => setCreatePostOpen(true)}
           >
-            <span className="flex size-14 items-center justify-center rounded-full bg-gradient-to-br from-primary to-accent shadow-lg shadow-primary/30">
+            <span className="flex size-14 items-center justify-center rounded-full bg-primary shadow-float">
               <Plus className="size-5 text-primary-foreground" />
             </span>
           </button>
@@ -86,7 +86,7 @@ export function MobileBottomNav({
           >
             <MessageCircle className="size-5" />
             {messageCount > 0 ? (
-              <span className="absolute -top-1 right-0 flex size-4 items-center justify-center rounded-full bg-accent text-[10px] text-accent-foreground">
+              <span className="absolute -top-1 right-0 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-[620] text-primary-foreground">
                 {messageCount}
               </span>
             ) : null}
@@ -99,13 +99,13 @@ export function MobileBottomNav({
             onClick={() => setActiveLink("profile")}
           >
             <span className="relative">
-              <Avatar className="size-6 border border-white/30">
+              <Avatar className="size-6 border border-border">
                 <AvatarFallback className="text-[10px]">
                   {userInitials}
                 </AvatarFallback>
               </Avatar>
               {showMentorDot ? (
-                <span className="absolute -top-1 -right-1 size-3.5 rounded-full border border-background bg-emerald-400" />
+                <span className="node node--on absolute -top-1 -right-1" />
               ) : null}
             </span>
             {labels.mobileNav.profile}

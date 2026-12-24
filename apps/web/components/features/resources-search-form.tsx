@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@allaboard/ui/components/button";
-import { Input } from "@allaboard/ui/components/input";
+import { SearchField } from "@allaboard/ui/components/search-field";
 
 import { useRouter } from "@/i18n/navigation";
 import {
@@ -51,31 +51,26 @@ export function ResourcesSearchForm({ params }: Props) {
   }
 
   return (
-    <div className="mb-6 space-y-2" data-testid="resources-search-form">
+    <div className="flex flex-col gap-2" data-testid="resources-search-form">
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={handleSearchSubmit}
         role="search"
       >
-        <Input
-          type="search"
+        <SearchField
+          className="min-w-[12rem]"
           name="q"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t("searchPlaceholder")}
           aria-label={t("searchAria")}
-          className="max-w-md flex-1"
-          autoComplete="off"
+          submitLabel={t("searchSubmit")}
           disabled={isPending}
         />
-        <Button type="submit" variant="secondary" size="sm" disabled={isPending}>
-          {t("searchSubmit")}
-        </Button>
         {params.q ? (
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
+            variant="quiet"
             disabled={isPending}
             onClick={clearSearch}
           >

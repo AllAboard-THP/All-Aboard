@@ -5,11 +5,12 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Badge } from "@allaboard/ui/components/badge";
+import { typeset } from "@allaboard/ui/lib/typeset";
 import { cn } from "@allaboard/ui/lib/utils";
 
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { formatDateTime } from "@/lib/format-datetime";
+import { formatShortDateTime } from "@/lib/format-datetime";
 import { useLiveInbox } from "@/lib/use-live-inbox";
 import { PushToggle } from "@/components/features/push-toggle";
 import {
@@ -101,14 +102,11 @@ export function MessagesInbox({ items: initialItems, selectedId, locale }: Props
 
   return (
     <div className="flex min-h-0 flex-col" data-testid="messages-inbox">
-      <div className="border-b border-border p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="m-0 text-xl font-semibold text-foreground">
-            {t("title")}
-          </h1>
-          <PushToggle />
+      <div className="flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-border px-2.5">
+        <div className="min-w-0 flex-1">
+          <MessagesSearchField value={query} onChange={setQuery} />
         </div>
-        <MessagesSearchField value={query} onChange={setQuery} />
+        <PushToggle />
       </div>
       <div
         className="flex-1 overflow-y-auto"
@@ -125,7 +123,7 @@ export function MessagesInbox({ items: initialItems, selectedId, locale }: Props
             {t("emptyInbox")}
           </p>
         ) : (
-          <ul className="m-0 flex list-none flex-col p-2">
+          <ul className="m-0 flex list-none flex-col px-2.5 py-2">
             {items.map((item) => {
               const active = item.id === selectedId;
               const peer = item.otherParticipant;
@@ -143,10 +141,10 @@ export function MessagesInbox({ items: initialItems, selectedId, locale }: Props
                   <Link
                     href={`/messages/${item.id}`}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors",
+                      "flex items-start gap-3 rounded-md border px-3 py-3 transition-colors duration-300",
                       active ?
-                        "bg-accent text-accent-foreground"
-                      : "hover:bg-muted/60",
+                        "border-arrival-line bg-accent"
+                      : "border-transparent hover:bg-muted",
                     )}
                     aria-current={active ? "true" : undefined}
                     data-testid="messages-inbox-item"
@@ -160,39 +158,36 @@ export function MessagesInbox({ items: initialItems, selectedId, locale }: Props
                       />
                     : <div
                         aria-hidden
-                        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-full border border-arrival-line bg-accent text-xs font-[600] text-accent-foreground"
                       >
                         {participantInitials(peer.displayName)}
                       </div>
                     }
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-medium">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-[0.95rem] font-[600] text-foreground">
                           {peer.displayName}
                         </span>
-                        <span className="shrink-0 text-[10px] text-muted-foreground">
-                          {formatDateTime(item.updatedAt, locale)}
+                        <span className="shrink-0 text-meta text-muted-foreground">
+                          {formatShortDateTime(item.updatedAt, locale)}
                         </span>
                       </div>
                       {item.topic ? (
-                        <p className="m-0 truncate text-xs text-muted-foreground">
-                          {item.topic}
-                        </p>
+                        <p className="mt-0.5 mb-0 truncate text-[0.86rem] leading-snug text-copy">{item.topic}</p>
                       ) : null}
                       {preview ? (
                         <p
-                          className="m-0 flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+                          className="mt-0.5 mb-0 flex min-w-0 items-center gap-1 text-[0.86rem] leading-snug text-muted-foreground"
                           data-testid="messages-inbox-preview"
                         >
                           {mediaKind ? <InboxKindIcon kind={mediaKind} /> : null}
-                          <span className="truncate">{preview}</span>
+                          <span className="truncate">{typeset(preview)}</span>
                         </p>
                       ) : null}
                     </div>
                     {item.unreadCount > 0 ? (
                       <Badge
-                        variant="destructive"
-                        className="shrink-0"
+                        variant="count"
                         data-testid="messages-inbox-unread"
                       >
                         {item.unreadCount}

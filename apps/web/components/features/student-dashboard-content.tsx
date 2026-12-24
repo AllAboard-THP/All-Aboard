@@ -170,7 +170,7 @@ export function StudentDashboardContent({
               link: () => (
                 <Link
                   href={`/login?returnTo=${loginReturnTo}`}
-                  className="text-primary underline"
+                  className="link"
                 >
                   {t("loginRequiredLink")}
                 </Link>

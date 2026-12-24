@@ -42,7 +42,7 @@ export const legacyMentorDashboard: MentorDashboardFixture = {
       subjectColor: "#22d3ee",
       title: "Docker compose — ports déjà utilisés",
       excerpt:
-        "Mon stack ne démarre plus depuis que j'ai changé de machine WSL…",
+        "Mon stack ne démarre plus depuis que j’ai changé de machine WSL…",
       timeAgo: "il y a 45 min",
     },
     {
@@ -51,7 +51,7 @@ export const legacyMentorDashboard: MentorDashboardFixture = {
       authorInitials: "TN",
       subjectName: "Algorithmique",
       subjectColor: "#fb923c",
-      title: "Complexité d'un tri fusion mal implémenté",
+      title: "Complexité d’un tri fusion mal implémenté",
       excerpt: "Mon merge sort dépasse O(n log n) sur de gros tableaux.",
       timeAgo: "il y a 2 h",
     },
@@ -72,7 +72,7 @@ export const legacyMentorDashboard: MentorDashboardFixture = {
     {
       id: "2",
       title: "Intro aux CTE en SQL",
-      excerpt: "WITH, récursivité et cas d'usage pour des requêtes lisibles.",
+      excerpt: "WITH, récursivité et cas d’usage pour des requêtes lisibles.",
       authorName: "Sofia T.",
       authorInitials: "ST",
       subjectName: "Bases de données",
@@ -106,7 +106,7 @@ export const legacyMentorDashboardEn: MentorDashboardFixture = {
       subjectName: "DevOps & Cloud",
       subjectColor: "#22d3ee",
       title: "Docker compose — ports already in use",
-      excerpt: "My stack won't start since I switched WSL machines…",
+      excerpt: "My stack won’t start since I switched WSL machines…",
       timeAgo: "45 min ago",
     },
     {

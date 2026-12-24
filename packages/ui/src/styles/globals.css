@@ -6,79 +6,199 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Palette. The landing page is the reference: it reads these same variables
+ * (apps/web/components/features/landing-experience.module.css), so a change
+ * here moves the landing and the application together.
+ *
+ * Every signal colour comes as ink + line + fill, built the same way:
+ *   mint   what you can act on, what is selected, what is solved
+ *   honey  recognition only: a +1, a validated experience
+ *   ice    neutral information: pending, in progress
+ *   coral  urgent, destructive, errors
+ */
 :root {
-  /* All-Aboard tokens — from feature/ui-tailwind-foundation */
-  --background: 222 47% 4%;
-  --foreground: 210 40% 98%;
-  --card: 222 47% 8%;
-  --card-foreground: 210 40% 98%;
-  --popover: 222 47% 8%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 239 84% 67%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 217 33% 17%;
-  --secondary-foreground: 210 40% 96%;
-  --muted: 217 33% 17%;
-  --muted-foreground: 215 20% 65%;
-  --accent: 263 70% 50%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 0 0% 98%;
-  --border: 215 28% 24%;
-  --input: 215 28% 24%;
-  --ring: 239 84% 67%;
-  --radius: 0.75rem;
+  color-scheme: dark;
+
+  --stage: #06080d;
+  --stage-lift: #0b1220;
+  --stage-soft: #1d283a;
+  --stage-float: #0f1828;
+  --line: #263747;
+  --rail: #536a76;
+
+  --paper: #f2f4f7;
+  --copy: #c1cede;
+  --quiet: #9aaac0;
+
+  --arrival: #c2ffed;
+  --arrival-soft: #80bcaf;
+  --arrival-hover: #dbf8ef;
+  --arrival-ink: #0b211b;
+  --arrival-line: #45635f;
+  --arrival-fill: #122928;
+  --arrival-surface: #102321;
+  --arrival-edge: #476862;
+  --arrival-frame: #2f504e;
+
+  --honey: #ffc76b;
+  --honey-line: #665231;
+  --honey-fill: #211a10;
+
+  --ice: #9dcde0;
+  --ice-line: #375363;
+  --ice-fill: #0e1f2b;
+
+  --coral: #ff9f95;
+  --coral-line: #794143;
+  --coral-fill: #28151a;
+
+  /* Chrome: header, sidebar and footer sit on the stage behind one hairline. */
+  --chrome: rgb(6 8 13 / 0.82);
+  --chrome-line: rgb(128 188 175 / 0.13);
+
+  --panel-shadow: 0 16px 38px rgb(0 3 10 / 0.26);
+  --float-shadow: 0 22px 60px rgb(0 3 10 / 0.62);
+
+  /* Mint ink of an accented title, and the rule that opens a chapter. */
+  --arrival-gradient: linear-gradient(110deg, var(--arrival), var(--arrival-soft));
+  --chapter-rule: linear-gradient(90deg, #80bcaf88, var(--line) 42%, transparent);
+
+  /* "Reflet de miel": one reflection crosses a title when it comes into view. */
+  --honey-sheen: linear-gradient(
+    108deg,
+    transparent calc(50% - 7.5rem),
+    #fff0cf calc(50% - 3.8rem),
+    var(--honey) calc(50% - 1.3rem),
+    #fff2cb 50%,
+    var(--honey) calc(50% + 1.5rem),
+    transparent calc(50% + 7.5rem)
+  );
+
+  /* Semantic names used by the components (shadcn contract). */
+  --background: var(--stage);
+  --foreground: var(--paper);
+  --card: var(--stage-lift);
+  --card-foreground: var(--paper);
+  --popover: var(--stage-float);
+  --popover-foreground: var(--paper);
+  --primary: var(--arrival);
+  --primary-foreground: var(--arrival-ink);
+  --secondary: var(--stage-soft);
+  --secondary-foreground: var(--paper);
+  --muted: var(--stage-soft);
+  --muted-foreground: var(--quiet);
+  --accent: var(--arrival-fill);
+  --accent-foreground: var(--arrival);
+  --destructive: var(--coral);
+  --destructive-foreground: #2b0f0e;
+  --border: var(--line);
+  --input: #486c69;
+  --field: #0e1726;
+  --ring: var(--arrival);
+  --radius: 0.55rem;
+
+  /* Side padding shared by the cards, the panels and their hairlines. */
+  --gutter: 1.25rem;
 
   --motion-duration-fast: 150ms;
-  --motion-duration-normal: 250ms;
-  --motion-duration-slow: 400ms;
-  --motion-ease-kit: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-duration-normal: 300ms;
+  --motion-duration-slow: 460ms;
+  --motion-ease-kit: cubic-bezier(0.4, 0, 0.4, 1);
+}
 
-  --canvas-gradient:
-    radial-gradient(circle at top left, hsl(239 84% 67% / 0.18), transparent 32%),
-    radial-gradient(circle at top right, hsl(330 81% 60% / 0.14), transparent 28%),
-    radial-gradient(90% 80% at 20% 0%, hsl(239 84% 67% / 0.22) 0%, transparent 60%);
-
-  --brand-gradient: linear-gradient(135deg, #6366f1 0%, #ec4899 100%);
-  --dashboard-glow-indigo: hsl(239 84% 67% / 0.28);
-  --dashboard-glow-pink: hsl(330 81% 60% / 0.22);
-
-  /* Connexion card + landing shell chrome — shared glass tokens */
-  --landing-auth-glass-bg:
-    linear-gradient(160deg, rgb(99 102 241 / 0.08), rgb(15 23 42 / 0.14)),
-    rgb(15 23 42 / 0.54);
-  --landing-auth-glass-border: rgb(255 255 255 / 0.07);
-  --landing-auth-glass-blur: 14px;
+@media (min-width: 40rem) {
+  :root {
+    --gutter: 1.75rem;
+  }
 }
 
 @theme inline {
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto,
     Helvetica, Arial, sans-serif;
 
-  --color-background: hsl(var(--background));
-  --color-foreground: hsl(var(--foreground));
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
-  --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
-  --color-border: hsl(var(--border));
-  --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-field: var(--field);
+  --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-stage: var(--stage);
+  --color-copy: var(--copy);
+  --color-rail: var(--rail);
+  --color-arrival-soft: var(--arrival-soft);
+  --color-arrival-hover: var(--arrival-hover);
+  --color-arrival-line: var(--arrival-line);
+  --color-arrival-fill: var(--arrival-fill);
+  --color-arrival-surface: var(--arrival-surface);
+  --color-arrival-edge: var(--arrival-edge);
+  --color-arrival-frame: var(--arrival-frame);
+  --color-honey: var(--honey);
+  --color-honey-line: var(--honey-line);
+  --color-honey-fill: var(--honey-fill);
+  --color-ice: var(--ice);
+  --color-ice-line: var(--ice-line);
+  --color-ice-fill: var(--ice-fill);
+  --color-coral-line: var(--coral-line);
+  --color-coral-fill: var(--coral-fill);
+
+  /* Small parts are tighter than the panels that hold them. */
+  --radius-sm: 0.45rem;
+  --radius-md: var(--radius);
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1rem;
+
+  --shadow-panel: var(--panel-shadow);
+  --shadow-float: var(--float-shadow);
+}
+
+/* Type scale of the landing, one step per role. */
+@theme {
+  --text-display: clamp(2.45rem, 4.7vw, 4.1rem);
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.056em;
+  --text-display--font-weight: 590;
+
+  --text-title: clamp(1.95rem, 2.9vw, 2.7rem);
+  --text-title--line-height: 1.06;
+  --text-title--letter-spacing: -0.05em;
+  --text-title--font-weight: 575;
+
+  --text-heading: 1.3rem;
+  --text-heading--line-height: 1.25;
+  --text-heading--letter-spacing: -0.025em;
+  --text-heading--font-weight: 620;
+
+  --text-subheading: 1.05rem;
+  --text-subheading--line-height: 1.35;
+  --text-subheading--letter-spacing: -0.016em;
+  --text-subheading--font-weight: 620;
+
+  --text-lead: clamp(1rem, 1.25vw, 1.12rem);
+  --text-lead--line-height: 1.62;
+
+  --text-label: 0.84rem;
+  --text-label--line-height: 1.4;
+  --text-label--font-weight: 600;
+
+  --text-meta: 0.81rem;
+  --text-meta--line-height: 1.45;
 }
 
 @layer base {
@@ -86,9 +206,21 @@
     @apply border-border;
   }
 
+  html {
+    scrollbar-color: var(--line) transparent;
+  }
+
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    background-image: var(--canvas-gradient);
+  }
+
+  ::selection {
+    background: rgb(194 255 237 / 0.24);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -103,219 +235,224 @@
   }
 }
 
-@layer utilities {
-  .glass-panel {
-    @apply border border-border/60 bg-card/80 backdrop-blur-md shadow-xl;
+@keyframes honey-sweep {
+  from {
+    background-position:
+      100% 100%,
+      0 0;
+  }
+  to {
+    background-position:
+      0 100%,
+      0 0;
+  }
+}
+
+@keyframes section-focus {
+  from {
+    filter: blur(1.2px);
+    opacity: 0;
+  }
+  to {
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+
+@keyframes sail-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@layer components {
+  /* ---- Stage --------------------------------------------------------- */
+
+  /** Light of the landing stage: it sits behind the ribbon. */
+  .stage-light {
+    background:
+      radial-gradient(ellipse 40% 78% at 94% 26%, #102429 0%, #0b1220 53%, transparent 100%),
+      var(--stage);
   }
 
-  .glass {
-    background: rgb(30 41 59 / 0.7);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgb(255 255 255 / 0.1);
-  }
-
-  .gradient-text {
-    background: linear-gradient(135deg, #6366f1 0%, #ec4899 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-  }
-
-  /** Header wordmark — tight metrics + optical centering in chrome bar. */
-  .app-chrome-brand-wordmark {
-    display: block;
-    line-height: 1;
-    translate: 0 0.05em;
-  }
-
-  .landing-grid {
-    background-image:
-      linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
-    background-size: 32px 32px;
-    mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.65), transparent);
-  }
-
-  /**
-   * In-app global stage — rose → violet → rose (vertical: top / center / bottom).
-   * Dark enough for light UI tokens + landing glass.
-   */
-  .app-abstract-background-base {
-    background-color: hsl(263 40% 12%);
-    background-image: linear-gradient(
-      180deg,
-      hsl(330 52% 22%) 0%,
-      hsl(330 46% 19%) 14%,
-      hsl(263 55% 21%) 50%,
-      hsl(330 46% 19%) 86%,
-      hsl(330 52% 22%) 100%
+  /** Still honeycomb ribbon beside a page. It starts where the reading column
+   *  ends, so that no line ever runs under a text or a button. */
+  :root {
+    --sidebar: 18rem;
+    --column-end: calc(
+      var(--sidebar) + 3rem + max(0rem, (100vw - var(--sidebar) - 88rem) / 2) + 46rem
     );
   }
 
-  /** Top/bottom roses + central violet wash. */
-  .app-abstract-background-glow {
-    background-image:
-      radial-gradient(ellipse 85% 58% at 50% 0%, hsl(330 81% 60% / 0.38), transparent 62%),
-      radial-gradient(ellipse 85% 58% at 50% 100%, hsl(330 81% 60% / 0.38), transparent 62%),
-      radial-gradient(ellipse 70% 65% at 50% 50%, hsl(263 70% 50% / 0.2), transparent 58%);
+  :root:has([data-sidebar-expanded="false"]) {
+    --sidebar: 4rem;
   }
 
-  /** Soft center anchor — readability without flattening the violet band. */
-  .app-abstract-background-depth {
-    background: radial-gradient(
-      ellipse 90% 80% at 50% 45%,
-      hsl(222 47% 6% / 0.22) 0%,
-      transparent 72%
+  .stage-ribbon {
+    background-position: right -8rem top;
+    background-size: auto 100%;
+    background-repeat: no-repeat;
+    opacity: 0.8;
+    mask-image: linear-gradient(
+      to right,
+      transparent calc(var(--column-end) + 1.5rem),
+      black calc(var(--column-end) + 7.5rem)
     );
   }
 
-  .subject-chip {
-    border: 1px solid rgb(255 255 255 / 0.1);
-    background: rgb(255 255 255 / 0.04);
-    box-shadow: none;
+  /** From a list to the thing it opens the ribbon turns over, as it does from one
+   *  chapter of the landing to the next. */
+  :root:has([data-slot="page-header"] > .back-link) .stage-ribbon {
+    transform: scaleY(-1);
   }
 
-  .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .auth-shell {
-    min-height: 100vh;
-    position: relative;
-    overflow: hidden;
-  }
-
-  /** Landing with external header/footer — glow only, no forced viewport height. */
-  .auth-shell-backdrop {
+  .stage-ribbon-edge {
     position: absolute;
-    inset: 0;
-    overflow: hidden;
+    top: 0;
+    display: none;
+    background-repeat: no-repeat;
     pointer-events: none;
   }
 
-  .auth-shell-backdrop::before,
-  .auth-shell-backdrop::after {
-    content: "";
-    position: absolute;
-    border-radius: 999px;
-    filter: blur(24px);
-    opacity: 0.55;
-    z-index: 0;
+  /** An aside, a table or a conversation takes the right of the screen: the ribbon
+   *  of the opening, smaller, runs beside the title and is gone before the panel.
+   *  It leaves with the title when the page scrolls. */
+  @media (min-width: 80rem) {
+    :root:has([data-slot="page-columns"] > aside, [data-width="wide"]) {
+      & .stage-ribbon {
+        display: none;
+      }
+
+      & .stage-ribbon-edge {
+        left: calc(var(--column-end) + 3.5rem);
+        display: block;
+        width: 18rem;
+        height: var(--gone, 21rem);
+        background-position: left top;
+        background-size: auto 46rem;
+        mask-image:
+          linear-gradient(to right, transparent, black 3rem),
+          linear-gradient(to bottom, black 55%, transparent);
+        mask-composite: intersect;
+        opacity: 0.85;
+      }
+    }
+
+    :root:has([data-width="wide"]) .stage-ribbon-edge {
+      --gone: 14rem;
+    }
   }
 
-  .auth-shell-backdrop::before {
-    width: 28rem;
-    height: 28rem;
-    background: rgb(99 102 241 / 0.25);
-    top: -8rem;
-    left: -6rem;
+  @media (max-width: 48rem) {
+    .stage-ribbon {
+      display: none;
+    }
   }
 
-  .auth-shell-backdrop::after {
-    width: 24rem;
-    height: 24rem;
-    background: rgb(236 72 153 / 0.22);
-    right: -6rem;
-    bottom: -8rem;
+  /** On a phone it runs along the right edge beside the title, as in the opening
+   *  of the landing. It starts where the text column of the header ends: a narrow
+   *  screen shows less of it. */
+  @media (max-width: 40rem) {
+    .stage-ribbon-edge {
+      right: 0;
+      left: max(20.5rem, 100% - 6.5rem);
+      display: block;
+      height: 26rem;
+      background-position: -24px top;
+      mask-image:
+        linear-gradient(to right, transparent, black 1rem),
+        linear-gradient(to bottom, black 60%, transparent 98%);
+      mask-composite: intersect;
+    }
+
+    /** No panel there: the text would run into it. */
+    :root:has([data-slot="legal"]) .stage-ribbon-edge {
+      height: 18rem;
+    }
   }
 
-  .auth-shell::before,
-  .auth-shell::after {
-    content: "";
-    position: absolute;
-    border-radius: 999px;
-    filter: blur(24px);
-    opacity: 0.55;
-    z-index: 0;
-  }
-
-  .auth-shell::before {
-    width: 28rem;
-    height: 28rem;
-    background: rgb(99 102 241 / 0.25);
-    top: -8rem;
-    left: -6rem;
-  }
-
-  .auth-shell::after {
-    width: 24rem;
-    height: 24rem;
-    background: rgb(236 72 153 / 0.22);
-    right: -6rem;
-    bottom: -8rem;
-  }
-
-  .auth-grid {
+  /** Soft-edged veil under a text that sits on the ribbon, as on the landing. */
+  .stage-veil {
     position: relative;
-    z-index: 1;
+    isolation: isolate;
   }
 
-  .hero-panel {
-    background:
-      linear-gradient(160deg, rgb(99 102 241 / 0.14), rgb(15 23 42 / 0.15)),
-      rgb(15 23 42 / 0.5);
-    border: 1px solid rgb(255 255 255 / 0.08);
+  .stage-veil::before {
+    position: absolute;
+    z-index: -1;
+    inset: -0.75rem -1rem;
+    background: rgb(6 8 13 / 0.9);
+    content: "";
+    filter: blur(14px);
+    pointer-events: none;
   }
 
-  /**
-   * Connexion card + landing shell chrome — shared glass surface.
-   * Keep header/footer visually identical to the login card.
-   */
-  .landing-auth-glass-surface,
-  .app-glass-card,
-  .landing-auth-glass-card,
-  .landing-glass-card,
-  .feed-stage-glass-card,
-  .feed-post-glass-card,
-  .dashboard-glass-card,
-  .dashboard-stat-card,
+  /** Node mesh of the previous landing hero (Storybook). It covers the page from
+   *  the left and dissolves before the right edge. The scale depends on the
+   *  breakpoint, never on the screen width. The fade limits are mirrored in
+   *  landing-network-field.tsx. */
+  .landing-network-field {
+    --landing-network-scale: 0.5;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    mask-image: linear-gradient(90deg, #000 min(56vw, 1700px), transparent min(80vw, 2350px));
+  }
+
+  .landing-network-mesh {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(3200px * var(--landing-network-scale));
+    height: calc(2400px * var(--landing-network-scale));
+    max-width: none;
+  }
+
+  .landing-network-vignette {
+    background: linear-gradient(
+      180deg,
+      rgb(6 8 13 / 0.72) 0%,
+      transparent 14%,
+      transparent 80%,
+      rgb(6 8 13 / 0.82) 100%
+    );
+  }
+
+  @media (min-width: 640px) {
+    .landing-network-field {
+      --landing-network-scale: 0.62;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .landing-network-field {
+      --landing-network-scale: 0.75;
+    }
+  }
+
+  /* ---- Chrome -------------------------------------------------------- */
+
+  /** Canonical header / footer / sidebar surface, shared with the landing. */
   .landing-shell-chrome {
-    background: var(--landing-auth-glass-bg);
-    -webkit-backdrop-filter: blur(var(--landing-auth-glass-blur));
-    backdrop-filter: blur(var(--landing-auth-glass-blur));
-    border: 1px solid var(--landing-auth-glass-border);
-    filter: saturate(98%);
-  }
-
-  /**
-   * Canonical app card glass — feed rails, posts, login, shadcn Card.
-   * Aliases: .landing-auth-glass-card, .landing-glass-card, .feed-stage-glass-card, .feed-post-glass-card
-   */
-  .app-glass-card,
-  .landing-auth-glass-card,
-  .landing-glass-card,
-  .feed-stage-glass-card,
-  .feed-post-glass-card,
-  .dashboard-glass-card,
-  .dashboard-stat-card {
-    transform: scale(1);
-    transform-origin: center;
-    transition:
-      filter 200ms ease-out,
-      transform 200ms ease-out,
-      border-color 200ms ease-out,
-      box-shadow 200ms ease-out;
-  }
-
-  .landing-shell-chrome {
-    transform: none;
-    transition: filter 200ms ease-out;
+    background: var(--chrome);
+    border: 0 solid var(--chrome-line);
+    backdrop-filter: blur(20px);
   }
 
   .landing-shell-chrome--header {
-    border-width: 0 0 1px;
-    border-radius: 0;
+    border-bottom-width: 1px;
   }
 
   .landing-shell-chrome--footer {
-    border-width: 1px 0 0;
-    border-radius: 0;
+    background: var(--stage);
+    border-top-width: 1px;
   }
 
   .landing-shell-chrome--sidebar {
-    border-width: 0 0 1px;
-    border-radius: 0;
+    border-bottom-width: 1px;
   }
 
   @media (min-width: 768px) {
@@ -324,73 +461,626 @@
     }
   }
 
-  .app-glass-card:hover,
-  .landing-auth-glass-card:hover,
-  .landing-glass-card:hover,
-  .feed-stage-glass-card:hover,
-  .feed-post-glass-card:hover,
-  .dashboard-glass-card:hover,
-  .dashboard-stat-card:hover {
-    filter: saturate(98%) brightness(1.06);
-    transform: scale(1.006);
-    border-color: rgb(255 255 255 / 0.16);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
-  }
-
-  .landing-shell-chrome:hover {
-    filter: saturate(98%) brightness(1.05);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .app-glass-card,
-    .landing-auth-glass-card,
-    .landing-glass-card,
-    .feed-stage-glass-card,
-    .feed-post-glass-card,
-    .dashboard-glass-card,
-    .dashboard-stat-card {
-      transition: none;
-    }
-
-    .landing-shell-chrome {
-      transition: none;
-    }
-
-    .app-glass-card:hover,
-    .landing-auth-glass-card:hover,
-    .landing-glass-card:hover,
-    .feed-stage-glass-card:hover,
-    .feed-post-glass-card:hover,
-    .dashboard-glass-card:hover,
-    .dashboard-stat-card:hover {
-      transform: scale(1);
+  /** Small phone, signed out: the two buttons take the place of the wordmark. */
+  @media (max-width: 30rem) {
+    header:has([data-slot="auth-actions"]) .app-chrome-brand-wordmark {
+      display: none;
     }
   }
 
-  /** Unified feed post card — collapsible thread + reply footer. */
-  .feed-thread-panel {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
+  /** Header wordmark: tight metrics and optical centring in the chrome bar. */
+  .app-chrome-brand-wordmark {
+    display: block;
+    line-height: 1;
+    translate: 0 0.05em;
+  }
+
+  /* ---- Surfaces ------------------------------------------------------ */
+
+  /** Panel of the landing: opaque, one hairline, no blur, no scale on hover. */
+  .surface-card {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    background: var(--stage-lift);
+  }
+
+  .surface-card--raised {
+    box-shadow: var(--panel-shadow);
+  }
+
+  /** The step that matters in a sequence ("L'aide d'un mentor"). */
+  .surface-card--arrival {
+    --line: var(--arrival-edge);
+    background: var(--arrival-surface);
+  }
+
+  /** Tile or row that leads somewhere: the hairline turns mint. */
+  .surface-link {
     transition:
-      grid-template-rows 200ms ease-out,
-      opacity 200ms ease-out;
+      border-color var(--motion-duration-normal) ease,
+      background-color var(--motion-duration-normal) ease;
   }
 
-  .feed-thread-panel--open {
-    grid-template-rows: 1fr;
-    opacity: 1;
+  .surface-link:hover,
+  .surface-link:focus-within {
+    border-color: var(--arrival-line);
   }
 
-  .feed-thread-panel__inner {
-    min-height: 0;
+  /** Second outline set behind the discussion panel. It hangs in the page gutter,
+   *  so the panel keeps the edges of the column. */
+  .offset-frame {
+    position: relative;
+    isolation: isolate;
+    margin-top: 1.55rem;
+  }
+
+  .offset-frame::before {
+    position: absolute;
+    z-index: -1;
+    inset: -1.55rem -1rem 1.5rem 1rem;
+    content: "";
+    border: 1px solid var(--arrival-frame);
+    border-radius: 1.15rem;
+    pointer-events: none;
+  }
+
+  @media (max-width: 45rem) {
+    .offset-frame {
+      margin-top: 1.1rem;
+    }
+
+    .offset-frame::before {
+      inset: -1.1rem -0.55rem 1.5rem 0.55rem;
+    }
+  }
+
+  /** Hairline that opens a block of a panel, or separates its rows. It stops at
+   *  the gutter, as on the landing. */
+  .inset-rule,
+  .rows > * + * {
+    background: linear-gradient(var(--line), var(--line)) var(--gutter) 0 / calc(100% - 2 * var(--gutter)) 1px
+      no-repeat;
+  }
+
+  /** Cells of one panel, divided by hairlines. Each cell draws its own line into
+   *  the gap, so an incomplete last row stays plain. */
+  .cell-grid {
+    display: grid;
+    gap: 1px;
     overflow: hidden;
   }
 
-  /** App sidebar — collapsible rail + internal drawer sections. */
+  .cell-grid > * {
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  /** The panel clips its cells: the focus outline goes inside. */
+  .cell-grid > * > :focus-visible {
+    border-radius: var(--radius-md);
+    outline-offset: -5px;
+  }
+
+  /** One cell of the honeycomb. Fifteen subjects side by side share one line
+   *  colour; a cell takes the colour of its subject when it is lit. */
+  .honeycomb-cell {
+    --cell: var(--arrival-frame);
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 3.1rem;
+    height: 3.5rem;
+    color: var(--copy);
+    transition: color var(--motion-duration-normal) ease;
+  }
+
+  .honeycomb-cell--lit,
+  :is(a, button):is(:hover, :focus-visible) > .honeycomb-cell {
+    --cell: color-mix(in oklab, var(--node, var(--arrival)) 78%, var(--rail));
+    color: var(--paper);
+  }
+
+  .honeycomb-cell > * {
+    grid-area: 1 / 1;
+  }
+
+  /** `--level` (0 to 1) lights the outline: the more there is in the cell, the
+   *  brighter it gets, from the net held back to a filament of the ribbon. */
+  .honeycomb-cell > svg:first-child {
+    width: 100%;
+    height: 100%;
+    fill: color-mix(in oklab, var(--cell) 7%, transparent);
+    stroke: color-mix(in oklab, var(--cell), var(--arrival) calc(100% * var(--level, 0)));
+    transition:
+      fill var(--motion-duration-normal) ease,
+      stroke var(--motion-duration-normal) ease;
+  }
+
+  /** Filters: they wrap when there is room, and slide on a phone. */
+  .choice-row {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  @media (max-width: 40rem) {
+    .choice-row {
+      flex-wrap: nowrap;
+      /* Room for the focus outline; the soft end says that there is more, and
+         comes before the ribbon that runs along the right edge. */
+      margin: -0.4rem clamp(-1.25rem, 100vw - 22.9rem, 4.1rem) -0.4rem -1.25rem;
+      padding: 0.4rem 1.25rem;
+      overflow-x: auto;
+      mask-image: linear-gradient(90deg, transparent, #000 1.25rem, #000 calc(100% - 4rem), transparent);
+      scrollbar-width: none;
+    }
+  }
+
+  /** Ring that opens a row; filled when the row is solved or active. */
+  .node {
+    display: block;
+    flex-shrink: 0;
+    width: 0.58rem;
+    height: 0.58rem;
+    border: 1px solid var(--node, var(--arrival));
+    border-radius: 50%;
+    background: var(--stage-lift);
+  }
+
+  .node--on {
+    background: var(--node, var(--arrival));
+    box-shadow: inset 0 0 0 2px var(--stage-lift);
+  }
+
+  /** Nodes joined by a rail: the thread keeps its context. Each item draws the
+   *  rail down to the next node, so the last one ends it. */
+  .node-rail {
+    --rail-gap: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--rail-gap);
+  }
+
+  .node-rail > * {
+    position: relative;
+    padding-left: 1.9rem;
+  }
+
+  .node-rail > :not(:last-child)::before {
+    position: absolute;
+    top: 2.8rem;
+    bottom: calc(-1 * var(--rail-gap) - 1.45rem);
+    left: 0.34rem;
+    width: 1px;
+    background: var(--rail);
+    content: "";
+  }
+
+  .node-rail > * > .node {
+    position: absolute;
+    top: 1.75rem;
+    left: 0;
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  /** Code sits in a well cut into the panel. */
+  .code-well {
+    border-radius: var(--radius-sm);
+    background: var(--stage);
+    color: var(--arrival);
+  }
+
+  /** A long line fades at the edge: there is more to slide to. The space after
+   *  the code lets its end leave the fade. */
+  .code-well pre {
+    mask-image: linear-gradient(to left, transparent, #000 2.25rem);
+  }
+
+  .code-well pre > code {
+    display: inline-block;
+    min-width: 100%;
+    padding-right: 2.25rem;
+  }
+
+  /** Recognition panel ("Ce que tu transmets compte aussi"). */
+  .recognition-field {
+    position: relative;
+    isolation: isolate;
+    background: radial-gradient(ellipse at 74% 34%, #17312e, var(--stage-lift) 68%);
+  }
+
+  .recognition-field::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0.4rem;
+    border: 1px solid var(--arrival-frame);
+    border-radius: 0.6rem;
+    content: "";
+    pointer-events: none;
+  }
+
+  /** The "+1" itself. Honey is kept for this. */
+  .plus-mark {
+    color: var(--honey);
+    font-weight: 470;
+    line-height: 1;
+    letter-spacing: -0.08em;
+    /* The tracking also follows the last figure: give it back, so that every
+     * size ends on the same edge. */
+    padding-right: 0.08em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /** Action of a message: it shows for the pointer or the keyboard that is on it,
+   *  and always on a touch screen. */
+  @media (hover: hover) {
+    .reveal {
+      opacity: 0;
+      transition: opacity var(--motion-duration-fast) ease;
+    }
+
+    .reveal-scope:is(:hover, :focus-within) .reveal,
+    .reveal:has([data-state="open"]),
+    .reveal[data-state="open"] {
+      opacity: 1;
+    }
+  }
+
+  /* ---- Fields -------------------------------------------------------- */
+
+  /** Shared by Input, Textarea, NativeSelect and SelectTrigger. */
+  .field {
+    border: 1px solid var(--input);
+    border-radius: var(--radius-md);
+    background-color: var(--field);
+    color: var(--paper);
+    transition:
+      border-color var(--motion-duration-normal) ease,
+      box-shadow var(--motion-duration-normal) ease;
+  }
+
+  .field::placeholder {
+    color: var(--quiet);
+    opacity: 0.86;
+    text-overflow: ellipsis;
+  }
+
+  .field:hover:not(:disabled) {
+    border-color: var(--arrival-soft);
+  }
+
+  .field:focus-visible {
+    border-color: var(--arrival);
+    /* Transparent, not none: forced-colors mode paints it. */
+    outline: 2px solid transparent;
+    box-shadow: 0 0 0 3px rgb(194 255 237 / 0.2);
+  }
+
+  .field[aria-invalid="true"] {
+    border-color: var(--coral);
+  }
+
+  /** A text field grows with its text instead of showing the browser's grip. */
+  @supports (field-sizing: content) {
+    textarea.field {
+      field-sizing: content;
+      max-height: 32rem;
+      resize: none;
+    }
+  }
+
+  .field:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  select.field {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%239aaac0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+  }
+
+  /** Nothing chosen yet: the prompt reads like a placeholder. */
+  select.field:has(option[value=""]:checked) {
+    color: var(--quiet);
+  }
+
+  select.field option {
+    background: var(--stage-float);
+    color: var(--paper);
+  }
+
+  /** Native checkbox and radio in the palette, with their native behaviour. */
+  .field-check {
+    appearance: none;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-content: center;
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 1px solid var(--input);
+    border-radius: 0.3rem;
+    background: var(--stage);
+    cursor: pointer;
+    transition:
+      border-color var(--motion-duration-fast) ease,
+      background-color var(--motion-duration-fast) ease;
+  }
+
+  .field-check[type="radio"] {
+    border-radius: 50%;
+  }
+
+  .field-check:hover {
+    border-color: var(--arrival);
+  }
+
+  .field-check:checked {
+    border-color: var(--arrival);
+    background: var(--arrival);
+  }
+
+  .field-check:checked::before {
+    width: 0.62rem;
+    height: 0.62rem;
+    background: var(--arrival-ink);
+    clip-path: polygon(14% 47%, 4% 58%, 40% 92%, 98% 20%, 86% 10%, 39% 69%);
+    content: "";
+  }
+
+  .field-check[type="radio"]:checked::before {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    clip-path: none;
+  }
+
+  .field-check:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* ---- Type ---------------------------------------------------------- */
+
+  /** Wordmark only: indigo to pink belongs to the logo, nowhere else. */
+  .gradient-text {
+    background: linear-gradient(135deg, #6366f1 0%, #ec4899 100%);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+
+  /** Second half of a title, as in "à plusieurs." */
+  .arrival-text {
+    --title-ink: var(--arrival-gradient);
+    background: var(--arrival-gradient);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: var(--arrival);
+    padding-bottom: 0.12em;
+    margin-bottom: -0.12em;
+  }
+
+  /** The ink is a clipped background: leave room for the descenders. */
+  .honey-title {
+    padding-bottom: 0.16em;
+    margin-bottom: -0.16em;
+  }
+
+  /** Headings of the application. The landing sets its own line breaks. */
+  [data-slot="page"] :is(h2, h3) {
+    text-wrap: balance;
+  }
+
+  /** Rule that opens a page or a chapter. */
+  .chapter-rule {
+    position: relative;
+  }
+
+  .chapter-rule::before {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    background: var(--chapter-rule);
+    content: "";
+    pointer-events: none;
+  }
+
+  /** The landing has no rule on a phone. */
+  @media (max-width: 40rem) {
+    .chapter-rule::before,
+    .chapter-rule::after {
+      display: none;
+    }
+  }
+
+  .link {
+    color: var(--arrival);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--arrival-line);
+    text-underline-offset: 0.24em;
+    transition: text-decoration-color var(--motion-duration-normal) ease;
+  }
+
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /** Name or counter that leads somewhere, inside a line of details. */
+  .link-quiet {
+    color: var(--paper);
+    transition: color var(--motion-duration-normal) ease;
+  }
+
+  .link-quiet:hover {
+    color: var(--arrival);
+  }
+
+  /** Who, when, how many: facts on one line, with a middle dot between them. The
+   *  dot hangs before each fact and is cut at the start of a line, so a line that
+   *  wraps neither ends nor begins with one. */
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0;
+    /* Also on a paragraph whose margins a utility has reset. */
+    margin-left: -1.15em !important;
+    clip-path: inset(-0.4em -0.4em -0.4em calc(1.15em - 5px));
+  }
+
+  .facts > * {
+    position: relative;
+    margin-left: 1.15em;
+  }
+
+  .facts > *::before {
+    position: absolute;
+    left: -1.15em;
+    width: 1.15em;
+    color: var(--quiet);
+    text-align: center;
+    content: "·";
+  }
+
+  /** A counter that leads to its section. */
+  .stat-link {
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.3em;
+    transition:
+      color var(--motion-duration-normal) ease,
+      text-decoration-color var(--motion-duration-normal) ease;
+  }
+
+  .stat-link:hover {
+    color: var(--arrival);
+    text-decoration-color: currentColor;
+  }
+
+  /** Way back to the parent page: quiet, with an arrow. */
+  .back-link > * {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--quiet);
+    cursor: pointer;
+    transition: color var(--motion-duration-normal) ease;
+  }
+
+  .back-link > *::before {
+    width: 0.95rem;
+    height: 0.95rem;
+    background: currentColor;
+    content: "";
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 19-7-7 7-7M19 12H5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  .back-link > *:hover {
+    color: var(--arrival);
+  }
+
+  /** `code` inside a sentence. */
+  .inline-code {
+    border-radius: 0.3rem;
+    background: var(--stage);
+    color: var(--arrival);
+    font-size: 0.9em;
+    padding: 0.1em 0.35em;
+    overflow-wrap: anywhere;
+  }
+
+  /** The sails above a sign-up are lit on the landing: same light here. */
+  .sail-mark {
+    filter: drop-shadow(0 0 9px rgb(128 255 216 / 0.42));
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .animate-fade-in {
+      /* Not "both": a leftover filter would trap the fixed children of the page. */
+      animation: section-focus 0.46s ease-out backwards;
+    }
+
+    .feed-thread-panel--open .feed-comment-item,
+    .feed-comment-item--new,
+    .feed-reply-footer {
+      animation: section-focus 0.3s ease-out backwards;
+    }
+
+    @supports (background-clip: text) {
+      .honey-title,
+      .honey-title .arrival-text {
+        background-image: var(--honey-sheen), var(--title-ink, linear-gradient(var(--paper), var(--paper)));
+        background-size:
+          calc(200% + 18rem) 100%,
+          100% 100%;
+        background-repeat: no-repeat;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        animation: honey-sweep 1.62s cubic-bezier(0.4, 0, 0.4, 1) 0.14s;
+      }
+    }
+
+    .chapter-rule--honey::after {
+      position: absolute;
+      inset: 0 0 auto;
+      height: 1px;
+      background: linear-gradient(
+          90deg,
+          transparent 39%,
+          var(--honey) 48%,
+          #fff0cc 50%,
+          var(--honey) 52%,
+          transparent 61%
+        )
+        0 50% / 280% 100% no-repeat;
+      content: "";
+      filter: drop-shadow(0 0 4px var(--honey));
+      pointer-events: none;
+      animation: honey-sweep 1.72s cubic-bezier(0.4, 0, 0.4, 1) 0.19s;
+    }
+
+    /** Sails of the logo drawn once in mint, as above the landing sign-up. */
+    .sail-mark path {
+      stroke-dasharray: 1;
+      animation: sail-trace 1.5s cubic-bezier(0.4, 0, 0.2, 1) 0.1s both;
+    }
+
+    .sail-mark path + path {
+      animation-delay: 0.24s;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .gradient-text,
+    .arrival-text {
+      -webkit-text-fill-color: currentColor;
+    }
+  }
+
+  /* ---- Sidebar ------------------------------------------------------- */
+
   .app-sidebar-shell {
     overflow: hidden;
     transition: width var(--motion-duration-slow) ease-out;
+  }
+
+  /** The navigation stays in view under the sticky header. */
+  @media (min-width: 768px) {
+    .app-sidebar-shell {
+      position: sticky;
+      top: 4.75rem;
+      align-self: flex-start;
+      height: calc(100dvh - 4.75rem);
+      overflow: hidden auto;
+      scrollbar-width: thin;
+    }
   }
 
   .app-sidebar-shell--click-toggle {
@@ -404,7 +1094,7 @@
     pointer-events: auto;
   }
 
-  /** Compact hit targets — leave gutter for click-to-collapse on the shell. */
+  /** Compact hit targets leave a gutter for click-to-collapse on the shell. */
   .app-sidebar-interactive {
     width: fit-content;
     max-width: calc(100% - 1rem);
@@ -420,7 +1110,30 @@
     pointer-events: none;
   }
 
-  .app-sidebar-drawer {
+  /** Navigation entry: same states as the choices of the landing discussion. */
+  .nav-entry {
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    color: var(--copy);
+    transition:
+      border-color var(--motion-duration-fast) ease,
+      background-color var(--motion-duration-fast) ease,
+      color var(--motion-duration-fast) ease;
+  }
+
+  .nav-entry:hover {
+    background: var(--arrival-fill);
+    color: var(--arrival);
+  }
+
+  .nav-entry--active {
+    border-color: var(--arrival-line);
+    background: var(--arrival-fill);
+    color: var(--arrival);
+  }
+
+  .app-sidebar-drawer,
+  .feed-thread-panel {
     display: grid;
     grid-template-rows: 0fr;
     opacity: 0;
@@ -429,538 +1142,27 @@
       opacity var(--motion-duration-normal) ease-out;
   }
 
-  .app-sidebar-drawer--open {
+  .app-sidebar-drawer--open,
+  .feed-thread-panel--open {
     grid-template-rows: 1fr;
     opacity: 1;
   }
 
-  .app-sidebar-drawer__inner {
+  .app-sidebar-drawer__inner,
+  .feed-thread-panel__inner {
     min-height: 0;
     overflow: hidden;
   }
 
-  .app-sidebar-nav-item {
-    animation: app-sidebar-item-in var(--motion-duration-normal) ease-out both;
-    animation-delay: calc(var(--sidebar-stagger-index, 0) * 40ms);
-  }
-
-  @keyframes app-sidebar-item-in {
-    from {
-      opacity: 0;
-      transform: translateX(-0.25rem);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .app-sidebar-shell {
-      transition: none;
-    }
-
-    .app-sidebar-drawer {
-      transition: none;
-    }
-
-    .app-sidebar-nav-item {
-      animation: none;
-    }
-  }
-
-  .feed-thread-panel--open .feed-comment-item {
-    animation: feed-comment-in 220ms ease-out backwards;
-  }
-
-  .feed-thread-panel--open .feed-comment-item:nth-child(1) {
-    animation-delay: 0ms;
-  }
-
-  .feed-thread-panel--open .feed-comment-item:nth-child(2) {
-    animation-delay: 50ms;
-  }
-
-  .feed-thread-panel--open .feed-comment-item:nth-child(3) {
-    animation-delay: 100ms;
-  }
-
-  .feed-thread-panel--open .feed-comment-item:nth-child(4) {
-    animation-delay: 150ms;
-  }
-
-  .feed-thread-panel--open .feed-comment-item:nth-child(5) {
-    animation-delay: 200ms;
-  }
-
-  .feed-thread-panel--open .feed-comment-item:nth-child(n + 6) {
-    animation-delay: 250ms;
-  }
-
-  @keyframes feed-comment-in {
-    from {
-      opacity: 0;
-      transform: translateY(0.35rem);
-    }
-
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .feed-comment-item--new {
-    animation: feed-comment-new 280ms ease-out;
-  }
-
-  @keyframes feed-comment-new {
-    from {
-      opacity: 0;
-      transform: translateY(0.5rem);
-    }
-
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .feed-reply-footer {
-    animation: feed-reply-in 200ms ease-out;
-  }
-
-  @keyframes feed-reply-in {
-    from {
-      opacity: 0;
-      transform: translateY(0.35rem);
-    }
-
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
+    .app-sidebar-shell,
+    .app-sidebar-drawer,
     .feed-thread-panel {
       transition: none;
-    }
-
-    .feed-thread-panel--open .feed-comment-item,
-    .feed-comment-item--new,
-    .feed-reply-footer {
-      animation: none;
-    }
-  }
-
-  /**
-   * Landing hero — muted bicolor stage (slate left, indigo → pink wash right).
-   * Dark enough for white hero copy; left ~40% stays calm for readability.
-   */
-  .landing-hero-stage-bicolor {
-    background:
-      linear-gradient(
-        118deg,
-        rgb(30 41 59) 0%,
-        rgb(30 27 75) 32%,
-        rgb(76 29 149) 62%,
-        rgb(157 23 77) 100%
-      );
-  }
-
-  /** Landing header/footer — glass chrome over hero stage (in-app feed, etc.). */
-  .landing-chrome {
-    background: rgb(15 23 42 / 0.38);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    border-color: rgb(255 255 255 / 0.08);
-  }
-
-  /** Metallic chrome on hero copy — no panel, text only. */
-  .landing-chrome-text {
-    background: linear-gradient(
-      180deg,
-      #ffffff 0%,
-      #f1f5f9 36%,
-      #cbd5e1 46%,
-      #f8fafc 100%
-    );
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-    text-shadow: 0 0 22px rgb(226 232 240 / 0.22);
-  }
-
-  /** Glass pill inputs (landing login, etc.) — minimal white highlight on hover/focus. */
-  .landing-glass-input {
-    border: 1px solid rgb(255 255 255 / 0.1);
-    background: rgb(255 255 255 / 0.05);
-    box-shadow: none;
-    transition:
-      border-color 200ms ease-out,
-      background-color 200ms ease-out,
-      box-shadow 200ms ease-out;
-  }
-
-  .landing-glass-input:hover {
-    border-color: rgb(255 255 255 / 0.16);
-  }
-
-  .landing-glass-input:focus-visible {
-    border-color: rgb(255 255 255 / 0.28);
-    background: rgb(255 255 255 / 0.07);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
-    outline: none;
-  }
-
-  /** Landing auth CTAs — glass pills (login, register, Google), not solid white. */
-  .landing-glass-button {
-    border: 1px solid rgb(255 255 255 / 0.2);
-    background: rgb(255 255 255 / 0.05);
-    color: hsl(var(--foreground));
-    box-shadow: none;
-    transition:
-      border-color 200ms ease-out,
-      background-color 200ms ease-out,
-      color 200ms ease-out;
-  }
-
-  .landing-glass-button:hover {
-    border-color: rgb(255 255 255 / 0.28);
-    background: rgb(255 255 255 / 0.1);
-    color: hsl(var(--foreground));
-  }
-
-  .landing-glass-button:focus-visible {
-    outline: none;
-    border-color: rgb(255 255 255 / 0.32);
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
-  }
-
-  /** Landing hero copy — subtle hover zoom, no outer glow; arrow cursor (not text I-beam). */
-  .landing-hero-hover-zoom {
-    cursor: default;
-    transform: scale(1);
-    transform-origin: left center;
-    transition: transform 200ms ease-out;
-  }
-
-  .landing-hero-hover-zoom:hover {
-    transform: scale(1.008);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .landing-hero-hover-zoom {
-      transition: none;
-    }
-
-    .landing-hero-hover-zoom:hover {
-      transform: scale(1);
-    }
-  }
-
-  /** Marketing stage — slate base with indigo/fuchsia wash behind the network. */
-  .landing-network-stage {
-    background-color: hsl(222 47% 4%);
-    background-image:
-      radial-gradient(
-        90% 70% at 78% 48%,
-        hsl(239 84% 67% / 0.22) 0%,
-        transparent 58%
-      ),
-      radial-gradient(
-        60% 55% at 92% 42%,
-        hsl(330 81% 60% / 0.16) 0%,
-        transparent 62%
-      );
-  }
-
-  .landing-network-vignette {
-    background: linear-gradient(
-      180deg,
-      hsl(222 47% 4% / 0.72) 0%,
-      transparent 14%,
-      transparent 80%,
-      hsl(222 47% 4% / 0.82) 100%
-    );
-  }
-
-  /**
-   * Node mesh — covers the page from the left and dissolves before the right
-   * edge. The scale only depends on the breakpoint, never on the screen width:
-   * larger screens reveal more of the mesh instead of zooming it. The fade
-   * limits are mirrored in landing-network-field.tsx.
-   */
-  .landing-network-field {
-    --landing-network-scale: 0.5;
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(90deg, #000 min(56vw, 1700px), transparent min(80vw, 2350px));
-    mask-image: linear-gradient(90deg, #000 min(56vw, 1700px), transparent min(80vw, 2350px));
-  }
-
-  .landing-network-mesh {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: calc(3200px * var(--landing-network-scale));
-    height: calc(2400px * var(--landing-network-scale));
-    max-width: none;
-  }
-
-  @media (min-width: 640px) {
-    .landing-network-field {
-      --landing-network-scale: 0.62;
-    }
-  }
-
-  @media (min-width: 1024px) {
-    .landing-network-field {
-      --landing-network-scale: 0.75;
-    }
-  }
-
-  /** Hero subtitle — readable on the dark stage. */
-  .landing-hero-description {
-    color: rgb(248 250 252);
-    text-shadow:
-      0 1px 2px rgb(0 0 0 / 0.55),
-      0 0 20px rgb(15 23 42 / 0.35);
-    max-width: 36rem;
-  }
-
-  /** Landing hero eyebrow — lavender glow. */
-  .landing-hero-eyebrow {
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: rgb(196 181 253);
-    text-shadow:
-      0 0 8px rgb(167 139 250 / 0.55),
-      0 0 20px rgb(129 140 248 / 0.35);
-  }
-
-  @media (min-width: 640px) {
-    .landing-hero-eyebrow {
-      font-size: 0.9375rem;
-    }
-  }
-
-  @media (min-width: 1024px) {
-    .landing-hero-eyebrow {
-      font-size: 1rem;
-      letter-spacing: 0.06em;
-    }
-  }
-
-  /** Landing hero title — white copy with legibility shadow. */
-  .landing-hero-title-light {
-    color: rgb(255 255 255);
-    text-shadow:
-      0 1px 3px rgb(0 0 0 / 0.5),
-      0 2px 12px rgb(0 0 0 / 0.28);
-  }
-
-  /** Landing hero accent — purple keyword before gradient tail. */
-  .landing-hero-accent-purple {
-    color: rgb(168 85 247);
-    text-shadow:
-      0 0 1px rgb(0 0 0 / 0.85),
-      0 1px 4px rgb(0 0 0 / 0.72),
-      0 2px 14px rgb(0 0 0 / 0.48),
-      0 0 22px rgb(168 85 247 / 0.5);
-  }
-
-  /** Landing hero heading — gradient tail legibility. */
-  .landing-hero-heading .gradient-text {
-    filter:
-      drop-shadow(0 1px 2px rgb(0 0 0 / 0.55))
-      drop-shadow(0 2px 10px rgb(0 0 0 / 0.32))
-      drop-shadow(0 0 16px rgb(236 72 153 / 0.32));
-  }
-
-  .landing-chrome-text--eyebrow {
-    background: linear-gradient(
-      180deg,
-      #f8fafc 0%,
-      #e0e7ff 42%,
-      #c7d2fe 100%
-    );
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-  }
-
-  .landing-eyebrow {
-    @apply text-xs font-bold tracking-widest text-primary uppercase;
-  }
-
-  .dashboard-date-badge {
-    display: inline-flex;
-    align-items: center;
-    border-radius: 9999px;
-    border: 1px solid rgb(255 255 255 / 0.2);
-    background: rgb(255 255 255 / 0.1);
-    padding: 0.4375rem 1rem;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: rgb(237 233 254);
-    text-shadow:
-      0 1px 2px rgb(0 0 0 / 0.45),
-      0 0 12px rgb(167 139 250 / 0.5);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-  }
-
-  @media (min-width: 640px) {
-    .dashboard-date-badge {
-      font-size: 0.875rem;
-      padding: 0.5rem 1.125rem;
-      letter-spacing: 0.16em;
-    }
-  }
-
-  .dashboard-stage {
-    @apply relative isolate overflow-hidden;
-  }
-
-  .dashboard-stage-glow {
-    @apply pointer-events-none absolute rounded-full blur-3xl;
-  }
-
-  .dashboard-stage-glow--indigo {
-    background: var(--dashboard-glow-indigo);
-  }
-
-  .dashboard-stage-glow--pink {
-    background: var(--dashboard-glow-pink);
-  }
-
-  .dashboard-glass-surface {
-    background: rgb(15 23 42 / 0.38);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    border-color: rgb(255 255 255 / 0.08);
-  }
-
-  /** Dashboard list sections — lighter glass than chrome cards. */
-  .dashboard-list-shell.dashboard-glass-card {
-    background:
-      linear-gradient(160deg, rgb(99 102 241 / 0.04), rgb(15 23 42 / 0.06)),
-      rgb(15 23 42 / 0.18);
-    border-color: rgb(255 255 255 / 0.06);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
-  }
-
-  .dashboard-list-shell.dashboard-glass-card:hover {
-    filter: saturate(98%) brightness(1.03);
-    transform: scale(1.006);
-  }
-
-  .dashboard-stat-card {
-    border-radius: 1rem;
-    padding: 0.75rem 1rem;
-    text-align: center;
-  }
-
-  .dashboard-inner-card {
-    @apply cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] p-4;
-    transition:
-      border-color 200ms ease-out,
-      background-color 200ms ease-out,
-      transform 200ms ease-out;
-  }
-
-  .dashboard-list-panel {
-    @apply flex flex-col gap-3;
-  }
-
-  .dashboard-list-row {
-    @apply cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] p-4;
-    transition:
-      border-color 200ms ease-out,
-      background-color 200ms ease-out,
-      transform 200ms ease-out;
-  }
-
-  .dashboard-inner-card:hover,
-  .dashboard-list-row:hover {
-    border-color: rgb(255 255 255 / 0.18);
-    background-color: rgb(255 255 255 / 0.08);
-    transform: scale(1.012);
-  }
-
-  /** Dashboard rows, links, nav — white glass highlight (aligned with `.landing-glass-input`). */
-  .dashboard-hover-link {
-    border: 1px solid transparent;
-    transition:
-      border-color 200ms ease-out,
-      background-color 200ms ease-out,
-      color 200ms ease-out,
-      filter 200ms ease-out;
-  }
-
-  .dashboard-hover-link:hover {
-    border-color: rgb(255 255 255 / 0.14);
-    background-color: rgb(255 255 255 / 0.07);
-    color: hsl(var(--foreground));
-  }
-
-  .dashboard-nav-active:hover {
-    filter: brightness(1.08);
-    box-shadow:
-      inset 0 0 0 1px hsl(239 84% 67% / 0.32),
-      inset 0 0 0 2px rgb(255 255 255 / 0.08);
-  }
-
-  .dashboard-nav-active {
-    background: linear-gradient(
-      135deg,
-      hsl(239 84% 67% / 0.22) 0%,
-      hsl(263 70% 50% / 0.14) 100%
-    );
-    box-shadow: inset 0 0 0 1px hsl(239 84% 67% / 0.28);
-  }
-
-  .animate-fade-in {
-    animation: dashboard-fade-in 500ms var(--motion-ease-kit) both;
-  }
-
-  @keyframes dashboard-fade-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .dashboard-glass-card:hover,
-    .dashboard-stat-card:hover,
-    .dashboard-inner-card:hover,
-    .dashboard-list-row:hover {
-      transform: none;
-    }
-
-    .dashboard-hover-link {
-      transition: none;
-    }
-
-    .animate-fade-in {
-      animation: none;
     }
   }
 }

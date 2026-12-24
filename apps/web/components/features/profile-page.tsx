@@ -363,7 +363,7 @@ export function ProfilePage() {
           {publicProfileId ? (
             <Link
               href={`/users/${publicProfileId}`}
-              className="text-xs font-semibold normal-case tracking-normal text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+              className="text-meta font-semibold normal-case tracking-normal text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
             >
               {t("publicProfileLink")}
             </Link>

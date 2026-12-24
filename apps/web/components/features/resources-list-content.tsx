@@ -6,12 +6,9 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { Rows } from "@allaboard/ui/components/rows";
 
 import { ResourceCard } from "@/components/features/resource-card";
 import { ResourcesNewCta } from "@/components/features/resources-new-cta";
@@ -28,27 +25,17 @@ type Props = {
 
 export async function ResourcesListContent({ data, error, params }: Props) {
   const t = await getTranslations("resources");
-  const tCommon = await getTranslations("common");
   const locale = (await getLocale()) as AppLocale;
   const items = data?.items ?? [];
   const hasSearch = Boolean(params.q);
 
   return (
-    <div className="mx-auto w-full max-w-4xl p-6">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-            {tCommon("brand")}
-          </p>
-          <h1 className="mt-2 mb-2 text-3xl font-semibold text-foreground md:text-4xl">
-            {t("title")}
-          </h1>
-          <p className="m-0 max-w-prose text-base text-muted-foreground">
-            {t("description")}
-          </p>
-        </div>
-        <ResourcesNewCta />
-      </header>
+    <Page>
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        actions={<ResourcesNewCta />}
+      />
 
       <ResourcesSearchForm params={params} />
 
@@ -60,23 +47,19 @@ export async function ResourcesListContent({ data, error, params }: Props) {
       ) : null}
 
       {!error && items.length === 0 && hasSearch ? (
-        <Card data-testid="resources-empty-search">
-          <CardHeader>
-            <CardTitle className="text-lg">{t("emptySearchTitle")}</CardTitle>
-            <CardDescription>
-              {t("emptySearchDescription", { query: params.q ?? "" })}
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          data-testid="resources-empty-search"
+          title={t("emptySearchTitle")}
+          description={t("emptySearchDescription", { query: params.q ?? "" })}
+        />
       ) : null}
 
       {!error && items.length === 0 && !hasSearch ? (
-        <Card data-testid="resources-empty">
-          <CardHeader>
-            <CardTitle className="text-lg">{t("emptyTitle")}</CardTitle>
-            <CardDescription>{t("emptyDescription")}</CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          data-testid="resources-empty"
+          title={t("emptyTitle")}
+          description={t("emptyDescription")}
+        />
       ) : null}
 
       {!error && items.length > 0 ? (
@@ -86,16 +69,13 @@ export async function ResourcesListContent({ data, error, params }: Props) {
               {t("searchResults", { count: data!.pagination.total, query: params.q ?? "" })}
             </p>
           ) : null}
-          <ul
-            className="flex list-none flex-col gap-4 p-0"
-            data-testid="resources-list"
-          >
+          <Rows data-testid="resources-list">
             {items.map((resource) => (
               <li key={resource.id}>
                 <ResourceCard resource={resource} locale={locale} />
               </li>
             ))}
-          </ul>
+          </Rows>
           {data?.pagination ? (
             <ResourcesPagination
               params={params}
@@ -106,6 +86,6 @@ export async function ResourcesListContent({ data, error, params }: Props) {
           ) : null}
         </section>
       ) : null}
-    </div>
+    </Page>
   );
 }

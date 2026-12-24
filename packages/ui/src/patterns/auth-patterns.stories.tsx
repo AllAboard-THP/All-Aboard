@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
 
+import { GoogleSignInButton } from "../components/google-sign-in-button";
 import { useLegacyLabels } from "../i18n/storybook-locale";
+import { AppAbstractBackground } from "./app-abstract-background";
+import { AuthLayout } from "./auth-layout";
 import { legacyDemoToast } from "./legacy-story-feedback";
 import { ForgotPasswordForm, OAuthOnboardingForm } from "./legacy-auth-patterns";
 import { DedicatedRegisterForm } from "./register-form";
@@ -51,6 +54,28 @@ function OAuthOnboardingFormStory() {
     </div>
   );
 }
+
+function AuthLayoutStory() {
+  const labels = useLegacyLabels();
+  return (
+    <div className="relative flex min-h-dvh">
+      <AppAbstractBackground />
+      <AuthLayout title={labels.auth.loginTitle} description={labels.landing.description}>
+        <div className="surface-card surface-card--raised p-(--gutter)">
+          <GoogleSignInButton
+            label={labels.auth.continueWithGoogle}
+            onClick={() => legacyDemoToast(labels.auth.continueWithGoogle)}
+          />
+        </div>
+      </AuthLayout>
+    </div>
+  );
+}
+
+export const AuthLayoutDefault: Story = {
+  name: "AuthLayout",
+  render: () => <AuthLayoutStory />,
+};
 
 export const RegisterFormDefault: Story = {
   name: "RegisterForm",

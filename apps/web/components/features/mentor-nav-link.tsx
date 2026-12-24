@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 
 import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
-import { cn } from "@allaboard/ui/lib/utils";
 
 import { Link } from "@/i18n/navigation";
 import { useAuthRole } from "@/lib/use-auth-role";
@@ -68,17 +67,16 @@ export function MentorNavLink({ active }: MentorNavLinkProps) {
 
   return (
     <Button
-      variant="ghost"
+      variant="choice"
       size="sm"
       asChild
-      className={cn(active && "bg-accent text-accent-foreground")}
     >
       <Link href="/mentor" aria-current={active ? "page" : undefined}>
         <span className="inline-flex items-center gap-1.5">
           {t("mentor")}
           {badgeCount > 0 ?
             <Badge
-              variant="destructive"
+              variant="count"
               data-testid="mentor-notification-badge"
               aria-label={t("mentorUnreadAria", { count: badgeCount })}
             >

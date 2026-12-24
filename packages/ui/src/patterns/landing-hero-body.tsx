@@ -18,10 +18,9 @@ import { cn } from "../lib/utils";
 import { LandingAuthHeroLayout } from "./landing-auth-hero-layout";
 import {
   LANDING_AUTH_SUBMIT_BUTTON_CLASS,
-  LANDING_GLASS_INPUT_CLASS,
+  LANDING_INPUT_CLASS,
   LANDING_LOGIN_CARD_CLASS,
   LANDING_LOGIN_CARD_LAYOUT_CLASS,
-  LANDING_LOGIN_CARD_WIDTH_CLASS,
 } from "./landing-layout";
 import { legacyDemoToast } from "./legacy-story-feedback";
 
@@ -56,12 +55,11 @@ export function LandingHeroBody({
       <Card
         className={cn(
           LANDING_LOGIN_CARD_LAYOUT_CLASS,
-          LANDING_LOGIN_CARD_WIDTH_CLASS,
-          LANDING_LOGIN_CARD_CLASS,
+                  LANDING_LOGIN_CARD_CLASS,
         )}
       >
         <CardHeader className="shrink-0 px-0 pb-0 text-center">
-          <CardTitle className="text-2xl sm:text-3xl">
+          <CardTitle className="text-title">
             {labels.auth.loginTitle}
           </CardTitle>
         </CardHeader>
@@ -71,7 +69,7 @@ export function LandingHeroBody({
             <Input
               id="legacy-email"
               type="email"
-              className={LANDING_GLASS_INPUT_CLASS}
+              className={LANDING_INPUT_CLASS}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -79,7 +77,7 @@ export function LandingHeroBody({
             <Input
               id="legacy-password"
               type="password"
-              className={LANDING_GLASS_INPUT_CLASS}
+              className={LANDING_INPUT_CLASS}
             />
           </div>
           <div className="flex items-center justify-between gap-3 rounded-lg">
@@ -91,7 +89,7 @@ export function LandingHeroBody({
             </div>
             <button
               type="button"
-              className="shrink-0 text-xs text-primary hover:underline sm:text-sm"
+              className="link shrink-0 cursor-pointer text-sm"
               onClick={handleForgotPassword}
             >
               {labels.auth.forgotPassword}
@@ -100,7 +98,7 @@ export function LandingHeroBody({
         </CardContent>
         <CardFooter className="shrink-0 flex-col gap-3 px-0 pt-0">
           <Button
-            variant="landingSubmit"
+            size="cta"
             className={LANDING_AUTH_SUBMIT_BUTTON_CLASS}
             onClick={() => legacyDemoToast(labels.auth.submit)}
           >
@@ -121,7 +119,7 @@ export function LandingHeroBody({
             {labels.auth.noAccount}{" "}
             <button
               type="button"
-              className="text-primary hover:underline"
+              className="link cursor-pointer"
                 onClick={handleSignUp}
             >
               {labels.auth.signUp}

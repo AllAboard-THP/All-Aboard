@@ -82,16 +82,16 @@ function AppShellLayoutInner({
       >
         {showSidebar ? (
           <>
-            <div className="flex min-h-[4.25rem] shrink-0 items-center gap-2 overflow-visible px-3 sm:min-h-[4.75rem] sm:gap-3 sm:px-4">
+            <div className="flex min-h-[4.25rem] shrink-0 items-center gap-2 overflow-visible pl-3 sm:min-h-[4.75rem] sm:gap-3 sm:px-4">
               <AppSidebarMobileTrigger label={t("openMenu")} />
               <Link
                 href={APP_HOME_PATH}
-                className="-ml-1 shrink-0 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="-ml-1 shrink-0 rounded-lg text-left"
               >
                 <AppChromeBrand brandName={brandName} />
               </Link>
             </div>
-            <div className="flex min-h-[4.25rem] flex-wrap items-center justify-end gap-2 px-3 sm:min-h-[4.75rem] sm:gap-3 sm:px-4 md:px-6 lg:px-8">
+            <div className="flex min-h-[4.25rem] flex-wrap items-center justify-end gap-2 pr-5 pl-2 sm:min-h-[4.75rem] sm:gap-3 sm:px-8 lg:px-12">
               {headerEnd}
             </div>
           </>
@@ -99,7 +99,7 @@ function AppShellLayoutInner({
           <AppChromeHeaderRow>
             <Link
               href={APP_HOME_PATH}
-              className="-ml-1 shrink-0 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-ml-1 shrink-0 rounded-lg text-left"
             >
               <AppChromeBrand brandName={brandName} />
             </Link>
@@ -115,8 +115,8 @@ function AppShellLayoutInner({
         <main
           id="main-content"
           className={cn(
-            "relative z-10 min-w-0 flex-1",
-            showSidebar ? "px-4 py-6 sm:px-6 lg:px-8" : "w-full px-4 py-6 sm:px-6 lg:px-8",
+            "relative z-10 min-w-0 flex-1 px-5 pt-5 pb-8 sm:px-8 sm:pt-8 lg:px-12 lg:py-10",
+            !showSidebar && "w-full",
           )}
         >
           {showSidebar ? (
@@ -129,11 +129,11 @@ function AppShellLayoutInner({
 
       {showSidebar ? (
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetContent side="left" className="w-[min(100%,20rem)] border-white/10 bg-background/95 p-0 backdrop-blur-xl">
-            <SheetHeader className="border-b border-white/10 px-4 py-3 text-left">
+          <SheetContent side="left" className="w-[min(100%,20rem)] gap-0 p-0">
+            <SheetHeader className="border-b px-5 py-4 text-left">
               <SheetTitle className="text-base">{t("openMenu")}</SheetTitle>
             </SheetHeader>
-            <AppShellSidebarContent forceExpanded className="!flex h-[calc(100dvh-4rem)] border-0" {...badgeProps} />
+            <AppShellSidebarContent forceExpanded className="!flex h-[calc(100dvh-4rem)] overflow-y-auto border-0" {...badgeProps} />
           </SheetContent>
         </Sheet>
       ) : null}

@@ -6,6 +6,7 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
+import { Page } from "@allaboard/ui/components/page-header";
 
 import { Link } from "@/i18n/navigation";
 import type { AdminSessionDeniedReason } from "@/lib/require-admin-session";
@@ -20,34 +21,34 @@ export async function AdminAccessDenied({ reason }: Props) {
 
   if (reason === "unauthenticated") {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert data-testid="admin-unauthenticated">
           <AlertTitle>{t("loginRequiredTitle")}</AlertTitle>
           <AlertDescription>
             {t.rich("loginRequiredDescription", {
               link: () => (
-                <Link href="/login" className="text-primary underline">
+                <Link href="/login" className="link">
                   {t("loginRequiredLink")}
                 </Link>
               ),
             })}
           </AlertDescription>
         </Alert>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-6">
+    <Page>
       <Alert variant="destructive" data-testid="admin-forbidden">
         <AlertTitle>{t("forbiddenTitle")}</AlertTitle>
         <AlertDescription>{t("forbiddenDescription")}</AlertDescription>
       </Alert>
-      <div className="mt-4">
+      <div>
         <Button variant="outline" asChild>
           <Link href="/feed">{tFeed("backToFeed")}</Link>
         </Button>
       </div>
-    </div>
+    </Page>
   );
 }
