@@ -346,6 +346,8 @@ The browser calls **Web**; Route Handlers proxy to `API_URL` (server-side).
 | `POST /api/auth/login` | `POST /auth/login` | Forwards upstream `Set-Cookie` |
 | `POST /api/help-requests` | `POST /help-requests` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
 | `POST /api/help-requests/:id/responses` | `POST /help-requests/:id/responses` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
+| `POST /api/users/me/avatar` | `POST /users/me/avatar` | Multipart field `file` (JPG, PNG or WebP), sent on as base64 JSON; **400** `missing_file` or `invalid_file_type` |
+| `DELETE /api/users/me/avatar` | `DELETE /users/me/avatar` | Removes the photo |
 
 **Outside BFF (Phase 1–2 API, direct consumption or to relay):** `GET /subjects`, `PATCH /help-requests/:id`, `POST …/help-mentor`, `POST …/likes|bookmarks`, `GET /me/*`, `PATCH|DELETE …/responses/:responseId`. Add Route Handlers under `apps/web/app/api/*` when building matching web screens.
 

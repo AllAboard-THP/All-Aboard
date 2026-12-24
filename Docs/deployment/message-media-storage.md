@@ -1,4 +1,4 @@
-# Message media storage — local disk and S3 / MinIO
+# Message media and avatar storage — local disk and S3 / MinIO
 
 Async chat audio and video are files. The API stores an attachment key in Postgres and builds a playback URL when the message is read.
 
@@ -15,11 +15,26 @@ Decision record: [ADR 0008](../adr/0008-message-media-object-storage.md).
 
 **Provider for deployed environments: Cloudflare R2** (decided 2026-11-11). Setup: [Cloudflare R2](#cloudflare-r2-deployed-environments). MinIO and AWS stay supported by the same code.
 
+## Avatars
+
+Profile photos follow the same `MESSAGE_MEDIA_STORAGE` choice, with the same bucket and keys:
+
+| Mode | Where the photo lives |
+| --- | --- |
+| `local` | `AVATAR_STORAGE_DIR` (default `data/uploads/avatars`) |
+| `s3` | Bucket object `avatars/{userId}.webp` |
+
+In both modes the API serves them at `/uploads/avatars/{userId}.webp`: a profile is public and its photo address is stored in Postgres, so it must not expire like a presigned URL. `media:gc` only cleans the `messages/` prefix and never touches `avatars/`.
+
+**Every deployed API needs `AVATAR_PUBLIC_BASE_URL`**, for example `https://api-dev.allaboard.fr/uploads/avatars`. The web server calls the API on its internal Docker name, which browsers cannot reach, so the API cannot guess its public address. Until it is set, uploads answer 503 `avatar_url_unconfigured` and the startup log shows `avatars: upload off`.
+
 ## Environment variables (API)
 
 | Variable | Required | Default | Role |
 | --- | --- | --- | --- |
-| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3` |
+| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3`, for chat media and avatars |
+| `AVATAR_STORAGE_DIR` | No | `data/uploads/avatars` | Local directory of the avatars. Ignored when mode is `s3` |
+| `AVATAR_PUBLIC_BASE_URL` | Yes when deployed | API origin + `/uploads/avatars`, outside production | Public address of the avatars, see [Avatars](#avatars) |
 | `MESSAGE_MEDIA_STORAGE_DIR` | No | `data/uploads/messages` | Local directory. Ignored for writes when mode is `s3` |
 | `MESSAGE_MEDIA_PUBLIC_BASE_URL` | Prod local, or public S3 | API origin + `/uploads/messages` | Local: public prefix. S3 public read: origin the object key is appended to (include the bucket path, not the `messages/` prefix) |
 | `S3_ENDPOINT` | MinIO / non-AWS | unset | Example `http://minio:9000` or `https://s3.fr-par.scw.cloud`. Omit for AWS |
@@ -72,6 +87,7 @@ Create one token per environment:
 | `S3_BUCKET` | `allaboard-media-<env>` |
 | `S3_ACCESS_KEY` | token Access Key ID (secret) |
 | `S3_SECRET_KEY` | token Secret Access Key (secret) |
+| `AVATAR_PUBLIC_BASE_URL` | `https://<public API host>/uploads/avatars` |
 
 Leave the other media variables unset. Path-style addressing, the `messages` prefix, private reads and the 1-hour URL lifetime are the right defaults for R2. Do not set `MESSAGE_MEDIA_PUBLIC_BASE_URL`: it only applies to public-read mode.
 
@@ -83,7 +99,8 @@ Add these lines to the API environment in the Dokploy UI. Do not replace the exi
 2. With two accounts, send a voice message and a camera message, then play them from the other account.
 3. In the browser network panel, the media URL host is `ff2e13bece310944bfbccdc0546cf1da.eu.r2.cloudflarestorage.com` and carries `X-Amz-Signature`. It is not `/uploads/messages/`.
 4. In the Cloudflare dashboard, the bucket shows objects under `messages/<conversationId>/`, and nothing is left under `messages/_startup-check/`.
-5. Redeploy the API once more and play the same messages again: they must survive.
+5. Add a photo on `/profile`: it shows on the public profile, and the bucket holds `avatars/<userId>.webp`.
+6. Redeploy the API once more, then play the same messages and open the same profile again: they must survive.
 
 If the API does not start, the last log line names the failing step and the S3 error code:
 
@@ -112,7 +129,7 @@ Leave `MESSAGE_MEDIA_S3_PUBLIC_READ` unset. The API uploads with no object ACL a
 
 The URL is embedded in `ChatMessage.attachment.url` for REST and for the WebSocket push. It expires. Opening the thread again requests a new one. Raise `MESSAGE_MEDIA_SIGNED_URL_TTL_SECONDS` if a long-lived tab must keep playing without a refresh. IAM user keys can sign for at most 7 days.
 
-The API key needs `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, and `s3:HeadObject` on `arn:aws:s3:::BUCKET/messages/*`. The cleanup job (`media:gc`, see [Retention](#retention-and-cleanup-241)) also needs `s3:ListBucket` on `arn:aws:s3:::BUCKET`. An R2 **Object Read & Write** token covers all of them.
+The API key needs `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, and `s3:HeadObject` on `arn:aws:s3:::BUCKET/messages/*` and `arn:aws:s3:::BUCKET/avatars/*`. The cleanup job (`media:gc`, see [Retention](#retention-and-cleanup-241)) also needs `s3:ListBucket` on `arn:aws:s3:::BUCKET`. An R2 **Object Read & Write** token covers all of them.
 
 ## Public read (optional)
 
@@ -147,7 +164,7 @@ On the **API** application only (Web keeps calling the API through the BFF):
 
 1. Create a bucket (Dokploy MinIO service, Scaleway, AWS, or another S3 API).
 2. Set the variables above. Store the secret key as a secret, not in Git.
-3. Leave message media **off** any persistent volume. Avatars can stay on disk; video should not.
+3. Leave message media and avatars **off** any persistent volume: both are in the bucket.
 4. Deploy. The process exits on startup if S3 mode is selected and credentials are missing.
 5. Confirm a new voice message plays in another browser. The attachment URL host is the bucket or a presigned host, not `/uploads/messages/`.
 

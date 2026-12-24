@@ -42,4 +42,7 @@ Setup and checks: [message-media-storage.md](message-media-storage.md#cloudflare
 - [x] dev: bucket `allaboard-media-dev` and token created; `MESSAGE_MEDIA_STORAGE=s3` + `S3_*` set on the dev API; deploy log shows `s3 bucket allaboard-media-dev reachable`; voice and camera messages play from another account and survive a redeploy
 - [x] staging: same with `allaboard-media-staging` on the staging API (promotion #202; deploy log 2026-11-25, manual checks confirmed 2026-12-18: narrated screen recording, live annotations, upload above 50 MB)
 
-**Before promoting to production (`main`) — blocking:** create `allaboard-media-prod` (EU) and its token, set the variables on the production API before the merge, then run the same checks on `allaboard.fr`. Without it, production chat media lives on the container disk and is lost on every redeploy.
+- [ ] dev: `AVATAR_PUBLIC_BASE_URL=https://api-dev.allaboard.fr/uploads/avatars` set on the API; deploy log shows `avatars: upload on`; a photo added on `/profile` shows on the public profile and survives a redeploy
+- [ ] staging: same with `https://api-staging.allaboard.fr/uploads/avatars`, set before the promotion
+
+**Before promoting to production (`main`) — blocking:** set `AVATAR_PUBLIC_BASE_URL=https://api.allaboard.fr/uploads/avatars`, create `allaboard-media-prod` (EU) and its token, set the variables on the production API before the merge, then run the same checks on `allaboard.fr`. Without it, production chat media lives on the container disk and is lost on every redeploy.

@@ -62,13 +62,15 @@ Items still to harmonize **on the instance** (not in this matrix): Agent/Indexer
 | `STORAGE_ACCESS_KEY` |  | x | x |  | Yes if used |
 | `STORAGE_SECRET_KEY` |  | x | x |  | Yes if used |
 
-### Message media (API)
+### Message media and avatars (API)
 
-Chat audio and video. Local disk is the default for local development. Deployed environments (Dokploy dev, staging, production) use **Cloudflare R2** through the S3 API, with `S3_REGION=auto`. Do not keep video only on a container volume. Steps: [message-media-storage.md](message-media-storage.md#cloudflare-r2-deployed-environments). Decision: [ADR 0008](../adr/0008-message-media-object-storage.md).
+Chat audio and video, and profile photos. Local disk is the default for local development. Deployed environments (Dokploy dev, staging, production) use **Cloudflare R2** through the S3 API, with `S3_REGION=auto`. Do not keep video only on a container volume. Steps: [message-media-storage.md](message-media-storage.md#cloudflare-r2-deployed-environments). Decision: [ADR 0008](../adr/0008-message-media-object-storage.md).
 
 | Variable | Required | Default | Role |
 | --- | --- | --- | --- |
-| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3` |
+| `AVATAR_PUBLIC_BASE_URL` | **Yes when deployed** | API origin, outside production | Public address of the avatars, e.g. `https://api-dev.allaboard.fr/uploads/avatars`. Without it, avatar uploads answer 503 |
+| `AVATAR_STORAGE_DIR` | No | `data/uploads/avatars` | Local directory of the avatars |
+| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3`, for chat media and avatars |
 | `MESSAGE_MEDIA_STORAGE_DIR` | No | `data/uploads/messages` | Local directory |
 | `MESSAGE_MEDIA_PUBLIC_BASE_URL` | Behind a proxy, or public S3 | `http://127.0.0.1:$PORT/uploads/messages` | Public URL prefix. In S3 public-read mode the object key (`messages/...`) is appended |
 | `S3_ENDPOINT` | MinIO / non-AWS | unset | S3 API endpoint. Omit for AWS |

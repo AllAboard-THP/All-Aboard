@@ -25,6 +25,14 @@ console.log(
     ? "push: on (web push for the chat)"
     : "push: off (set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT to enable)",
 );
+// The avatar URLs are stored with this prefix: without it, uploads answer 503.
+if (process.env.NODE_ENV === "production") {
+  console.log(
+    process.env.AVATAR_PUBLIC_BASE_URL?.trim()
+      ? "avatars: upload on"
+      : "avatars: upload off (set AVATAR_PUBLIC_BASE_URL, e.g. https://api.example.com/uploads/avatars)",
+  );
+}
 const pool = createPool();
 const db = pool !== null ? createDb(pool) : null;
 const intuitionPublisher = db ? startIntuitionPublisher(db) : null;

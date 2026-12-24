@@ -13,6 +13,7 @@ import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { MemberAccountCard } from "@/components/features/member-account-card";
 import { PasskeyManager } from "@/components/features/passkey-manager";
+import { ProfileAvatarField } from "@/components/features/profile-avatar-field";
 import {
   ApiRequestError,
   mapApiError,
@@ -48,7 +49,6 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
   const [fullName, setFullName] = useState(initialProfile.fullName ?? "");
   const [headline, setHeadline] = useState(initialProfile.headline ?? "");
   const [bio, setBio] = useState(initialProfile.bio ?? "");
-  const [avatarUrl, setAvatarUrl] = useState(initialProfile.avatarUrl ?? "");
   const [educationLevel, setEducationLevel] = useState(
     initialProfile.educationLevel ?? "",
   );
@@ -100,7 +100,6 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       fullName: fullName.trim(),
       headline: headline.trim() || null,
       bio: bio.trim() || null,
-      avatarUrl: avatarUrl.trim() || null,
       educationLevel: educationLevel.trim() || null,
       notifyOnComment,
       notifyOnMessage,
@@ -110,6 +109,14 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
 
   return (
     <div className="grid gap-6">
+      <ProfileAvatarField
+        name={
+          initialProfile.fullName?.trim() ||
+          initialProfile.displayName?.trim() ||
+          initialProfile.userId
+        }
+        initialUrl={initialProfile.avatarUrl}
+      />
       <form
         className="grid gap-5"
         onSubmit={submit}
@@ -152,17 +159,6 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
             value={bio}
             onChange={(e) => setBio(e.target.value)}
             rows={4}
-          />
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="profile-avatar">{t("avatarUrl")}</Label>
-          <Input
-            id="profile-avatar"
-            type="url"
-            value={avatarUrl}
-            onChange={(e) => setAvatarUrl(e.target.value)}
-            placeholder="https://"
           />
         </div>
 

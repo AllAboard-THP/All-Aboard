@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.30.0
+  version: 0.31.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -583,6 +583,132 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Base indisponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/me/avatar:
+    post:
+      operationId: uploadMyAvatar
+      tags: [users]
+      summary: Set the profile photo
+      description: |
+        The API crops the photo to a square, resizes it to 512 pixels, converts it to WebP and drops its
+        metadata. It replaces the previous one. `avatarUrl` holds a version, so browsers fetch the new photo.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [imageBase64, mimeType]
+              properties:
+                imageBase64:
+                  type: string
+                  description: The file in base64, 5 MB at most before encoding
+                mimeType:
+                  type: string
+                  enum: [image/jpeg, image/png, image/webp]
+      responses:
+        "200":
+          description: Photo saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [avatarUrl]
+                properties:
+                  avatarUrl:
+                    type: string
+                    format: uri
+        "400":
+          description: "`invalid_body`, `invalid_image`, or `image_too_small` (under 64 pixels)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Request larger than a 5 MB photo in base64
+        "503":
+          description: "`database_unavailable`, or `avatar_url_unconfigured` (production without `AVATAR_PUBLIC_BASE_URL`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteMyAvatar
+      tags: [users]
+      summary: Remove the profile photo
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Photo removed, or there was none
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "`database_unavailable`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /uploads/avatars/{fileName}:
+    get:
+      operationId: getAvatarImage
+      tags: [users]
+      summary: Profile photo of a member (public)
+      parameters:
+        - name: fileName
+          in: path
+          required: true
+          description: "`<user id>.webp`"
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Square photo, 512 pixels
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: "`avatar_not_found`"
           content:
             application/json:
               schema:
