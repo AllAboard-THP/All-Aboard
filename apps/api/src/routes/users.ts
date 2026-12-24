@@ -113,6 +113,8 @@ export function registerUserRoutes(
         responsesCount: await countUserResponses(db, row),
       };
       const profile = rowToUserPublicProfile(row, stats, competenceSubjects);
+      // Old rows hold the email or a short name in `author_id`: match every form,
+      // publish the user id.
       const authorKeys = authorIdKeysFromRow(row);
 
       if (query.tab === "responses") {
@@ -123,7 +125,9 @@ export function registerUserRoutes(
           .orderBy(desc(responses.createdAt))
           .limit(query.limit)
           .offset(query.offset);
-        const items = responseRows.map((r) => rowToResponse(r));
+        const items = responseRows.map((r) =>
+          rowToResponse({ ...r, authorId: row.id }),
+        );
         return {
           profile,
           tab: "responses" as const,
@@ -155,7 +159,7 @@ export function registerUserRoutes(
         .offset(query.offset);
 
       const items = postRows.map(({ helpRequest, subject }) =>
-        rowToHelpRequest(helpRequest, subject),
+        rowToHelpRequest({ ...helpRequest, authorId: row.id }, subject),
       );
 
       return {

@@ -58,18 +58,16 @@ function initialResourceStatus(role: ReturnType<typeof roleFromJwtClaims>) {
 async function canViewResource(
   db: AppDatabase,
   bundle: NonNullable<Awaited<ReturnType<typeof loadResourceBundle>>>,
-  viewerEmail: string | null,
   viewerRole: ReturnType<typeof roleFromJwtClaims> | null,
   viewerUserId: string | null,
 ): Promise<boolean> {
   if (bundle.resource.status === "published") return true;
-  if (!viewerEmail) return false;
   if (viewerRole === "admin") return true;
-  if (bundle.author?.email === viewerEmail) return true;
+  if (!viewerUserId) return false;
+  if (bundle.resource.userId === viewerUserId) return true;
   if (
     viewerRole === "mentor" &&
     bundle.resource.status === "pending" &&
-    viewerUserId &&
     bundle.resource.subjectId
   ) {
     const mentorSubjectIds = await loadMentorSubjectIds(db, viewerUserId);
@@ -183,13 +181,11 @@ export function registerResourceRoutes(
         return reply.code(404).send({ error: "not_found" });
       }
 
-      let viewerEmail: string | null = null;
       let viewerRole: ReturnType<typeof roleFromJwtClaims> | null = null;
       let viewerUserId: string | null = null;
       try {
         await request.jwtVerify();
         const jwtUser = getJwtUser(request);
-        viewerEmail = jwtUser.sub;
         viewerRole = roleFromJwtClaims(jwtUser.sub, jwtUser.role);
         const user = await loadUserFromJwtSub(db, jwtUser.sub);
         viewerUserId = user?.id ?? null;
@@ -200,7 +196,6 @@ export function registerResourceRoutes(
       const allowed = await canViewResource(
         db,
         bundle,
-        viewerEmail,
         viewerRole,
         viewerUserId,
       );

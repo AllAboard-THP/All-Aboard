@@ -9,6 +9,7 @@ import {
 } from "../db/schema.js";
 import { normalizeTag } from "../lib/auth-helpers.js";
 import { rowToResource } from "../lib/mappers.js";
+import { displayNameFromUser } from "../lib/user-mappers.js";
 
 type ResourceRow = typeof resources.$inferSelect;
 type SubjectRow = typeof subjects.$inferSelect;
@@ -59,7 +60,12 @@ export function mapResourceRow(
   author: UserRow | null | undefined,
   tags: string[],
 ): Resource {
-  return rowToResource(row, subject, author?.email, tags);
+  return rowToResource(
+    row,
+    subject,
+    author ? displayNameFromUser(author) : undefined,
+    tags,
+  );
 }
 
 export async function loadResourceBundle(
