@@ -1,25 +1,23 @@
-import fs from "node:fs/promises";
 import type { FastifyInstance } from "fastify";
 import type { DeleteAvatarResponse, UploadAvatarResponse } from "@allaboard/types";
+import { eq } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
+import { users } from "../db/schema.js";
 import { getJwtUser } from "../lib/auth-helpers.js";
 import {
-  avatarFilePath,
+  AVATAR_PUBLIC_PATH,
   buildAvatarPublicUrl,
-  deleteAvatarFileIfExists,
-  ensureAvatarStorageDir,
-  isManagedAvatarUrl,
+  getAvatarStorage,
   resolveAvatarPublicBaseUrl,
+  userIdFromAvatarFileName,
 } from "../lib/avatar-storage.js";
 import { uploadAvatarBodySchema } from "../lib/schemas.js";
-import {
-  AVATAR_MAX_BYTES,
-  processAvatarImage,
-  validateAvatarMimeType,
-} from "../services/avatar-upload.js";
-import { loadUserByEmail } from "../services/user-profile.js";
-import { users } from "../db/schema.js";
-import { eq } from "drizzle-orm";
+import { processAvatarImage } from "../services/avatar-upload.js";
+import { AVATAR_MAX_BASE64_LENGTH } from "../services/avatar-upload-rules.js";
+import { loadUserFromJwtSub } from "../services/user-profile.js";
+
+/** The image in base64, and room for the rest of the JSON. */
+const UPLOAD_BODY_LIMIT = AVATAR_MAX_BASE64_LENGTH + 1024;
 
 export function registerAvatarRoutes(
   app: FastifyInstance,
@@ -27,10 +25,14 @@ export function registerAvatarRoutes(
 ) {
   app.post(
     "/users/me/avatar",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticate], bodyLimit: UPLOAD_BODY_LIMIT },
     async (request, reply): Promise<UploadAvatarResponse | void> => {
       if (!db) {
         return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const publicBase = resolveAvatarPublicBaseUrl(request);
+      if (!publicBase) {
+        return reply.code(503).send({ error: "avatar_url_unconfigured" });
       }
 
       const parsed = uploadAvatarBodySchema.safeParse(request.body);
@@ -38,51 +40,28 @@ export function registerAvatarRoutes(
         return reply.code(400).send({ error: "invalid_body" });
       }
 
-      const jwtUser = getJwtUser(request);
-      const row = await loadUserByEmail(db, jwtUser.sub);
+      const row = await loadUserFromJwtSub(db, getJwtUser(request).sub);
       if (!row) {
         return reply.code(404).send({ error: "user_not_found" });
       }
 
-      const mimeError = validateAvatarMimeType(parsed.data.mimeType);
-      if (mimeError) {
-        return reply.code(400).send({ error: mimeError });
-      }
-
-      let inputBuffer: Buffer;
+      let image: Buffer;
       try {
-        inputBuffer = Buffer.from(parsed.data.imageBase64, "base64");
-      } catch {
-        return reply.code(400).send({ error: "invalid_image" });
-      }
-
-      if (inputBuffer.length === 0 || inputBuffer.length > AVATAR_MAX_BYTES) {
-        return reply.code(400).send({ error: "file_too_large" });
-      }
-
-      let outputBuffer: Buffer;
-      try {
-        outputBuffer = await processAvatarImage(inputBuffer);
+        image = await processAvatarImage(
+          Buffer.from(parsed.data.imageBase64, "base64"),
+        );
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "invalid_image";
-        if (message === "image_too_small") {
-          return reply.code(400).send({ error: "image_too_small" });
-        }
-        return reply.code(400).send({ error: "invalid_image" });
+        const tooSmall =
+          error instanceof Error && error.message === "image_too_small";
+        return reply
+          .code(400)
+          .send({ error: tooSmall ? "image_too_small" : "invalid_image" });
       }
 
-      await ensureAvatarStorageDir();
-      const publicBase = resolveAvatarPublicBaseUrl(request);
-      if (isManagedAvatarUrl(row.avatarUrl, publicBase)) {
-        await deleteAvatarFileIfExists(row.id);
-      }
-
-      await fs.writeFile(avatarFilePath(row.id), outputBuffer);
+      await getAvatarStorage().save(row.id, image);
 
       const updatedAt = new Date();
       const avatarUrl = buildAvatarPublicUrl(publicBase, row.id, updatedAt);
-
       await db
         .update(users)
         .set({ avatarUrl, updatedAt })
@@ -100,24 +79,34 @@ export function registerAvatarRoutes(
         return reply.code(503).send({ error: "database_unavailable" });
       }
 
-      const jwtUser = getJwtUser(request);
-      const row = await loadUserByEmail(db, jwtUser.sub);
+      const row = await loadUserFromJwtSub(db, getJwtUser(request).sub);
       if (!row) {
         return reply.code(404).send({ error: "user_not_found" });
       }
 
-      const publicBase = resolveAvatarPublicBaseUrl(request);
-      if (isManagedAvatarUrl(row.avatarUrl, publicBase)) {
-        await deleteAvatarFileIfExists(row.id);
-      }
-
-      const updatedAt = new Date();
+      // The photo first: if that fails, the member sees it is still there.
+      await getAvatarStorage().delete(row.id);
       await db
         .update(users)
-        .set({ avatarUrl: null, updatedAt })
+        .set({ avatarUrl: null, updatedAt: new Date() })
         .where(eq(users.id, row.id));
 
       return { ok: true as const };
     },
   );
+
+  app.get(`${AVATAR_PUBLIC_PATH}/:fileName`, async (request, reply) => {
+    const { fileName } = request.params as { fileName: string };
+    const userId = userIdFromAvatarFileName(fileName);
+    const image = userId ? await getAvatarStorage().read(userId) : null;
+    if (!image) {
+      return reply.code(404).send({ error: "avatar_not_found" });
+    }
+    return reply
+      .type("image/webp")
+      .header("X-Content-Type-Options", "nosniff")
+      // Private: a proxy must not keep serving a photo its member removed.
+      .header("Cache-Control", "private, max-age=86400")
+      .send(image);
+  });
 }

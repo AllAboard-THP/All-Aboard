@@ -54,7 +54,7 @@ export default async function ProjectPage({ params }: Props) {
   return (
     <ProjectDetailContent
       project={result.data.item}
-      viewerId={me?.ok ? (me.data.id ?? me.data.userId) : ""}
+      viewerId={me?.ok ? me.data.userId : ""}
       viewerIsAdmin={me?.ok === true && me.data.role === "admin"}
       signedIn={signedIn}
     />

@@ -29,7 +29,7 @@ export default async function ProjectTeamPage({ params }: Props) {
     throw new Error(team.error);
   }
   const project = result.data.item;
-  const isOwner = me.ok && project.owner.id === (me.data.id ?? me.data.userId);
+  const isOwner = me.ok && project.owner.id === me.data.userId;
   const conversations = isOwner ? await fetchConversations(token!) : null;
   return (
     <ProjectTeamContent

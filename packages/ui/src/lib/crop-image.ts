@@ -20,6 +20,23 @@ function createImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+/** Keeps a square viewport covered by the image, however far it is dragged. */
+export function clampPan(
+  imageWidth: number,
+  imageHeight: number,
+  pan: Pan,
+  zoom: number,
+  viewportSize: number,
+): Pan {
+  const scale =
+    Math.max(viewportSize / imageWidth, viewportSize / imageHeight) * zoom;
+  const clamp = (offset: number, imageSide: number) => {
+    const max = Math.max(0, (imageSide * scale - viewportSize) / 2);
+    return Math.min(max, Math.max(-max, offset));
+  };
+  return { x: clamp(pan.x, imageWidth), y: clamp(pan.y, imageHeight) };
+}
+
 /** Maps pan/zoom in a square viewport to source-image pixel coordinates. */
 export function computePixelCrop(
   imageWidth: number,
@@ -52,6 +69,9 @@ export function computePixelCrop(
   };
 }
 
+/** Side of the cropped photo at most, in pixels: a phone photo stays light to send. */
+const MAX_CROPPED_SIZE = 1024;
+
 export async function getCroppedImageBlob(
   imageSrc: string,
   pixelCrop: PixelCrop,
@@ -66,8 +86,12 @@ export async function getCroppedImageBlob(
     throw new Error("canvas_unavailable");
   }
 
-  canvas.width = pixelCrop.width;
-  canvas.height = pixelCrop.height;
+  const scale = Math.min(
+    1,
+    MAX_CROPPED_SIZE / Math.max(pixelCrop.width, pixelCrop.height),
+  );
+  canvas.width = Math.round(pixelCrop.width * scale);
+  canvas.height = Math.round(pixelCrop.height * scale);
 
   context.drawImage(
     image,
@@ -77,8 +101,8 @@ export async function getCroppedImageBlob(
     pixelCrop.height,
     0,
     0,
-    pixelCrop.width,
-    pixelCrop.height,
+    canvas.width,
+    canvas.height,
   );
 
   return new Promise((resolve, reject) => {

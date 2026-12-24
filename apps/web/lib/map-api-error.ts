@@ -65,6 +65,8 @@ export type ApiErrorMessageKey =
   | "blocked"
   | "alreadyReported"
   | "messageDeleted"
+  | "imageTooSmall"
+  | "invalidImage"
   | "unknown";
 
 export type ApiErrorBody = {
@@ -157,6 +159,9 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   blocked: "blocked",
   already_reported: "alreadyReported",
   message_deleted: "messageDeleted",
+  image_too_small: "imageTooSmall",
+  invalid_image: "invalidImage",
+  invalid_file_type: "invalidImage",
   not_author: "forbidden",
   cannot_report_own_message: "invalidBody",
 };

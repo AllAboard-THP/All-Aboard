@@ -1,5 +1,4 @@
 import type {
-  AuthMeResponse,
   HelpRequest,
   Response,
   UserPublicProfile,
@@ -13,7 +12,6 @@ import type {
   ProfileStatsView,
   ProfileSubjectChip,
 } from "@allaboard/ui/patterns/profile-types";
-import type { ProfileAvatarUploadLabels } from "@allaboard/ui/patterns/profile-avatar-upload";
 
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -40,23 +38,6 @@ export function formatMemberSinceLabel(
     { month: "long", year: "numeric", timeZone: APP_TIME_ZONE },
   );
   return t("memberSince", { date });
-}
-
-export function mapAuthMeToIdentity(
-  me: AuthMeResponse,
-  memberSinceLabel: string,
-): ProfileIdentityView {
-  const name = me.fullName?.trim() || me.displayName?.trim() || me.userId;
-  return {
-    name,
-    initials: initialsFromName(name),
-    headline: me.headline?.trim() ?? "",
-    educationLevel: me.educationLevel?.trim() ?? "",
-    bio: me.bio?.trim() ?? "",
-    role: me.role as ProfileRole,
-    memberSinceLabel,
-    avatarUrl: me.avatarUrl,
-  };
 }
 
 export function mapPublicProfileToIdentity(
@@ -103,14 +84,6 @@ export function mapStats(
   return { postsCount, responsesCount, ratingLabel };
 }
 
-export function mapSubjects(me: AuthMeResponse): ProfileSubjectChip[] {
-  return (me.competenceSubjects ?? []).map((subject) => ({
-    id: subject.id,
-    name: subject.name,
-    accentColor: subject.accentColor,
-  }));
-}
-
 export function mapHelpRequestsToPosts(
   items: HelpRequest[],
   locale: AppLocale,
@@ -139,64 +112,6 @@ export function mapResponsesToReplies(
       ? formatRelativeTime(item.createdAt, locale)
       : formatDateTime(new Date().toISOString(), locale),
   }));
-}
-
-export function buildAvatarUploadLabels(
-  t: (key: string) => string,
-): ProfileAvatarUploadLabels {
-  return {
-    hint: t("avatarHint"),
-    chooseLabel: t("avatarChoose"),
-    changeLabel: t("avatarChange"),
-    removeLabel: t("avatarRemove"),
-    cropTitle: t("avatarCropTitle"),
-    cropConfirm: t("avatarCropConfirm"),
-    cropCancel: t("avatarCropCancel"),
-    uploadingLabel: t("avatarUploading"),
-    fileTooLargeError: t("avatarFileTooLargeError"),
-    invalidTypeError: t("avatarInvalidTypeError"),
-  };
-}
-
-export function buildProfilePageLabels(
-  t: (key: string) => string,
-  legacyLevelPrefix: string,
-): ProfilePageLabels {
-  return {
-    aboutTitle: t("aboutTitle"),
-    aboutPlaceholder: t("aboutPlaceholder"),
-    aboutSave: t("aboutSave"),
-    avatarTitle: t("avatarTitle"),
-    avatarPlaceholder: "",
-    avatarHint: t("avatarHint"),
-    avatarSave: "",
-    levelPrefix: legacyLevelPrefix,
-    statsPosts: t("statsPosts"),
-    statsReplies: t("statsReplies"),
-    statsRating: t("statsRating"),
-    tabPosts: t("tabPosts"),
-    tabReplies: t("tabReplies"),
-    postsEmpty: t("postsEmpty"),
-    repliesEmpty: t("repliesEmpty"),
-    replyOnPrefix: t("replyOnPrefix"),
-    publishedPrefix: t("publishedPrefix"),
-    subjectsTitle: t("subjectsTitle"),
-    subjectsEmpty: t("subjectsEmpty"),
-    subjectsCta: t("subjectsCta"),
-    subjectsSave: t("subjectsSave"),
-    subjectsHint: t("subjectsHint"),
-    accountTitle: t("accountTitle"),
-    emailLabel: t("emailLabel"),
-    cguLabel: t("cguLabel"),
-    notifyCommentLabel: t("notifyCommentLabel"),
-    notifyMessageLabel: t("notifyMessageLabel"),
-    accountSave: t("accountSave"),
-    editProfile: t("editProfile"),
-    roleStudent: t("roleStudent"),
-    roleMentor: t("roleMentor"),
-    roleAdmin: t("roleAdmin"),
-    newRequestCta: t("newRequestCta"),
-  };
 }
 
 export function buildPublicProfilePageLabels(
