@@ -159,6 +159,28 @@ function upsertMessage(
   return [...withoutOptimisticDup, message];
 }
 
+/**
+ * The messages of the latest page that are not on screen. Older ones than those
+ * on screen are left to "load older": a search window can start later than the
+ * latest page.
+ */
+function missedMessages(shown: DisplayMessage[], latestPage: ChatMessage[]): ChatMessage[] {
+  const shownIds = new Set(shown.map((message) => message.id));
+  const firstShown = latestPage.findIndex((message) => shownIds.has(message.id));
+  return latestPage.slice(firstShown + 1).filter((message) => !shownIds.has(message.id));
+}
+
+/** Adds missed messages in sending order: newer ones may have come by socket. */
+function addMissed(messages: DisplayMessage[], missed: ChatMessage[]): DisplayMessage[] {
+  const all = missed.reduce(upsertMessage, messages);
+  return [
+    ...all
+      .filter((m) => !m.optimistic)
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
+    ...all.filter((m) => m.optimistic),
+  ];
+}
+
 function replaceOptimistic(
   messages: DisplayMessage[],
   optimisticId: string,
@@ -222,6 +244,8 @@ export function ChatThread({
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastTypingSentRef = useRef(0);
   const wsRef = useRef<WebSocket | null>(null);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const currentUserIdRef = useRef(currentUser.userId);
   currentUserIdRef.current = currentUser.userId;
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -423,9 +447,11 @@ export function ChatThread({
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
-    let openedBefore = false;
 
-    /** Adds the messages that arrived while the socket was down. */
+    /**
+     * Adds the messages sent before the socket opened: since the server render
+     * the first time, since the connection was lost after that.
+     */
     async function catchUp() {
       if (hasNewerRef.current) return;
       const res = await fetch(
@@ -434,7 +460,14 @@ export function ChatThread({
       );
       if (!res.ok || disposed) return;
       const { items } = (await res.json()) as { items?: ChatMessage[] };
-      if (!disposed && items) setMessages((prev) => items.reduce(upsertMessage, prev));
+      if (disposed || !items) return;
+      const missed = missedMessages(messagesRef.current, items);
+      if (missed.length === 0) return;
+      setMessages((prev) => addMissed(prev, missed));
+      // Sent after the thread was marked read, and now on screen.
+      if (missed.some((message) => message.userId !== currentUserIdRef.current)) {
+        markConversationRead(conversationId).catch(() => undefined);
+      }
     }
 
     async function connect() {
@@ -447,8 +480,7 @@ export function ChatThread({
         wsRef.current = ws;
 
         ws.onopen = () => {
-          if (openedBefore) catchUp().catch(() => undefined);
-          openedBefore = true;
+          catchUp().catch(() => undefined);
         };
 
         ws.onmessage = (event) => {

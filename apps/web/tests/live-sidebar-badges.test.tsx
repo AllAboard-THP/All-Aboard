@@ -72,6 +72,24 @@ describe("live navbar badges", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("0"));
   });
 
+  it("catches up once the socket is open, and for each listener that joins later", async () => {
+    render(<Badge />);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    expect(fetch).not.toHaveBeenCalledWith("/api/me/badges", expect.anything());
+    act(() => sockets[0]!.onopen?.());
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("4"));
+
+    const badgeRequests = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/me/badges").length;
+    expect(badgeRequests()).toBe(1);
+    const late = vi.fn();
+    const unsubscribe = subscribeInboxChannel(late);
+    await waitFor(() => expect(late).toHaveBeenCalledTimes(1));
+    expect(badgeRequests()).toBe(1);
+    expect(sockets).toHaveLength(1);
+    unsubscribe();
+  });
+
   it("keeps the last count when the request fails", async () => {
     badgesStatus = 503;
     render(<Badge />);
