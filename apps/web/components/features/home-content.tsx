@@ -8,7 +8,7 @@ import {
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
-import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { Page, PageColumns, PageHeader } from "@allaboard/ui/components/page-header";
 import { Rows } from "@allaboard/ui/components/rows";
 
 import { FeedFilters } from "@/components/features/feed-filters";
@@ -37,7 +37,9 @@ export async function HomeContent({
   const tNav = await getTranslations("nav");
   const locale = (await getLocale()) as AppLocale;
   const hasItems = Boolean(feed && feed.items.length > 0);
-  const unanswered = feed?.widgets?.unanswered ?? [];
+  // The aside is for what the first screen of the list does not show.
+  const firstRows = new Set(feed?.items.slice(0, 4).map((item) => item.id));
+  const unanswered = (feed?.widgets?.unanswered ?? []).filter((item) => !firstRows.has(item.id));
 
   const postCardLabels = await getPostCardLabels(locale);
 
@@ -46,6 +48,7 @@ export async function HomeContent({
       <PageHeader
         title={t("title")}
         description={t("description")}
+        descriptionOnPhone={false}
         actions={
           <Button asChild>
             <Link href="/help/new">{tNav("newRequest")}</Link>
@@ -53,10 +56,10 @@ export async function HomeContent({
         }
       />
 
-      <div className="flex min-w-0 flex-col gap-6">
-        <FeedFilters subjects={subjects} params={params} />
+      <FeedFilters subjects={subjects} params={params} />
 
-        <section aria-label={t("sectionAria")}>
+      <PageColumns>
+        <section aria-label={t("sectionAria")} className="min-w-0">
           {feedError ? (
             <Alert variant="destructive" data-testid="feed-ssr-error">
               <AlertTitle>{t("loadErrorTitle")}</AlertTitle>
@@ -101,11 +104,11 @@ export async function HomeContent({
             />
           ) : null}
         </section>
-      </div>
 
-      {!feedError && unanswered.length > 0 ? (
-        <UnansweredWidget items={unanswered} labels={postCardLabels} />
-      ) : null}
+        {!feedError && unanswered.length > 0 ? (
+          <UnansweredWidget items={unanswered} labels={postCardLabels} />
+        ) : null}
+      </PageColumns>
     </Page>
   );
 }

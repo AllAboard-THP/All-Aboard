@@ -15,16 +15,16 @@ export function AdminSubNav() {
   return (
     <nav
       aria-label={t("ariaLabel")}
-      className="mt-5"
+      className="mt-6"
       data-testid="admin-sub-nav"
     >
-      <ChoiceRow className="gap-x-6 gap-y-0">
+      <ChoiceRow>
         {ADMIN_SUB_NAV.map(({ href, navKey, exact }) => {
           const active = isAdminSubNavActive(pathname, href, exact);
           return (
             <Button
               key={href}
-              variant="choiceText"
+              variant="choice"
               size="sm"
               asChild
             >

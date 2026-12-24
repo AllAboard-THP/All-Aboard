@@ -7,16 +7,16 @@ import {
   Compass,
   Library,
   MessageSquare,
-  Plus,
   Reply,
   User,
 } from "lucide-react";
 
 import { AllAboardLogoMark } from "../components/allaboard-logo-mark";
 import { Button } from "../components/button";
-import { EmptyState } from "../components/empty-state";
-import { Page, PageHeader, SectionHeader } from "../components/page-header";
+import { Page, PageHeader } from "../components/page-header";
+import { Panel, PanelNote } from "../components/panel";
 import { Rows } from "../components/rows";
+import { typeset, typesetTitle } from "../lib/typeset";
 import { cn } from "../lib/utils";
 import {
   studentDashboardFixtureFr,
@@ -80,18 +80,11 @@ function PrimaryCtaButton({
   LinkComponent?: ComponentType<DashboardLinkProps>;
   onNavigate?: (href: string) => void;
 }) {
-  const content = (
-    <>
-      <Plus className="size-4" aria-hidden />
-      {label}
-    </>
-  );
-
   if (LinkComponent) {
     return (
       <Button asChild>
         <LinkComponent href={PRIMARY_CTA_HREF} className="inline-flex shrink-0">
-          {content}
+          {label}
         </LinkComponent>
       </Button>
     );
@@ -99,7 +92,7 @@ function PrimaryCtaButton({
 
   return (
     <Button onClick={() => onNavigate?.(PRIMARY_CTA_HREF)}>
-      {content}
+      {label}
     </Button>
   );
 }
@@ -194,15 +187,7 @@ function DashboardHeader({
 }) {
   return (
     <PageHeader
-      title={
-        <>
-          {labels.header.greetingPrefix}{" "}
-          <span className="arrival-text">
-            {fixture.firstName}
-            {labels.header.greetingSuffix}
-          </span>
-        </>
-      }
+      title={typeset(`${labels.header.greetingPrefix} ${fixture.firstName}${labels.header.greetingSuffix}`)}
       description={labels.header.subtitle}
       meta={
         <>
@@ -232,7 +217,8 @@ function DashboardRow({
   onNavigate,
 }: {
   href: string;
-  icon: LucideIcon;
+  /** What kind of thing it is, in a list that mixes several. */
+  icon?: LucideIcon;
   title: string;
   detail?: ReactNode;
   timeAgo?: string;
@@ -246,10 +232,10 @@ function DashboardRow({
       onNavigate={onNavigate}
       className="group flex w-full cursor-pointer items-start gap-3.5 px-(--gutter) py-4 text-left"
     >
-      <Icon className="mt-1 size-4 shrink-0 text-arrival-soft" aria-hidden />
+      {Icon ? <Icon className="mt-1 size-4 shrink-0 text-arrival-soft" aria-hidden /> : null}
       <span className="min-w-0 flex-1">
-        <span className="block font-[600] text-foreground transition-colors duration-300 group-hover:text-primary">
-          {title}
+        <span className="text-subheading block font-[500] break-words text-foreground transition-colors duration-300 group-hover:text-primary">
+          {typesetTitle(title)}
         </span>
         {detail ? <span className="mt-0.5 block text-sm leading-relaxed text-copy">{detail}</span> : null}
       </span>
@@ -276,11 +262,10 @@ function DashboardInboxPanel({
   onNavigate?: (href: string) => void;
 }) {
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="dashboard-inbox-heading">
-      <SectionHeader id="dashboard-inbox-heading" title={labels.inbox.title} />
+    <Panel title={labels.inbox.title}>
       {todos.length > 0 ? (
         <>
-          <Rows>
+          <Rows bare>
             {todos.map((item) => (
               <li key={item.id}>
                 <DashboardRow
@@ -296,27 +281,23 @@ function DashboardInboxPanel({
             ))}
           </Rows>
           {overflowCount > 0 ? (
-            <p className="m-0 text-sm text-muted-foreground">
-              {labels.inbox.overflow(overflowCount)}
-            </p>
+            <PanelNote className="inset-rule">{labels.inbox.overflow(overflowCount)}</PanelNote>
           ) : null}
         </>
       ) : (
-        <EmptyState
-          title={labels.inbox.empty}
-          action={
-            <DashboardNavLink
-              href={FEED_HREF}
-              LinkComponent={LinkComponent}
-              onNavigate={onNavigate}
-              className="link cursor-pointer text-sm"
-            >
-              {labels.inbox.emptyCta}
-            </DashboardNavLink>
-          }
-        />
+        <PanelNote>
+          {labels.inbox.empty}{" "}
+          <DashboardNavLink
+            href={FEED_HREF}
+            LinkComponent={LinkComponent}
+            onNavigate={onNavigate}
+            className="link cursor-pointer"
+          >
+            {labels.inbox.emptyCta}
+          </DashboardNavLink>
+        </PanelNote>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -332,34 +313,27 @@ function DashboardActivitySection({
   onNavigate?: (href: string) => void;
 }) {
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="dashboard-activity-heading">
-      <SectionHeader
-        id="dashboard-activity-heading"
-        title={labels.activity.title}
-        actions={
-          <DashboardNavLink
-            href={FEED_HREF}
-            LinkComponent={LinkComponent}
-            onNavigate={onNavigate}
-            className="link cursor-pointer text-sm"
-          >
-            {labels.activity.viewAll}
-          </DashboardNavLink>
-        }
-      />
+    <Panel
+      title={labels.activity.title}
+      actions={
+        <DashboardNavLink
+          href={FEED_HREF}
+          LinkComponent={LinkComponent}
+          onNavigate={onNavigate}
+          className="link cursor-pointer text-sm"
+        >
+          {labels.activity.viewAll}
+        </DashboardNavLink>
+      }
+    >
       {items.length > 0 ? (
-        <Rows>
+        <Rows bare>
           {items.map((item) => (
             <li key={item.id}>
               <DashboardRow
                 href={item.href}
-                icon={item.kind === "reply" ? Reply : Library}
                 title={item.title}
-                detail={
-                  <span className="line-clamp-2">
-                    {item.excerpt ?? labels.activity.kinds[item.kind]}
-                  </span>
-                }
+                detail={item.excerpt ? <span className="line-clamp-2">{item.excerpt}</span> : undefined}
                 timeAgo={item.timeAgo}
                 LinkComponent={LinkComponent}
                 onNavigate={onNavigate}
@@ -368,9 +342,9 @@ function DashboardActivitySection({
           ))}
         </Rows>
       ) : (
-        <EmptyState title={labels.activity.empty} />
+        <PanelNote>{labels.activity.empty}</PanelNote>
       )}
-    </section>
+    </Panel>
   );
 }
 
@@ -465,7 +439,7 @@ function StudentDashboardMain({
   const overflowCount = Math.max(0, fixture.todos.length - visibleTodos.length);
 
   return (
-    <Page className="gap-10">
+    <Page>
       <DashboardHeader
         labels={labels}
         fixture={fixture}

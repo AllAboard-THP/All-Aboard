@@ -128,7 +128,7 @@ export function SkillCertificationForm({
           onChange={(event) => setComment(event.target.value)}
           data-testid="certification-comment"
         />
-        <p className="m-0 text-xs text-muted-foreground">
+        <p className="m-0 text-meta text-muted-foreground">
           {t("commentHint", { max: CERTIFICATION_COMMENT_MAX })}
         </p>
       </div>

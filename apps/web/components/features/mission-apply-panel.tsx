@@ -116,7 +116,7 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
         if (message.trim()) apply.mutate();
       }}
     >
-      <Label htmlFor="mission-apply-message" className="text-heading">
+      <Label htmlFor="mission-apply-message" className="text-heading mb-1.5">
         {t("applyLabel")}
       </Label>
       <Textarea
@@ -128,13 +128,16 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
         placeholder={t("applyPlaceholder")}
         onChange={(event) => setMessage(event.target.value)}
       />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-meta text-muted-foreground tabular-nums">
-          {message.length}/{MESSAGE_MAX}
-        </span>
+      <div className="mt-2 flex items-center justify-between gap-2">
         <Button type="submit" disabled={apply.isPending || !message.trim()}>
           {t("applyCta")}
         </Button>
+        {/* Counting only matters when the end is near. */}
+        {message.length > MESSAGE_MAX * 0.8 ?
+          <span className="text-meta text-muted-foreground tabular-nums">
+            {message.length}/{MESSAGE_MAX}
+          </span>
+        : null}
       </div>
       {applyError ?
         <Alert variant="destructive">

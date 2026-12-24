@@ -104,7 +104,7 @@ export async function AdminModerationContent({ moderation, error }: Props) {
                         helpRequest ? (
                           <p className="m-0 mb-1 text-sm text-muted-foreground">
                             {t("responseTo")}{" "}
-                            <Link href={`/requests/${helpRequest.id}`} className="link">
+                            <Link href={`/requests/${helpRequest.id}`} className="link-quiet">
                               {typesetTitle(helpRequest.title)}
                             </Link>
                           </p>

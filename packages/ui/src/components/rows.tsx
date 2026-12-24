@@ -1,5 +1,6 @@
 import * as React from "react"
 
+import { typesetTitle } from "@allaboard/ui/lib/typeset"
 import { cn } from "@allaboard/ui/lib/utils"
 
 /**
@@ -107,14 +108,16 @@ function RowTitle({
   )
 }
 
-/** Excerpt under the title. */
-function RowText({ className, ...props }: React.ComponentProps<"p">) {
+/** Excerpt under the title, one step smaller so that the title leads. */
+function RowText({ className, children, ...props }: React.ComponentProps<"p">) {
   return (
     <p
       data-slot="row-text"
-      className={cn("mt-1.5 mb-0 max-w-[34rem] text-[0.95rem] leading-relaxed text-pretty text-copy", className)}
+      className={cn("mt-1.5 mb-0 max-w-[34rem] text-sm leading-relaxed text-pretty text-copy", className)}
       {...props}
-    />
+    >
+      {typeof children === "string" ? typesetTitle(children) : children}
+    </p>
   )
 }
 
@@ -124,7 +127,7 @@ function RowMeta({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="row-meta"
       className={cn(
-        "m-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-meta text-muted-foreground [&>a]:transition-colors [&>a]:duration-300 [&>a:hover]:text-primary [&>b]:font-normal [&>b]:text-copy",
+        "m-0 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-meta text-muted-foreground [&>a]:transition-colors [&>a]:duration-300 [&>a:hover]:text-primary [&>b]:font-normal",
         className
       )}
       {...props}
@@ -132,7 +135,10 @@ function RowMeta({ className, ...props }: React.ComponentProps<"p">) {
   )
 }
 
-/** Last line of a row (`footer`): who and when on the left, a middle dot between them, what to do on the right. */
+/**
+ * Last line of a row (`footer`): who and when on the left, a middle dot between
+ * them, what to do on the right. The facts wrap before the actions move.
+ */
 function RowFooter({
   meta,
   className,
@@ -146,9 +152,12 @@ function RowFooter({
   return (
     <div
       data-slot="row-footer"
-      className={cn("flex flex-wrap items-center justify-between gap-x-5 gap-y-2 [&>:nth-child(2)]:ml-auto", className)}
+      className={cn(
+        "flex flex-wrap justify-between gap-x-5 gap-y-2 [align-items:last_baseline] [&>:nth-child(2)]:ml-auto",
+        className
+      )}
     >
-      <RowMeta className="facts gap-x-0">{meta}</RowMeta>
+      <RowMeta className="facts min-w-0 flex-[1_1_6rem] gap-x-0">{meta}</RowMeta>
       {children}
     </div>
   )

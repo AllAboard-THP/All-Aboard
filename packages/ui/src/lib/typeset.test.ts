@@ -16,14 +16,19 @@ describe("typeset", () => {
   it("leaves other spaces alone", () => {
     expect(typeset("Voilà déjà : b c?")).toBe("Voilà déjà\u00a0: b c?");
   });
+
+  it("curves the apostrophe between two letters, not the quotes around a value", () => {
+    expect(typeset("C'est quoi l'index ?")).toBe("C’est quoi l’index\u00a0?");
+    expect(typeset("find('a') renvoie nil")).toBe("find('a') renvoie nil");
+  });
 });
 
 describe("typesetTitle", () => {
-  it("curves the apostrophes of a title", () => {
-    expect(typesetTitle("C'est quoi l'index ?")).toBe("C’est quoi l’index\u00a0?");
+  it("drops the marks around code", () => {
+    expect(typesetTitle("Accessibilité : `alt=\"\"` ou rien")).toBe('Accessibilité\u00a0: alt="" ou rien');
   });
 
-  it("keeps the quotes around a value", () => {
-    expect(typesetTitle("find('a') renvoie nil")).toBe("find('a') renvoie nil");
+  it("leaves a lone backtick alone", () => {
+    expect(typesetTitle("Le caractère ` en Markdown")).toBe("Le caractère ` en Markdown");
   });
 });

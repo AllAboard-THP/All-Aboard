@@ -65,8 +65,10 @@ export function AuthLayout({
           </p>
         ) : null}
       </div>
-      {/* Fields as tall as the button that closes the form. */}
-      <div className="mt-8 w-full max-w-[29rem] [&_input.field]:h-12">{children}</div>
+      {/* Fields as tall as the button that closes the form, the same space all around. */}
+      <div className="mt-8 w-full max-w-[29rem] [&_[data-slot=card]]:py-(--gutter) [&_input.field]:h-12">
+        {children}
+      </div>
       {footer ? (
         <div className="back-link stage-veil mt-5 self-start text-sm before:-inset-x-7 before:-inset-y-4 md:before:hidden">
           {footer}

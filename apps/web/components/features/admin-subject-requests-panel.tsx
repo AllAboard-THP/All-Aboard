@@ -54,6 +54,7 @@ export function AdminSubjectRequestsPanel({
   return (
     <>
       <ChoiceRow
+        className="gap-x-6"
         role="tablist"
         aria-label={t("title")}
         data-testid="admin-subject-requests-tabs"
@@ -63,7 +64,7 @@ export function AdminSubjectRequestsPanel({
             key={key}
             type="button"
             size="sm"
-            variant="choice"
+            variant="choiceText"
             role="tab"
             aria-selected={tab === key}
             data-testid={`admin-subject-tab-${key}`}

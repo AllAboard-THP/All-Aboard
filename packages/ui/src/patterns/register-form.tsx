@@ -184,7 +184,7 @@ export function DedicatedRegisterForm({
         />
         <div className="flex w-full items-center gap-3">
           <Separator className="flex-1" />
-          <span className="text-xs text-muted-foreground">
+          <span className="text-meta text-muted-foreground">
             {labels.auth.orContinueWithEmail}
           </span>
           <Separator className="flex-1" />
@@ -236,7 +236,7 @@ export function DedicatedRegisterForm({
             />
             <p
               id="register-password-hint"
-              className="m-0 text-xs leading-snug text-muted-foreground"
+              className="m-0 text-meta leading-snug text-muted-foreground"
             >
               {labels.auth.passwordHint}
             </p>

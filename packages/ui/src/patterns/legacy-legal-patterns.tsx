@@ -41,8 +41,9 @@ export function LegalPageLayout({
 }) {
   return (
     <article
+      data-slot="legal"
       className={cn(
-        "chapter-rule w-full max-w-[46rem] space-y-9 pt-7",
+        "chapter-rule w-full max-w-[46rem] space-y-9 pt-7 max-sm:pt-0",
         className,
       )}
     >

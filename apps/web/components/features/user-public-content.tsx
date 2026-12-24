@@ -12,7 +12,8 @@ import { Button } from "@allaboard/ui/components/button";
 import { Card, CardContent } from "@allaboard/ui/components/card";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { PanelNote } from "@allaboard/ui/components/panel";
-import { Row, RowFooter, RowText, RowTitle, Rows } from "@allaboard/ui/components/rows";
+import { Row, RowFooter, RowText, Rows } from "@allaboard/ui/components/rows";
+import { typeset } from "@allaboard/ui/lib/typeset";
 
 import { PostCard } from "@/components/features/post-card";
 import { ProfileAvatar } from "@/components/features/profile-avatar";
@@ -67,13 +68,14 @@ function ResponseListItem({
       footer={
         <RowFooter
           meta={<span>{formatDateTime(item.createdAt ?? new Date(0).toISOString(), locale)}</span>}
-        />
+        >
+          <Button variant="quiet" size="sm" asChild>
+            <Link href={`/requests/${item.helpRequestId}`}>{label}</Link>
+          </Button>
+        </RowFooter>
       }
     >
-      <RowTitle as="h3">
-        <Link href={`/requests/${item.helpRequestId}`}>{label}</Link>
-      </RowTitle>
-      <RowText>{excerpt(item.body, 280)}</RowText>
+      <RowText className="mt-0">{excerpt(item.body, 280)}</RowText>
     </Row>
   );
 }
@@ -103,9 +105,10 @@ export async function UserPublicContent({
   return (
     <Page>
       <PageHeader
+        back={<Link href="/">{tFeed("backToFeed")}</Link>}
         leading={<ProfileAvatar name={profile.displayName} src={profile.avatarUrl} />}
         title={profile.displayName}
-        description={profile.headline}
+        description={profile.headline ? typeset(profile.headline) : undefined}
         meta={
           <>
             <span className="text-copy">{roleLabel(profile.role, (key) => tRoles(key))}</span>
@@ -140,7 +143,7 @@ export async function UserPublicContent({
       {profile.bio ? (
         <section aria-label={t("aboutTitle")}>
           <h2 className="text-heading m-0 text-foreground">{t("aboutTitle")}</h2>
-          <p className="mt-2 mb-0 max-w-[36rem] leading-[1.65] text-copy">{profile.bio}</p>
+          <p className="mt-2 mb-0 max-w-[36rem] leading-[1.65] text-copy">{typeset(profile.bio)}</p>
         </section>
       ) : null}
 
@@ -219,7 +222,7 @@ export async function UserPublicContent({
                   <ResponseListItem
                     item={item}
                     locale={locale}
-                    label={t("responseOnRequest", { id: item.helpRequestId })}
+                    label={t("responseOnRequest")}
                   />
                 </li>
               ))}
@@ -235,12 +238,6 @@ export async function UserPublicContent({
         limit={data.pagination.limit}
         total={data.pagination.total}
       />
-
-      <div>
-        <Button variant="outline" asChild>
-          <Link href="/">{tFeed("backToFeed")}</Link>
-        </Button>
-      </div>
     </Page>
   );
 }

@@ -40,6 +40,7 @@ import {
   mapApiError,
   throwFromApiResponse,
 } from "@/lib/map-api-error";
+import { REPLY_ANCHOR } from "@/lib/reply-anchor";
 type Props = {
   requestId: string;
   initialDetail: HelpRequestDetailResponse;
@@ -409,7 +410,11 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
         )}
       </section>
 
-      <section aria-label={t("replySection")} className="flex flex-col gap-4">
+      <section
+        id={REPLY_ANCHOR}
+        aria-label={t("replySection")}
+        className="flex scroll-mt-28 flex-col gap-4"
+      >
         <SectionHeader title={t("replySection")} />
         {!isAuthenticated && !authQuery.isPending ? (
           <Alert data-testid="reply-login-required">

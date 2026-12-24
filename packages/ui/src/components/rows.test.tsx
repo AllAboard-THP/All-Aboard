@@ -68,4 +68,17 @@ describe("Node", () => {
     expect(node.style.getPropertyValue("--node")).toBe("#60a5fa");
     expect(node.classList.contains("node--on")).toBe(true);
   });
+
+  it("typesets an excerpt and leaves other content alone", () => {
+    render(
+      <>
+        <RowText data-testid="excerpt">{"J'ai lu « la doc » ?"}</RowText>
+        <RowText data-testid="nodes">
+          <b>J'ai lu</b>
+        </RowText>
+      </>,
+    );
+    expect(screen.getByTestId("excerpt").textContent).toBe("J’ai lu «\u00a0la doc\u00a0»\u00a0?");
+    expect(screen.getByTestId("nodes").textContent).toBe("J'ai lu");
+  });
 });

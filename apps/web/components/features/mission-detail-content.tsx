@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Badge } from "@allaboard/ui/components/badge";
 import { Card, CardContent } from "@allaboard/ui/components/card";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
-import { typesetTitle } from "@allaboard/ui/lib/typeset";
+import { typeset, typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { MissionApplyPanel } from "@/components/features/mission-apply-panel";
 import { Link } from "@/i18n/navigation";
@@ -58,7 +58,7 @@ export async function MissionDetailContent({ mission, viewerId }: Props) {
       <Card>
         <CardContent className="flex flex-col gap-6">
           <p className="m-0 max-w-[36rem] leading-[1.7] whitespace-pre-line text-copy">
-            {mission.description}
+            {typeset(mission.description)}
           </p>
 
           <dl className="m-0 flex flex-wrap gap-x-12 gap-y-4 border-t border-border pt-5 max-sm:flex-col">

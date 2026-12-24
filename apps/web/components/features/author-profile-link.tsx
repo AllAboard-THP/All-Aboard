@@ -45,7 +45,18 @@ export function readableAuthor(item: {
   authorDisplayName?: string;
 }): string | null {
   const label = authorDisplayLabel(item);
-  return ACCOUNT_ID.test(label) ? null : label;
+  if (ACCOUNT_ID.test(label)) return null;
+  // An address is not a name to publish: keep what comes before the "@".
+  return label.includes("@") ? label.slice(0, label.indexOf("@")) : label;
+}
+
+/** "Par Sarah", or "Profil de l’auteur" when there is no name to show. */
+export function authorLine(
+  item: { authorId: string; authorDisplayName?: string },
+  tCommon: (key: "author" | "authorProfile", values?: { authorId: string }) => string,
+): string {
+  const author = readableAuthor(item);
+  return author ? tCommon("author", { authorId: author }) : tCommon("authorProfile");
 }
 
 /**

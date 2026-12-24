@@ -66,8 +66,9 @@ const PHONE: Page = {
 };
 
 /**
- * On a phone the still has no shader: its lit side gets a second coat, in the
- * tones the shader gives it. A brightness filter would turn the honey green.
+ * Without the shader (a phone, or a screen that is still loading it) the lit
+ * side gets a second coat, in the tones the shader gives it. A brightness
+ * filter would turn the honey green.
  */
 function lightUp(context: CanvasRenderingContext2D, wires: Wire[]) {
   for (const { a, b, fade, fibre } of wires) {
@@ -148,7 +149,7 @@ export function HoneycombBackdrop({ className }: { className?: string }) {
       if (renderer) renderer.draw(wires, clock, lens.macro);
       else {
         paintHoneycombRibbon(context, wires, width);
-        if (!wide.matches) lightUp(context, wires);
+        lightUp(context, wires);
       }
       surface.hidden = !renderer;
       if (!still) requestPaint();
@@ -220,7 +221,7 @@ export function HoneycombBackdrop({ className }: { className?: string }) {
       aria-hidden="true"
       data-testid="honeycomb-backdrop"
       className={cn(
-        "pointer-events-none fixed inset-x-0 top-0 h-lvh max-md:[mask-image:linear-gradient(to_bottom,black_78%,transparent_93%)] md:[mask-image:linear-gradient(to_right,transparent_34%,black_60%)] [&>canvas]:absolute [&>canvas]:inset-0 [&>canvas]:size-full max-md:[&>canvas]:drop-shadow-[0_0_5px_rgb(128_255_216/0.3)]",
+        "pointer-events-none fixed inset-x-0 top-0 h-lvh max-md:[mask-image:linear-gradient(to_bottom,black_78%,transparent_98%)] md:[mask-image:linear-gradient(to_right,transparent_34%,black_60%)] [&>canvas]:absolute [&>canvas]:inset-0 [&>canvas]:size-full max-md:[&>canvas]:drop-shadow-[0_0_5px_rgb(128_255_216/0.3)]",
         className,
       )}
     >

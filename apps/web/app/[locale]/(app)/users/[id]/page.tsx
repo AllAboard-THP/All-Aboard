@@ -7,6 +7,7 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
 import { Page } from "@allaboard/ui/components/page-header";
 
 import { UserPublicContent } from "@/components/features/user-public-content";
@@ -98,15 +99,16 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
   if (result.status === 404 || result.error === "not_found") {
     return (
       <Page>
-        <Alert variant="destructive" data-testid="user-not-found">
-          <AlertTitle>{t("notFoundTitle")}</AlertTitle>
-          <AlertDescription>{t("notFoundDescription", { id })}</AlertDescription>
-        </Alert>
-        <div>
-          <Button variant="outline" asChild>
-            <Link href="/">{tFeed("backToFeed")}</Link>
-          </Button>
-        </div>
+        <EmptyState
+          data-testid="user-not-found"
+          title={t("notFoundTitle")}
+          description={t("notFoundDescription")}
+          action={
+            <Link href="/" className="link">
+              {tFeed("backToFeed")}
+            </Link>
+          }
+        />
       </Page>
     );
   }

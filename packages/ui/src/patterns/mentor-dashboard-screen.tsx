@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AllAboardLogoMark } from "../components/allaboard-logo-mark";
 import { Page, PageHeader } from "../components/page-header";
 import { Stat, StatStrip } from "../components/stat-strip";
+import { typeset } from "../lib/typeset";
 import { cn } from "../lib/utils";
 import {
   legacyLabelsEn,
@@ -147,15 +148,7 @@ function MentorDashboardMain({
   return (
     <Page width="wide">
       <PageHeader
-        title={
-          <>
-            {labels.header.greetingPrefix}{" "}
-            <span className="arrival-text">
-              {fixture.firstName}
-              {labels.header.greetingSuffix}
-            </span>
-          </>
-        }
+        title={typeset(`${labels.header.greetingPrefix} ${fixture.firstName}${labels.header.greetingSuffix}`)}
         description={labels.header.subtitle}
         meta={<span>{fixture.dateLabel}</span>}
       />

@@ -169,7 +169,7 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
         {isMentor && subjects.length > 0 ? (
           <fieldset className="m-0 grid gap-3 border-0 p-0">
             <legend className="mb-3 p-0 text-sm font-[600]">{t("competences")}</legend>
-            <p className="m-0 text-xs text-muted-foreground">
+            <p className="m-0 text-meta text-muted-foreground">
               {t("competencesHint")}
             </p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

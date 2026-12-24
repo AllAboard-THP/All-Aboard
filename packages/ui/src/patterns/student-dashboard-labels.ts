@@ -168,7 +168,7 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
   header: {
     greetingPrefix: "Bonjour",
     greetingSuffix: " !",
-    subtitle: "Reprends là où tu t’es arrêtée.",
+    subtitle: "Reprends là où tu en étais.",
     primaryCta: "Nouvelle demande",
   },
   inbox: {
@@ -179,7 +179,7 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
   },
   activity: {
     title: "Activité récente",
-    viewAll: "Voir tout le fil",
+    viewAll: "Voir tout le feed",
     empty: "Aucune activité récente.",
     kinds: {
       reply: "Réponse",

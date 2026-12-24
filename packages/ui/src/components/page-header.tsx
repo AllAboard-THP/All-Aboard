@@ -6,9 +6,8 @@ import { cn } from "@allaboard/ui/lib/utils"
 const PAGE_WIDTH = {
   /** A text, a form, a list: the ribbon keeps the right of the screen. */
   reading: "max-w-[46rem]",
-  /** The same column, and an `<aside>` that sits on the ribbon. */
-  aside:
-    "xl:grid xl:grid-cols-[minmax(0,46rem)_minmax(17rem,1fr)] xl:items-start xl:gap-x-7 xl:[&>*]:col-start-1 xl:[&>aside]:col-start-2 xl:[&>aside]:row-start-2 xl:[&>aside]:max-w-[20rem]",
+  /** The same column, except for one `PageColumns`, which goes over the ribbon. */
+  aside: "[&>*:not([data-slot=page-columns])]:max-w-[46rem]",
   /** Several columns or a table. */
   wide: "max-w-none",
 } as const
@@ -34,6 +33,24 @@ function Page({
 }
 
 /**
+ * The content of an `aside` page: what the page is about, and an `<aside>` that
+ * sits on the ribbon, level with it. On a narrower screen they follow the order
+ * of the markup: put the aside first when it is what to look at first.
+ */
+function PageColumns({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="page-columns"
+      className={cn(
+        "flex flex-col gap-6 sm:gap-8 xl:grid xl:grid-cols-[minmax(0,46rem)_minmax(17rem,1fr)] xl:items-start xl:gap-x-7 xl:[&>*]:col-start-1 xl:[&>aside]:col-start-2 xl:[&>aside]:row-start-1 xl:[&>aside]:max-w-[20rem]",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+/**
  * Opens a page the way a chapter opens on the landing: a rule, a tight title,
  * one lead paragraph. The honey reflection crosses the title once. The actions
  * sit on the line of the title.
@@ -41,6 +58,7 @@ function Page({
 function PageHeader({
   title,
   description,
+  descriptionOnPhone = true,
   leading,
   back,
   status,
@@ -53,6 +71,8 @@ function PageHeader({
 }: Omit<React.ComponentProps<"header">, "title"> & {
   title: React.ReactNode
   description?: React.ReactNode
+  /** False when it only introduces the list: on a phone the list comes sooner. */
+  descriptionOnPhone?: boolean
   /** Avatar or subject cell, left of the title. */
   leading?: React.ReactNode
   /** Link to the parent page, bare: the header draws the arrow. */
@@ -69,7 +89,7 @@ function PageHeader({
     <header data-slot="page-header" className={className} {...props}>
       {back ? <div className="back-link mb-4 text-sm">{back}</div> : null}
       {/* The rule sits on the title, as on the landing, which has none on a phone. */}
-      <div className="chapter-rule chapter-rule--honey pt-6 max-sm:pt-0 max-sm:before:hidden max-sm:after:hidden">
+      <div className="chapter-rule chapter-rule--honey pt-6 max-sm:pt-0">
         {/* The actions share the line of the title, the text below takes the full width.
             On a phone an avatar stays beside the title alone, and the actions come last. */}
         <div
@@ -82,7 +102,7 @@ function PageHeader({
         >
           {leading ? <div className="sm:row-span-4">{leading}</div> : null}
           <h1
-            className="text-title honey-title m-0 text-balance break-words text-foreground"
+            className="text-title honey-title m-0 text-balance break-words text-foreground max-sm:max-w-[19rem]"
             data-testid={titleTestId}
           >
             {title}
@@ -90,7 +110,8 @@ function PageHeader({
           {description ? (
             <p
               className={cn(
-                "text-lead mt-3 mb-0 max-w-[38rem] text-pretty text-copy max-sm:max-w-[19.5rem]",
+                "text-lead mt-3 mb-0 max-w-[38rem] text-pretty text-copy max-sm:max-w-[19rem]",
+                descriptionOnPhone ? undefined : "max-sm:hidden",
                 below
               )}
             >
@@ -100,11 +121,11 @@ function PageHeader({
           {status || meta ? (
             <div
               className={cn(
-                "mt-3 grid gap-y-1 text-sm leading-normal text-muted-foreground max-sm:max-w-[19.5rem] [&_[data-slot=badge]]:text-[length:inherit]",
+                "mt-3 grid gap-y-1 text-sm leading-normal text-muted-foreground max-sm:max-w-[19rem] [&_[data-slot=badge]]:text-[length:inherit]",
                 below
               )}
             >
-              {status ? <div className="flex flex-wrap gap-x-4">{status}</div> : null}
+              {status ? <div className="facts">{status}</div> : null}
               {meta ? <div className="facts">{meta}</div> : null}
             </div>
           ) : null}
@@ -163,4 +184,4 @@ function SectionHeader({
   )
 }
 
-export { Page, PageHeader, SectionHeader }
+export { Page, PageColumns, PageHeader, SectionHeader }

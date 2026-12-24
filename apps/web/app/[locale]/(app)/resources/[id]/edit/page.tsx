@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 
-import { Card, CardContent } from "@allaboard/ui/components/card";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { ResourceForm } from "@/components/features/resource-form";
@@ -31,7 +30,7 @@ export default async function EditResourcePage({ params }: PageProps) {
         <EmptyState
           data-testid="resource-edit-not-found"
           title={t("notFoundTitle")}
-          description={t("notFoundDescription", { id })}
+          description={t("notFoundDescription")}
           action={
             <Link href="/resources" className="link">
               {t("backToList")}
@@ -53,16 +52,12 @@ export default async function EditResourcePage({ params }: PageProps) {
         title={t("editTitle")}
         description={t("editDescription")}
       />
-      <Card>
-        <CardContent>
-          <ResourceForm
-            mode="edit"
-            resourceId={id}
-            initialItem={resourceResult.data.item}
-            subjects={subjectsResult.ok ? subjectsResult.data.items : []}
-          />
-        </CardContent>
-      </Card>
+      <ResourceForm
+        mode="edit"
+        resourceId={id}
+        initialItem={resourceResult.data.item}
+        subjects={subjectsResult.ok ? subjectsResult.data.items : []}
+      />
     </Page>
   );
 }

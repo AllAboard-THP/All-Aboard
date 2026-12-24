@@ -29,7 +29,7 @@ export async function AdminUsersContent({ users, error }: Props) {
 
   return (
     <AdminPageShell
-      wide
+      width="wide"
       testId="admin-users-page"
       title={t("title")}
       description={t("description", { count: items.length })}

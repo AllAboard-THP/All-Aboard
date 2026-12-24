@@ -1,10 +1,11 @@
 import { cn } from "@allaboard/ui/lib/utils";
 
-import ribbonUrl from "../assets/honeycomb-ribbon.svg";
+import phoneRibbon from "../assets/honeycomb-ribbon-phone.svg";
+import ribbonStill from "../assets/honeycomb-ribbon.svg";
 
 /** Next returns `{ src }`, Vite a URL. */
-function assetUrl(asset: string | { src: string }): string {
-  return typeof asset === "string" ? asset : asset.src;
+function background(asset: string | { src: string }) {
+  return { backgroundImage: `url("${typeof asset === "string" ? asset : asset.src}")` };
 }
 
 /**
@@ -19,7 +20,6 @@ export function AppAbstractBackground({
   className?: string;
   ribbon?: boolean;
 }) {
-  const still = { backgroundImage: `url("${assetUrl(ribbonUrl)}")` };
   return (
     <>
       <div
@@ -27,11 +27,13 @@ export function AppAbstractBackground({
         aria-hidden
       >
         <div className="stage-light absolute inset-0" />
-        {ribbon ? <div className="stage-ribbon absolute inset-0" style={still} /> : null}
+        {ribbon ? (
+          <div className="stage-ribbon absolute inset-0" style={background(ribbonStill)} />
+        ) : null}
         <div className="stage-grain absolute inset-0" />
       </div>
-      {/* On a phone the ribbon is part of the page: it scrolls away with the title. */}
-      {ribbon ? <div className="stage-ribbon-edge" style={still} aria-hidden /> : null}
+      {/* On a phone it is the narrow ribbon of the opening, and it scrolls away with the title. */}
+      {ribbon ? <div className="stage-ribbon-edge" style={background(phoneRibbon)} aria-hidden /> : null}
     </>
   );
 }

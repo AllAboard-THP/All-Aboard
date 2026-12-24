@@ -110,7 +110,7 @@ export function PasskeyLoginForm({ returnTo = DEFAULT_POST_LOGIN_PATH }: Props) 
         type="button"
         size="cta"
         disabled={mutation.isPending}
-        className="my-1.5 w-full"
+        className="mb-1.5 w-full"
         onClick={() => mutation.mutate()}
       >
         {mutation.isPending ? tCommon("sending") : t("loginSubmit")}

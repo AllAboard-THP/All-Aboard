@@ -86,7 +86,8 @@
     "authorLabel": "Par",
     "unknownError": "Erreur inconnue",
     "updating": "Mise à jour…",
-    "sending": "Envoi…"
+    "sending": "Envoi…",
+    "authorProfile": "Profil de l’auteur"
   },
   "errors": {
     "invalidCredentials": "Identifiants invalides.",
@@ -145,19 +146,17 @@
     "projectNotOwned": "Tu ne peux demander de l’aide que pour tes propres projets."
   },
   "auth": {
-    "loginEyebrow": "Connexion",
     "loginTitle": "Se connecter avec une passkey",
     "loginTitleAccent": "avec une passkey",
     "loginDescription": "Utilisez la biométrie ou le code de votre appareil.\nAucun mot de passe à retenir.",
     "loginHint": "Votre navigateur peut aussi proposer une passkey déjà enregistrée.",
     "loginSubmit": "Utiliser une passkey",
-    "registerEyebrow": "Inscription",
     "registerTitle": "Créer un compte",
     "registerTitleAccent": "un compte",
     "registerDescription": "Indiquez votre nom et enregistrez une passkey sur cet appareil.",
     "registerSubmit": "Créer ma passkey",
     "fullName": "Nom complet",
-    "emailOptional": "Email (optionnel, pour les notifications)",
+    "emailOptional": "E-mail (facultatif, pour les notifications)",
     "acceptCgu": "J’accepte les conditions générales d’utilisation",
     "acceptCguLinked": "J’accepte les <cgu>conditions générales d’utilisation</cgu>",
     "readCgu": "Lire les conditions générales d’utilisation",
@@ -165,7 +164,7 @@
     "loginLink": "Se connecter",
     "noAccount": "Pas encore de compte ?",
     "registerLink": "S’inscrire",
-    "backHome": "Retour accueil",
+    "backHome": "Retour à l’accueil",
     "webauthnFailed": "Impossible d’utiliser la passkey sur cet appareil."
   },
   "nav": {
@@ -216,14 +215,14 @@
     "emptyTitle": "Aucune demande pour cette matière",
     "emptyDescription": "Soyez le premier à publier une demande en {name}.",
     "notFoundTitle": "Matière introuvable",
-    "notFoundDescription": "Aucune matière ne correspond au slug « {slug} »."
+    "notFoundDescription": "Cette matière n’existe pas ou a changé de nom."
   },
   "resources": {
     "title": "Ressources",
     "description": "Guides et ressources pédagogiques partagés par la communauté All-Aboard.",
     "newCtaMentor": "Publier une ressource",
     "newCtaStudent": "Proposer une ressource",
-    "searchPlaceholder": "Rechercher par titre, contenu, matière ou tag…",
+    "searchPlaceholder": "Titre, matière, tag ou contenu…",
     "searchAria": "Rechercher dans les ressources",
     "searchSubmit": "Rechercher",
     "clearSearch": "Effacer la recherche",
@@ -241,13 +240,11 @@
     "paginationPrev": "Page précédente",
     "paginationNext": "Page suivante",
     "backToList": "Toutes les ressources",
-    "detailEyebrow": "Ressource",
     "notFoundTitle": "Ressource introuvable",
-    "notFoundDescription": "Aucune ressource correspond à l’identifiant {id}.",
+    "notFoundDescription": "Elle a peut-être été supprimée, ou le lien est incomplet.",
     "statusPending": "En attente",
     "statusRejected": "Refusée",
     "cardLinkAria": "Voir la ressource {title}",
-    "newEyebrow": "Nouvelle ressource",
     "newTitle": "Proposer une ressource",
     "newDescription": "Partagez un guide ou une ressource pédagogique avec la communauté.",
     "editTitle": "Modifier la ressource",
@@ -260,13 +257,11 @@
     "deleteConfirm": "Supprimer cette ressource définitivement ?",
     "editCancel": "Annuler",
     "formTitle": "Titre",
-    "formTitlePlaceholder": "Ex : Introduction aux algorithmes de tri",
+    "formTitlePlaceholder": "Ex. : Introduction aux algorithmes de tri",
     "formSubject": "Matière",
-    "formSubjectRequired": "obligatoire",
     "formSubjectPlaceholder": "Choisir une matière",
-    "formTags": "Sous-tags",
-    "formTagsOptional": "optionnel · max 6",
-    "formTagsPlaceholder": "Ex : récursivité, complexité, tris",
+    "formTags": "Sous-tags (facultatif, 6 au plus)",
+    "formTagsPlaceholder": "Ex. : récursivité, complexité, tris",
     "formBody": "Contenu",
     "formBodyPlaceholder": "Rédigez votre ressource pédagogique ici…",
     "formSubmitPublish": "Publier la ressource",
@@ -315,7 +310,7 @@
     "modalTitle": "Proposer une nouvelle matière",
     "modalSubtitle": "Votre demande sera examinée par l’équipe All-Aboard",
     "nameLabel": "Nom de la matière",
-    "namePlaceholder": "Ex : Philosophie, Architecture, Marketing…",
+    "namePlaceholder": "Ex. : Philosophie, Architecture, Marketing…",
     "descriptionLabel": "Pourquoi cette matière ?",
     "descriptionPlaceholder": "Décrivez brièvement l’intérêt d’ajouter cette matière à la plateforme…",
     "infoMessage": "Si approuvée, la matière sera disponible pour tous les étudiants.",
@@ -343,10 +338,8 @@
     "publishCta": "Publier une demande",
     "backToFeed": "Retour au feed",
     "subjectFilterAria": "Filtrer par matière",
-    "allSubjects": "Toutes",
-    "moreSubjects": "{count, plural, one {# autre} other {# autres}}",
-    "fewerSubjects": "Moins",
-    "searchPlaceholder": "Rechercher titre, tag, contenu…",
+    "allSubjects": "Toutes les matières",
+    "searchPlaceholder": "Titre, tag ou contenu…",
     "searchAria": "Rechercher dans le feed",
     "searchSubmit": "Rechercher",
     "clearFilters": "Effacer les filtres",
@@ -359,7 +352,8 @@
     "paginationNext": "Page suivante",
     "unansweredAria": "Demandes sans réponse",
     "unansweredTitle": "Sans réponse",
-    "unansweredDescription": "Demandes ouvertes qui attendent une première réponse."
+    "unansweredDescription": "Demandes ouvertes qui attendent une première réponse.",
+    "subject": "Matière"
   },
   "postCard": {
     "author": "Par {authorId}",
@@ -369,7 +363,8 @@
     "resolved": "Résolue",
     "inDiscussion": "En discussion",
     "filterByTagAria": "Filtrer le feed par le tag {tag}",
-    "forProject": "Pour le projet : {title}"
+    "forProject": "Pour le projet : {title}",
+    "unanswered": "Sans réponse"
   },
   "helpNew": {
     "eyebrow": "Nouvelle demande",
@@ -380,20 +375,20 @@
   "helpForm": {
     "title": "Titre de la demande",
     "body": "Description détaillée",
-    "bodyPlaceholder": "Décrivez votre problème, ce que vous avez déjà essayé…",
+    "bodyPlaceholder": "Ex. : mon useEffect relance la requête en boucle. J’ai mis data dans les dépendances, sans effet.",
     "contextTitle": "Pour situer la demande",
     "contextOptional": "(facultatif)",
     "tags": "Tags (séparés par une virgule)",
-    "tagsPlaceholder": "mentor, rails",
+    "tagsPlaceholder": "Ex. : react, hooks",
     "subject": "Matière",
     "subjectPlaceholder": "Choisir une matière",
     "codeSnippet": "Extrait de code",
     "codeSnippetPlaceholder": "Collez votre code ici",
     "codeLanguage": "Langage du code",
     "educationLevel": "Niveau",
-    "codeLanguagePlaceholder": "javascript, python…",
+    "codeLanguagePlaceholder": "Ex. : javascript",
     "urgent": "Demande urgente",
-    "educationLevelPlaceholder": "BTS SIO, bootcamp...",
+    "educationLevelPlaceholder": "Ex. : BTS SIO",
     "suggestTags": "Suggérer des tags",
     "duplicate": "Doublon détecté (MOC).",
     "viewExisting": "Voir la demande existante",
@@ -405,12 +400,12 @@
     "loginRequiredLink": "la page de connexion",
     "forProject": "Pour ton projet : <strong>{title}</strong>",
     "removeProject": "Retirer",
-    "projectTitlePlaceholder": "Ex. Relecture de ma page de connexion"
+    "projectTitlePlaceholder": "Ex. : Relecture de ma page de connexion"
   },
   "helpRequest": {
     "eyebrow": "Demande d’aide",
     "notFoundTitle": "Demande introuvable",
-    "notFoundDescription": "Aucune demande ne correspond à l’identifiant {id}.",
+    "notFoundDescription": "Elle a peut-être été supprimée, ou le lien est incomplet.",
     "loadErrorTitle": "Impossible de charger la demande",
     "responsesSection": "Réponses",
     "responsesEmptyTitle": "Aucune réponse pour l’instant",
@@ -560,7 +555,7 @@
     "header": {
       "greetingPrefix": "Bonjour",
       "greetingSuffix": " !",
-      "subtitle": "Reprends là où tu t’es arrêtée.",
+      "subtitle": "Reprends là où tu en étais.",
       "primaryCta": "Nouvelle demande"
     },
     "summary": {
@@ -578,9 +573,8 @@
     },
     "activity": {
       "title": "Activité récente",
-      "viewAll": "Voir tout le fil",
+      "viewAll": "Voir tout le feed",
       "empty": "Aucune activité récente.",
-      "replyOn": "Activité sur « {title} »",
       "kinds": {
         "reply": "Réponse",
         "resource": "Ressource"
@@ -736,9 +730,9 @@
       "tabResponses": "Réponses",
       "emptyPosts": "Ce membre n’a pas encore publié de demandes.",
       "emptyResponses": "Ce membre n’a pas encore répondu à des demandes.",
-      "responseOnRequest": "Réponse sur la demande {id}",
+      "responseOnRequest": "Voir la demande",
       "notFoundTitle": "Utilisateur introuvable",
-      "notFoundDescription": "Aucun profil ne correspond à l’identifiant {id}.",
+      "notFoundDescription": "Ce compte n’existe pas ou a été supprimé.",
       "loadErrorTitle": "Impossible de charger le profil",
       "paginationAria": "Pagination du profil public",
       "paginationSummary": "Page {page} sur {totalPages} · {total, plural, one {# élément} other {# éléments}}",
@@ -795,7 +789,8 @@
       "resourceScore": {
         "title": "Ressources",
         "description": "{count, plural, one {Votes de la communauté sur # ressource publiée.} other {Votes de la communauté sur # ressources publiées.}}",
-        "value": "+{up} / -{down}"
+        "value": "+{up} / -{down}",
+        "empty": "Aucun vote pour l’instant."
       }
     }
   },
@@ -825,7 +820,8 @@
     "myBookmarksSectionAria": "Demandes sauvegardées",
     "myBookmarksEmptyTitle": "Aucune sauvegarde",
     "myBookmarksEmptyDescription": "Cliquez sur « Sauvegarder » sur une demande pour la retrouver ici.",
-    "myBookmarksEmptyCta": "Explorer le feed"
+    "myBookmarksEmptyCta": "Explorer le feed",
+    "loginToReact": "Se connecter pour aimer ou sauvegarder"
   },
   "messages": {
     "title": "Messages",
@@ -988,7 +984,6 @@
     "dashboardSummary": "<u>{users, plural, one {# utilisateur} other {# utilisateurs}}</u> et <r>{requests, plural, one {# demande d’aide} other {# demandes d’aide}}</r> sur la plateforme.",
     "waitingTitle": "À traiter",
     "waitingCount": "{count, plural, =0 {Rien en attente} other {# en attente}}",
-    "waitingQueue": "<n>{count}</n> en attente",
     "statsFlagged": "Contenus signalés",
     "statsSubjectRequests": "Propositions de matières",
     "statsPendingResources": "Ressources à valider",
@@ -1033,10 +1028,11 @@
       "inactive": "Inactif",
       "delete": "Supprimer",
       "deleteConfirm": "Supprimer ce motif de la liste noire ?",
-      "toggleActive": "Basculer actif/inactif",
       "createErrorTitle": "Création impossible",
       "actionErrorTitle": "Action impossible",
-      "actionPending": "Traitement…"
+      "actionPending": "Traitement…",
+      "activate": "Activer",
+      "deactivate": "Désactiver"
     },
     "users": {
       "title": "Utilisateurs",
@@ -1130,7 +1126,7 @@
     "backToList": "Toutes les missions",
     "postedBy": "Proposée par <author></author>",
     "placesLabel": "Places",
-    "places": "{accepted}/{places} {places, plural, one {place prise} other {places prises}}",
+    "places": "{accepted, plural, =0 {Aucune place prise} one {# place prise} other {# places prises}} sur {places}",
     "placesTaken": "{accepted, plural, =0 {Aucune prise} one {# prise} other {# prises}} sur {places}",
     "compensationLabel": "Rémunération",
     "datesLabel": "Dates",
@@ -1216,7 +1212,8 @@
       "by": "Proposée par {author}",
       "proofPending": "Publication sur Intuition en attente",
       "proofLink": "Preuve sur Intuition",
-      "proofPublished": "Publiée sur Intuition"
+      "proofPublished": "Publiée sur Intuition",
+      "commentQuote": "« {comment} »"
     }
   },
   "memberSigning": {
@@ -1287,7 +1284,7 @@
       "proofLink": "Projet sur Intuition ↗",
       "signInToVote": "Se connecter pour donner un +1",
       "skillsBefore": "Tu confirmes certaines compétences ? Coche-les avant ton +1.",
-      "skillsVoted": "Compétences que tu confirmes (enregistré à chaque clic) :"
+      "skillsVoted": "Compétences que tu confirmes :"
     },
     "dashboard": {
       "title": "Mes projets",
@@ -1322,13 +1319,15 @@
       "pageLabel": "Page {page}",
       "lookingForHelp": "Cherche de l’aide",
       "emptyHelpTitle": "Aucun projet ne cherche de l’aide en ce moment",
-      "emptyHelpDescription": "Besoin d’aide sur ton projet ? Ouvre-le et choisis « Demander de l’aide »."
+      "emptyHelpDescription": "Besoin d’aide sur ton projet ? Ouvre-le et choisis « Demander de l’aide ».",
+      "skill": "Compétence"
     },
     "help": {
       "askCta": "Demander de l’aide",
       "description": "L’auteur aimerait de l’aide ou une relecture. Ouvre une demande pour y répondre.",
       "urgent": "Urgent",
       "answers": "{count, plural, =0 {Pas encore de réponse} one {# réponse} other {# réponses}}"
-    }
+    },
+    "supportAria": "Soutiens et demandes d’aide"
   }
 }

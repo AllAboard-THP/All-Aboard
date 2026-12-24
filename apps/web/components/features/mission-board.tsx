@@ -87,7 +87,7 @@ function ProofLink({ application }: { application: MissionApplication }) {
     : <span>{t("proofPublished")}</span>;
 }
 
-/** Where an application stands, plus the validated work in honey. */
+/** Where an application stands. Once the work is validated, that is what counts, in honey. */
 function ApplicationState({
   application,
   validatedTestId,
@@ -96,20 +96,18 @@ function ApplicationState({
   validatedTestId?: string;
 }) {
   const t = useTranslations("missions");
+  if (application.validation) {
+    return (
+      <Badge variant="honey" data-testid={validatedTestId}>
+        {t("board.validated")}
+      </Badge>
+    );
+  }
   const variant =
     application.status === "accepted" ? "default"
     : application.status === "pending" ? "info"
     : "outline";
-  return (
-    <>
-      <Badge variant={variant}>{t(`applicationStatus.${application.status}`)}</Badge>
-      {application.validation ?
-        <Badge variant="honey" data-testid={validatedTestId}>
-          {t("board.validated")}
-        </Badge>
-      : null}
-    </>
-  );
+  return <Badge variant={variant}>{t(`applicationStatus.${application.status}`)}</Badge>;
 }
 
 function DeliverableLink({ href }: { href: string }) {
@@ -287,7 +285,7 @@ function ApplicantRow({
       >
         <RowText className="mt-1 whitespace-pre-line">{application.message}</RowText>
         {application.validation?.comment ?
-          <RowText className="mt-1 text-sm">“{application.validation.comment}”</RowText>
+          <RowText className="mt-1">{t("commentQuote", { comment: application.validation.comment })}</RowText>
         : null}
       </Row>
     </li>
@@ -438,29 +436,34 @@ function MyApplicationRow({
       }
       status={<ApplicationState application={application} />}
       footer={
-        canWithdraw ?
-          <Button
-            size="sm"
-            variant="quiet"
-            disabled={withdraw.pending}
-            onClick={() => withdraw.run()}
-          >
-            {tMissions("withdrawApplication")}
-          </Button>
-        : undefined
+        <RowFooter
+          meta={
+            <>
+              <span>{tMissions(`kind.${mission.kind}`)}</span>
+              <span>{t("by", { author: mission.author.displayName })}</span>
+              {!canDeliver && application.deliverableUrl ?
+                <DeliverableLink href={application.deliverableUrl} />
+              : null}
+              <ProofLink application={application} />
+            </>
+          }
+        >
+          {canWithdraw ?
+            <Button
+              size="sm"
+              variant="quiet"
+              disabled={withdraw.pending}
+              onClick={() => withdraw.run()}
+            >
+              {tMissions("withdrawApplication")}
+            </Button>
+          : null}
+        </RowFooter>
       }
     >
       {application.validation?.comment ?
-        <RowText>“{application.validation.comment}”</RowText>
+        <RowText>{t("commentQuote", { comment: application.validation.comment })}</RowText>
       : null}
-      <RowMeta className="facts mt-1.5 gap-x-0">
-        <span>{tMissions(`kind.${mission.kind}`)}</span>
-        <span>{t("by", { author: mission.author.displayName })}</span>
-        {!canDeliver && application.deliverableUrl ?
-          <DeliverableLink href={application.deliverableUrl} />
-        : null}
-        <ProofLink application={application} />
-      </RowMeta>
       {canDeliver ?
         <form
           className="mt-3.5 flex max-w-[38rem] flex-wrap items-center gap-2"
@@ -534,13 +537,15 @@ export function MissionBoard({ authored, applications, canPost }: Props) {
         </section>
       : null}
 
-      <section aria-labelledby="board-applications" className="flex flex-col gap-4">
-        <SectionHeader id="board-applications" title={t("applicationsTitle")} />
+      <Panel
+        title={t("applicationsTitle")}
+        empty={applications?.length === 0 ? t("applicationsEmpty") : undefined}
+      >
         {applications === null ?
-          <ErrorLine message={t("loadError")} />
-        : applications.length === 0 ?
-          <p className="m-0 text-sm text-muted-foreground">{t("applicationsEmpty")}</p>
-        : <Rows>
+          <div className="px-(--gutter) pt-2 pb-5">
+            <ErrorLine message={t("loadError")} />
+          </div>
+        : <Rows bare>
             {applications.map((entry) => (
               <li key={entry.application.id}>
                 <MyApplicationRow mission={entry.mission} application={entry.application} />
@@ -548,7 +553,7 @@ export function MissionBoard({ authored, applications, canPost }: Props) {
             ))}
           </Rows>
         }
-      </section>
+      </Panel>
     </Page>
   );
 }

@@ -417,7 +417,7 @@ export function ChatComposer({
               disabled={busy}
               onClick={() => onStart("microphone")}
             >
-              <Mic />
+              <Mic className="size-[1.125rem]" />
             </CaptureButton>
             <CaptureButton
               label={labels.camera}
@@ -426,7 +426,7 @@ export function ChatComposer({
               disabled={busy}
               onClick={() => onStart("camera")}
             >
-              <Video />
+              <Video className="size-[1.125rem]" />
             </CaptureButton>
             <CaptureButton
               label={labels.screen}
@@ -436,7 +436,7 @@ export function ChatComposer({
               title={screenCaptureSupported ? undefined : labels.screenUnsupported}
               onClick={() => onStart("screen")}
             >
-              <Monitor />
+              <Monitor className="size-[1.125rem]" />
             </CaptureButton>
             {onAttach ? (
               <Button
@@ -449,7 +449,7 @@ export function ChatComposer({
                 data-testid="chat-attach"
                 onClick={onAttach}
               >
-                <Paperclip />
+                <Paperclip className="size-[1.125rem]" />
               </Button>
             ) : null}
           </div>
@@ -508,7 +508,7 @@ function AttachmentPreview({
       <FileText className="size-8 shrink-0 text-muted-foreground" aria-hidden />
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{attachment.name}</span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-meta text-muted-foreground">
           {formatFileSize(attachment.sizeBytes)}
         </span>
       </span>
@@ -567,7 +567,7 @@ function ScreenSetup({
           onClick={onConfirm}
           data-testid="chat-start-screen"
         >
-          <Monitor />
+          <Monitor className="size-[1.125rem]" />
           {labels.startScreen}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
@@ -633,7 +633,7 @@ function UploadProgress({
       >
         <div className="h-full bg-primary" style={{ width: `${safe}%` }} />
       </div>
-      <p className="m-0 text-xs text-muted-foreground">
+      <p className="m-0 text-meta text-muted-foreground">
         {labels.sendPending} {safe}%
       </p>
     </div>

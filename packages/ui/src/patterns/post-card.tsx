@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "../components/avatar";
+import { Badge } from "../components/badge";
 import { Button } from "../components/button";
 import {
   DropdownMenu,
@@ -110,8 +111,9 @@ export function PostCardCodeBlock({
           {copyLabel}
         </Button>
       </div>
+      {/* On a phone the lines wrap: nothing to slide sideways to. */}
       <pre className="m-0 overflow-x-auto px-4 pt-1.5 pb-4 text-[0.84rem] leading-relaxed">
-        <code className="font-mono whitespace-pre">{snippet}</code>
+        <code className="font-mono whitespace-pre max-sm:break-words max-sm:whitespace-pre-wrap">{snippet}</code>
       </pre>
     </div>
   );
@@ -287,9 +289,7 @@ export function PostCardBody({
             ),
           )}
           {urgent ? (
-            <span className="rounded-sm border border-coral-line bg-coral-fill px-2 py-0.5 text-xs font-[600] text-destructive">
-              {labels.urgent}
-            </span>
+            <Badge variant="destructive">{labels.urgent}</Badge>
           ) : null}
         </div>
 

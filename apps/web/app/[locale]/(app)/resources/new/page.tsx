@@ -1,6 +1,5 @@
 import { getTranslations } from "next-intl/server";
 
-import { Card, CardContent } from "@allaboard/ui/components/card";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { ResourceForm } from "@/components/features/resource-form";
 import { Link } from "@/i18n/navigation";
@@ -23,14 +22,10 @@ export default async function NewResourcePage() {
         title={t("newTitle")}
         description={t("newDescription")}
       />
-      <Card>
-        <CardContent>
-          <ResourceForm
-            mode="create"
-            subjects={subjectsResult.ok ? subjectsResult.data.items : []}
-          />
-        </CardContent>
-      </Card>
+      <ResourceForm
+        mode="create"
+        subjects={subjectsResult.ok ? subjectsResult.data.items : []}
+      />
     </Page>
   );
 }

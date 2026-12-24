@@ -256,7 +256,7 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
                 onChange={(event) => setComment(event.target.value)}
                 data-testid="resource-vote-comment"
               />
-              <p className="m-0 text-xs text-muted-foreground">
+              <p className="m-0 text-meta text-muted-foreground">
                 {t("commentHint", { max: RESOURCE_VOTE_COMMENT_MAX })}
               </p>
             </div>
@@ -293,7 +293,7 @@ export function ResourceVotePanel({ resourceId, initial }: Props) {
 
         {state.proof ?
           <p
-            className="m-0 text-xs leading-relaxed text-muted-foreground"
+            className="m-0 text-meta leading-relaxed text-muted-foreground"
             data-testid="resource-votes-proof"
           >
             {t("proofNote")}{" "}

@@ -34,7 +34,7 @@ type Props = {
   /** Skip bookmark prefetch when the list is already bookmarked (e.g. /me/bookmarks). */
   defaultBookmarked?: boolean;
   loginReturnPath: string;
-  /** In a list: icons and count only on a phone. */
+  /** In a list: icons and count, the words show on hover and to screen readers. */
   compact?: boolean;
   className?: string;
 };
@@ -113,13 +113,34 @@ export function PostSocialActions({
 
   const pending = likeMutation.isPending || bookmarkMutation.isPending;
 
+  if (!isAuthenticated && !authQuery.isPending && compact) {
+    return (
+      <Link
+        href={loginHref}
+        aria-label={t("loginToReact")}
+        title={t("loginToReact")}
+        className={cn(
+          "-my-1.5 inline-flex h-8 items-center gap-4 self-end text-meta text-copy transition-colors duration-300 hover:text-primary [&_svg]:size-3.5",
+          className,
+        )}
+        data-testid="post-social-login-hint"
+      >
+        <span className="inline-flex items-center gap-2 tabular-nums">
+          <HeartIcon aria-hidden />
+          <span className="min-w-[0.6rem]">{likesCount > 0 ? likesCount : null}</span>
+        </span>
+        <BookmarkIcon aria-hidden />
+      </Link>
+    );
+  }
+
   if (!isAuthenticated && !authQuery.isPending) {
     return (
       <div
         className={cn("flex flex-wrap items-center gap-2", className)}
         data-testid="post-social-login-hint"
       >
-        <p className="m-0 text-xs text-muted-foreground">
+        <p className="m-0 text-meta text-muted-foreground">
           {t.rich("loginHint", {
             link: () => (
               <Link href={loginHref} className="link">
@@ -134,10 +155,11 @@ export function PostSocialActions({
 
   return (
     <div
-      className={cn("flex flex-col gap-1", className)}
+      // In a row, the icons sit on the last line of the facts.
+      className={cn("flex flex-col gap-1", compact && "-my-1.5 self-end", className)}
       data-testid="post-social-actions"
     >
-      <div className="-mx-2 flex flex-wrap items-center gap-1">
+      <div className={cn("-mx-2 flex flex-wrap items-center", !compact && "gap-1")}>
         <Button
           type="button"
           variant="choice"
@@ -146,16 +168,18 @@ export function PostSocialActions({
           disabled={pending || authQuery.isPending}
           aria-pressed={liked === true}
           aria-label={t("likeAria", { count: likesCount })}
+          title={compact ? t("likeLabel", { count: 0 }) : undefined}
           data-testid="post-like-button"
           onClick={() => likeMutation.mutate()}
         >
           <HeartIcon className={cn(liked && "fill-current")} />
-          <span className={compact ? "max-sm:sr-only" : undefined}>
+          <span className={compact ? "sr-only" : undefined}>
             {t("likeLabel", { count: likesCount })}
           </span>
-          {compact && likesCount > 0 ? (
-            <span className="tabular-nums sm:hidden" aria-hidden>
-              {likesCount}
+          {compact ? (
+            // The hearts of a list stay in one column, with or without a number.
+            <span className="min-w-[0.6rem] text-left tabular-nums" aria-hidden>
+              {likesCount > 0 ? likesCount : null}
             </span>
           ) : null}
         </Button>
@@ -171,17 +195,18 @@ export function PostSocialActions({
               ? t("bookmarkRemoveAria")
               : t("bookmarkAddAria")
           }
+          title={compact ? (bookmarked ? t("bookmarkedLabel") : t("bookmarkLabel")) : undefined}
           data-testid="post-bookmark-button"
           onClick={() => bookmarkMutation.mutate()}
         >
           <BookmarkIcon className={cn(bookmarked && "fill-current")} />
-          <span className={compact ? "max-sm:sr-only" : undefined}>
+          <span className={compact ? "sr-only" : undefined}>
             {bookmarked ? t("bookmarkedLabel") : t("bookmarkLabel")}
           </span>
         </Button>
       </div>
       {actionError ? (
-        <p className="m-0 text-xs text-destructive" role="alert">
+        <p className="m-0 text-meta text-destructive" role="alert">
           {actionError}
         </p>
       ) : null}

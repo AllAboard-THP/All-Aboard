@@ -17,6 +17,7 @@ import { SubjectTag } from "@allaboard/ui/components/subject";
 import { MemberText } from "@allaboard/ui/patterns/member-text";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { authorLine } from "@/components/features/author-profile-link";
 import { ResourceOwnerActions } from "@/components/features/resource-owner-actions";
 import { ResourceVotePanel } from "@/components/features/resource-vote-panel";
 import { Link } from "@/i18n/navigation";
@@ -24,7 +25,6 @@ import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
 
 type Props = {
-  id: string;
   detail: ResourceDetailResponse | null;
   detailError: string | null;
   notFound: boolean;
@@ -33,7 +33,6 @@ type Props = {
 };
 
 export async function ResourceDetailContent({
-  id,
   detail,
   detailError,
   notFound,
@@ -56,8 +55,12 @@ export async function ResourceDetailContent({
         <EmptyState
           data-testid="resource-not-found"
           title={t("notFoundTitle")}
-          description={t("notFoundDescription", { id })}
-          action={backLink}
+          description={t("notFoundDescription")}
+          action={
+            <Link href="/resources" className="link">
+              {t("backToList")}
+            </Link>
+          }
         />
       </Page>
     );
@@ -97,7 +100,7 @@ export async function ResourceDetailContent({
               href={`/users/${item.authorId}`}
               className="transition-colors duration-300 hover:text-primary"
             >
-              {tCommon("author", { authorId: item.authorId })}
+              {authorLine(item, tCommon)}
             </Link>
             <span>{formatDateTime(item.createdAt, locale)}</span>
             {item.tags?.length ? <span>{item.tags.map((tag) => `#${tag}`).join(" ")}</span> : null}

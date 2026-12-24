@@ -39,7 +39,7 @@ export function MemberText({
     const trimmed = value.trim();
     if (trimmed) {
       parts.push(
-        <p key={parts.length} className="m-0 max-w-[36rem] whitespace-pre-wrap">
+        <p key={parts.length} className="m-0 max-w-[36rem] text-pretty whitespace-pre-wrap">
           {withInlineCode(trimmed)}
         </p>,
       );

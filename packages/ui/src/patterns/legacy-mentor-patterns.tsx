@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Button } from "../components/button";
 import { Panel, PanelNote } from "../components/panel";
-import { Node, Row, RowMeta, Rows, RowText, RowTitle } from "../components/rows";
+import { Node, Row, RowFooter, RowMeta, Rows, RowText, RowTitle } from "../components/rows";
 import { Stat, StatStrip } from "../components/stat-strip";
 import {
   legacyLabelsFr,
@@ -69,15 +69,18 @@ export function MentorHelpPanel({
                   </RowMeta>
                 }
                 footer={
-                  <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-                    <RowMeta>
-                      <span>{post.authorName}</span>
-                      <span>{post.timeAgo}</span>
-                    </RowMeta>
+                  <RowFooter
+                    meta={
+                      <>
+                        <span>{post.authorName}</span>
+                        <span>{post.timeAgo}</span>
+                      </>
+                    }
+                  >
                     <Button
                       type="button"
                       size="sm"
-                      variant="outline"
+                      variant="soft"
                       onClick={() => {
                         setPosts((items) => items.filter((item) => item.id !== post.id));
                         legacyDemoToast(labels.mentor.helpCta);
@@ -85,7 +88,7 @@ export function MentorHelpPanel({
                     >
                       {labels.mentor.helpCta}
                     </Button>
-                  </div>
+                  </RowFooter>
                 }
               >
                 <RowTitle as="h3">{post.title}</RowTitle>
@@ -134,17 +137,21 @@ export function MentorValidationPanel({
                   </RowMeta>
                 }
                 footer={
-                  <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-                    <RowMeta>
-                      <span>{resource.authorName}</span>
-                      <span>
-                        {labels.mentor.submittedPrefix} {resource.timeAgo}
-                      </span>
-                    </RowMeta>
-                    <div className="flex gap-2">
+                  <RowFooter
+                    meta={
+                      <>
+                        <span>{resource.authorName}</span>
+                        <span>
+                          {labels.mentor.submittedPrefix} {resource.timeAgo}
+                        </span>
+                      </>
+                    }
+                  >
+                    <div className="flex items-center gap-2">
                       <Button
                         type="button"
                         size="sm"
+                        variant="soft"
                         onClick={() => review(resource.id, labels.mentor.approve)}
                       >
                         {labels.mentor.approve}
@@ -152,13 +159,13 @@ export function MentorValidationPanel({
                       <Button
                         type="button"
                         size="sm"
-                        variant="outline"
+                        variant="quiet"
                         onClick={() => review(resource.id, labels.mentor.reject)}
                       >
                         {labels.mentor.reject}
                       </Button>
                     </div>
-                  </div>
+                  </RowFooter>
                 }
               >
                 <RowTitle as="h3">{resource.title}</RowTitle>

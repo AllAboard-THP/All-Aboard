@@ -1,11 +1,12 @@
 "use client";
 
 import type { ConversationSearchHit } from "@allaboard/types";
+import { XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Button } from "@allaboard/ui/components/button";
-import { Input } from "@allaboard/ui/components/input";
+import { SearchField } from "@allaboard/ui/components/search-field";
 
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -18,26 +19,6 @@ import {
 import { formatShortDateTime } from "@/lib/format-datetime";
 
 const DEBOUNCE_MS = 300;
-
-function Icon({ path, className }: { path: string; className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={path} />
-    </svg>
-  );
-}
-
-const SEARCH_PATH = "M21 21l-4.3-4.3M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z";
-const CLOSE_PATH = "M18 6 6 18M6 6l12 12";
 
 type State =
   | { status: "idle" }
@@ -100,38 +81,30 @@ export function MessagesSearchField({
 }) {
   const t = useTranslations("messages");
   return (
-    <div className="relative">
-      <Icon
-        path={SEARCH_PATH}
-        className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-      />
-      <Input
-        type="search"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onChange("");
-        }}
-        placeholder={t("searchPlaceholder")}
-        aria-label={t("searchLabel")}
-        maxLength={200}
-        className="pl-8 pr-8 [&::-webkit-search-cancel-button]:appearance-none"
-        data-testid="messages-search-input"
-      />
+    <SearchField
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onChange("");
+      }}
+      placeholder={t("searchPlaceholder")}
+      aria-label={t("searchLabel")}
+      maxLength={200}
+      data-testid="messages-search-input"
+    >
       {value ? (
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
+          size="icon-sm"
           aria-label={t("searchClear")}
           onClick={() => onChange("")}
           data-testid="messages-search-clear"
         >
-          <Icon path={CLOSE_PATH} className="size-3.5" />
+          <XIcon className="size-3.5" />
         </Button>
       ) : null}
-    </div>
+    </SearchField>
   );
 }
 
@@ -180,18 +153,18 @@ export function MessagesSearchResults({
                 <span className="truncate text-sm font-[600] text-foreground">
                   {hit.otherParticipant.displayName}
                 </span>
-                <span className="shrink-0 text-[0.72rem] text-muted-foreground">
+                <span className="shrink-0 text-meta text-muted-foreground">
                   {formatShortDateTime(hit.createdAt, locale)}
                 </span>
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-meta text-muted-foreground">
                 {hit.source === "message"
                   ? hit.authorName
                   : t(hit.source === "annotation" ? "searchInAnnotation" : "searchInReply", {
                       name: hit.authorName,
                     })}
               </span>
-              <span className="line-clamp-3 text-xs text-muted-foreground">
+              <span className="line-clamp-3 text-meta text-muted-foreground">
                 {excerptParts(hit).map((part, index) =>
                   part.match ? (
                     <mark key={index} className="rounded-[0.2rem] bg-primary/20 px-0.5 text-primary">

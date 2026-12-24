@@ -214,7 +214,7 @@ export function MediaRecorderPanel({
       {showCaptureActions &&
       !screenCaptureSupported &&
       !(error === "not_supported" && mode === "screen") ? (
-        <p className="text-xs text-muted-foreground">{labels.screenUnsupported}</p>
+        <p className="text-meta text-muted-foreground">{labels.screenUnsupported}</p>
       ) : null}
     </div>
   );
@@ -222,7 +222,7 @@ export function MediaRecorderPanel({
 
 function LimitHint({ ms }: { ms: number }) {
   return (
-    <span className="text-xs font-normal tabular-nums opacity-80">
+    <span className="text-meta font-normal tabular-nums opacity-80">
       {formatRecorderClock(ms)}
     </span>
   );

@@ -26,7 +26,7 @@ import {
 } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
-import { readableAuthor } from "@/components/features/author-profile-link";
+import { authorLine, readableAuthor } from "@/components/features/author-profile-link";
 import { MentorResourceReviewActions } from "@/components/features/mentor-resource-review-actions";
 import { ResourceCard } from "@/components/features/resource-card";
 import { Link } from "@/i18n/navigation";
@@ -54,19 +54,21 @@ async function PendingResourceRow({
       data-testid="mentor-pending-resource"
       node={<Node />}
       head={
-        <RowMeta className="mb-1">
-          {resource.subject ? <b>{resource.subject.name}</b> : null}
-          {resource.tags?.map((tag) => <span key={tag}>#{tag}</span>)}
-        </RowMeta>
+        resource.subject ? (
+          <RowMeta className="mb-1">
+            <b>{resource.subject.name}</b>
+          </RowMeta>
+        ) : undefined
       }
       footer={
         <RowFooter
           meta={
             <>
-              <Link href={`/users/${resource.authorId}`}>
-                {tCommon("author", { authorId: resource.authorId })}
-              </Link>
+              <Link href={`/users/${resource.authorId}`}>{authorLine(resource, tCommon)}</Link>
               <span>{formatShortDateTime(resource.createdAt, locale)}</span>
+              {resource.tags?.length ? (
+                <span>{resource.tags.map((tag) => `#${tag}`).join(" ")}</span>
+              ) : null}
             </>
           }
         >
@@ -90,16 +92,23 @@ async function HelpQueueRow({
   helpCta: string;
 }) {
   const tCommon = await getTranslations("common");
+  const tPostCard = await getTranslations("postCard");
   const author = readableAuthor(item);
 
   return (
     <Row
       data-testid="mentor-help-queue-item"
       node={<Node />}
+      status={
+        item.responsesCount === undefined ? undefined
+        : item.responsesCount > 0 ? tPostCard("inDiscussion")
+        : <span className="text-muted-foreground">{tPostCard("unanswered")}</span>
+      }
       head={
-        item.subject ? (
+        item.urgent || item.subject ? (
           <RowMeta className="mb-1">
-            <b>{item.subject.name}</b>
+            {item.urgent ? <Badge variant="destructive">{tPostCard("urgent")}</Badge> : null}
+            {item.subject ? <b>{item.subject.name}</b> : null}
           </RowMeta>
         ) : undefined
       }
@@ -163,57 +172,48 @@ export async function MentorDashboardContent({
             title={t("helpQueueTitle")}
             status={helpCount > 0 ? t("waitingCount", { count: helpCount }) : undefined}
             data-testid="mentor-help-queue-panel"
+            empty={dashboard.helpMentorQueue.length === 0 ? t("helpQueueEmpty") : undefined}
           >
-            {dashboard.helpMentorQueue.length > 0 ? (
-              <Rows bare>
-                {dashboard.helpMentorQueue.map((item) => (
-                  <li key={item.id}>
-                    <HelpQueueRow
-                      item={item}
-                      locale={locale}
-                      helpCta={t("helpQueueHelpCta")}
-                    />
-                  </li>
-                ))}
-              </Rows>
-            ) : (
-              <PanelNote>{t("helpQueueEmpty")}</PanelNote>
-            )}
+            <Rows bare>
+              {dashboard.helpMentorQueue.map((item) => (
+                <li key={item.id}>
+                  <HelpQueueRow
+                    item={item}
+                    locale={locale}
+                    helpCta={t("helpQueueHelpCta")}
+                  />
+                </li>
+              ))}
+            </Rows>
           </Panel>
 
           <Panel
             title={t("pendingTitle")}
             status={pendingCount > 0 ? t("waitingCount", { count: pendingCount }) : undefined}
             data-testid="mentor-pending-panel"
+            empty={dashboard.pendingResources.length === 0 ? t("pendingEmpty") : undefined}
           >
-            {dashboard.pendingResources.length > 0 ? (
-              <Rows bare>
-                {dashboard.pendingResources.map((resource) => (
-                  <li key={resource.id}>
-                    <PendingResourceRow resource={resource} locale={locale} />
-                  </li>
-                ))}
-              </Rows>
-            ) : (
-              <PanelNote>{t("pendingEmpty")}</PanelNote>
-            )}
+            <Rows bare>
+              {dashboard.pendingResources.map((resource) => (
+                <li key={resource.id}>
+                  <PendingResourceRow resource={resource} locale={locale} />
+                </li>
+              ))}
+            </Rows>
           </Panel>
 
           <Panel
             title={t("myResourcesTitle")}
             status={publishedCount > 0 ? publishedCount : undefined}
+            empty={dashboard.myResources.length === 0 ? t("myResourcesEmpty") : undefined}
           >
-            {dashboard.myResources.length > 0 ? (
-              <Rows bare data-testid="mentor-my-resources-list">
-                {dashboard.myResources.map((resource) => (
-                  <li key={resource.id}>
-                    <ResourceCard resource={resource} locale={locale} />
-                  </li>
-                ))}
-              </Rows>
-            ) : (
-              <PanelNote data-testid="mentor-my-resources-empty">{t("myResourcesEmpty")}</PanelNote>
-            )}
+            <Rows bare data-testid="mentor-my-resources-list">
+              {dashboard.myResources.map((resource) => (
+                <li key={resource.id}>
+                  <ResourceCard resource={resource} locale={locale} />
+                </li>
+              ))}
+            </Rows>
           </Panel>
         </>
       ) : null}

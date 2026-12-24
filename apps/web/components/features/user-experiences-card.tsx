@@ -89,7 +89,7 @@ export async function UserExperiencesCard({ items, isOwnProfile }: Props) {
         </Rows>
       }
       {hasProof ?
-        <PanelNote className="inset-rule text-xs">{t("proofNote")}</PanelNote>
+        <PanelNote className="inset-rule text-meta">{t("proofNote")}</PanelNote>
       : null}
     </Panel>
   );

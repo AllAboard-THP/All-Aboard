@@ -48,7 +48,7 @@ export function LandingRegisterPage({
           />
           <div className="flex w-full items-center gap-3">
             <Separator className="flex-1" />
-            <span className="text-xs text-muted-foreground">
+            <span className="text-meta text-muted-foreground">
               {labels.auth.orContinueWithEmail}
             </span>
             <Separator className="flex-1" />

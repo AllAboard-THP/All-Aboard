@@ -5,6 +5,7 @@ import { Badge } from "@allaboard/ui/components/badge";
 import { Row, RowFooter, RowMeta, RowText, RowTitle } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { authorLine } from "@/components/features/author-profile-link";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { excerpt } from "@/lib/excerpt";
@@ -30,10 +31,9 @@ export async function ResourceCard({ resource, locale }: Props) {
         ) : undefined
       }
       head={
-        resource.subject || resource.tags?.length ? (
+        resource.subject ? (
           <RowMeta className="mb-1">
-            {resource.subject ? <b>{resource.subject.name}</b> : null}
-            {resource.tags?.map((tag) => <span key={tag}>#{tag}</span>)}
+            <b>{resource.subject.name}</b>
           </RowMeta>
         ) : undefined
       }
@@ -41,10 +41,11 @@ export async function ResourceCard({ resource, locale }: Props) {
         <RowFooter
           meta={
             <>
-              <Link href={`/users/${resource.authorId}`}>
-                {tCommon("author", { authorId: resource.authorId })}
-              </Link>
+              <Link href={`/users/${resource.authorId}`}>{authorLine(resource, tCommon)}</Link>
               <span>{formatShortDateTime(resource.createdAt, locale)}</span>
+              {resource.tags?.length ? (
+                <span>{resource.tags.map((tag) => `#${tag}`).join(" ")}</span>
+              ) : null}
             </>
           }
         />

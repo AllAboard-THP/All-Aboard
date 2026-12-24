@@ -294,7 +294,7 @@ function ActivityListItem({
       {body ? (
         <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{body}</p>
       ) : null}
-      <p className="mt-2 text-xs text-muted-foreground">{meta}</p>
+      <p className="mt-2 text-meta text-muted-foreground">{meta}</p>
     </>
   );
 

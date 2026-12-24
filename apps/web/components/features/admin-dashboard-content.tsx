@@ -1,4 +1,5 @@
 import type { AdminDashboardResponse } from "@allaboard/types";
+import { ArrowRightIcon } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import {
@@ -6,8 +7,10 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
+import { PageColumns } from "@allaboard/ui/components/page-header";
 import { Panel, PanelNote } from "@allaboard/ui/components/panel";
 import { Row, Rows, RowTitle } from "@allaboard/ui/components/rows";
+import { cn } from "@allaboard/ui/lib/utils";
 
 import { AdminPageShell } from "@/components/features/admin-page-shell";
 import { PostCard } from "@/components/features/post-card";
@@ -45,6 +48,8 @@ export async function AdminDashboardContent({ dashboard, error }: Props) {
         },
         {
           testId: "admin-stat-pending-resources",
+          linkTestId: "admin-quick-pending-resources",
+          href: "/mentor" as const,
           label: t("statsPendingResources"),
           count: stats.pendingResources,
         },
@@ -53,6 +58,7 @@ export async function AdminDashboardContent({ dashboard, error }: Props) {
 
   return (
     <AdminPageShell
+      width="aside"
       testId="admin-dashboard-page"
       title={t("dashboardTitle")}
       description={
@@ -73,64 +79,70 @@ export async function AdminDashboardContent({ dashboard, error }: Props) {
         </Alert>
       ) : null}
 
-      {stats ? (
-        <Panel title={t("waitingTitle")} data-testid="admin-stats-grid">
-          <Rows bare>
-            {queues.map((queue) => (
-              <li key={queue.testId}>
-                <Row
-                  className="py-4"
-                  data-testid={queue.testId}
-                  head={
-                    <RowTitle as="h3">
-                      {queue.href ? (
-                        <Link href={queue.href} data-testid={queue.linkTestId}>
-                          {queue.label}
-                        </Link>
-                      ) : (
-                        queue.label
-                      )}
-                    </RowTitle>
-                  }
-                  status={
-                    queue.count > 0 ?
-                      // The number is the reason to open the page.
-                      <span>
-                        {t.rich("waitingQueue", {
-                          count: queue.count,
-                          n: (chunks) => (
-                            <span className="text-[1.3rem] leading-none font-[560] tabular-nums">
-                              {chunks}
-                            </span>
-                          ),
-                        })}
-                      </span>
-                    : <span className="text-muted-foreground">
-                        {t("waitingCount", { count: 0 })}
-                      </span>
-                  }
-                />
-              </li>
-            ))}
-          </Rows>
-        </Panel>
-      ) : null}
+      <PageColumns>
+        {stats ? (
+          <aside aria-label={t("waitingTitle")}>
+            <Panel
+              title={t("waitingTitle")}
+              className="[--gutter:1.25rem]"
+              data-testid="admin-stats-grid"
+            >
+              <Rows bare>
+                {queues.map((queue) => (
+                  <li key={queue.testId}>
+                    <Row
+                      className="group relative items-center py-4 transition-colors duration-300 hover:bg-accent"
+                      data-testid={queue.testId}
+                      head={
+                        <RowTitle as="h3" className="text-base">
+                          <Link
+                            href={queue.href}
+                            className="after:absolute after:inset-0"
+                            data-testid={queue.linkTestId}
+                          >
+                            {queue.label}
+                          </Link>
+                        </RowTitle>
+                      }
+                      status={
+                        <>
+                          <span
+                            className={cn(
+                              "text-[1.2rem] leading-none font-[560] tabular-nums",
+                              queue.count === 0 && "text-muted-foreground",
+                            )}
+                            aria-hidden
+                          >
+                            {queue.count}
+                          </span>
+                          <span className="sr-only">{t("waitingCount", { count: queue.count })}</span>
+                          <ArrowRightIcon className="size-4 self-center text-arrival-soft" aria-hidden />
+                        </>
+                      }
+                    />
+                  </li>
+                ))}
+              </Rows>
+            </Panel>
+          </aside>
+        ) : null}
 
-      {dashboard ? (
-        <Panel title={t("recentRequestsTitle")} data-testid="admin-recent-requests">
-          {dashboard.recentHelpRequests.length > 0 ? (
-            <Rows bare>
-              {dashboard.recentHelpRequests.map((item) => (
-                <li key={item.id} data-testid="admin-recent-request-row">
-                  <PostCard item={item} labels={postCardLabels} />
-                </li>
-              ))}
-            </Rows>
-          ) : (
-            <PanelNote>{t("recentRequestsEmpty")}</PanelNote>
-          )}
-        </Panel>
-      ) : null}
+        {dashboard ? (
+          <Panel title={t("recentRequestsTitle")} data-testid="admin-recent-requests">
+            {dashboard.recentHelpRequests.length > 0 ? (
+              <Rows bare>
+                {dashboard.recentHelpRequests.map((item) => (
+                  <li key={item.id} data-testid="admin-recent-request-row">
+                    <PostCard item={item} labels={postCardLabels} />
+                  </li>
+                ))}
+              </Rows>
+            ) : (
+              <PanelNote>{t("recentRequestsEmpty")}</PanelNote>
+            )}
+          </Panel>
+        ) : null}
+      </PageColumns>
     </AdminPageShell>
   );
 }

@@ -83,7 +83,7 @@ export function AdminDenylistRowActions({ patternId, active }: Props) {
           data-testid={`admin-denylist-toggle-${patternId}`}
           onClick={() => toggleMutation.mutate()}
         >
-          {pending ? t("actionPending") : t("toggleActive")}
+          {pending ? t("actionPending") : active ? t("deactivate") : t("activate")}
         </Button>
         <Button
           type="button"

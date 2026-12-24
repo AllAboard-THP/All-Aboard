@@ -1,6 +1,5 @@
 import { getTranslations } from "next-intl/server";
 
-import { Card, CardContent } from "@allaboard/ui/components/card";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { HelpRequestEditForm } from "@/components/features/help-request-edit-form";
@@ -24,7 +23,7 @@ export default async function EditHelpRequestPage({ params }: PageProps) {
         <EmptyState
           data-testid="help-edit-not-found"
           title={t("notFoundTitle")}
-          description={t("notFoundDescription", { id })}
+          description={t("notFoundDescription")}
           action={
             <Link href="/" className="link">
               {t("editBackToFeed")}
@@ -46,11 +45,7 @@ export default async function EditHelpRequestPage({ params }: PageProps) {
         title={t("editTitle")}
         description={t("editDescription")}
       />
-      <Card>
-        <CardContent>
-          <HelpRequestEditForm requestId={id} initialItem={result.data.item} />
-        </CardContent>
-      </Card>
+      <HelpRequestEditForm requestId={id} initialItem={result.data.item} />
     </Page>
   );
 }

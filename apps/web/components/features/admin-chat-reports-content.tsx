@@ -109,9 +109,9 @@ export async function AdminChatReportsContent({ status, reports, error }: Props)
       title={t("title")}
       description={t("description")}
     >
-      <ChoiceRow as="nav" aria-label={t("filterAria")}>
+      <ChoiceRow as="nav" aria-label={t("filterAria")} className="gap-x-6">
         {FILTERS.map((filter) => (
-          <Button key={filter} variant="choice" size="sm" asChild>
+          <Button key={filter} variant="choiceText" size="sm" asChild>
             <Link
               href={`/admin/chat-reports?status=${filter}`}
               aria-current={filter === status ? "page" : undefined}

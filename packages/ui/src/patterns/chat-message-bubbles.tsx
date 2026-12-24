@@ -60,7 +60,7 @@ function textBubbleClass(mine: boolean | undefined, pending: boolean | undefined
   return cn(
     "rounded-lg border px-4 py-2.5 text-[0.95rem] leading-relaxed text-foreground",
     mine
-      ? "rounded-tr-[0.2rem] border-arrival-edge bg-arrival-surface"
+      ? "rounded-tr-[0.2rem] border-transparent bg-accent"
       : "rounded-tl-[0.2rem] border-border bg-card",
     pending && "opacity-70",
   );
@@ -70,7 +70,7 @@ function mediaBubbleClass(mine: boolean | undefined, pending: boolean | undefine
   return cn(
     "flex w-full min-w-56 flex-col gap-2 rounded-lg border px-3 py-2.5 text-sm text-foreground",
     mine
-      ? "rounded-tr-[0.2rem] border-arrival-edge bg-arrival-surface"
+      ? "rounded-tr-[0.2rem] border-transparent bg-accent"
       : "rounded-tl-[0.2rem] border-border bg-card",
     pending && "opacity-70",
   );
@@ -78,7 +78,7 @@ function mediaBubbleClass(mine: boolean | undefined, pending: boolean | undefine
 
 function PendingBadge({ label }: { label: string }) {
   return (
-    <span className="text-xs font-medium text-muted-foreground">
+    <span className="text-meta font-medium text-muted-foreground">
       {label}
     </span>
   );
@@ -96,7 +96,7 @@ function DurationLabel({
   }
   const clock = formatRecorderClock(durationMs);
   return (
-    <span className="text-xs tabular-nums text-muted-foreground" aria-label={`${label} ${clock}`}>
+    <span className="text-meta tabular-nums text-muted-foreground" aria-label={`${label} ${clock}`}>
       {clock}
     </span>
   );
@@ -268,7 +268,7 @@ export function FileBubble({
         <FileText className="size-8 shrink-0 text-muted-foreground" aria-hidden />
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-medium">{name ?? labels.file}</span>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-meta text-muted-foreground">
             {labels.file}
             {sizeBytes != null ? ` · ${labels.fileSize(sizeBytes)}` : ""}
           </span>

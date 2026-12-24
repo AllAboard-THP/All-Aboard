@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Badge } from "@allaboard/ui/components/badge";
+import { typeset } from "@allaboard/ui/lib/typeset";
 import { cn } from "@allaboard/ui/lib/utils";
 
 import { Link } from "@/i18n/navigation";
@@ -140,7 +141,7 @@ export function MessagesInbox({ items: initialItems, selectedId, locale }: Props
                   <Link
                     href={`/messages/${item.id}`}
                     className={cn(
-                      "flex items-center gap-3 rounded-md border px-3 py-3.5 transition-colors duration-300",
+                      "flex items-start gap-3 rounded-md border px-3 py-3 transition-colors duration-300",
                       active ?
                         "border-arrival-line bg-accent"
                       : "border-transparent hover:bg-muted",
@@ -171,20 +172,18 @@ export function MessagesInbox({ items: initialItems, selectedId, locale }: Props
                           {formatShortDateTime(item.updatedAt, locale)}
                         </span>
                       </div>
-                      <div className="mt-0.5 flex min-w-0 items-baseline gap-2 text-meta text-muted-foreground">
-                        {item.topic ? (
-                          <span className="max-w-[50%] shrink-0 truncate text-copy">{item.topic}</span>
-                        ) : null}
-                        {preview ? (
-                          <p
-                            className="m-0 flex min-w-0 items-center gap-1"
-                            data-testid="messages-inbox-preview"
-                          >
-                            {mediaKind ? <InboxKindIcon kind={mediaKind} /> : null}
-                            <span className="truncate">{preview}</span>
-                          </p>
-                        ) : null}
-                      </div>
+                      {item.topic ? (
+                        <p className="mt-0.5 mb-0 truncate text-[0.86rem] leading-snug text-copy">{item.topic}</p>
+                      ) : null}
+                      {preview ? (
+                        <p
+                          className="mt-0.5 mb-0 flex min-w-0 items-center gap-1 text-[0.86rem] leading-snug text-muted-foreground"
+                          data-testid="messages-inbox-preview"
+                        >
+                          {mediaKind ? <InboxKindIcon kind={mediaKind} /> : null}
+                          <span className="truncate">{typeset(preview)}</span>
+                        </p>
+                      ) : null}
                     </div>
                     {item.unreadCount > 0 ? (
                       <Badge

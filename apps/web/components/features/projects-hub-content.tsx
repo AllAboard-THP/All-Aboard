@@ -10,7 +10,7 @@ import { Rows } from "@allaboard/ui/components/rows";
 
 import { PagePagination } from "@/components/features/page-pagination";
 import { ProjectHubCard } from "@/components/features/project-hub-card";
-import { ProjectSkillMenu } from "@/components/features/project-skill-menu";
+import { FilterMenu } from "@/components/features/filter-menu";
 import { Link } from "@/i18n/navigation";
 import { projectsHref, type ProjectsPageParams } from "@/lib/projects-search-params";
 
@@ -80,7 +80,12 @@ export async function ProjectsHubContent({ items, hasMore, error, params, skills
           </Button>
         </ChoiceRow>
         {skills.length > 0 ?
-          <ProjectSkillMenu label={t("skillsAria")} options={skillFilters} />
+          <FilterMenu
+            name={t("skill")}
+            label={t("skillsAria")}
+            options={skillFilters}
+            size="sm"
+          />
         : null}
       </div>
 

@@ -1,5 +1,4 @@
 import type { Subject } from "@allaboard/types";
-import { ArrowRightIcon } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import {
@@ -51,7 +50,7 @@ export async function ExploreContent({ subjects, error }: Props) {
       {!error && subjects.length > 0 ? (
         <section aria-label={t("sectionAria")}>
           <ul
-            className="surface-card cell-grid m-0 list-none grid-cols-1 p-0 sm:auto-rows-fr sm:grid-cols-2"
+            className="surface-card cell-grid m-0 list-none grid-cols-1 p-0 sm:grid-cols-2"
             data-testid="explore-subject-grid"
           >
             {subjects.map((subject) => (
@@ -70,13 +69,8 @@ export async function ExploreContent({ subjects, error }: Props) {
                     </span>
                   </HoneycombCell>
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="flex items-center justify-between gap-3 text-subheading font-[560] text-foreground transition-colors duration-300 group-hover:text-primary">
+                    <span className="text-subheading font-[560] text-foreground transition-colors duration-300 group-hover:text-primary">
                       {subject.name}
-                      <ArrowRightIcon
-                        className="size-4 shrink-0 text-muted-foreground transition-colors duration-300 group-hover:text-primary"
-                        strokeWidth={1.6}
-                        aria-hidden
-                      />
                     </span>
                     <span className="sr-only">{t("postsCount", { count: subject.postsCount })}</span>
                     {subject.description ? (

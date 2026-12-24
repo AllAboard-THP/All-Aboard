@@ -39,6 +39,14 @@ describe("app-shell-sidebar", () => {
     expect(isAppSidebarItemActive("/profile", "/feed")).toBe(false);
   });
 
+  it("marks the entry a page without one of its own belongs to", () => {
+    expect(isAppSidebarItemActive("/users/abc", "/feed")).toBe(true);
+    expect(isAppSidebarItemActive("/me/bookmarks", "/profile")).toBe(true);
+    expect(resolveAppSidebarContext("/admin/subject-requests", { isAdmin: true }).activeId).toBe("admin");
+    expect(resolveAppSidebarContext("/admin/users", { isAdmin: true }).activeId).toBe("adminUsers");
+    expect(isAppSidebarItemActive("/admin/moderation", "/admin")).toBe(false);
+  });
+
   it("exposes role-gated sections via resolveAppSidebarContext", () => {
     const student = resolveAppSidebarContext("/feed");
     expect(student.showMentorSection).toBe(false);

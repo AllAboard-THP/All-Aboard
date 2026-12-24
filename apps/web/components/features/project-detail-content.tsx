@@ -4,7 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
 import { Card, CardContent } from "@allaboard/ui/components/card";
-import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { Page, PageColumns, PageHeader } from "@allaboard/ui/components/page-header";
 import { Node, Row, Rows, RowTitle } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
@@ -34,55 +34,9 @@ export async function ProjectDetailContent({
   const locale = (await getLocale()) as AppLocale;
   const isOwner = project.owner.id === viewerId;
 
-  return (
-    <Page>
-      <PageHeader
-        back={
-          <Link href={`/users/${project.owner.id}`}>
-            {t("backToProfile", { name: project.owner.displayName })}
-          </Link>
-        }
-        title={typesetTitle(project.title)}
-        titleTestId="project-title"
-        description={project.summary}
-        meta={
-          <>
-            <span>
-              {t.rich("byOwner", {
-                date: formatDate(project.createdAt, locale),
-                owner: () => (
-                  <Link href={`/users/${project.owner.id}`} className="link-quiet">
-                    {project.owner.displayName}
-                  </Link>
-                ),
-              })}
-            </span>
-            {project.skills.length > 0 ?
-              <span>{project.skills.map((skill) => skill.label).join(", ")}</span>
-            : null}
-          </>
-        }
-        actions={
-          isOwner || viewerIsAdmin ?
-            <>
-              {isOwner ?
-                <>
-                  <Button asChild>
-                    <Link href={`/help/new?project=${project.id}`} data-testid="project-ask-help">
-                      {t("help.askCta")}
-                    </Link>
-                  </Button>
-                  <Button variant="outline" asChild>
-                    <Link href={`/projects/${project.id}/edit`}>{t("editCta")}</Link>
-                  </Button>
-                </>
-              : null}
-              <ProjectDeleteButton projectId={project.id} ownerId={project.owner.id} />
-            </>
-          : undefined
-        }
-      />
-
+  const hasBody = Boolean(project.bodyMarkdown || project.githubRepoUrl);
+  const support = (
+    <>
       <ProjectVotePanel
         projectId={project.id}
         initialCount={project.voteCount}
@@ -106,7 +60,9 @@ export async function ProjectDetailContent({
             <h2 id="project-help-title" className="text-heading m-0 text-foreground">
               {t("hub.lookingForHelp")}
             </h2>
-            <p className="mt-1.5 mb-0 text-sm leading-relaxed text-copy">{t("help.description")}</p>
+            {isOwner ? null : (
+              <p className="mt-1.5 mb-0 text-sm leading-relaxed text-copy">{t("help.description")}</p>
+            )}
           </div>
           <Rows bare className="inset-rule">
             {project.helpRequests.map((item) => (
@@ -135,39 +91,96 @@ export async function ProjectDetailContent({
           </Rows>
         </section>
       : null}
+    </>
+  );
 
-      {project.bodyMarkdown || project.githubRepoUrl ?
-        <Card>
-          <CardContent className="flex flex-col gap-6">
-            {project.bodyMarkdown ?
-              <div>
-                <ProjectMarkdown source={project.bodyMarkdown} />
-                {project.readmeImportedAt ?
-                  <p className="mt-5 mb-0 text-meta text-muted-foreground">
-                    {t("importedFromGithub", { date: formatDate(project.readmeImportedAt, locale) })}
+  return (
+    <Page width={hasBody ? "aside" : "reading"}>
+      <PageHeader
+        back={
+          <Link href={`/users/${project.owner.id}`}>
+            {t("backToProfile", { name: project.owner.displayName })}
+          </Link>
+        }
+        title={typesetTitle(project.title)}
+        titleTestId="project-title"
+        description={typesetTitle(project.summary)}
+        meta={
+          <>
+            <span>
+              {t.rich("byOwner", {
+                date: formatDate(project.createdAt, locale),
+                owner: () => (
+                  <Link href={`/users/${project.owner.id}`} className="link-quiet">
+                    {project.owner.displayName}
+                  </Link>
+                ),
+              })}
+            </span>
+            {project.skills.length > 0 ?
+              <span>{project.skills.map((skill) => skill.label).join(", ")}</span>
+            : null}
+          </>
+        }
+        actions={
+          isOwner ?
+            <>
+              <Button variant="outline" asChild>
+                <Link href={`/projects/${project.id}/edit`}>{t("editCta")}</Link>
+              </Button>
+              <Button asChild>
+                <Link href={`/help/new?project=${project.id}`} data-testid="project-ask-help">
+                  {t("help.askCta")}
+                </Link>
+              </Button>
+            </>
+          : undefined
+        }
+      />
+
+      {hasBody ?
+        <PageColumns>
+          <aside aria-label={t("supportAria")} className="flex flex-col gap-6 [--gutter:1.25rem]">
+            {support}
+          </aside>
+          <Card>
+            <CardContent className="flex flex-col gap-6">
+              {project.bodyMarkdown ?
+                <div>
+                  <ProjectMarkdown source={project.bodyMarkdown} />
+                  {project.readmeImportedAt ?
+                    <p className="mt-5 mb-0 text-meta text-muted-foreground">
+                      {t("importedFromGithub", { date: formatDate(project.readmeImportedAt, locale) })}
+                    </p>
+                  : null}
+                </div>
+              : null}
+
+              {project.githubRepoUrl ?
+                <div className={project.bodyMarkdown ? "border-t border-border pt-5" : undefined}>
+                  <a
+                    href={project.githubRepoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="link"
+                    data-testid="project-github-link"
+                  >
+                    {t("continueOnGithub")} →
+                  </a>
+                  <p className="mt-1 mb-0 text-meta break-all text-muted-foreground">
+                    {project.githubRepoUrl.replace(/^https:\/\/github\.com\//, "")}
                   </p>
-                : null}
-              </div>
-            : null}
+                </div>
+              : null}
+            </CardContent>
+          </Card>
+        </PageColumns>
+      : support}
 
-            {project.githubRepoUrl ?
-              <div className={project.bodyMarkdown ? "border-t border-border pt-5" : undefined}>
-                <a
-                  href={project.githubRepoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="link"
-                  data-testid="project-github-link"
-                >
-                  {t("continueOnGithub")} →
-                </a>
-                <p className="mt-1 mb-0 text-meta break-all text-muted-foreground">
-                  {project.githubRepoUrl.replace(/^https:\/\/github\.com\//, "")}
-                </p>
-              </div>
-            : null}
-          </CardContent>
-        </Card>
+      {isOwner || viewerIsAdmin ?
+        <div>
+          <ProjectDeleteButton projectId={project.id} ownerId={project.owner.id} />
+        </div>
       : null}
     </Page>
   );

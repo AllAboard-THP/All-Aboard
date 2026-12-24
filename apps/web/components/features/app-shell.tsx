@@ -57,7 +57,10 @@ export async function AppShell({ children }: AppShellProps) {
 
   const headerEnd = (
     <>
-      <LocaleSwitcher />
+      {/* Same capsule as on the public pages. */}
+      <div className="rounded-xl border border-white/10 p-1">
+        <LocaleSwitcher />
+      </div>
       {currentUser ? (
         <AppShellUserMenu
           userId={currentUser.userId}

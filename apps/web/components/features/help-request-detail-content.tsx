@@ -7,6 +7,7 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Badge } from "@allaboard/ui/components/badge";
+import { Button } from "@allaboard/ui/components/button";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { RowMeta } from "@allaboard/ui/components/rows";
@@ -23,6 +24,7 @@ import { PostSocialActions } from "@/components/features/post-social-actions";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
+import { REPLY_ANCHOR } from "@/lib/reply-anchor";
 
 type Props = {
   id: string;
@@ -55,8 +57,12 @@ export async function HelpRequestDetailContent({
         <EmptyState
           data-testid="help-request-not-found"
           title={t("notFoundTitle")}
-          description={t("notFoundDescription", { id })}
-          action={backLink}
+          description={t("notFoundDescription")}
+          action={
+            <Link href="/feed" className="link">
+              {tFeed("backToFeed")}
+            </Link>
+          }
         />
       </Page>
     );
@@ -112,6 +118,13 @@ export async function HelpRequestDetailContent({
               </span>
             ) : null}
           </>
+        }
+        actions={
+          item.status === "resolved" ? undefined : (
+            <Button asChild>
+              <a href={`#${REPLY_ANCHOR}`}>{t("replySection")}</a>
+            </Button>
+          )
         }
       />
 

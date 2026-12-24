@@ -119,48 +119,50 @@ export function HelpRequestFormFields({
           <span className="font-normal text-muted-foreground">{t("contextOptional")}</span>
         </p>
 
-        <div className="grid gap-2">
-          <Label htmlFor={`${idPrefix}-subject`}>{t("subject")}</Label>
-          <NativeSelect
-            id={`${idPrefix}-subject`}
-            value={values.subjectId}
-            onChange={(e) => onChange({ subjectId: e.target.value })}
-          >
-            <option value="">{t("subjectPlaceholder")}</option>
-            {subjects.map((subject) => (
-              <option key={subject.id} value={subject.id}>
-                {subject.name}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
+        <div className="grid items-start gap-5 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor={`${idPrefix}-subject`}>{t("subject")}</Label>
+            <NativeSelect
+              id={`${idPrefix}-subject`}
+              value={values.subjectId}
+              onChange={(e) => onChange({ subjectId: e.target.value })}
+            >
+              <option value="">{t("subjectPlaceholder")}</option>
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
 
-        <div className="grid gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label htmlFor={`${idPrefix}-tags`}>{t("tags")}</Label>
-            {canSuggestTags ? (
-              <Button
-                type="button"
-                variant="quiet"
-                size="sm"
-                className="py-0"
-                disabled={suggestTagsPending}
-                onClick={onSuggestTags}
-                data-testid={`${idPrefix}-suggest-tags`}
-              >
-                {suggestTagsPending ? tCommon("updating") : t("suggestTags")}
-              </Button>
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor={`${idPrefix}-tags`}>{t("tags")}</Label>
+              {canSuggestTags ? (
+                <Button
+                  type="button"
+                  variant="quiet"
+                  size="sm"
+                  className="py-0"
+                  disabled={suggestTagsPending}
+                  onClick={onSuggestTags}
+                  data-testid={`${idPrefix}-suggest-tags`}
+                >
+                  {suggestTagsPending ? tCommon("updating") : t("suggestTags")}
+                </Button>
+              ) : null}
+            </div>
+            <Input
+              id={`${idPrefix}-tags`}
+              value={values.tagsRaw}
+              onChange={(e) => onChange({ tagsRaw: e.target.value })}
+              placeholder={t("tagsPlaceholder")}
+            />
+            {suggestTagsError ? (
+              <p className="m-0 text-sm text-destructive">{suggestTagsError}</p>
             ) : null}
           </div>
-          <Input
-            id={`${idPrefix}-tags`}
-            value={values.tagsRaw}
-            onChange={(e) => onChange({ tagsRaw: e.target.value })}
-            placeholder={t("tagsPlaceholder")}
-          />
-          {suggestTagsError ? (
-            <p className="m-0 text-sm text-destructive">{suggestTagsError}</p>
-          ) : null}
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">

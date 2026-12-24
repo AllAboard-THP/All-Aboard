@@ -1,7 +1,7 @@
 import type { UserResourceScoreResponse } from "@allaboard/types";
 import { getTranslations } from "next-intl/server";
 
-import { Panel } from "@allaboard/ui/components/panel";
+import { Panel, PanelNote } from "@allaboard/ui/components/panel";
 import { cn } from "@allaboard/ui/lib/utils";
 
 type Props = {
@@ -17,15 +17,19 @@ export async function UserResourceScoreCard({ score }: Props) {
       title={t("title")}
       description={t("description", { count: score.resources })}
     >
-      <p
-        className={cn(
-          "m-0 px-(--gutter) py-5 text-lg font-[600] tabular-nums",
-          score.up > 0 ? "text-honey" : "text-muted-foreground",
-        )}
-        data-testid="user-resource-score-value"
-      >
-        {t("value", { up: score.up, down: score.down })}
-      </p>
+      {score.up + score.down === 0 ? (
+        <PanelNote data-testid="user-resource-score-value">{t("empty")}</PanelNote>
+      ) : (
+        <p
+          className={cn(
+            "m-0 px-(--gutter) py-5 text-lg font-[600] tabular-nums",
+            score.up > 0 ? "text-honey" : "text-muted-foreground",
+          )}
+          data-testid="user-resource-score-value"
+        >
+          {t("value", { up: score.up, down: score.down })}
+        </p>
+      )}
     </Panel>
   );
 }

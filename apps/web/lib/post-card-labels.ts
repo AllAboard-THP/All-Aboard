@@ -15,6 +15,7 @@ export async function getPostCardLabels(locale: AppLocale): Promise<PostCardLabe
     urgent: t("urgent"),
     resolved: t("resolved"),
     inDiscussion: t("inDiscussion"),
+    unanswered: t("unanswered"),
     filterByTagAria: (tag) => t("filterByTagAria", { tag }),
     forProject: (title) => t("forProject", { title }),
   };

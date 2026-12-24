@@ -136,7 +136,7 @@ export function MissionForm({ skills, initial }: Props) {
           maxLength={160}
           onChange={(event) => setTitle(event.target.value)}
         />
-        <p className="m-0 text-xs text-muted-foreground">{t("titleHint")}</p>
+        <p className="m-0 text-meta text-muted-foreground">{t("titleHint")}</p>
       </div>
 
       <div className="grid gap-2">
@@ -236,7 +236,7 @@ export function MissionForm({ skills, initial }: Props) {
         </Alert>
       : null}
 
-      <div className="flex justify-end">
+      <div>
         <Button type="submit" disabled={mutation.isPending}>
           {initial ? t("save") : t("publish")}
         </Button>

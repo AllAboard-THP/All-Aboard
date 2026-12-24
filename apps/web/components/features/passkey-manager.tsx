@@ -168,7 +168,7 @@ function PasskeyCredentialRow({
     >
       <div className="min-w-0">
         <p className="m-0 text-sm font-[600] text-foreground">{label}</p>
-        <p className="m-0 text-xs text-muted-foreground">
+        <p className="m-0 text-meta text-muted-foreground">
           {t("createdAt", {
             date: formatDateTime(item.createdAt, locale),
           })}

@@ -9,24 +9,40 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@allaboard/ui/components/dropdown-menu";
+import { cn } from "@allaboard/ui/lib/utils";
 
 import { Link } from "@/i18n/navigation";
 
 type Props = {
+  /** What it filters by, on the button at rest: "Matière". */
+  name: string;
+  /** For assistive technology: "Filtrer par matière". */
   label: string;
-  /** "All skills" first, then one link per skill. */
+  /** "All" first, then one link per value. */
   options: { key: string; label: string; href: string; active: boolean }[];
+  size?: "sm" | "default";
 };
 
-/** Skill filter of the projects: one button that names the current choice. */
-export function ProjectSkillMenu({ label, options }: Props) {
-  const current = options.find((option) => option.active) ?? options[0]!;
+/** A filter with many values: one button, which shows the chosen value as a selected choice. */
+export function FilterMenu({ name, label, options, size = "default" }: Props) {
+  const all = options[0]!;
+  const current = options.find((option) => option.active) ?? all;
+  const chosen = current !== all;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`${label} : ${current.label}`}>
-          {current.label}
+        <Button
+          type="button"
+          variant="outline"
+          size={size}
+          aria-label={`${label} : ${current.label}`}
+          className={cn(
+            "max-w-[11rem]",
+            chosen ? "border-arrival-line bg-accent text-accent-foreground" : "bg-field",
+          )}
+        >
+          <span className="truncate leading-normal">{chosen ? current.label : name}</span>
           <ChevronDownIcon aria-hidden />
         </Button>
       </DropdownMenuTrigger>

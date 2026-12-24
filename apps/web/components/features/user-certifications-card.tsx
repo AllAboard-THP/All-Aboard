@@ -113,7 +113,7 @@ export async function UserCertificationsCard({
                       {group.items.map((item) => (
                         <li key={item.id}>
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                               <RowMeta className="facts gap-x-0">
                                 <Link href={`/users/${item.attester.id}`} className="link-quiet">
                                   {item.attester.displayName}
@@ -173,14 +173,14 @@ export async function UserCertificationsCard({
           : null}
 
           {projectVouches.length > 0 ?
-            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+            <p className="m-0 text-meta leading-relaxed text-muted-foreground">
               {t("projectVouchesNote")}
             </p>
           : null}
 
           {disclosure ?
             <p
-              className="m-0 text-xs leading-relaxed text-muted-foreground"
+              className="m-0 text-meta leading-relaxed text-muted-foreground"
               data-testid="certification-proof-disclosure"
             >
               {t(disclosure)}

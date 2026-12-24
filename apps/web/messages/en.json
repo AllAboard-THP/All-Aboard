@@ -86,7 +86,8 @@
     "authorLabel": "By",
     "unknownError": "Unknown error",
     "updating": "Updating…",
-    "sending": "Sending…"
+    "sending": "Sending…",
+    "authorProfile": "Author profile"
   },
   "errors": {
     "invalidCredentials": "Invalid credentials.",
@@ -145,13 +146,11 @@
     "projectNotOwned": "You can only ask for help on your own projects."
   },
   "auth": {
-    "loginEyebrow": "Sign in",
     "loginTitle": "Sign in with a passkey",
     "loginTitleAccent": "with a passkey",
     "loginDescription": "Use biometrics or your device PIN.\nNo password to remember.",
     "loginHint": "Your browser may also offer a passkey you saved earlier.",
     "loginSubmit": "Use a passkey",
-    "registerEyebrow": "Register",
     "registerTitle": "Create an account",
     "registerTitleAccent": "an account",
     "registerDescription": "Enter your name and register a passkey on this device.",
@@ -216,14 +215,14 @@
     "emptyTitle": "No requests for this subject",
     "emptyDescription": "Be the first to publish a request in {name}.",
     "notFoundTitle": "Subject not found",
-    "notFoundDescription": "No subject matches slug \"{slug}\"."
+    "notFoundDescription": "This subject does not exist or has been renamed."
   },
   "resources": {
     "title": "Resources",
     "description": "Guides and educational resources shared by the All-Aboard community.",
     "newCtaMentor": "Publish a resource",
     "newCtaStudent": "Propose a resource",
-    "searchPlaceholder": "Search title, content, subject, or tag…",
+    "searchPlaceholder": "Title, subject, tag or content…",
     "searchAria": "Search resources",
     "searchSubmit": "Search",
     "clearSearch": "Clear search",
@@ -241,13 +240,11 @@
     "paginationPrev": "Previous page",
     "paginationNext": "Next page",
     "backToList": "All resources",
-    "detailEyebrow": "Resource",
     "notFoundTitle": "Resource not found",
-    "notFoundDescription": "No resource matches identifier {id}.",
+    "notFoundDescription": "It may have been deleted, or the link is incomplete.",
     "statusPending": "Pending review",
     "statusRejected": "Rejected",
     "cardLinkAria": "View resource {title}",
-    "newEyebrow": "New resource",
     "newTitle": "Propose a resource",
     "newDescription": "Share a guide or educational resource with the community.",
     "editTitle": "Edit resource",
@@ -262,10 +259,8 @@
     "formTitle": "Title",
     "formTitlePlaceholder": "E.g. Introduction to sorting algorithms",
     "formSubject": "Subject",
-    "formSubjectRequired": "required",
     "formSubjectPlaceholder": "Select a subject",
-    "formTags": "Sub-tags",
-    "formTagsOptional": "optional · max 6",
+    "formTags": "Sub-tags (optional, 6 at most)",
     "formTagsPlaceholder": "E.g. recursion, complexity (comma separated)",
     "formBody": "Content",
     "formBodyPlaceholder": "Write your educational resource here…",
@@ -343,10 +338,8 @@
     "publishCta": "Publish a request",
     "backToFeed": "Back to feed",
     "subjectFilterAria": "Filter by subject",
-    "allSubjects": "All",
-    "moreSubjects": "{count, plural, one {# more} other {# more}}",
-    "fewerSubjects": "Fewer",
-    "searchPlaceholder": "Search title, tag, content…",
+    "allSubjects": "All subjects",
+    "searchPlaceholder": "Title, tag or content…",
     "searchAria": "Search the feed",
     "searchSubmit": "Search",
     "clearFilters": "Clear filters",
@@ -359,7 +352,8 @@
     "paginationNext": "Next page",
     "unansweredAria": "Unanswered requests",
     "unansweredTitle": "Unanswered",
-    "unansweredDescription": "Open requests waiting for a first reply."
+    "unansweredDescription": "Open requests waiting for a first reply.",
+    "subject": "Subject"
   },
   "postCard": {
     "author": "By {authorId}",
@@ -369,7 +363,8 @@
     "resolved": "Resolved",
     "inDiscussion": "In discussion",
     "filterByTagAria": "Filter feed by tag {tag}",
-    "forProject": "For the project: {title}"
+    "forProject": "For the project: {title}",
+    "unanswered": "No reply yet"
   },
   "helpNew": {
     "eyebrow": "New request",
@@ -380,20 +375,20 @@
   "helpForm": {
     "title": "Request title",
     "body": "Detailed description",
-    "bodyPlaceholder": "Describe your problem and what you have already tried…",
+    "bodyPlaceholder": "E.g. my useEffect keeps sending the request. I added data to the dependencies, with no effect.",
     "contextTitle": "To put it in context",
     "contextOptional": "(optional)",
     "tags": "Tags (comma separated)",
-    "tagsPlaceholder": "mentor, rails",
+    "tagsPlaceholder": "E.g. react, hooks",
     "subject": "Subject",
     "subjectPlaceholder": "Choose a subject",
     "codeSnippet": "Code snippet",
     "codeSnippetPlaceholder": "Paste your code here",
     "codeLanguage": "Code language",
     "educationLevel": "Education level",
-    "codeLanguagePlaceholder": "javascript, python…",
+    "codeLanguagePlaceholder": "E.g. javascript",
     "urgent": "Urgent request",
-    "educationLevelPlaceholder": "Bootcamp, bachelor...",
+    "educationLevelPlaceholder": "E.g. bootcamp",
     "suggestTags": "Suggest tags",
     "duplicate": "Duplicate detected (MOC).",
     "viewExisting": "View existing request",
@@ -410,7 +405,7 @@
   "helpRequest": {
     "eyebrow": "Help request",
     "notFoundTitle": "Request not found",
-    "notFoundDescription": "No request matches identifier {id}.",
+    "notFoundDescription": "It may have been deleted, or the link is incomplete.",
     "loadErrorTitle": "Unable to load request",
     "responsesSection": "Replies",
     "responsesEmptyTitle": "No replies yet",
@@ -580,7 +575,6 @@
       "title": "Recent activity",
       "viewAll": "View full feed",
       "empty": "No recent activity.",
-      "replyOn": "Activity on “{title}”",
       "kinds": {
         "reply": "Reply",
         "resource": "Resource"
@@ -736,9 +730,9 @@
       "tabResponses": "Replies",
       "emptyPosts": "This member has not published any requests yet.",
       "emptyResponses": "This member has not replied to any requests yet.",
-      "responseOnRequest": "Reply on request {id}",
+      "responseOnRequest": "See the request",
       "notFoundTitle": "User not found",
-      "notFoundDescription": "No profile matches id {id}.",
+      "notFoundDescription": "This account does not exist or has been deleted.",
       "loadErrorTitle": "Unable to load profile",
       "paginationAria": "Public profile pagination",
       "paginationSummary": "Page {page} of {totalPages} · {total, plural, one {# item} other {# items}}",
@@ -795,7 +789,8 @@
       "resourceScore": {
         "title": "Resources",
         "description": "{count, plural, one {Community votes on # published resource.} other {Community votes on # published resources.}}",
-        "value": "+{up} / -{down}"
+        "value": "+{up} / -{down}",
+        "empty": "No vote yet."
       }
     }
   },
@@ -825,7 +820,8 @@
     "myBookmarksSectionAria": "Saved requests",
     "myBookmarksEmptyTitle": "No bookmarks yet",
     "myBookmarksEmptyDescription": "Click Save on a request to find it here.",
-    "myBookmarksEmptyCta": "Browse the feed"
+    "myBookmarksEmptyCta": "Browse the feed",
+    "loginToReact": "Sign in to like or save"
   },
   "messages": {
     "title": "Messages",
@@ -988,7 +984,6 @@
     "dashboardSummary": "<u>{users, plural, one {# user} other {# users}}</u> and <r>{requests, plural, one {# help request} other {# help requests}}</r> on the platform.",
     "waitingTitle": "To review",
     "waitingCount": "{count, plural, =0 {Nothing waiting} other {# waiting}}",
-    "waitingQueue": "<n>{count}</n> waiting",
     "statsFlagged": "Flagged content",
     "statsSubjectRequests": "Subject proposals",
     "statsPendingResources": "Resources to review",
@@ -1033,10 +1028,11 @@
       "inactive": "Inactive",
       "delete": "Delete",
       "deleteConfirm": "Remove this pattern from the denylist?",
-      "toggleActive": "Toggle active/inactive",
       "createErrorTitle": "Unable to create",
       "actionErrorTitle": "Action failed",
-      "actionPending": "Processing…"
+      "actionPending": "Processing…",
+      "activate": "Turn on",
+      "deactivate": "Turn off"
     },
     "users": {
       "title": "Users",
@@ -1130,7 +1126,7 @@
     "backToList": "All missions",
     "postedBy": "Posted by <author></author>",
     "placesLabel": "Places",
-    "places": "{accepted}/{places} {places, plural, one {place taken} other {places taken}}",
+    "places": "{accepted} of {places} {places, plural, one {place} other {places}} taken",
     "placesTaken": "{accepted, plural, =0 {None} other {#}} of {places} taken",
     "compensationLabel": "Pay",
     "datesLabel": "Dates",
@@ -1216,7 +1212,8 @@
       "by": "Posted by {author}",
       "proofPending": "Waiting to be published on Intuition",
       "proofLink": "Proof on Intuition",
-      "proofPublished": "Published on Intuition"
+      "proofPublished": "Published on Intuition",
+      "commentQuote": "“{comment}”"
     }
   },
   "memberSigning": {
@@ -1287,7 +1284,7 @@
       "proofLink": "Project on Intuition ↗",
       "signInToVote": "Sign in to give a +1",
       "skillsBefore": "Do you vouch for some skills? Tick them before your +1.",
-      "skillsVoted": "Skills you vouch for (saved on each click):"
+      "skillsVoted": "Skills you vouch for:"
     },
     "dashboard": {
       "title": "My projects",
@@ -1322,13 +1319,15 @@
       "pageLabel": "Page {page}",
       "lookingForHelp": "Looking for help",
       "emptyHelpTitle": "No project is looking for help right now",
-      "emptyHelpDescription": "Need help on your own project? Open it and choose “Ask for help”."
+      "emptyHelpDescription": "Need help on your own project? Open it and choose “Ask for help”.",
+      "skill": "Skill"
     },
     "help": {
       "askCta": "Ask for help",
       "description": "The author would like help or a review. Open a request to answer.",
       "urgent": "Urgent",
       "answers": "{count, plural, =0 {No answer yet} one {# answer} other {# answers}}"
-    }
+    },
+    "supportAria": "Support and help requests"
   }
 }

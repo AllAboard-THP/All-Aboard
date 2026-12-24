@@ -45,15 +45,15 @@ export async function SubjectFeedContent({
   if (notFound) {
     return (
       <Page data-testid="subject-not-found">
-        <Alert variant="destructive">
-          <AlertTitle>{t("notFoundTitle")}</AlertTitle>
-          <AlertDescription>{t("notFoundDescription", { slug: params.subject ?? "" })}</AlertDescription>
-        </Alert>
-        <div>
-          <Button variant="outline" asChild>
-            <Link href="/explore">{t("backToExplore")}</Link>
-          </Button>
-        </div>
+        <EmptyState
+          title={t("notFoundTitle")}
+          description={t("notFoundDescription")}
+          action={
+            <Link href="/explore" className="link">
+              {t("backToExplore")}
+            </Link>
+          }
+        />
       </Page>
     );
   }

@@ -53,7 +53,7 @@ export function CertificationWithdrawButton({
     <div className="flex flex-col items-start gap-1">
       {confirming ?
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">
+          <span className="text-meta text-muted-foreground">
             {published ? t("withdrawConfirmPublished") : t("withdrawConfirm")}
           </span>
           <Button
@@ -88,7 +88,7 @@ export function CertificationWithdrawButton({
         </Button>
       }
       {errorKey ?
-        <p className="m-0 text-xs text-destructive" role="alert">
+        <p className="m-0 text-meta text-destructive" role="alert">
           {tErrors(errorKey)}
         </p>
       : null}

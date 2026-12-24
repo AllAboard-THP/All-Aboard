@@ -938,7 +938,7 @@ export function ChatThread({
               {loadingOlder ? t("loadingOlder") : t("loadOlder")}
             </Button>
             {olderError ? (
-              <p role="alert" className="m-0 text-xs text-destructive">
+              <p role="alert" className="m-0 text-meta text-destructive">
                 {t("loadOlderError")}
               </p>
             ) : null}

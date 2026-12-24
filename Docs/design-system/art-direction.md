@@ -15,9 +15,10 @@ A near-black night, hairlines, and four signal colours. Each signal has one mean
 | Family | Variables | Use |
 |--------|-----------|-----|
 | Stage | `--stage` `--stage-lift` `--stage-soft` `--stage-float` | Page, panels, secondary areas, menus and dialogs |
-| Lines | `--line` `--rail` | Hairlines; rails and field borders (3:1 on the stage) |
+| Lines | `--line` `--rail` | Hairlines; the rail between two nodes |
+| Fields | `--input` `--field` | Outline (at least 3:1 on every surface, so a field can be found) and fill, one step lighter than a panel |
 | Ink | `--paper` `--copy` `--quiet` | Titles, text, details. All above 4.5:1 |
-| **Mint** | `--arrival` (`-line` `-fill` `-soft` `-hover` `-ink`) | Solid: the main action. Tint (`-fill` + `-line`): what is selected. Panel (`-surface` + `-edge`): the help itself, the reader's own words. Ink: links, solved, in discussion |
+| **Mint** | `--arrival` (`-line` `-fill` `-soft` `-hover` `-ink`) | Solid: the main action. Tint (`-fill` + `-line`): what is selected. Panel (`-surface` + `-edge`): the help itself. The reader's own words have the tint without its outline. Ink: links, solved, in discussion |
 | **Honey** | `--honey` (`-line` `-fill`) | Recognition only: a +1, a validated experience |
 | **Ice** | `--ice` (`-line` `-fill`) | Neutral information: pending, in progress |
 | **Coral** | `--coral` (`-line` `-fill`) | Urgent, destructive, errors |
@@ -41,7 +42,9 @@ One class per role: size, line height, tracking and weight travel together.
 | `text-lead` | Sentence under the page title |
 | `text-label` · `text-meta` | Labels · dates, authors, counters |
 
-French typography is part of the type: curved apostrophes in `messages/*.json`, and `typeset()` for the spaces before `?`, `!`, `:` (applied to every message when it is loaded). A title written by a member goes through `typesetTitle()`, never the body of a message, which may hold code.
+French typography is part of the type: `typeset()` curves the apostrophes and ties `?`, `!`, `:` to the word before them. It is applied to every text of `messages/*.json` when it is loaded, and to what members write (`MemberText`, chat bubbles). `typesetTitle()` also drops the backticks of a title or an excerpt (`RowText` does it by itself).
+
+A title leads its excerpt by one full step: 1.06 rem over 0.875 rem, then facts at 0.81 rem. Nothing that has to be read is smaller.
 
 No uppercase kicker above a title, no monospace outside code. The mint gradient of "à plusieurs." is kept for the titles of the entry pages (`accent` of `AuthLayout`). `cn()` knows these classes ([`utils.ts`](../../packages/ui/src/lib/utils.ts)); add a new step there too.
 
@@ -50,12 +53,12 @@ No uppercase kicker above a title, no monospace outside code. The mint gradient 
 Three widths, one left edge (`Page`):
 
 - `reading` (46 rem, the default) for a text, a form or a list. The content is on the left and the ribbon on the right, as on the landing.
-- `aside`: the same column, and an `<aside>` panel that sits on the ribbon, as the example discussion sits on it. The feed uses it.
-- `wide` for messages and for a table. There is no room for the ribbon, so it is not drawn.
+- `aside`: the same column, plus one `PageColumns`, which holds the content and an `<aside>` level with it. The ribbon stays whole beside the title and fades where the aside begins. For what belongs to the page but is not its text: requests without an answer beside the feed, queues beside the last requests in administration, supporters beside a project. On a narrower screen the two follow the order of the markup.
+- `wide` for messages and for a table. The ribbon shows beside the title and fades where the panel begins.
 
-A page opens in this order (`PageHeader`): way back, rule, title with the actions on its line, one sentence, `status` (states in their colours), `meta` (who, when, how many, with a middle dot between them: `.facts`). The rule is left out on a phone, as on the landing.
+A page opens in this order (`PageHeader`): way back, rule, title with the actions on its line, one sentence, `status` (states in their colours), `meta` (who, when, how many, with a middle dot between them: `.facts`). The rule is left out on a phone, as on the landing. There, a sentence that only introduces a list can go too (`descriptionOnPhone={false}`): the first item has to show early.
 
-A line of text stops at about 75 characters: `RowText`, `MemberText` and the sentence under a title already do. The actions of a page share the line of its title; on a phone they come after the text.
+A line of text stops at about 75 characters: `RowText`, `MemberText` and the sentence under a title already do. The actions of a page share the line of its title, the main one last; on a phone they come after the text. A deletion waits at the foot of the page.
 
 ## Surfaces
 
@@ -92,23 +95,23 @@ The main action, when it cannot be used yet, is the same button unlit: deep gree
 | Received +1 | `PlusOnes` ("+3"); `Recognition`, the plate of the landing, with its list in a panel below |
 | What a member wrote | `MemberText`: `code` and fenced blocks, nothing else interpreted. In a list, `excerpt()` (web) |
 | Table | `DataTable` in a `Panel` |
-| Search | `Input` + `SearchSubmit` |
-| Filters, tabs | `ChoiceRow` with `<Button variant="choice">`. The selected look follows `aria-pressed`, `aria-selected` or `aria-current` |
+| Search | `SearchField`: one frame, with the button that sends (`submitLabel`) or clears (`children`) |
+| Filters, tabs | `ChoiceRow` with `<Button variant="choice">` for a handful of choices. `FilterMenu` (web) when there are many: one button that shows the chosen value. The selected look follows `aria-pressed`, `aria-selected` or `aria-current` |
 | Subject | `SubjectTag` (the name, in mint in the corner of a discussion), `SubjectCell` on the page of a subject. In Explore, a `HoneycombCell` holds the number of requests and `level` lights it |
 | Nothing to show | `EmptyState`, or `PanelNote` inside a panel |
 | Native controls | `NativeSelect`, `NativeCheck` |
-| Conversation | Bubbles: green panel for the reader's own messages, plain panel for the others; a rule names each new day |
+| Conversation | Bubbles: mint tint without outline for the reader's own messages, plain panel for the others; a rule names each new day |
 | Sign-in, sign-up, onboarding | `AuthPageShell` (web) on top of `AuthLayout`; `AuthSwitch` closes the panel with the way to the other page |
 
 ## Background and motion
 
 - Every page sits on `AppAbstractBackground`: the light and the grain of the landing, and a still of its honeycomb ribbon.
-- The ribbon starts where the reading column ends (`--column-end` in `globals.css`), so no line runs under a text or a button. An opaque panel may sit on it. On a phone it runs along the right edge beside the title and scrolls away with it; the sentence under the title stops before it.
+- The ribbon starts where the reading column ends (`--column-end` in `globals.css`), so no line runs under a text or a button. An opaque panel may sit on it. On a phone it is the narrow ribbon of the opening, along the right edge: it scrolls away with the title, and the text of the header stops before it.
 - The entry pages draw the moving ribbon (`HoneycombBackdrop`), with the geometry and shaders of the landing. Phones keep a lit still against the right edge, and reduced motion gets a single frame.
 - One moment per page: the honey reflection that crosses the title and its rule once (`PageHeader`). The rest is limited to 0.15 to 0.3 s transitions on colour and border.
 - `prefers-reduced-motion` and `forced-colors` turn the reflection off.
 
-The still is generated from the landing geometry. After a change to `landing-honeycomb-geometry.ts`:
+The two stills (wide screen and phone) are generated from the geometry of the landing, in the tones of its shader. After a change to `landing-honeycomb-geometry.ts` or to the light in `landing-honeycomb-webgl.ts`:
 
 ```bash
 pnpm --filter api exec tsx "$PWD/scripts/branding/export-honeycomb-ribbon.ts"
@@ -119,6 +122,6 @@ pnpm --filter api exec tsx "$PWD/scripts/branding/export-honeycomb-ribbon.ts"
 1. `Page` + `PageHeader`, no local background, no local colour.
 2. `reading` unless it is a table.
 3. One main action in solid mint. Tinted mint only for what is selected.
-4. Lists in `Rows`: urgency and subject above the title, one state on the right, `RowFooter` with the facts on the left and the actions on the right.
+4. Lists in `Rows`: urgency and subject above the title, one state on the right, `RowFooter` with the facts on the left (author, date, replies, then tags) and the actions on the right.
 5. Works at 320 px, with the keyboard, and with reduced motion.
 6. Compare with `/` side by side.

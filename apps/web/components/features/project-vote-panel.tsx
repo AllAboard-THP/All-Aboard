@@ -147,7 +147,8 @@ export function ProjectVotePanel({
           : <Button
               type="button"
               size="sm"
-              variant={voted ? "choice" : "default"}
+              variant={voted ? "quiet" : "default"}
+              className={voted ? "not-first:ml-0" : undefined}
               aria-pressed={voted}
               disabled={mutation.isPending}
               data-testid="project-vote-button"
@@ -171,7 +172,7 @@ export function ProjectVotePanel({
           : null}
         </div>
 
-        {vouched.length > 0 ?
+        {vouched.length > 0 && !canPick ?
           <ul
             className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-muted-foreground"
             data-testid="project-skill-vouches"
@@ -204,6 +205,9 @@ export function ProjectVotePanel({
                     onClick={() => toggle(skill.id)}
                   >
                     {skill.label}
+                    {countFor(skill.id) > 0 ?
+                      <span className="font-[600] text-honey tabular-nums">+{countFor(skill.id)}</span>
+                    : null}
                   </Button>
                 );
               })}
@@ -222,7 +226,7 @@ export function ProjectVotePanel({
           <MemberSigningPrompt />
         : null}
         {proof ?
-          <p className="m-0 text-xs leading-relaxed text-muted-foreground" data-testid="project-votes-proof">
+          <p className="m-0 text-meta leading-relaxed text-muted-foreground" data-testid="project-votes-proof">
             {t("proofNote")}{" "}
             {proofUrl ?
               <a

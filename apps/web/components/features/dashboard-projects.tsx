@@ -7,7 +7,7 @@ import { Button } from "@allaboard/ui/components/button";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { PlusOnes } from "@allaboard/ui/components/plus-ones";
-import { Row, Rows, RowText, RowTitle } from "@allaboard/ui/components/rows";
+import { Row, RowFooter, Rows, RowText, RowTitle } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { Link } from "@/i18n/navigation";
@@ -31,7 +31,7 @@ export async function DashboardProjects({ userId, items }: Props) {
         title={t("title")}
         description={t("description")}
         meta={
-          <Link href={`/users/${userId}`} className="link">
+          <Link href={`/users/${userId}`} className="stat-link">
             {t("profileLink")}
           </Link>
         }
@@ -73,19 +73,27 @@ export async function DashboardProjects({ userId, items }: Props) {
                   : undefined
                 }
                 footer={
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/help/new?project=${item.id}`} data-testid="project-ask-help">
-                        {tHelp("askCta")}
-                      </Link>
-                    </Button>
-                    <Button variant="quiet" size="sm" asChild>
-                      <Link href={`/projects/${item.id}/edit`}>{t("editCta")}</Link>
-                    </Button>
-                    <Button variant="quiet" size="sm" asChild>
-                      <Link href={`/projects/${item.id}`}>{t("viewCta")}</Link>
-                    </Button>
-                  </div>
+                  <RowFooter
+                    meta={
+                      item.skills.length > 0 ?
+                        <span>{item.skills.map((skill) => skill.label).join(", ")}</span>
+                      : null
+                    }
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/help/new?project=${item.id}`} data-testid="project-ask-help">
+                          {tHelp("askCta")}
+                        </Link>
+                      </Button>
+                      <Button variant="quiet" size="sm" asChild>
+                        <Link href={`/projects/${item.id}/edit`}>{t("editCta")}</Link>
+                      </Button>
+                      <Button variant="quiet" size="sm" asChild>
+                        <Link href={`/projects/${item.id}`}>{t("viewCta")}</Link>
+                      </Button>
+                    </div>
+                  </RowFooter>
                 }
               >
                 <RowText>{item.summary}</RowText>

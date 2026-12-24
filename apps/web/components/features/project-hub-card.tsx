@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Avatar, AvatarFallback, AvatarImage } from "@allaboard/ui/components/avatar";
 import { Badge } from "@allaboard/ui/components/badge";
 import { PlusOnes } from "@allaboard/ui/components/plus-ones";
-import { Row, RowFooter, RowText, RowTitle } from "@allaboard/ui/components/rows";
+import { Row, RowFooter, RowMeta, RowText, RowTitle } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { Link } from "@/i18n/navigation";
@@ -20,7 +20,6 @@ export async function ProjectHubCard({ project }: { project: Project }) {
   const t = await getTranslations("projects.hub");
   const tVotes = await getTranslations("profile.public.projects");
   const skills = project.skills.map((skill) => skill.label);
-  if (project.githubRepoUrl) skills.push(t("githubBadge"));
 
   return (
     <Row
@@ -59,8 +58,11 @@ export async function ProjectHubCard({ project }: { project: Project }) {
             </Link>
           }
         >
-          {skills.length > 0 ?
-            <span className="text-meta text-muted-foreground">{skills.join(", ")}</span>
+          {skills.length > 0 || project.githubRepoUrl ?
+            <RowMeta className="facts gap-x-0">
+              {skills.length > 0 ? <span>{skills.join(", ")}</span> : null}
+              {project.githubRepoUrl ? <span>{t("githubBadge")}</span> : null}
+            </RowMeta>
           : null}
         </RowFooter>
       }

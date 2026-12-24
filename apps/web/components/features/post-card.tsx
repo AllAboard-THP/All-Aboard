@@ -22,6 +22,8 @@ export type PostCardLabels = {
   resolved: string;
   /** Open, with at least one reply. */
   inDiscussion: string;
+  /** Open, nobody answered yet. */
+  unanswered: string;
   filterByTagAria: (tag: string) => string;
   forProject: (title: string) => string;
 };
@@ -38,8 +40,8 @@ type Props = {
 };
 
 /**
- * One help request in a list: ring in the colour of the subject (filled once
- * solved), question, author, state on the right. The list draws the panel.
+ * One help request in a list: ring (filled once solved), question, author,
+ * state on the right. The list draws the panel.
  */
 export function PostCard({
   item,
@@ -64,27 +66,14 @@ export function PostCard({
       status={
         resolved ? labels.resolved
         : inDiscussion ? labels.inDiscussion
-        : undefined
+        : compact ? undefined
+        : <span className="text-muted-foreground">{labels.unanswered}</span>
       }
       head={
-        item.urgent || item.subject || tags.length > 0 ? (
-          // On a phone one line only: a tag that does not fit is left out, never cut.
-          <RowMeta className="mb-1 max-sm:h-[1.45em] max-sm:overflow-hidden max-sm:whitespace-nowrap">
+        item.urgent || item.subject ? (
+          <RowMeta className="mb-1">
             {item.urgent ? <Badge variant="destructive">{labels.urgent}</Badge> : null}
             {item.subject ? <b>{item.subject.name}</b> : null}
-            {tags.map((tag) => (
-              <Link
-                key={tag}
-                href={feedHref({
-                  page: 1,
-                  limit: FEED_DEFAULT_LIMIT,
-                  tag,
-                })}
-                aria-label={labels.filterByTagAria(tag)}
-              >
-                #{tag}
-              </Link>
-            ))}
           </RowMeta>
         ) : undefined
       }
@@ -109,6 +98,21 @@ export function PostCard({
               ) : null}
               {item.likesCount !== undefined && !showSocialActions ? (
                 <span>{labels.likesCount(item.likesCount)}</span>
+              ) : null}
+              {tags.length > 0 ? (
+                // The request page shows them on a phone.
+                <span className="flex gap-x-2 max-sm:hidden">
+                  {tags.map((tag) => (
+                    <Link
+                      key={tag}
+                      href={feedHref({ page: 1, limit: FEED_DEFAULT_LIMIT, tag })}
+                      aria-label={labels.filterByTagAria(tag)}
+                      className="transition-colors duration-300 hover:text-primary"
+                    >
+                      #{tag}
+                    </Link>
+                  ))}
+                </span>
               ) : null}
             </>
           }
