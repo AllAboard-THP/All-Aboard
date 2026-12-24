@@ -60,6 +60,8 @@ import {
 } from "@/lib/chat-client";
 import {
   CHAT_REACTION_EMOJIS,
+  applyMessageDeletion,
+  applyMessageEdit,
   applyReactionEvent,
   asDeletedMessage,
   blockChatUser,
@@ -70,6 +72,7 @@ import {
   parseMessageDeletedEvent,
   parseMessageReactionsEvent,
   parseMessageUpdatedEvent,
+  replyExcerpt,
   reportInConversation,
   setChatReaction,
   unblockChatUser,
@@ -179,10 +182,15 @@ function sameReactions(a: ChatMessage["reactions"] = [], b: ChatMessage["reactio
   );
 }
 
+function sameQuote(a: ChatMessage["replyTo"], b: ChatMessage["replyTo"]): boolean {
+  return a?.excerpt === b?.excerpt && a?.deleted === b?.deleted;
+}
+
 /**
- * Gives the messages on screen the text, reactions and deletion they have in
- * the latest page. Returns the same array when nothing changed, so that the
- * list does not scroll. The rest stays: signed media URLs always differ.
+ * Gives the messages on screen the text, quote, reactions and deletion they
+ * have in the latest page. Returns the same array when nothing changed, so
+ * that the list does not scroll. The rest stays: signed media URLs always
+ * differ.
  */
 function refreshShown(shown: DisplayMessage[], latestPage: ChatMessage[]): DisplayMessage[] {
   const latest = new Map(latestPage.map((message) => [message.id, message]));
@@ -195,14 +203,15 @@ function refreshShown(shown: DisplayMessage[], latestPage: ChatMessage[]): Displ
       !fresh.deletedAt &&
       fresh.body === message.body &&
       fresh.editedAt === message.editedAt &&
+      sameQuote(fresh.replyTo, message.replyTo) &&
       sameReactions(fresh.reactions, message.reactions)
     ) {
       return message;
     }
     changed = true;
     if (fresh.deletedAt) return asDeletedMessage(message, fresh.deletedAt);
-    const { body, editedAt, reactions } = fresh;
-    return { ...message, body, editedAt, reactions };
+    const { body, editedAt, replyTo, reactions } = fresh;
+    return { ...message, body, editedAt, replyTo, reactions };
   });
   return changed ? next : shown;
 }
@@ -242,7 +251,7 @@ function optimisticReply(
     userName: quoted.userId === currentUser.userId ? currentUser.displayName : peerDisplayName,
     kind: quoted.kind,
     deleted: Boolean(quoted.deletedAt),
-    ...(quoted.body ? { excerpt: quoted.body.slice(0, 140) } : {}),
+    excerpt: replyExcerpt(quoted.body),
   };
 }
 
@@ -558,13 +567,7 @@ export function ChatThread({
             }
             const updated = parseMessageUpdatedEvent(payload);
             if (updated) {
-              applyChange((prev) =>
-                prev.map((m) =>
-                  m.id === updated.item.id
-                    ? { ...m, body: updated.item.body, editedAt: updated.item.editedAt }
-                    : m,
-                ),
-              );
+              applyChange((prev) => applyMessageEdit(prev, updated.item));
               return;
             }
             const reactions = parseMessageReactionsEvent(payload);
@@ -608,9 +611,7 @@ export function ChatThread({
             const deleted = parseMessageDeletedEvent(payload);
             if (deleted) {
               applyChange((prev) =>
-                prev.map((m) =>
-                  m.id === deleted.messageId ? asDeletedMessage(m, deleted.deletedAt) : m,
-                ),
+                applyMessageDeletion(prev, deleted.messageId, deleted.deletedAt),
               );
               return;
             }
@@ -827,9 +828,7 @@ export function ChatThread({
     setEditError(null);
     try {
       const { item } = await editChatMessage(conversationId, messageId, body);
-      setMessages((prev) =>
-        prev.map((m) => (m.id === item.id ? { ...m, body: item.body, editedAt: item.editedAt } : m)),
-      );
+      setMessages((prev) => applyMessageEdit(prev, item));
       setEditingId(null);
     } catch (error) {
       setEditError(errorText(error));
@@ -884,9 +883,7 @@ export function ChatThread({
     setActionError(null);
     try {
       const { item } = await deleteChatMessage(conversationId, deleteTarget);
-      setMessages((prev) =>
-        prev.map((m) => (m.id === item.id ? asDeletedMessage(m, item.deletedAt!) : m)),
-      );
+      setMessages((prev) => applyMessageDeletion(prev, item.id, item.deletedAt!));
       setDeleteTarget(null);
       router.refresh();
     } catch (error) {
@@ -1241,7 +1238,8 @@ export function ChatThread({
           header={
             replyTo ? (
               <ChatReplyBanner
-                reply={replyViewOf(replyTo)}
+                // As it is now: it can be edited or deleted while the reply is written.
+                reply={replyViewOf(messages.find((m) => m.id === replyTo.id) ?? replyTo)}
                 labels={extrasLabels}
                 onCancel={() => setReplyTo(null)}
               />

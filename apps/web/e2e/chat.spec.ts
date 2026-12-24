@@ -200,13 +200,13 @@ async function aliceWithBobWriting(page: Page, browser: Browser) {
   const { item } = (await convRes.json()) as { item: { id: string } };
   return {
     conversationId: item.id,
-    /** Returns the BFF path of the message, to edit or delete it as Bob. */
-    async bobSends(body: string) {
+    /** Returns the message, with its BFF path to edit or delete it as Bob. */
+    async bobSends(body: string, replyToMessageId?: string) {
       const messages = `/api/conversations/${item.id}/messages`;
-      const res = await bob.request.post(messages, { data: { body } });
+      const res = await bob.request.post(messages, { data: { body, replyToMessageId } });
       expect(res.ok()).toBeTruthy();
       const { item: message } = (await res.json()) as { item: { id: string } };
-      return `${messages}/${message.id}`;
+      return { id: message.id, path: `${messages}/${message.id}` };
     },
     bob: bob.request,
     close: () => bob.close(),
@@ -298,8 +298,8 @@ test.describe("chat — messages that arrive while the page connects", () => {
     await expect(thread.getByText(`To delete ${stamp}`)).toBeVisible();
     await token.held;
     const deletedBefore = await thread.getByText("Message supprimé").count();
-    expect((await bob.patch(edited, { data: { body: `Edited ${stamp}` } })).ok()).toBeTruthy();
-    expect((await bob.delete(deleted)).ok()).toBeTruthy();
+    expect((await bob.patch(edited.path, { data: { body: `Edited ${stamp}` } })).ok()).toBeTruthy();
+    expect((await bob.delete(deleted.path)).ok()).toBeTruthy();
     await expect(thread.getByText(`To delete ${stamp}`)).toBeVisible();
 
     token.release();
@@ -309,6 +309,47 @@ test.describe("chat — messages that arrive while the page connects", () => {
     await expect(
       thread.getByTestId("chat-message").filter({ hasText: `Edited ${stamp}` }),
     ).toContainText("modifié");
+    await close();
+  });
+});
+
+test.describe("chat — quotes", () => {
+  test("a quote follows the edit, then the deletion, of its message", async ({ page, browser }) => {
+    const { conversationId, bob, bobSends, close } = await aliceWithBobWriting(page, browser);
+    const stamp = Date.now();
+    const quoted = await bobSends(`Quoted ${stamp}`);
+    await bobSends(`Reply ${stamp}`, quoted.id);
+
+    // Once the thread has caught up, only the socket reports changes.
+    const caughtUp = page.waitForResponse((res) => res.url().endsWith(`${conversationId}/messages`));
+    await page.goto(`/messages/${conversationId}`);
+    const thread = page.getByTestId("chat-thread");
+    const quote = thread
+      .getByTestId("chat-message")
+      .filter({ hasText: `Reply ${stamp}` })
+      .getByTestId("chat-reply-quote");
+    await expect(quote).toContainText(`Quoted ${stamp}`, { timeout: 30_000 });
+    await caughtUp;
+
+    // Alice is about to answer the same message.
+    await thread
+      .getByTestId("chat-message")
+      .filter({ hasText: `Quoted ${stamp}`, hasNot: page.getByTestId("chat-reply-quote") })
+      .getByTestId("chat-message-menu")
+      .click();
+    await page.getByTestId("chat-message-reply").click();
+    const banner = page.getByTestId("chat-reply-banner");
+    await expect(banner).toContainText(`Quoted ${stamp}`);
+
+    const res = await bob.patch(quoted.path, { data: { body: `Corrected ${stamp}` } });
+    expect(res.ok()).toBeTruthy();
+    await expect(quote).toContainText(`Corrected ${stamp}`);
+    await expect(banner).toContainText(`Corrected ${stamp}`);
+
+    expect((await bob.delete(quoted.path)).ok()).toBeTruthy();
+    await expect(quote).toContainText("Message supprimé");
+    await expect(banner).toContainText("Message supprimé");
+    await expect(page.getByTestId("chat-thread").getByText(`Corrected ${stamp}`)).toHaveCount(0);
     await close();
   });
 });

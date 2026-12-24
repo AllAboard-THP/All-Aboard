@@ -116,6 +116,42 @@ export function asDeletedMessage<T extends ChatMessage>(message: T, deletedAt: s
   return rest;
 }
 
+const REPLY_EXCERPT_LENGTH = 140;
+
+/** The start of a quoted message, cut as the API does. */
+export function replyExcerpt(body: string | undefined): string | undefined {
+  const text = body?.trim();
+  if (!text) return undefined;
+  return text.length > REPLY_EXCERPT_LENGTH
+    ? `${text.slice(0, REPLY_EXCERPT_LENGTH).trimEnd()}…`
+    : text;
+}
+
+/** Deletes a message from the list, and its text from the replies that quote it. */
+export function applyMessageDeletion<T extends ChatMessage>(
+  messages: T[],
+  messageId: string,
+  deletedAt: string,
+): T[] {
+  return messages.map((message) => {
+    if (message.id === messageId) return asDeletedMessage(message, deletedAt);
+    if (message.replyTo?.id !== messageId) return message;
+    return { ...message, replyTo: { ...message.replyTo, excerpt: undefined, deleted: true } };
+  });
+}
+
+/** Edits a message in the list, and in the replies that quote it. */
+export function applyMessageEdit<T extends ChatMessage>(
+  messages: T[],
+  item: Pick<ChatMessage, "id" | "body" | "editedAt">,
+): T[] {
+  return messages.map((message) => {
+    if (message.id === item.id) return { ...message, body: item.body, editedAt: item.editedAt };
+    if (message.replyTo?.id !== item.id) return message;
+    return { ...message, replyTo: { ...message.replyTo, excerpt: replyExcerpt(item.body) } };
+  });
+}
+
 // #241 lot 2 — edit, reactions, and the matching socket events.
 
 export const CHAT_REACTION_EMOJIS: readonly ChatReactionEmoji[] = [

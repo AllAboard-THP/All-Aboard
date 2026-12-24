@@ -407,6 +407,25 @@ describe("ChatThread WebSocket", () => {
       expect(reads).toBe(1);
     });
 
+    it("updates a quote on screen whose message was deleted", async () => {
+      const reply = (deleted: boolean): ChatMessage => ({
+        ...message("m-2", 2),
+        replyTo: {
+          id: "m-1",
+          userId: "peer",
+          userName: "Alice Mentor",
+          kind: "text",
+          deleted,
+          ...(deleted ? {} : { excerpt: "Quoted text" }),
+        },
+      });
+      // The quoted message itself is not on screen.
+      const { rows } = await openThread([reply(false)], [reply(true)]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toContain("Message supprimé");
+      expect(rows[0]).not.toContain("Quoted text");
+    });
+
     it("keeps what the socket changed while an older response was on its way", async () => {
       const { rows } = await openThread(
         [message("m-1", 1), message("m-2", 2), message("m-3", 3, "me")],
