@@ -53,8 +53,8 @@ No uppercase kicker above a title, no monospace outside code. The mint gradient 
 Three widths, one left edge (`Page`):
 
 - `reading` (46 rem, the default) for a text, a form or a list. The content is on the left and the ribbon on the right, as on the landing.
-- `aside`: the same column, plus one `PageColumns`, which holds the content and an `<aside>` level with it. The ribbon stays whole beside the title and fades where the aside begins. For what belongs to the page but is not its text: requests without an answer beside the feed, queues beside the last requests in administration, supporters beside a project. On a narrower screen the two follow the order of the markup.
-- `wide` for messages and for a table. The ribbon shows beside the title and fades where the panel begins.
+- `aside`: the same column, plus one `PageColumns`, which holds the content and an `<aside>` level with it. The ribbon there is the one of the opening, smaller: it runs beside the title and is gone before the panel. For what belongs to the page but is not its text: requests without an answer beside the feed, queues beside the last requests in administration, supporters beside a project. On a narrower screen the two follow the order of the markup.
+- `wide` for messages and for a table, with the same small ribbon beside the title.
 
 A page opens in this order (`PageHeader`): way back, rule, title with the actions on its line, one sentence, `status` (states in their colours), `meta` (who, when, how many, with a middle dot between them: `.facts`). The rule is left out on a phone, as on the landing. There, a sentence that only introduces a list can go too (`descriptionOnPhone={false}`): the first item has to show early.
 
@@ -76,7 +76,8 @@ A line of text stops at about 75 characters: `RowText`, `MemberText` and the sen
 | `default` | The main action of the screen, once. `size="cta"` on the entry pages |
 | `soft` | The main action of a row, when a list holds many of them |
 | `outline` | Secondary actions, search. Same outline as a field |
-| `quiet` | An action that steps back, as underlined text: refuse, withdraw, cancel, delete, clear |
+| `quiet` | An action that steps back, as underlined text: refuse, withdraw, cancel, clear |
+| `quietDanger` | The same, in coral, for what cannot be undone: delete |
 | `link` | An action inside a sentence or next to a label |
 | `choice` | Filters. `choiceText`, words only, for the tabs of a section and for a second row of filters |
 | `ghost` | A button that is only an icon |

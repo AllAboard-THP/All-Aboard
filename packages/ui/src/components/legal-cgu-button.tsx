@@ -6,11 +6,14 @@ type LegalCguButtonProps = {
   label: string;
   /** Full name when the label is only part of a sentence. */
   ariaLabel?: string;
-  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  onClick?: () => void;
   className?: string;
 };
 
-/** Text link to the terms, aligned with the other inline links. */
+/**
+ * Text link to the terms, inside a sentence. A native button is a block that
+ * drops to the next line as a whole: this one wraps with the words around it.
+ */
 export function LegalCguButton({
   label,
   ariaLabel,
@@ -18,16 +21,24 @@ export function LegalCguButton({
   className,
 }: LegalCguButtonProps) {
   return (
-    <button
-      type="button"
+    <span
+      role="button"
+      tabIndex={0}
       aria-label={ariaLabel}
-      onClick={onClick}
-      className={cn(
-        "link cursor-pointer text-sm",
-        className,
-      )}
+      onClick={(event) => {
+        // In the label of a checkbox, reading the terms does not accept them.
+        event.preventDefault();
+        event.stopPropagation();
+        onClick?.();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        onClick?.();
+      }}
+      className={cn("link cursor-pointer text-sm", className)}
     >
       {label}
-    </button>
+    </span>
   );
 }

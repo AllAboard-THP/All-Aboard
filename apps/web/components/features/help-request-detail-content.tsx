@@ -132,7 +132,7 @@ export async function HelpRequestDetailContent({
       <div className="offset-frame">
         <article className="surface-card surface-card--raised flex flex-col gap-4 p-(--gutter)">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h2 className="text-label m-0 text-muted-foreground">{tForm("body")}</h2>
+            <h2 className="text-label m-0 text-muted-foreground">{t("questionLabel")}</h2>
             {item.subject ? (
               <SubjectTag name={item.subject.name} className="text-primary" />
             ) : null}

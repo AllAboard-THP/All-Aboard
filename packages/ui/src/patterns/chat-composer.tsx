@@ -251,7 +251,7 @@ export function ChatComposer({
       data-slot="chat-composer"
       data-phase={phase}
       aria-busy={phase === "uploading" || sendingText}
-      className={cn("flex w-full flex-col gap-3 border-t border-border px-5 py-4", className)}
+      className={cn("flex w-full flex-col gap-3 border-t border-border bg-card px-5 py-4", className)}
     >
       {alertMessage ? (
         <p role="alert" className="text-sm text-destructive">

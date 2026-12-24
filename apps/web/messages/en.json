@@ -400,7 +400,8 @@
     "loginRequiredLink": "the sign-in page",
     "forProject": "For your project: <strong>{title}</strong>",
     "removeProject": "Remove",
-    "projectTitlePlaceholder": "E.g. Review of my login page"
+    "projectTitlePlaceholder": "E.g. Review of my login page",
+    "titlePlaceholder": "E.g. My filter throws an error on first render"
   },
   "helpRequest": {
     "eyebrow": "Help request",
@@ -438,7 +439,8 @@
     "aiSummaryTitle": "AI summary",
     "aiSummaryPending": "Summary is being generated…",
     "copyCode": "Copy",
-    "forProject": "For the project: {title}"
+    "forProject": "For the project: {title}",
+    "questionLabel": "The request"
   },
   "legal": {
     "gateTitle": "Welcome to All-Aboard",
@@ -659,7 +661,8 @@
     "newResponseBadge": "New reply",
     "noResponses": "No replies",
     "responseCount": "{count, plural, one {# reply} other {# replies}}",
-    "lastResponse": ", the last one on {date}"
+    "lastResponse": ", the last one on {date}",
+    "publishedCount": "{count} published"
   },
   "profile": {
     "eyebrow": "Account",

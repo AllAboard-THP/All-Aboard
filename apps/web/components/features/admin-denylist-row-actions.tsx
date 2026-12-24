@@ -88,7 +88,7 @@ export function AdminDenylistRowActions({ patternId, active }: Props) {
         <Button
           type="button"
           size="sm"
-          variant="quiet"
+          variant="quietDanger"
           disabled={pending}
           data-testid={`admin-denylist-delete-${patternId}`}
           onClick={handleDelete}

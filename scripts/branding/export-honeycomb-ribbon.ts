@@ -5,8 +5,8 @@
  *   pnpm --filter api exec tsx "$PWD/scripts/branding/export-honeycomb-ribbon.ts" [--out <folder>]
  *
  * It runs the landing geometry unchanged, so the cells, the twist and the honey
- * fibre stay those of the landing: the mentoring chapter on a wide screen, the
- * opening on a phone. The tones are those its shader gives to the lit side, with
+ * fibre stay those of the landing: the mentoring chapter beside a reading page,
+ * the opening on a phone and beside the title of a denser page. The tones are those its shader gives to the lit side, with
  * the same soft light around them.
  */
 import { writeFileSync } from "node:fs";
@@ -73,7 +73,7 @@ const VIEWS: View[] = [
       { top: 2713, bottom: 3403 },
       { top: 3443, bottom: 4080 },
     ],
-    crop: { x: 320, width: 160, height: 480 },
+    crop: { x: 296, width: 184, height: 480 },
   },
 ];
 

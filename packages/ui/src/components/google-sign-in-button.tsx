@@ -22,7 +22,7 @@ export function GoogleSignInButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-border bg-transparent px-4 text-[0.95rem] font-[600] text-foreground transition-colors duration-300 hover:border-arrival-soft hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-input bg-transparent px-4 text-[0.95rem] font-[600] text-foreground transition-colors duration-300 hover:border-arrival-soft hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60",
         className,
       )}
     >

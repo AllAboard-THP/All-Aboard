@@ -32,7 +32,7 @@ export function AppAbstractBackground({
         ) : null}
         <div className="stage-grain absolute inset-0" />
       </div>
-      {/* On a phone it is the narrow ribbon of the opening, and it scrolls away with the title. */}
+      {/* On a phone and above a dense page: the narrow ribbon of the opening, which scrolls away with the title. */}
       {ribbon ? <div className="stage-ribbon-edge" style={background(phoneRibbon)} aria-hidden /> : null}
     </>
   );

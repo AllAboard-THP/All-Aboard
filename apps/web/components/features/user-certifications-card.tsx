@@ -113,7 +113,7 @@ export async function UserCertificationsCard({
                       {group.items.map((item) => (
                         <li key={item.id}>
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                               <RowMeta className="facts gap-x-0">
                                 <Link href={`/users/${item.attester.id}`} className="link-quiet">
                                   {item.attester.displayName}

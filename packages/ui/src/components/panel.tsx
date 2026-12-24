@@ -24,12 +24,12 @@ function Panel({
   /** What waits, on the right, in the neutral blue of "En attente": "2 en attente". */
   status?: React.ReactNode
   actions?: React.ReactNode
-  /** Nothing to show: the panel goes, the title and this line stay. */
+  /** Nothing to show: this line under the title, in one short block. */
   empty?: React.ReactNode
 }) {
   if (empty) {
     return (
-      <section data-slot="panel" className={className} {...props}>
+      <section data-slot="panel" className={cn("surface-card px-(--gutter) py-5", className)} {...props}>
         <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
           <Heading className={cn("m-0 text-foreground", Heading === "h2" ? "text-heading" : "text-subheading")}>
             {title}
@@ -44,10 +44,7 @@ function Panel({
   return (
     <section data-slot="panel" className={cn("surface-card overflow-hidden", className)} {...props}>
       <div
-        className={cn(
-          "flex flex-wrap justify-between gap-x-5 gap-y-3 px-(--gutter) py-5",
-          status ? "items-baseline" : "items-start"
-        )}
+        className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-3 px-(--gutter) py-5"
       >
         <div className="min-w-0">
           <Heading

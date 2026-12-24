@@ -114,7 +114,7 @@ export function HelpRequestFormFields({
         aria-labelledby={`${idPrefix}-context`}
         className="mt-1 grid gap-5 border-t border-border pt-6"
       >
-        <p id={`${idPrefix}-context`} className="text-subheading m-0 text-foreground">
+        <p id={`${idPrefix}-context`} className="text-heading m-0 text-foreground">
           {t("contextTitle")}{" "}
           <span className="font-normal text-muted-foreground">{t("contextOptional")}</span>
         </p>

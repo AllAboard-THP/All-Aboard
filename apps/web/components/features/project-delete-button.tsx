@@ -34,7 +34,7 @@ export function ProjectDeleteButton({ projectId, ownerId }: Props) {
   return (
     <>
       <Button
-        variant="quiet"
+        variant="quietDanger"
         disabled={mutation.isPending}
         data-testid="project-delete"
         onClick={() => {

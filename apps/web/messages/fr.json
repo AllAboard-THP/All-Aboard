@@ -400,7 +400,8 @@
     "loginRequiredLink": "la page de connexion",
     "forProject": "Pour ton projet : <strong>{title}</strong>",
     "removeProject": "Retirer",
-    "projectTitlePlaceholder": "Ex. : Relecture de ma page de connexion"
+    "projectTitlePlaceholder": "Ex. : Relecture de ma page de connexion",
+    "titlePlaceholder": "Ex. : Mon filtre renvoie une erreur au premier affichage"
   },
   "helpRequest": {
     "eyebrow": "Demande d’aide",
@@ -438,7 +439,8 @@
     "aiSummaryTitle": "Résumé IA",
     "aiSummaryPending": "Le résumé est en cours de génération…",
     "copyCode": "Copier",
-    "forProject": "Pour le projet : {title}"
+    "forProject": "Pour le projet : {title}",
+    "questionLabel": "La demande"
   },
   "legal": {
     "gateTitle": "Bienvenue sur All-Aboard",
@@ -659,7 +661,8 @@
     "newResponseBadge": "Nouvelle réponse",
     "noResponses": "Aucune réponse",
     "responseCount": "{count, plural, one {# réponse} other {# réponses}}",
-    "lastResponse": ", la dernière le {date}"
+    "lastResponse": ", la dernière le {date}",
+    "publishedCount": "{count, plural, one {# publiée} other {# publiées}}"
   },
   "profile": {
     "eyebrow": "Compte",

@@ -102,7 +102,7 @@ export function MessagesInbox({ items: initialItems, selectedId, locale }: Props
 
   return (
     <div className="flex min-h-0 flex-col" data-testid="messages-inbox">
-      <div className="flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-border px-4">
+      <div className="flex h-[4.5rem] shrink-0 items-center gap-2 border-b border-border px-2.5">
         <div className="min-w-0 flex-1">
           <MessagesSearchField value={query} onChange={setQuery} />
         </div>
@@ -123,7 +123,7 @@ export function MessagesInbox({ items: initialItems, selectedId, locale }: Props
             {t("emptyInbox")}
           </p>
         ) : (
-          <ul className="m-0 flex list-none flex-col p-2">
+          <ul className="m-0 flex list-none flex-col px-2.5 py-2">
             {items.map((item) => {
               const active = item.id === selectedId;
               const peer = item.otherParticipant;

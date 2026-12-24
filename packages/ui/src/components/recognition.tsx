@@ -17,7 +17,7 @@ function Recognition({
   return (
     <div
       data-slot="recognition"
-      className={cn("surface-card recognition-field @container px-[calc(var(--gutter)+0.3rem)] py-8", className)}
+      className={cn("surface-card recognition-field @container px-(--gutter) py-8", className)}
       {...props}
     >
       <div className="flex items-center justify-between gap-x-8 gap-y-3 max-sm:gap-x-5 @max-[19rem]:flex-col-reverse @max-[19rem]:items-stretch">

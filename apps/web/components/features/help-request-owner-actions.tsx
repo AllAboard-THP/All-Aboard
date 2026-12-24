@@ -157,7 +157,7 @@ export function HelpRequestOwnerActions({
       {!confirmDelete ? (
         <Button
           type="button"
-          variant="quiet"
+          variant="quietDanger"
           size="sm"
           disabled={deleteMutation.isPending}
           onClick={() => setConfirmDelete(true)}

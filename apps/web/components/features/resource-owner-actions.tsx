@@ -77,7 +77,7 @@ export function ResourceOwnerActions({ resourceId, authorId }: Props) {
       {!confirmDelete ? (
         <Button
           type="button"
-          variant="quiet"
+          variant="quietDanger"
           size="sm"
           disabled={deleteMutation.isPending}
           onClick={() => setConfirmDelete(true)}

@@ -280,11 +280,18 @@
 
   /** Still honeycomb ribbon beside a page. It starts where the reading column
    *  ends, so that no line ever runs under a text or a button. */
-  .stage-ribbon {
+  :root {
     --sidebar: 18rem;
     --column-end: calc(
       var(--sidebar) + 3rem + max(0rem, (100vw - var(--sidebar) - 88rem) / 2) + 46rem
     );
+  }
+
+  :root:has([data-sidebar-expanded="false"]) {
+    --sidebar: 4rem;
+  }
+
+  .stage-ribbon {
     background-position: right -8rem top;
     background-size: auto 100%;
     background-repeat: no-repeat;
@@ -296,69 +303,69 @@
     );
   }
 
-  :root:has([data-sidebar-expanded="false"]) .stage-ribbon {
-    --sidebar: 4rem;
-  }
-
   /** From a list to the thing it opens the ribbon turns over, as it does from one
    *  chapter of the landing to the next. */
   :root:has([data-slot="page-header"] > .back-link) .stage-ribbon {
     transform: scaleY(-1);
   }
 
-  /** Beside a title it is whole; it fades where the content takes its place: an
-   *  aside, or a table and a conversation that fill the width. */
+  .stage-ribbon-edge {
+    position: absolute;
+    top: 0;
+    display: none;
+    background-repeat: no-repeat;
+    pointer-events: none;
+  }
+
+  /** An aside, a table or a conversation takes the right of the screen: the ribbon
+   *  of the opening, smaller, runs beside the title and is gone before the panel.
+   *  It leaves with the title when the page scrolls. */
   @media (min-width: 80rem) {
-    :root:has([data-slot="page-columns"] > aside, [data-width="wide"]) .stage-ribbon {
-      mask-image:
-        linear-gradient(
-          to right,
-          transparent calc(var(--column-end) + 1.5rem),
-          black calc(var(--column-end) + 7.5rem)
-        ),
-        linear-gradient(var(--fade, to bottom), black var(--whole, 11rem), transparent var(--gone, 21rem));
-      mask-composite: intersect;
+    :root:has([data-slot="page-columns"] > aside, [data-width="wide"]) {
+      & .stage-ribbon {
+        display: none;
+      }
+
+      & .stage-ribbon-edge {
+        left: calc(var(--column-end) + 3.5rem);
+        display: block;
+        width: 18rem;
+        height: var(--gone, 21rem);
+        background-position: left top;
+        background-size: auto 46rem;
+        mask-image:
+          linear-gradient(to right, transparent, black 3rem),
+          linear-gradient(to bottom, black 55%, transparent);
+        mask-composite: intersect;
+        opacity: 0.85;
+      }
     }
 
-    :root:has([data-width="wide"]) .stage-ribbon {
-      --whole: 6rem;
+    :root:has([data-width="wide"]) .stage-ribbon-edge {
       --gone: 14rem;
     }
-
-    /** Turned over, its top is its bottom. */
-    :root:has([data-slot="page-header"] > .back-link) .stage-ribbon {
-      --fade: to top;
-    }
   }
 
-  .stage-ribbon-edge {
-    display: none;
-  }
-
-  /** On a phone it runs along the right edge beside the title, as in the opening
-   *  of the landing, and leaves with it when the page scrolls. It starts where the
-   *  text column of the header ends: a narrow screen shows less of it. */
   @media (max-width: 48rem) {
     .stage-ribbon {
       display: none;
     }
   }
 
+  /** On a phone it runs along the right edge beside the title, as in the opening
+   *  of the landing. It starts where the text column of the header ends: a narrow
+   *  screen shows less of it. */
   @media (max-width: 40rem) {
     .stage-ribbon-edge {
-      position: absolute;
-      top: 0;
       right: 0;
       left: max(20.5rem, 100% - 6.5rem);
       display: block;
       height: 26rem;
-      background-position: left top;
-      background-repeat: no-repeat;
+      background-position: -24px top;
       mask-image:
         linear-gradient(to right, transparent, black 1rem),
         linear-gradient(to bottom, black 60%, transparent 98%);
       mask-composite: intersect;
-      pointer-events: none;
     }
 
     /** No panel there: the text would run into it. */
@@ -687,7 +694,7 @@
   .recognition-field::before {
     position: absolute;
     z-index: -1;
-    inset: 0.5rem;
+    inset: 0.4rem;
     border: 1px solid var(--arrival-frame);
     border-radius: 0.6rem;
     content: "";

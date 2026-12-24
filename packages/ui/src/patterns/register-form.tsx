@@ -63,11 +63,7 @@ export function AcceptCguField({
         <span className="text-muted-foreground">{labels.auth.acceptCguPrefix} </span>
         <LegalCguButton
           label={labels.auth.acceptCguTermsLink}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            handleCguClick();
-          }}
+          onClick={handleCguClick}
           className="inline align-baseline font-normal"
         />
       </label>

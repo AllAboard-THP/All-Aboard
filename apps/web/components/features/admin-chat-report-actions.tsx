@@ -82,7 +82,7 @@ export function AdminChatReportActions({ reportId, status, canDeleteMessage }: P
               <Button
                 type="button"
                 size="sm"
-                variant="quiet"
+                variant="quietDanger"
                 disabled={pending}
                 data-testid={`admin-chat-report-delete-${reportId}`}
                 onClick={() => {

@@ -204,7 +204,7 @@ export async function MentorDashboardContent({
 
           <Panel
             title={t("myResourcesTitle")}
-            status={publishedCount > 0 ? publishedCount : undefined}
+            status={publishedCount > 0 ? t("publishedCount", { count: publishedCount }) : undefined}
             empty={dashboard.myResources.length === 0 ? t("myResourcesEmpty") : undefined}
           >
             <Rows bare data-testid="mentor-my-resources-list">

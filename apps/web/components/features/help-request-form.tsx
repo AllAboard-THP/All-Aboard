@@ -257,7 +257,7 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
         suggestTagsPending={suggestTagsMutation.isPending}
         onSuggestTags={() => suggestTagsMutation.mutate()}
         suggestTagsError={suggestTagsError}
-        titlePlaceholder={linkedProject ? t("projectTitlePlaceholder") : undefined}
+        titlePlaceholder={linkedProject ? t("projectTitlePlaceholder") : t("titlePlaceholder")}
       />
       {errorMessage ? (
         <p className="m-0 text-sm text-destructive">{errorMessage}</p>

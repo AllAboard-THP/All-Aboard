@@ -388,7 +388,7 @@ function AuthoredMissionCard({
                 {t("cancelMission")}
               </Button>
               {!hasValidation ?
-                <Button size="sm" variant="quiet" onClick={() => setConfirmDelete(true)}>
+                <Button size="sm" variant="quietDanger" onClick={() => setConfirmDelete(true)}>
                   {t("delete")}
                 </Button>
               : null}

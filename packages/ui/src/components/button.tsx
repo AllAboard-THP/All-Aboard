@@ -34,6 +34,9 @@ const buttonVariants = cva(
         // An action that steps back behind the others: withdraw, cancel, delete.
         quiet:
           "font-normal text-muted-foreground underline decoration-border underline-offset-4 hover:text-primary hover:decoration-current disabled:no-underline",
+        // Same step back, for what cannot be undone.
+        quietDanger:
+          "font-normal text-destructive underline decoration-coral-line underline-offset-4 hover:decoration-current disabled:no-underline",
         choice:
           "font-medium text-copy hover:border-arrival-line hover:bg-accent hover:text-accent-foreground aria-pressed:border-arrival-line aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-selected:border-arrival-line aria-selected:bg-accent aria-selected:text-accent-foreground aria-[current]:border-arrival-line aria-[current]:bg-accent aria-[current]:text-accent-foreground",
         // Second row of filters: words only, the chosen one in mint.
@@ -61,7 +64,7 @@ const buttonVariants = cva(
     compoundVariants: [
       { variant: "link", className: "h-auto border-0 px-0" },
       { variant: "choiceText", className: "h-auto border-0 px-0 py-1.5" },
-      { variant: "quiet", className: "h-auto border-0 px-0 py-1.5 not-first:ml-2" },
+      { variant: ["quiet", "quietDanger"], className: "h-auto border-0 px-0 py-1.5 not-first:ml-2" },
     ],
     defaultVariants: {
       variant: "default",

@@ -113,7 +113,7 @@ function RowText({ className, children, ...props }: React.ComponentProps<"p">) {
   return (
     <p
       data-slot="row-text"
-      className={cn("mt-1.5 mb-0 max-w-[34rem] text-sm leading-relaxed text-pretty text-copy", className)}
+      className={cn("mt-1.5 mb-0 max-w-[38rem] text-sm leading-relaxed text-pretty text-copy", className)}
       {...props}
     >
       {typeof children === "string" ? typesetTitle(children) : children}

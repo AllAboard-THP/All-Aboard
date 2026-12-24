@@ -18,7 +18,7 @@ export function AdminSubNav() {
       className="mt-6"
       data-testid="admin-sub-nav"
     >
-      <ChoiceRow>
+      <ChoiceRow className="shadow-[inset_0_-1px_0_var(--line)] max-sm:pb-0">
         {ADMIN_SUB_NAV.map(({ href, navKey, exact }) => {
           const active = isAdminSubNavActive(pathname, href, exact);
           return (
