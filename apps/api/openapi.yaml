@@ -2298,6 +2298,8 @@ paths:
         `{ "type": "inbox.changed", "conversationId": "…" }` when a message is
         sent, edited or deleted in one of the viewer's conversations, or when
         the viewer reads one. The token is checked on connection only.
+        The socket closes with `4401` when the token is refused, and since 0.30.0
+        with `1011` on an unexpected error.
       security:
         - bearerAuth: []
       responses:
@@ -3461,6 +3463,7 @@ paths:
         dropped while a block holds; other frames are ignored.
         Clients ignore unknown `type` values.
         Fermeture : `4401` non authentifié, `4403` non participant, `4503` base indisponible.
+        Since 0.30.0: `1011` `internal_error` on an unexpected error, with the details in the server log only.
         Hub en mémoire — une instance API (mono-replica).
       parameters:
         - name: id

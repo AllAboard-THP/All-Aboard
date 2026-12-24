@@ -106,7 +106,6 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(res.json()).toEqual({ error: "user_not_found" });
     });
 
-    // The query used to fail in an unhandled rejection, which stopped the process.
     it("closes the chat socket of a malformed conversation id", async () => {
       const ws = await app.injectWS(`/conversations/abc/ws?token=${encodeURIComponent(token)}`);
       const code = await new Promise((resolve) => ws.on("close", resolve));
