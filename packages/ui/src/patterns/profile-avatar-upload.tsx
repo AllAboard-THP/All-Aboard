@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "../components/dialog";
 import {
+  clampPan,
   computePixelCrop,
   getCroppedImageBlob,
   type Pan,
@@ -28,7 +29,8 @@ import { cn } from "../lib/utils";
 
 const ACCEPT = "image/jpeg,image/png,image/webp";
 const MAX_BYTES = 5 * 1024 * 1024;
-const CROP_VIEWPORT_PX = 320;
+/** Fits the dialog on a narrow phone. */
+const CROP_VIEWPORT_PX = 256;
 
 export type ProfileAvatarUploadLabels = {
   hint: string;
@@ -129,7 +131,7 @@ function AvatarCropViewport({
         }}
       />
       <div
-        className="pointer-events-none absolute inset-0 rounded-xl ring-2 ring-primary/70 ring-inset"
+        className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/70 shadow-[0_0_0_9999px_rgb(3_5_9/0.6)]"
         aria-hidden
       />
     </div>
@@ -168,6 +170,15 @@ export function ProfileAvatarUploadField({
   const [localError, setLocalError] = useState<string | null>(null);
   const [cropping, setCropping] = useState(false);
 
+  // What shows is what is saved: the photo always covers the frame.
+  const shownPan = useMemo<Pan>(
+    () =>
+      imageSize
+        ? clampPan(imageSize.width, imageSize.height, pan, zoom, CROP_VIEWPORT_PX)
+        : pan,
+    [imageSize, pan, zoom],
+  );
+
   const pixelCrop = useMemo<PixelCrop | null>(() => {
     if (!imageSize) {
       return null;
@@ -175,11 +186,11 @@ export function ProfileAvatarUploadField({
     return computePixelCrop(
       imageSize.width,
       imageSize.height,
-      pan,
+      shownPan,
       zoom,
       CROP_VIEWPORT_PX,
     );
-  }, [imageSize, pan, zoom]);
+  }, [imageSize, shownPan, zoom]);
 
   const closeCrop = useCallback(() => {
     if (cropSrc) {
@@ -251,14 +262,14 @@ export function ProfileAvatarUploadField({
   return (
     <div className={cn("space-y-3", className)}>
       <p className="text-sm text-muted-foreground">{labels.hint}</p>
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex items-center gap-4">
         <Avatar className="size-16 shrink-0">
           {hasAvatar ? (
             <AvatarImage src={avatarUrl} alt={displayName} />
           ) : null}
           <AvatarFallback className="text-lg">{initials}</AvatarFallback>
         </Avatar>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col items-start sm:flex-row sm:items-center sm:gap-2">
           <Button
             type="button"
             variant="outline"
@@ -277,6 +288,7 @@ export function ProfileAvatarUploadField({
               type="button"
               variant="quiet"
               size="sm"
+              className="max-sm:not-first:ml-0"
               disabled={disabled || uploading || cropping}
               onClick={() => void onRemove()}
             >
@@ -304,7 +316,7 @@ export function ProfileAvatarUploadField({
           }
         }}
       >
-        <DialogContent className="max-w-md gap-4">
+        <DialogContent className="gap-4 sm:max-w-md" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{labels.cropTitle}</DialogTitle>
           </DialogHeader>
@@ -312,7 +324,7 @@ export function ProfileAvatarUploadField({
             <AvatarCropViewport
               imageSrc={cropSrc}
               imageSize={imageSize}
-              pan={pan}
+              pan={shownPan}
               zoom={zoom}
               onPanChange={setPan}
               onImageLoad={setImageSize}
@@ -328,7 +340,7 @@ export function ProfileAvatarUploadField({
             className="w-full accent-primary"
             aria-label="Zoom"
           />
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"

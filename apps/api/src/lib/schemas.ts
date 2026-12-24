@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  AVATAR_MAX_BASE64_LENGTH,
+  AVATAR_MIME_TYPES,
+} from "../services/avatar-upload-rules.js";
 
 export const createHelpRequestBodySchema = z.object({
   title: z.string().min(1).max(500),
@@ -70,11 +74,9 @@ export const updateUserMeBodySchema = z
     message: "at_least_one_field",
   });
 
-const AVATAR_MAX_BASE64_LENGTH = Math.ceil((5 * 1024 * 1024 * 4) / 3);
-
 export const uploadAvatarBodySchema = z.object({
   imageBase64: z.string().min(1).max(AVATAR_MAX_BASE64_LENGTH),
-  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  mimeType: z.enum(AVATAR_MIME_TYPES),
 });
 
 export type PublicUserTab = "posts" | "responses";

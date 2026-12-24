@@ -23,10 +23,6 @@ import {
 import { SESSION_MAX_AGE_SECONDS } from "./auth/session.js";
 import { jwtSecret } from "./lib/auth-helpers.js";
 import {
-  ensureAvatarStorageDir,
-  getAvatarStorageDir,
-} from "./lib/avatar-storage.js";
-import {
   assertMessageMediaStorageReady,
   ensureMessageMediaStorageDir,
   getMessageMediaStorageDir,
@@ -196,13 +192,7 @@ export async function buildApp(options?: BuildAppOptions) {
     githubToken: process.env.GITHUB_TOKEN?.trim() || undefined,
   });
   registerProjectTeamRoutes(app, db);
-  await ensureAvatarStorageDir();
   assertMessageMediaStorageReady();
-  await app.register(fastifyStatic, {
-    root: getAvatarStorageDir(),
-    prefix: "/uploads/avatars/",
-    decorateReply: false,
-  });
   if (getMessageMediaStorageMode() === "local") {
     await ensureMessageMediaStorageDir();
     await app.register(fastifyStatic, {
