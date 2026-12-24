@@ -56,7 +56,6 @@ test.describe("parcours création demande", () => {
       page.getByRole("heading", { level: 1, name: "Feed communautaire" }),
     ).toBeVisible();
 
-    // SSR feed may be briefly cached; search forces a fresh filtered fetch.
     const searchTerm = title.slice(0, 40);
     await page.getByRole("searchbox", { name: "Rechercher dans le feed" }).fill(searchTerm);
     await page.getByRole("button", { name: "Rechercher" }).click();

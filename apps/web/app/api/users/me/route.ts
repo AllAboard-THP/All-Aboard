@@ -3,7 +3,9 @@ import {
   getAccessToken,
   missingTokenResponse,
   relayJsonResponse,
+  revalidateAfterChange,
 } from "@/lib/bff-relay";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 export async function PATCH(request: Request) {
   const token = await getAccessToken();
@@ -19,5 +21,7 @@ export async function PATCH(request: Request) {
     },
     body,
   });
+  // The name of the member shows on what they wrote.
+  revalidateAfterChange(res, [CACHE_TAGS.helpRequests, CACHE_TAGS.resources]);
   return relayJsonResponse(res);
 }

@@ -1,4 +1,5 @@
 import { relayAuthenticatedFetch } from "@/lib/bff-relay";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -14,14 +15,21 @@ export async function GET(_request: Request, context: RouteContext) {
 export async function PATCH(request: Request, context: RouteContext) {
   const { id } = await context.params;
   const body = await request.text();
-  return relayAuthenticatedFetch(projectPath(id), {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: body.trim().length > 0 ? body : "{}",
-  });
+  // Help requests show the title of their project.
+  return relayAuthenticatedFetch(
+    projectPath(id),
+    {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: body.trim().length > 0 ? body : "{}",
+    },
+    [CACHE_TAGS.helpRequests],
+  );
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
   const { id } = await context.params;
-  return relayAuthenticatedFetch(projectPath(id), { method: "DELETE" });
+  return relayAuthenticatedFetch(projectPath(id), { method: "DELETE" }, [
+    CACHE_TAGS.helpRequests,
+  ]);
 }

@@ -449,7 +449,9 @@ Scenarios: [apps/web/e2e/](../apps/web/e2e/) — feed, help-request, admin, land
 | Smoke | `scripts/smoke-dev.sh` (`pnpm smoke:dev`) — includes `GET /help-requests/:id` when auth smoke runs |
 | E2E Playwright | `apps/web/e2e/`, `playwright.config.ts`, `scripts/e2e-playwright.sh` (`pnpm test:e2e`) |
 
-**Cache:** `fetchFeed` — `next: { revalidate: 60 }`; BFF `/api/feed` — `cache: 'no-store'`.
+**Cache:** the public server reads stay in the Next.js data cache: 60 seconds for the feed, help requests and resources, 5 minutes for subjects. Each carries a tag from `apps/web/lib/cache-tags.ts`. BFF reads (`/api/feed`…) use `cache: 'no-store'`.
+
+A BFF route that changes cached data passes its tags to `relayAuthenticatedFetch` (or calls `revalidateAfterChange`), so members see their change on the next page. A new route that changes a help request, a resource or a subject count must do the same, and be added to `apps/web/tests/bff-cache-tags.test.ts`. The cache lives in each web process: with several instances, the others keep the old version until it expires.
 
 ---
 

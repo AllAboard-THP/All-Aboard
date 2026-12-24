@@ -1,4 +1,5 @@
 import { relayAuthenticatedFetch } from "@/lib/bff-relay";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 type RouteContext = { params: Promise<{ id: string; userId: string }> };
 
@@ -8,5 +9,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
   return relayAuthenticatedFetch(
     `/projects/${encodeURIComponent(id)}/contributors/${encodeURIComponent(userId)}`,
     { method: "DELETE" },
+    // The help requests of a removed member leave the project.
+    [CACHE_TAGS.helpRequests],
   );
 }

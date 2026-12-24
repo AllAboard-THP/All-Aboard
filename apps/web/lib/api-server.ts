@@ -56,6 +56,7 @@ import type {
   UserRole,
 } from "@allaboard/types";
 
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import {
   buildFeedQueryString,
   FEED_DEFAULT_LIMIT,
@@ -964,7 +965,7 @@ export async function fetchFeed(
   const url = `${getApiBaseUrl()}/feed${query}`;
   try {
     const res = await fetch(url, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: [CACHE_TAGS.helpRequests] },
     });
     if (!res.ok) {
       return {
@@ -995,7 +996,7 @@ export async function fetchSubjects(): Promise<FetchSubjectsResult> {
   const url = `${getApiBaseUrl()}/subjects`;
   try {
     const res = await fetch(url, {
-      next: { revalidate: 300 },
+      next: { revalidate: 300, tags: [CACHE_TAGS.subjects] },
     });
     if (!res.ok) {
       return {
@@ -1029,7 +1030,7 @@ export async function fetchSubjectBySlug(
   const url = `${getApiBaseUrl()}/subjects/${encodeURIComponent(slug)}`;
   try {
     const { ok, status, json } = await fetchJson(url, {
-      next: { revalidate: 300 },
+      next: { revalidate: 300, tags: [CACHE_TAGS.subjects] },
     });
     if (status === 404) {
       return { ok: false, error: "not_found", status: 404 };
@@ -1056,7 +1057,7 @@ export async function fetchHelpRequest(
   const url = `${getApiBaseUrl()}/help-requests/${encodeURIComponent(id)}`;
   try {
     const { ok, status, json } = await fetchJson(url, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: [CACHE_TAGS.helpRequests] },
     });
     if (status === 404) {
       return { ok: false, error: "not_found", status: 404 };
@@ -1277,7 +1278,7 @@ export async function fetchResources(
   const url = `${getApiBaseUrl()}/resources${query}`;
   try {
     const { ok, status, json } = await fetchJson(url, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: [CACHE_TAGS.resources] },
     });
     if (!ok) {
       return { ok: false, error: `Resources HTTP ${status}` };
@@ -1304,7 +1305,9 @@ export async function fetchResource(
     // Members read it live: authors come back here right after an edit.
     const { ok, status, json } = await fetchJson(
       url,
-      accessToken ? bearer(accessToken) : { next: { revalidate: 60 } },
+      accessToken
+        ? bearer(accessToken)
+        : { next: { revalidate: 60, tags: [CACHE_TAGS.resources] } },
     );
     if (status === 404) {
       return { ok: false, error: "not_found", status: 404 };

@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api-server";
+import { revalidateAfterChange } from "@/lib/bff-relay";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 export async function POST(request: Request) {
   const cookieStore = await cookies();
@@ -17,6 +19,7 @@ export async function POST(request: Request) {
     },
     body,
   });
+  revalidateAfterChange(res, [CACHE_TAGS.helpRequests, CACHE_TAGS.subjects]);
   const text = await res.text();
   return new NextResponse(text, {
     status: res.status,
