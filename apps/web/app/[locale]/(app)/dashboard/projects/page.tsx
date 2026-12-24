@@ -15,7 +15,7 @@ export default async function DashboardProjectsPage() {
     redirect({ href: "/login?returnTo=%2Fdashboard%2Fprojects", locale });
   }
   const me = await fetchAuthMe(token!);
-  const userId = me.ok ? (me.data.id ?? me.data.userId) : null;
+  const userId = me.ok ? me.data.userId : null;
   if (!userId) {
     redirect({ href: "/login?returnTo=%2Fdashboard%2Fprojects", locale });
   }

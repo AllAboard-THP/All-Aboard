@@ -38,17 +38,12 @@ import { fetchAuthMe, patchUserProfile } from "@/lib/patch-user-profile";
 import {
   buildAvatarUploadLabels,
   buildProfilePageLabels,
-  formatMemberSinceLabel,
   mapAuthMeToIdentity,
   mapStats,
   roleLabelFor,
 } from "@/lib/profile-mappers";
 import { submitProfileCompletion } from "@/lib/submit-profile-completion";
 import { deleteAvatar, uploadAvatar } from "@/lib/upload-avatar";
-
-function resolvePublicProfileId(me: AuthMeResponse): string | null {
-  return me.id ?? null;
-}
 
 export function ProfilePage() {
   const legacyLabels = useLegacyLabels();
@@ -130,10 +125,7 @@ export function ProfilePage() {
         const [catalog] = await Promise.all([
           fetchSubjectCatalog().catch(() => [] as ProfileSubjectCatalogItem[]),
           (async () => {
-            const publicId = resolvePublicProfileId(me);
-            if (publicId) {
-              await loadActivity(publicId);
-            }
+            await loadActivity(me.userId);
           })(),
         ]);
         if (!cancelled) {
@@ -156,15 +148,10 @@ export function ProfilePage() {
     };
   }, [loadActivity, router, t]);
 
-  const memberSinceLabel = useMemo(() => {
-    if (!profile?.createdAt) return undefined;
-    return formatMemberSinceLabel(profile.createdAt, locale, t);
-  }, [profile?.createdAt, locale, t]);
-
   const identity = useMemo(() => {
     if (!profile) return null;
-    return mapAuthMeToIdentity(profile, memberSinceLabel ?? "");
-  }, [profile, memberSinceLabel]);
+    return mapAuthMeToIdentity(profile, "");
+  }, [profile]);
 
   const headerProfile = useMemo(() => {
     if (!identity) return null;
@@ -181,8 +168,6 @@ export function ProfilePage() {
       replies: [],
     };
   }, [bioDraft, identity, stats]);
-
-  const publicProfileId = profile ? resolvePublicProfileId(profile) : null;
 
   const cguAcceptedLabel = profile?.cguAcceptedAt
     ? t("cguAcceptedOn", {
@@ -360,14 +345,12 @@ export function ProfilePage() {
       eyebrow={
         <span className="flex flex-wrap items-center gap-3">
           <span>{t("eyebrow")}</span>
-          {publicProfileId ? (
-            <Link
-              href={`/users/${publicProfileId}`}
-              className="text-meta font-semibold normal-case tracking-normal text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
-            >
-              {t("publicProfileLink")}
-            </Link>
-          ) : null}
+          <Link
+            href={`/users/${profile.userId}`}
+            className="text-meta font-semibold normal-case tracking-normal text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+          >
+            {t("publicProfileLink")}
+          </Link>
         </span>
       }
       header={
@@ -377,7 +360,6 @@ export function ProfilePage() {
           showMessageCta={false}
           avatarUrl={avatarDraft.trim() || identity.avatarUrl}
           roleBadgeLabel={roleLabelFor(identity.role, pageLabels)}
-          memberSinceLabel={memberSinceLabel}
           editButtonLabel={pageLabels.editProfile}
           onEditClick={scrollToIdentityForm}
         />
@@ -438,7 +420,7 @@ export function ProfilePage() {
           />
           <ProfileAccountPanel
             labels={pageLabels}
-            email={profile.email ?? profile.userId}
+            email={profile.userId}
             cguAcceptedLabel={cguAcceptedLabel}
             notifyOnComment={notifyOnComment}
             notifyOnMessage={notifyOnMessage}
