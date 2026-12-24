@@ -1,5 +1,9 @@
 import "./fastify-augmentation.js";
-import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import Fastify, {
+  type FastifyError,
+  type FastifyReply,
+  type FastifyRequest,
+} from "fastify";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
@@ -88,6 +92,24 @@ export async function buildApp(options?: BuildAppOptions) {
   const suggestTags = options?.suggestTags;
 
   const app = Fastify({ logger: false });
+
+  // An unexpected error can carry SQL and its parameters (Drizzle puts both in
+  // the message): it goes to the server log, never to the caller. Fastify and
+  // its plugins set `statusCode` on the 4xx errors they raise (bad JSON, file
+  // too large...): those keep Fastify's own answer.
+  app.setErrorHandler<FastifyError>((error, request, reply) => {
+    const status = error.statusCode ?? 500;
+    if (status >= 400 && status < 500) {
+      reply.send(error);
+      return;
+    }
+    // The route pattern, not the URL: a query string can hold a token.
+    console.error(
+      `api: ${request.method} ${request.routeOptions.url ?? "(no route)"} failed`,
+      error,
+    );
+    reply.code(500).send({ error: "internal_error" });
+  });
 
   await registerOpenApiDocs(app);
 

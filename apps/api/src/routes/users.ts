@@ -4,6 +4,7 @@ import type {
   PublicUserResponse,
   UpdateUserMeResponse,
 } from "@allaboard/types";
+import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import { helpRequests, responses, subjects, users } from "../db/schema.js";
 import { getJwtUser, authorIdKeysFromRow } from "../lib/auth-helpers.js";
@@ -22,7 +23,6 @@ import {
   loadCompetenceSubjects,
   loadUserFromJwtSub,
   loadUserById,
-  loadUserByEmail,
   syncMentorSubjects,
 } from "../services/user-profile.js";
 
@@ -98,8 +98,7 @@ export function registerUserRoutes(
       }
 
       const { id } = request.params as { id: string };
-      const row =
-        (await loadUserById(db, id)) ?? (await loadUserByEmail(db, id));
+      const row = isUuid(id) ? await loadUserById(db, id) : null;
       if (!row) {
         return reply.code(404).send({ error: "user_not_found" });
       }

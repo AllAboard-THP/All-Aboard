@@ -8,7 +8,10 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.29.0
+
+    Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
+    the server log. An id in the path that is not a UUID answers 404, like an unknown one.
+  version: 0.30.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -2495,6 +2498,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found`: the id is not a UUID. `message_not_found`: see `around` and `before`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Base indisponible
           content:
@@ -2554,6 +2563,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found`: the id is not a UUID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Base indisponible
           content:
@@ -2590,6 +2605,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Non participant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found`: the id is not a UUID"
           content:
             application/json:
               schema:

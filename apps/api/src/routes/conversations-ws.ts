@@ -1,6 +1,7 @@
 import websocket from "@fastify/websocket";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
+import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   broadcastChatEventExcept,
@@ -73,11 +74,10 @@ export async function registerConversationWsRoutes(
           return;
         }
 
-        const allowed = await isConversationParticipant(
-          db,
-          conversationId,
-          user.id,
-        );
+        // A malformed id would make the query fail outside any error handler.
+        const allowed =
+          isUuid(conversationId) &&
+          (await isConversationParticipant(db, conversationId, user.id));
         if (!allowed) {
           socket.close(4403, "forbidden");
           return;

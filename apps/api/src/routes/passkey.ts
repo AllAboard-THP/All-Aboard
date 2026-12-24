@@ -23,6 +23,7 @@ import {
   deletePasskeyForUser,
   listPasskeysForUser,
 } from "../auth/passkey/credentials.js";
+import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   currentMemberAccount,
@@ -245,7 +246,9 @@ export function registerPasskeyRoutes(
       }
 
       const { id } = request.params as { id: string };
-      const result = await deletePasskeyForUser(db, id, authUser.id);
+      const result = isUuid(id)
+        ? await deletePasskeyForUser(db, id, authUser.id)
+        : "not_found";
       if (result === "not_found") {
         return reply.code(404).send({ error: "not_found" });
       }
