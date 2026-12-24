@@ -26,7 +26,7 @@ export default async function MissionPage({ params }: Props) {
   return (
     <MissionDetailContent
       mission={result.data.item}
-      viewerId={me.ok ? (me.data.id ?? me.data.userId) : ""}
+      viewerId={me.ok ? me.data.userId : ""}
     />
   );
 }
