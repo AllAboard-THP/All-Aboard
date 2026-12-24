@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { AuthMeResponse } from "@allaboard/types";
 
 import { HelpRequestEditForm } from "@/components/features/help-request-edit-form";
 import { HelpRequestOwnerActions } from "@/components/features/help-request-owner-actions";
@@ -75,7 +76,8 @@ function renderWithQuery(ui: React.ReactElement) {
   );
 }
 
-function mockAuthMe(userId: string | null, id?: string) {
+/** Same fields as the API: the account id is `userId`, there is no `id`. */
+function mockAuthMe(userId: string | null) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -84,7 +86,12 @@ function mockAuthMe(userId: string | null, id?: string) {
         if (!userId) {
           return new Response(null, { status: 401 });
         }
-        return Response.json({ userId, id, role: "user" });
+        const me: AuthMeResponse = {
+          userId,
+          role: "student",
+          displayName: "Bob Dev",
+        };
+        return Response.json(me);
       }
       if (url.includes("/api/subjects")) {
         return Response.json({
@@ -387,7 +394,7 @@ describe("HelpRequestDetailClient +1 shortcut", () => {
   });
 
   it("takes the request author to the +1 card of a registered replier", async () => {
-    mockAuthMe(askerId, askerId);
+    mockAuthMe(askerId);
     renderWithQuery(
       <HelpRequestDetailClient requestId={requestId} initialDetail={detail} />,
     );
@@ -403,7 +410,7 @@ describe("HelpRequestDetailClient +1 shortcut", () => {
   });
 
   it("is hidden from members who did not write the request", async () => {
-    mockAuthMe("someone-else", "someone-else");
+    mockAuthMe("someone-else");
     renderWithQuery(
       <HelpRequestDetailClient requestId={requestId} initialDetail={detail} />,
     );

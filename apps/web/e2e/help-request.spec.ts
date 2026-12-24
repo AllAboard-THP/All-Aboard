@@ -8,9 +8,24 @@ function e2eTitle(label: string): string {
   return `Demande E2E Playwright ${label} avec titre assez long ${Date.now()}`;
 }
 
-async function loginAsBob(page: import("@playwright/test").Page) {
+async function loginAs(page: import("@playwright/test").Page, email: string) {
   const res = await page.request.post("/api/auth/login", {
-    data: { email: "bob@dev.local", password: loginPassword },
+    data: { email, password: loginPassword },
+  });
+  expect(res.ok()).toBeTruthy();
+}
+
+async function loginAsBob(page: import("@playwright/test").Page) {
+  await loginAs(page, "bob@dev.local");
+}
+
+async function postReply(
+  page: import("@playwright/test").Page,
+  requestId: string,
+  body: string,
+) {
+  const res = await page.request.post(`/api/help-requests/${requestId}/responses`, {
+    data: { body },
   });
   expect(res.ok()).toBeTruthy();
 }
@@ -67,6 +82,46 @@ test.describe("parcours création demande", () => {
 
     await page.goto(detailUrl);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  });
+});
+
+test.describe("raccourci +1 sous les réponses", () => {
+  test("l'auteur de la demande peut donner un +1 à chaque autre membre", async ({
+    page,
+  }) => {
+    // Through the API: the page keeps its first render for a minute, so it must not be opened
+    // before the replies exist.
+    await loginAsBob(page);
+    const createRes = await page.request.post("/api/help-requests", {
+      data: { title: e2eTitle("+1") },
+    });
+    expect(createRes.ok()).toBeTruthy();
+    const requestId = ((await createRes.json()) as { item: { id: string } }).item.id;
+    await postReply(page, requestId, "Précision de Bob");
+
+    await loginAs(page, "alice@dev.local");
+    await postReply(page, requestId, "Réponse d'Alice");
+    await loginAs(page, "admin@dev.local");
+    await postReply(page, requestId, "Réponse de l'admin");
+
+    // A replier did not ask: no shortcut for them.
+    await page.goto(`/requests/${requestId}`);
+    await expect(page.getByTestId("response-item-owned")).toBeVisible();
+    await expect(page.getByTestId("response-give-certification")).toHaveCount(0);
+
+    await loginAsBob(page);
+    await page.goto(`/requests/${requestId}`);
+    await expect(page.getByTestId("response-item")).toHaveCount(3);
+    const shortcuts = page.getByTestId("response-give-certification");
+    await expect(shortcuts).toHaveText([
+      "Donner un +1 à Alice Mentor",
+      "Donner un +1 à Admin Dev",
+    ]);
+
+    await shortcuts.first().click();
+    await expect(page).toHaveURL(/\/users\/[0-9a-f-]{36}#certifications$/i, {
+      timeout: 30_000,
+    });
   });
 });
 

@@ -298,8 +298,8 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
   const isMentor = authQuery.data?.role === "mentor";
   const isAuthenticated = Boolean(authQuery.data);
   const viewerAskedRequest =
-    Boolean(authQuery.data?.id) &&
-    authQuery.data?.id === initialDetail.item.authorProfileId;
+    Boolean(authQuery.data?.userId) &&
+    authQuery.data?.userId === initialDetail.item.authorProfileId;
   const loginHref = `/login?returnTo=${encodeURIComponent(`/requests/${requestId}`)}`;
 
   useEffect(() => {
