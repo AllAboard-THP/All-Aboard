@@ -34,6 +34,7 @@ import {
 import { loadHelpRequestRow } from "../lib/help-request-query.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
 import { loadRequestProjects } from "../lib/project-help.js";
+import { isProjectContributor } from "../lib/project-team.js";
 import {
   authorProfileFor,
   loadAuthorProfiles,
@@ -287,7 +288,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      // Only the owner can say their project needs help (projects.md, slice 8).
+      // Only the team can say its project needs help (projects.md, slices 8 and 9).
       let project: { id: string; title: string } | undefined;
       if (parsed.data.projectId) {
         const [row] = await db
@@ -298,7 +299,10 @@ export function registerHelpRequestRoutes(
         if (!row) {
           return reply.code(400).send({ error: "invalid_project" });
         }
-        if (row.ownerId !== authUser.id) {
+        if (
+          row.ownerId !== authUser.id &&
+          !(await isProjectContributor(db, row.id, authUser.id))
+        ) {
           return reply.code(403).send({ error: "project_not_owned" });
         }
         project = { id: row.id, title: row.title };

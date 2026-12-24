@@ -1,0 +1,71 @@
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+
+import { Button } from "@allaboard/ui/components/button";
+
+import { useRouter } from "@/i18n/navigation";
+import { MEMBER_SIGNING_QUERY_KEY } from "@/lib/member-signing-client";
+import { updateMyContribution } from "@/lib/project-client";
+import { useTeamError } from "@/lib/use-team-error";
+
+type Props = {
+  projectId: string;
+  /** Accepting withdraws the member's +1: said before the button. */
+  hasVoted: boolean;
+  /** On the project page the answer is the main action; in a list it is one of many. */
+  main?: boolean;
+};
+
+/** Accept or decline an invitation to contribute (projects.md, slice 9). */
+export function ProjectInvitationAnswer({ projectId, hasVoted, main = false }: Props) {
+  const t = useTranslations("projects.invitation");
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (status: "accepted" | "declined") => updateMyContribution(projectId, status),
+    onSuccess: (_, status) => {
+      if (status === "accepted" && hasVoted) {
+        // The withdrawn +1 may have a deposit to take back: the project page has the prompt.
+        void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
+        router.push(`/projects/${projectId}`);
+      }
+      router.refresh();
+    },
+  });
+  const error = useTeamError(mutation.error);
+
+  return (
+    <div className="flex flex-col gap-3" data-testid="project-invitation-answer">
+      {hasVoted ?
+        <p className="m-0 max-w-[38rem] text-sm leading-relaxed text-copy">{t("voteWithdrawn")}</p>
+      : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size={main ? "default" : "sm"}
+          variant={main ? "default" : "soft"}
+          disabled={mutation.isPending}
+          data-testid="project-invitation-accept"
+          onClick={() => mutation.mutate("accepted")}
+        >
+          {t("accept")}
+        </Button>
+        <Button
+          size={main ? "default" : "sm"}
+          variant="quiet"
+          disabled={mutation.isPending}
+          data-testid="project-invitation-decline"
+          onClick={() => mutation.mutate("declined")}
+        >
+          {t("decline")}
+        </Button>
+      </div>
+      {error ?
+        <p className="m-0 text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      : null}
+    </div>
+  );
+}

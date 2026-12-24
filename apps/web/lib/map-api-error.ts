@@ -33,6 +33,14 @@ export type ApiErrorMessageKey =
   | "skillNotOnProject"
   | "invalidProject"
   | "projectNotOwned"
+  | "selfInvite"
+  | "alreadyInvited"
+  | "alreadyContributor"
+  | "teamFull"
+  | "invitationDeclined"
+  | "invitationNotPending"
+  | "notContributor"
+  | "contributorNotFound"
   | "invalidRepo"
   | "readmeNotFound"
   | "readmeTooLarge"
@@ -120,6 +128,14 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   skill_not_on_project: "skillNotOnProject",
   invalid_project: "invalidProject",
   project_not_owned: "projectNotOwned",
+  self_invite: "selfInvite",
+  already_invited: "alreadyInvited",
+  already_contributor: "alreadyContributor",
+  team_full: "teamFull",
+  invitation_declined: "invitationDeclined",
+  invitation_not_pending: "invitationNotPending",
+  not_contributor: "notContributor",
+  contributor_not_found: "contributorNotFound",
   invalid_repo: "invalidRepo",
   readme_not_found: "readmeNotFound",
   readme_too_large: "readmeTooLarge",

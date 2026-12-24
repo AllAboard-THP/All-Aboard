@@ -387,6 +387,14 @@ export const projectsListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
+/** `POST /projects/:id/contributors` */
+export const inviteContributorBodySchema = z.object({ userId: z.string().uuid() }).strict();
+
+/** `PATCH /projects/:id/contributors/me` */
+export const updateMyContributionBodySchema = z
+  .object({ status: z.enum(["accepted", "declined", "left"]) })
+  .strict();
+
 /** `GET /projects/readme?repo=` */
 export const projectReadmeQuerySchema = z.object({
   repo: githubRepoUrlSchema,

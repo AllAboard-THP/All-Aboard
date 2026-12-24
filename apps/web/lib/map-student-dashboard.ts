@@ -145,6 +145,8 @@ export type SidebarBadgeCounts = {
   messageCount: number;
   feedCount: number;
   dashboardCount: number;
+  /** Invitations to contribute to a project. */
+  projectCount: number;
 };
 
 export function sidebarBadgesFromFixture(
@@ -154,5 +156,6 @@ export function sidebarBadgesFromFixture(
     messageCount: fixture.badgeCounts?.messages ?? 0,
     feedCount: fixture.badgeCounts?.feed ?? 0,
     dashboardCount: fixture.badgeCounts?.dashboard ?? 0,
+    projectCount: 0,
   };
 }

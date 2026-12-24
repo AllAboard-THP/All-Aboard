@@ -1359,6 +1359,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(JSON.parse(res.payload)).toEqual({
         unreadMessages: 0,
         answeredHelpRequests: 2,
+        projectInvitations: 0,
       });
 
       const anonymous = await app.inject({ method: "GET", url: "/me/badges" });
@@ -1855,6 +1856,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(JSON.parse(badgesRes.payload)).toEqual({
         unreadMessages: 1,
         answeredHelpRequests: 0,
+        projectInvitations: 0,
       });
 
       const readRes = await app.inject({
@@ -1899,6 +1901,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(JSON.parse(badgesAfterRead.payload)).toEqual({
         unreadMessages: 0,
         answeredHelpRequests: 0,
+        projectInvitations: 0,
       });
 
       const historyRes = await app.inject({

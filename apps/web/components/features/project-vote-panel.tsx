@@ -35,6 +35,8 @@ type Props = {
   proof?: ProjectProof;
   /** The owner sees the counts, not the controls. */
   isOwner: boolean;
+  /** A co-contributor neither (slice 9), but may still have a withdrawal to confirm. */
+  isContributor?: boolean;
   /** Logged out: a sign-in link replaces the controls. */
   signedIn: boolean;
 };
@@ -56,8 +58,10 @@ export function ProjectVotePanel({
   initialViewerSkillIds,
   proof,
   isOwner,
+  isContributor = false,
   signedIn,
 }: Props) {
+  const onTeam = isOwner || isContributor;
   const t = useTranslations("projects.vote");
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
@@ -122,7 +126,7 @@ export function ProjectVotePanel({
   const countFor = (skillId: string) =>
     vouches.find((vouch) => vouch.skillId === skillId)?.count ?? 0;
   const vouched = skills.filter((skill) => countFor(skill.id) > 0);
-  const canPick = signedIn && !isOwner && skills.length > 0;
+  const canPick = signedIn && !onTeam && skills.length > 0;
 
   return (
     <Recognition
@@ -134,7 +138,7 @@ export function ProjectVotePanel({
           className="flex flex-wrap items-center gap-x-5 gap-y-3 empty:hidden"
           data-testid="project-vote-panel"
         >
-          {isOwner ?
+          {onTeam ?
             null
           : !signedIn ?
             <Link

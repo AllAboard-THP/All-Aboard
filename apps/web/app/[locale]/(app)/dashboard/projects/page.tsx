@@ -3,11 +3,11 @@ import { getLocale } from "next-intl/server";
 
 import { DashboardProjects } from "@/components/features/dashboard-projects";
 import { redirect } from "@/i18n/navigation";
-import { fetchAuthMe, fetchUserProjects } from "@/lib/api-server";
+import { fetchAuthMe, fetchProjectInvitations, fetchUserProjects } from "@/lib/api-server";
 
 export const dynamic = "force-dynamic";
 
-/** Dashboard: the viewer's own projects, and the way to add one. */
+/** Dashboard: invitations, the viewer's projects, and the way to add one. */
 export default async function DashboardProjectsPage() {
   const locale = await getLocale();
   const token = (await cookies()).get("access_token")?.value;
@@ -19,8 +19,15 @@ export default async function DashboardProjectsPage() {
   if (!userId) {
     redirect({ href: "/login?returnTo=%2Fdashboard%2Fprojects", locale });
   }
-  const projects = await fetchUserProjects(userId!);
+  const [projects, invitations] = await Promise.all([
+    fetchUserProjects(userId!),
+    fetchProjectInvitations(token!),
+  ]);
   return (
-    <DashboardProjects userId={userId!} items={projects.ok ? projects.data.items : null} />
+    <DashboardProjects
+      userId={userId!}
+      items={projects.ok ? projects.data.items : null}
+      invitations={invitations.ok ? invitations.data.items : []}
+    />
   );
 }

@@ -26,7 +26,9 @@ import type {
   MentorFeedItem,
   MentorFeedResponse,
   MissionResponse,
+  ProjectInvitationsResponse,
   ProjectResponse,
+  ProjectTeamResponse,
   ProjectsResponse,
   MissionsResponse,
   MyMissionApplicationsResponse,
@@ -1213,14 +1215,21 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
   if (typeof json !== "object" || json === null) {
     throw new Error("Invalid badges payload");
   }
-  const { unreadMessages, answeredHelpRequests } = json as Record<string, unknown>;
+  const { unreadMessages, answeredHelpRequests, projectInvitations } = json as Record<
+    string,
+    unknown
+  >;
   if (typeof unreadMessages !== "number" || typeof answeredHelpRequests !== "number") {
     throw new Error("Invalid badges payload");
   }
-  return { unreadMessages, answeredHelpRequests };
+  return {
+    unreadMessages,
+    answeredHelpRequests,
+    projectInvitations: typeof projectInvitations === "number" ? projectInvitations : 0,
+  };
 }
 
-/** Sidebar counters: two COUNT queries server-side instead of two full lists. */
+/** Sidebar counters: COUNT queries server-side instead of full lists. */
 export async function fetchMeBadges(
   accessToken: string,
 ): Promise<FetchMeBadgesResult> {
@@ -1736,6 +1745,29 @@ export function fetchProject(
     `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}`,
     accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Project",
+  );
+}
+
+/** Team page (`GET /projects/:id/contributors`, slice 9): owner or admin, 403 otherwise. */
+export function fetchProjectTeam(
+  id: string,
+  accessToken: string,
+): Promise<FetchJsonResult<ProjectTeamResponse>> {
+  return fetchTypedJson<ProjectTeamResponse>(
+    `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}/contributors`,
+    bearer(accessToken),
+    "Project team",
+  );
+}
+
+/** Invitations waiting for the viewer's answer (`GET /me/project-invitations`, slice 9). */
+export function fetchProjectInvitations(
+  accessToken: string,
+): Promise<FetchJsonResult<ProjectInvitationsResponse>> {
+  return fetchTypedJson<ProjectInvitationsResponse>(
+    `${getApiBaseUrl()}/me/project-invitations`,
+    bearer(accessToken),
+    "Project invitations",
   );
 }
 
