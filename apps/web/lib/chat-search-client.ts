@@ -59,8 +59,17 @@ export async function fetchOlderMessages(
   limit = 50,
 ): Promise<MessagesListResponse> {
   const params = new URLSearchParams({ before: beforeId, limit: String(limit) });
+  return fetchMessages(conversationId, `?${params}`);
+}
+
+/** The newest page of messages, as the thread opens on it. */
+export function fetchLatestMessages(conversationId: string): Promise<MessagesListResponse> {
+  return fetchMessages(conversationId);
+}
+
+async function fetchMessages(conversationId: string, query = ""): Promise<MessagesListResponse> {
   const res = await fetch(
-    `/api/conversations/${encodeURIComponent(conversationId)}/messages?${params}`,
+    `/api/conversations/${encodeURIComponent(conversationId)}/messages${query}`,
     { credentials: "include", cache: "no-store" },
   );
   const text = await res.text();

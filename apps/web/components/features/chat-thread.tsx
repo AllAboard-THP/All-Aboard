@@ -79,7 +79,7 @@ import { APP_TIME_ZONE } from "@/lib/app-time-zone";
 import { formatDay } from "@/lib/format-datetime";
 import { buildConversationWsUrl } from "@/lib/public-api-url";
 import { stripImageMetadata } from "@/lib/chat-image-upload";
-import { fetchOlderMessages, prependOlder } from "@/lib/chat-search-client";
+import { fetchLatestMessages, fetchOlderMessages, prependOlder } from "@/lib/chat-search-client";
 import { Link } from "@/i18n/navigation";
 import { useRouter } from "@/i18n/navigation";
 
@@ -126,6 +126,8 @@ function isBlockedError(error: unknown): boolean {
 }
 
 type DisplayMessage = ChatMessage & { optimistic?: boolean };
+/** Applying a change twice gives the same list as applying it once. */
+type MessagesChange = (messages: DisplayMessage[]) => DisplayMessage[];
 
 function formatMessageTime(iso: string, locale: AppLocale): string {
   const bcp47 = locale === "fr" ? "fr-FR" : "en-US";
@@ -168,6 +170,41 @@ function missedMessages(shown: DisplayMessage[], latestPage: ChatMessage[]): Cha
   const shownIds = new Set(shown.map((message) => message.id));
   const firstShown = latestPage.findIndex((message) => shownIds.has(message.id));
   return latestPage.slice(firstShown + 1).filter((message) => !shownIds.has(message.id));
+}
+
+function sameReactions(a: ChatMessage["reactions"] = [], b: ChatMessage["reactions"] = []): boolean {
+  return (
+    a.length === b.length &&
+    a.every((r, i) => r.emoji === b[i]!.emoji && r.count === b[i]!.count && r.mine === b[i]!.mine)
+  );
+}
+
+/**
+ * Gives the messages on screen the text, reactions and deletion they have in
+ * the latest page. Returns the same array when nothing changed, so that the
+ * list does not scroll. The rest stays: signed media URLs always differ.
+ */
+function refreshShown(shown: DisplayMessage[], latestPage: ChatMessage[]): DisplayMessage[] {
+  const latest = new Map(latestPage.map((message) => [message.id, message]));
+  let changed = false;
+  const next = shown.map((message) => {
+    const fresh = latest.get(message.id);
+    // A deletion is final.
+    if (!fresh || message.deletedAt) return message;
+    if (
+      !fresh.deletedAt &&
+      fresh.body === message.body &&
+      fresh.editedAt === message.editedAt &&
+      sameReactions(fresh.reactions, message.reactions)
+    ) {
+      return message;
+    }
+    changed = true;
+    if (fresh.deletedAt) return asDeletedMessage(message, fresh.deletedAt);
+    const { body, editedAt, reactions } = fresh;
+    return { ...message, body, editedAt, reactions };
+  });
+  return changed ? next : shown;
 }
 
 /** Adds missed messages in sending order: newer ones may have come by socket. */
@@ -447,23 +484,41 @@ export function ChatThread({
     let ws: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    /** What the socket changed since the running `catchUp` sent its request. */
+    let changesSinceRequest: MessagesChange[] | null = null;
+
+    function applyChange(change: MessagesChange) {
+      changesSinceRequest?.push(change);
+      setMessages(change);
+    }
 
     /**
-     * Adds the messages sent before the socket opened: since the server render
-     * the first time, since the connection was lost after that.
+     * Loads what happened before the socket opened: since the server render the
+     * first time, since the connection was lost after that. The block state is
+     * left out: no socket event carries it, and the API checks it on sending.
      */
     async function catchUp() {
       if (hasNewerRef.current) return;
-      const res = await fetch(
-        `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
-        { cache: "no-store", credentials: "include" },
-      );
-      if (!res.ok || disposed) return;
-      const { items } = (await res.json()) as { items?: ChatMessage[] };
-      if (disposed || !items) return;
+      const changes: MessagesChange[] = [];
+      changesSinceRequest = changes;
+      const page = await fetchLatestMessages(conversationId).catch(() => null);
+      // A later opening sent its own request.
+      if (disposed || changesSinceRequest !== changes) return;
+      changesSinceRequest = null;
+      if (!page?.items) return;
+      const { items, peerLastReadAt: readAt } = page;
       const missed = missedMessages(messagesRef.current, items);
-      if (missed.length === 0) return;
-      setMessages((prev) => addMissed(prev, missed));
+      setMessages((prev) => {
+        const refreshed = refreshShown(prev, items);
+        const next = missed.length > 0 ? addMissed(refreshed, missed) : refreshed;
+        // The response can be older than these changes: apply them again.
+        return next === prev ? prev : changes.reduce((list, change) => change(list), next);
+      });
+      if (readAt) {
+        setPeerLastReadAt((prev) =>
+          prev && Date.parse(prev) >= Date.parse(readAt) ? prev : readAt,
+        );
+      }
       // Sent after the thread was marked read, and now on screen.
       if (missed.some((message) => message.userId !== currentUserIdRef.current)) {
         markConversationRead(conversationId).catch(() => undefined);
@@ -480,7 +535,7 @@ export function ChatThread({
         wsRef.current = ws;
 
         ws.onopen = () => {
-          catchUp().catch(() => undefined);
+          void catchUp();
         };
 
         ws.onmessage = (event) => {
@@ -491,7 +546,7 @@ export function ChatThread({
               // A search window that stops before the newest messages: do not
               // append after a gap, the banner points to the latest instead.
               if (!hasNewerRef.current) {
-                setMessages((prev) => upsertMessage(prev, message));
+                applyChange((prev) => upsertMessage(prev, message));
               }
               // A new message from the other person ends their typing, and
               // while the thread is open it counts as read (#241 "Seen").
@@ -503,7 +558,7 @@ export function ChatThread({
             }
             const updated = parseMessageUpdatedEvent(payload);
             if (updated) {
-              setMessages((prev) =>
+              applyChange((prev) =>
                 prev.map((m) =>
                   m.id === updated.item.id
                     ? { ...m, body: updated.item.body, editedAt: updated.item.editedAt }
@@ -514,7 +569,7 @@ export function ChatThread({
             }
             const reactions = parseMessageReactionsEvent(payload);
             if (reactions) {
-              setMessages((prev) =>
+              applyChange((prev) =>
                 prev.map((m) =>
                   m.id === reactions.messageId
                     ? {
@@ -552,7 +607,7 @@ export function ChatThread({
             // #241: a deleted message turns into its placeholder for both.
             const deleted = parseMessageDeletedEvent(payload);
             if (deleted) {
-              setMessages((prev) =>
+              applyChange((prev) =>
                 prev.map((m) =>
                   m.id === deleted.messageId ? asDeletedMessage(m, deleted.deletedAt) : m,
                 ),

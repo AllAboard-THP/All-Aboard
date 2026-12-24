@@ -200,12 +200,15 @@ async function aliceWithBobWriting(page: Page, browser: Browser) {
   const { item } = (await convRes.json()) as { item: { id: string } };
   return {
     conversationId: item.id,
+    /** Returns the BFF path of the message, to edit or delete it as Bob. */
     async bobSends(body: string) {
-      const res = await bob.request.post(`/api/conversations/${item.id}/messages`, {
-        data: { body },
-      });
+      const messages = `/api/conversations/${item.id}/messages`;
+      const res = await bob.request.post(messages, { data: { body } });
       expect(res.ok()).toBeTruthy();
+      const { item: message } = (await res.json()) as { item: { id: string } };
+      return `${messages}/${message.id}`;
     },
+    bob: bob.request,
     close: () => bob.close(),
   };
 }
@@ -276,6 +279,36 @@ test.describe("chat — messages that arrive while the page connects", () => {
     const item = page.getByTestId("messages-inbox-item").filter({ hasText: body });
     await expect(item).toBeVisible();
     await expect(item.getByTestId("messages-inbox-unread")).toHaveCount(0);
+    await close();
+  });
+
+  test("an open conversation shows what was edited or deleted before its socket opened", async ({
+    page,
+    browser,
+  }) => {
+    const { conversationId, bob, bobSends, close } = await aliceWithBobWriting(page, browser);
+    const stamp = Date.now();
+    const edited = await bobSends(`To edit ${stamp}`);
+    const deleted = await bobSends(`To delete ${stamp}`);
+    const token = await holdRequests(page, "**/api/conversations/*/ws-token");
+
+    await page.goto(`/messages/${conversationId}`);
+    const thread = page.getByTestId("chat-thread");
+    await expect(thread.getByText(`To edit ${stamp}`)).toBeVisible({ timeout: 30_000 });
+    await expect(thread.getByText(`To delete ${stamp}`)).toBeVisible();
+    await token.held;
+    const deletedBefore = await thread.getByText("Message supprimé").count();
+    expect((await bob.patch(edited, { data: { body: `Edited ${stamp}` } })).ok()).toBeTruthy();
+    expect((await bob.delete(deleted)).ok()).toBeTruthy();
+    await expect(thread.getByText(`To delete ${stamp}`)).toBeVisible();
+
+    token.release();
+    await expect(thread.getByText(`To delete ${stamp}`)).toHaveCount(0, { timeout: 8_000 });
+    await expect(thread.getByText("Message supprimé")).toHaveCount(deletedBefore + 1);
+    await expect(thread.getByText(`To edit ${stamp}`)).toHaveCount(0);
+    await expect(
+      thread.getByTestId("chat-message").filter({ hasText: `Edited ${stamp}` }),
+    ).toContainText("modifié");
     await close();
   });
 });
