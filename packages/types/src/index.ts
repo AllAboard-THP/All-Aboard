@@ -507,11 +507,14 @@ export type OAuthNotConfiguredError = "oauth_not_configured";
 
 /** Réponse `GET /auth/me`. */
 export type AuthMeResponse = {
+  /** Account id (`users.id`), as in `/users/:id` and `authorProfileId`. */
   userId: string;
-  /** Internal user UUID (`users.id`) for public profile URLs. */
+  /** Never sent by the API: compare `userId`. */
   id?: string;
   role: UserRole;
+  /** Never sent by the API. */
   email?: string;
+  /** Never sent by the API. */
   createdAt?: string;
   displayName?: string;
   fullName?: string;
