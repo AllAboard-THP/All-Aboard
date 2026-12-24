@@ -18,14 +18,15 @@ type PageProps = {
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** The project to ask help for; ignored unless the viewer owns it. */
-async function ownedProject(id: string): Promise<HelpRequestFormProject | undefined> {
+/** The project to ask help for; ignored unless the viewer is on its team. */
+async function teamProject(id: string): Promise<HelpRequestFormProject | undefined> {
   const token = (await cookies()).get("access_token")?.value;
   if (!token) return undefined;
   const [me, project] = await Promise.all([fetchAuthMe(token), fetchProject(id, token)]);
   if (!me.ok || !project.ok) return undefined;
   const item = project.data.item;
-  if (item.owner.id !== (me.data.id ?? me.data.userId)) return undefined;
+  const viewerId = me.data.id ?? me.data.userId;
+  if (![item.owner, ...item.contributors].some((person) => person.id === viewerId)) return undefined;
   return { id: item.id, title: item.title, tags: item.skills.map((skill) => skill.slug) };
 }
 
@@ -34,7 +35,7 @@ export default async function NewHelpRequestPage({ params, searchParams }: PageP
   initPageLocale(locale);
   const { project: raw } = await searchParams;
   const projectId = typeof raw === "string" && UUID.test(raw) ? raw : undefined;
-  const project = projectId ? await ownedProject(projectId) : undefined;
+  const project = projectId ? await teamProject(projectId) : undefined;
   const t = await getTranslations("helpNew");
 
   return (

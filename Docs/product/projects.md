@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Slices 9 to 11 (co-contributors) are specified, not built ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors come next: slice 9 (the team) is built, slices 10 and 11 are specified ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)).
 
 ---
 
@@ -96,6 +96,7 @@ Each +1 and withdrawal writes a `project_vote.changed` outbox event in the same 
 | --- | --- | --- |
 | `/projects` | Everyone signed in | Hub (slice 6): cards with owner, summary, skills, +1s and GitHub badge; sort "Recent" / "Most endorsed", "Looking for help" (slice 8) and skill filters, 24 per page, "Add a project" and "My projects". Sidebar entry next to Missions |
 | `/projects/[id]` | Public (slice 5) | Title, owner, summary, skills, Markdown text, +1 panel, open help requests (slice 8), "Continue on GitHub" at the bottom when a repository is linked. Logged out: "Sign in to give a +1" instead of the button; share metadata, `noindex` |
+| `/projects/[id]/team` | Owner, admin | Co-contributors and invitations (slice 9): invite, cancel, remove |
 | `/projects/new`, `/projects/[id]/edit` | Owner | Form with the "Import README from GitHub" button |
 | `/dashboard/projects` | Signed in | "My projects": the viewer's projects with edit and view links, and "Add a project" (added 2026-12-20). Linked from the dashboard's context panel, next to "My missions" |
 | `/p/[id]` | Public | Alias that redirects (308) to `/projects/[id]`. The stable URL of the project atom, like `/m/[id]` and `/r/[id]` |
@@ -155,7 +156,7 @@ Specified 2026-12-23 in [Slices 9 to 11](#slices-9-to-11--co-contributors-specif
 
 | Slice | Scope | Migration | Web3 |
 | --- | --- | --- | --- |
-| 9 — Team | Invitations by the owner, consent, team shown on the project and on each profile, help requests by co-contributors | Yes | None |
+| 9 — Team (**built**) | Invitations by the owner, consent, team shown on the project and on each profile, help requests by co-contributors | Yes | None |
 | 10 — +1 for the team | A +1 includes the whole team, vouches count for the skills each co-contributor ticked | Yes | None |
 | 11 — Claims of co-contributors | One `contributedTo` claim per co-contributor, one deposit per person | Yes | Testnet |
 
@@ -389,7 +390,7 @@ The other rules below were settled while writing this spec, and can be changed w
 
 - **Project page**, public: "By Alice, with Bob and Carol", each name leading to the profile. Share metadata does not name the team.
 - **Team page** (`/projects/[id]/team`), owner and admins: co-contributors and invitations with their status, "Invite" (owner only), "Cancel", "Remove".
-- **Hub card**: the owner, then "+2" when there are co-contributors.
+- **Hub card**: the owner, then "and 2 others" when there are co-contributors. Not "+2": beside the votes it would read as +1s.
 - **Profile card**: projects the member owns or contributes to, newest first. A contributed one says "With Alice".
 - **`/dashboard/projects`**: invitations, then the projects. A contributed one has "Ask for help", "View" and "Leave", without "Edit".
 
@@ -434,10 +435,11 @@ These rows are **kept and reopened, never deleted and recreated**. A redeem take
 
 | Route | Slice | Change |
 | --- | --- | --- |
-| `GET /projects/:id/contributors` | 9 | Owner or admin: team and invitations, with their status |
+| `GET /projects/:id/contributors` | 9 | Owner or admin: team and invitations, with their status, and the seats taken. Someone who declined or left is listed for the 30 days during which they cannot be invited again |
 | `POST /projects/:id/contributors` | 9 | Owner: `{ userId }`. **400** `self_invite`; **403** `forbidden`, `blocked`; **404** `user_not_found`; **409** `already_invited`, `already_contributor`, `team_full`, `invitation_declined` (declined or left less than 30 days ago); **429** `rate_limited` |
-| `PATCH /projects/:id/contributors/me` | 9 | The member: `{ status: "accepted" \| "declined" \| "left" }`. Cancelled or expired invitation: **409** `invitation_not_pending`. Slice 10 adds `skillIds` (**400** `skill_not_on_project`), also accepted alone |
-| `DELETE /projects/:id/contributors/:userId` | 9 | Owner or admin: cancels the invitation or removes the co-contributor |
+| `PATCH /projects/:id/contributors/me` | 9 | The member: `{ status: "accepted" \| "declined" \| "left" }`. No invitation, or a cancelled or expired one: **409** `invitation_not_pending`. Leaving without being on the team: **409** `not_contributor`. Sending the same answer again changes nothing. Slice 10 adds `skillIds` (**400** `skill_not_on_project`), also accepted alone |
+| `DELETE /projects/:id/contributors/:userId` | 9 | Owner or admin: cancels the invitation or removes the co-contributor. **404** `contributor_not_found` |
+| `GET /me/badges` | 9 | Gains `projectInvitations`, the count on the "Projects" sidebar entry |
 | `GET /me/project-invitations` | 9 | Pending invitations of the viewer, for the count and the dashboard |
 | `GET /projects`, `GET /users/:id/projects`, `GET /projects/:id` | 9 | `Project` gains `contributors` (accepted only: id, display name, avatar), loaded in one batched query. Slice 11 adds each one's `proof` |
 | `GET /projects/:id` | 9 | With a session, `viewerInvitation` when one is pending |

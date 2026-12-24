@@ -55,6 +55,11 @@ export async function ProjectHubCard({ project }: { project: Project }) {
                 </AvatarFallback>
               </Avatar>
               {project.owner.displayName}
+              {project.contributors.length > 0 ?
+                <span className="-ml-1" data-testid="project-hub-team">
+                  {t("contributors", { count: project.contributors.length })}
+                </span>
+              : null}
             </Link>
           }
         >

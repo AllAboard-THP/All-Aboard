@@ -23,6 +23,7 @@ import {
 } from "../db/schema.js";
 import { rowToPerson } from "./missions-query.js";
 import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
+import { loadContributors, loadInvitations } from "./project-team.js";
 
 export type ProjectRow = typeof projects.$inferSelect;
 
@@ -209,6 +210,7 @@ export async function loadProjects(
   }
   const vouches = await countSkillVouches(db, ids);
   const lookingForHelp = await projectsLookingForHelp(db, ids);
+  const contributors = await loadContributors(db, ids);
   // Only the single-project page needs the viewer's deposit and vouched skills.
   const signatures = new Map<string, ProjectVoteSignature>();
   const viewerSkills = new Map<string, string[]>();
@@ -231,6 +233,7 @@ export async function loadProjects(
       : {}),
     skills: skillsByProject.get(project.id) ?? [],
     owner: rowToPerson(owner),
+    contributors: contributors.get(project.id) ?? [],
     voteCount: votes.get(project.id) ?? 0,
     ...(options.viewerId ? { viewerHasVoted: viewerVoted.has(project.id) } : {}),
     ...(signatures.has(project.id) ? { viewerVoteSignature: signatures.get(project.id)! } : {}),
@@ -261,5 +264,15 @@ export async function loadProject(
 ): Promise<Project | null> {
   const [item] = await loadProjects(db, { where: eq(projects.id, id), limit: 1, viewerId });
   if (!item) return null;
-  return { ...item, helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [] };
+  const invitation =
+    viewerId ?
+      (await loadInvitations(db, viewerId)).find((one) => one.project.id === id)
+    : undefined;
+  return {
+    ...item,
+    helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [],
+    ...(invitation ?
+      { viewerInvitation: { invitedAt: invitation.invitedAt, expiresAt: invitation.expiresAt } }
+    : {}),
+  };
 }

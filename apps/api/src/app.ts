@@ -42,6 +42,7 @@ import {
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerProjectRoutes } from "./routes/projects.js";
+import { registerProjectTeamRoutes } from "./routes/project-team.js";
 import type { GithubFetch } from "./lib/github-readme.js";
 import { registerFeedRoutes } from "./routes/feed.js";
 import { registerHelpRequestRoutes } from "./routes/help-requests.js";
@@ -172,6 +173,7 @@ export async function buildApp(options?: BuildAppOptions) {
     githubFetch: options?.githubFetch,
     githubToken: process.env.GITHUB_TOKEN?.trim() || undefined,
   });
+  registerProjectTeamRoutes(app, db);
   await ensureAvatarStorageDir();
   assertMessageMediaStorageReady();
   await app.register(fastifyStatic, {

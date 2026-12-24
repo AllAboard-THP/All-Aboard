@@ -193,12 +193,14 @@ export type MyHelpRequestsResponse = {
   items: HelpRequest[];
 };
 
-/** Sidebar counters (`GET /me/badges`): two counts, no list to download. */
+/** Sidebar counters (`GET /me/badges`): counts, no list to download. */
 export type MeBadgesResponse = {
   /** Unread messages across all of the viewer's conversations. */
   unreadMessages: number;
   /** The viewer's help requests that received at least one response. */
   answeredHelpRequests: number;
+  /** Projects the viewer is invited to contribute to (projects.md, slice 9). */
+  projectInvitations: number;
 };
 
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
@@ -1654,6 +1656,10 @@ export type Project = {
   readmeImportedAt?: string;
   skills: Skill[];
   owner: MissionPerson;
+  /** Co-contributors who accepted, in the order they joined (slice 9). */
+  contributors: MissionPerson[];
+  /** The signed-in viewer is invited to contribute, on `GET /projects/:id`. */
+  viewerInvitation?: { invitedAt: string; expiresAt: string };
   /** Active +1s (withdrawn ones excluded). */
   voteCount: number;
   /** Set on `GET /projects/:id` for a signed-in viewer. */
@@ -1673,6 +1679,43 @@ export type Project = {
   createdAt: string;
   updatedAt: string;
 };
+
+/**
+ * `declined` and `left` are listed for the 30 days during which the member
+ * cannot be invited again. Invitations are private: owner and admins only.
+ */
+export type ProjectTeamMemberStatus = "accepted" | "pending" | "expired" | "declined" | "left";
+
+export type ProjectTeamMember = {
+  person: MissionPerson;
+  status: ProjectTeamMemberStatus;
+  invitedAt: string;
+};
+
+/** `GET /projects/:id/contributors`, owner or admin. */
+export type ProjectTeamResponse = {
+  items: ProjectTeamMember[];
+  /** Co-contributors and live invitations count as taken. */
+  seats: { taken: number; max: number };
+};
+
+export type InviteContributorBody = { userId: string };
+
+/** `PATCH /projects/:id/contributors/me`: the member's own answer or departure. */
+export type UpdateMyContributionBody = { status: "accepted" | "declined" | "left" };
+
+/** An invitation waiting for the viewer's answer. */
+export type ProjectInvitation = {
+  project: { id: string; title: string; summary: string };
+  owner: MissionPerson;
+  invitedAt: string;
+  expiresAt: string;
+  /** Accepting withdraws this +1: a team member cannot +1 their project. */
+  viewerHasVoted: boolean;
+};
+
+/** `GET /me/project-invitations` */
+export type ProjectInvitationsResponse = { items: ProjectInvitation[] };
 
 /** An active call for help, on the project page. */
 export type ProjectHelpRequest = {

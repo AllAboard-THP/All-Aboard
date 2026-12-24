@@ -1203,6 +1203,48 @@ export const projects = pgTable(
   ],
 );
 
+export const projectContributorStatusEnum = pgEnum("project_contributor_status", [
+  "pending",
+  "accepted",
+  "declined",
+  "cancelled",
+  "left",
+  "removed",
+]);
+
+/**
+ * Co-contributors and invitations (Docs/product/projects.md, slice 9). Never
+ * the owner. One row per project and member: a later invitation reuses it.
+ */
+export const projectContributors = pgTable(
+  "project_contributors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: projectContributorStatusEnum("status").notNull().default("pending"),
+    /** Start of the 30-day expiry and of the owner's daily limit. */
+    invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Last answer, departure or removal. */
+    statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("project_contributors_project_user_unique").on(table.projectId, table.userId),
+    index("project_contributors_project_status_idx").on(table.projectId, table.status),
+    index("project_contributors_user_status_idx").on(table.userId, table.status),
+  ],
+);
+
 export const projectSkills = pgTable(
   "project_skills",
   {

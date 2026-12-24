@@ -11,12 +11,14 @@ import { typesetTitle } from "@allaboard/ui/lib/typeset";
 import { Link } from "@/i18n/navigation";
 
 type Props = {
+  /** Whose profile this is: the others' projects are contributions. */
+  userId: string;
   items: Project[];
   isOwnProfile: boolean;
 };
 
 /** Profile "Projects" card (Docs/product/projects.md). */
-export async function UserProjectsCard({ items, isOwnProfile }: Props) {
+export async function UserProjectsCard({ userId, items, isOwnProfile }: Props) {
   const t = await getTranslations("profile.public.projects");
   const tHub = await getTranslations("projects.hub");
 
@@ -65,8 +67,19 @@ export async function UserProjectsCard({ items, isOwnProfile }: Props) {
                 }
               >
                 <RowText>{item.summary}</RowText>
-                {item.skills.length > 0 ?
+                {item.skills.length > 0 || item.owner.id !== userId ?
                   <RowMeta className="mt-1.5">
+                    {item.owner.id !== userId ?
+                      <span data-testid="project-item-with">
+                        {t.rich("with", {
+                          owner: () => (
+                            <Link href={`/users/${item.owner.id}`} className="link-quiet">
+                              {item.owner.displayName}
+                            </Link>
+                          ),
+                        })}
+                      </span>
+                    : null}
                     {item.skills.map((skill) => (
                       <span key={skill.id}>{skill.label}</span>
                     ))}

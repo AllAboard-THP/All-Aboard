@@ -17,6 +17,7 @@ import { typeset } from "@allaboard/ui/lib/typeset";
 
 import { PostCard } from "@/components/features/post-card";
 import { ProfileAvatar } from "@/components/features/profile-avatar";
+import { ProjectInviteDialog } from "@/components/features/project-invite-dialog";
 import { StartConversationButton } from "@/components/features/start-conversation-button";
 import {
   UserCertificationsCard,
@@ -50,6 +51,8 @@ type Props = {
   projects?: Project[] | null;
   /** Votes on their published resources; hidden when unavailable or empty. */
   resourceScore?: UserResourceScoreResponse | null;
+  /** The viewer's own projects this member can be invited to (projects.md, slice 9). */
+  inviteProjects?: { id: string; title: string }[];
 };
 
 function ResponseListItem({
@@ -89,6 +92,7 @@ export async function UserPublicContent({
   experiences,
   projects,
   resourceScore,
+  inviteProjects,
 }: Props) {
   const t = await getTranslations("profile.public");
   const tFeed = await getTranslations("feed");
@@ -132,10 +136,18 @@ export async function UserPublicContent({
         }
         actions={
           canMessage ?
-            <StartConversationButton
-              recipientId={userId}
-              recipientName={profile.displayName}
-            />
+            <>
+              {inviteProjects && inviteProjects.length > 0 ?
+                <ProjectInviteDialog
+                  member={{ id: userId, name: profile.displayName }}
+                  projects={inviteProjects}
+                />
+              : null}
+              <StartConversationButton
+                recipientId={userId}
+                recipientName={profile.displayName}
+              />
+            </>
           : undefined
         }
       />
@@ -169,6 +181,7 @@ export async function UserPublicContent({
 
       {projects ?
         <UserProjectsCard
+          userId={userId}
           items={projects}
           isOwnProfile={Boolean(viewerId) && viewerId === userId}
         />

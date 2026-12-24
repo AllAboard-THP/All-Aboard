@@ -101,8 +101,9 @@ function PageHeader({
           )}
         >
           {leading ? <div className="sm:row-span-4">{leading}</div> : null}
+          {/* The ink is a clipped background: room for the accent of a capital, as in "Équipe". */}
           <h1
-            className="text-title honey-title m-0 text-balance break-words text-foreground max-sm:max-w-[19rem]"
+            className="text-title honey-title m-0 -mt-[0.12em] pt-[0.12em] text-balance break-words text-foreground max-sm:max-w-[19rem]"
             data-testid={titleTestId}
           >
             {title}

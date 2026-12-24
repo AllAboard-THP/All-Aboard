@@ -12,7 +12,7 @@ type FakeSocket = {
   onclose?: () => void;
 };
 
-const INITIAL = { messageCount: 1, feedCount: 0, dashboardCount: 1 };
+const INITIAL = { messageCount: 1, feedCount: 0, dashboardCount: 1, projectCount: 0 };
 const CHANGED = { data: '{"type":"inbox.changed","conversationId":"c"}' };
 
 function Badge({ enabled = true }: { enabled?: boolean }) {
@@ -48,7 +48,7 @@ describe("live navbar badges", () => {
         url === "/api/me/ws-token"
           ? Response.json({ token: "t", expiresIn: 60 }, { status: tokenStatus })
           : Response.json(
-              { unreadMessages: unread, answeredHelpRequests: 0 },
+              { unreadMessages: unread, answeredHelpRequests: 0, projectInvitations: 0 },
               { status: badgesStatus },
             ),
       ),

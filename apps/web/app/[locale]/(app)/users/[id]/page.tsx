@@ -75,13 +75,26 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
   const result = await fetchPublicUser(id, pageParams);
 
   if (result.ok) {
-    const [certifications, experiencesResult, projectsResult, resourceScoreResult] =
+    const lookingAtSomeoneElse = viewerId !== null && viewerId !== id;
+    const [certifications, experiencesResult, projectsResult, resourceScoreResult, viewerProjects] =
       await Promise.all([
         loadCertifications(id, token, viewerId),
         fetchUserExperiences(id),
         fetchUserProjects(id),
         fetchUserResourceScore(id),
+        lookingAtSomeoneElse ? fetchUserProjects(viewerId!) : null,
       ]);
+    // The viewer's own projects this member is not on yet (projects.md, slice 9).
+    const inviteProjects =
+      viewerProjects?.ok ?
+        viewerProjects.data.items
+          .filter(
+            (project) =>
+              project.owner.id === viewerId &&
+              !project.contributors.some((person) => person.id === id),
+          )
+          .map((project) => ({ id: project.id, title: project.title }))
+      : [];
     return (
       <UserPublicContent
         userId={id}
@@ -92,6 +105,7 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
         experiences={experiencesResult.ok ? experiencesResult.data.items : null}
         projects={projectsResult.ok ? projectsResult.data.items : null}
         resourceScore={resourceScoreResult.ok ? resourceScoreResult.data : null}
+        inviteProjects={inviteProjects}
       />
     );
   }

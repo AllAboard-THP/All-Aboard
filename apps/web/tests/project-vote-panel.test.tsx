@@ -32,7 +32,9 @@ const voted: ProjectVoteResponse = {
   viewerVouchedSkillIds: [],
 };
 
-function renderPanel(props: { voted?: boolean; isOwner?: boolean; signedIn?: boolean } = {}) {
+function renderPanel(
+  props: { voted?: boolean; isOwner?: boolean; isContributor?: boolean; signedIn?: boolean } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const invalidate = vi.spyOn(queryClient, "invalidateQueries");
   renderWithI18n(
@@ -45,6 +47,7 @@ function renderPanel(props: { voted?: boolean; isOwner?: boolean; signedIn?: boo
         initialVouches={[]}
         initialViewerSkillIds={[]}
         isOwner={props.isOwner ?? false}
+        isContributor={props.isContributor ?? false}
         signedIn={props.signedIn ?? true}
       />
     </QueryClientProvider>,
@@ -76,6 +79,12 @@ describe("ProjectVotePanel on-chain (ADR 0011 §2c)", () => {
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({ queryKey: MEMBER_SIGNING_QUERY_KEY }),
     );
+  });
+
+  it("gives a co-contributor no +1, but the withdrawal still to confirm", () => {
+    renderPanel({ isContributor: true });
+    expect(screen.queryByTestId("project-vote-button")).toBeNull();
+    expect(screen.getByTestId("member-signing-prompt")).toBeTruthy();
   });
 
   it("shows no signing prompt to the owner or logged out", () => {

@@ -143,7 +143,15 @@
     "voteNotFound": "You have no active +1 on this project.",
     "skillNotOnProject": "This skill is not linked to the project.",
     "invalidProject": "This project no longer exists.",
-    "projectNotOwned": "You can only ask for help on your own projects."
+    "projectNotOwned": "You can only ask for help on a project you are part of.",
+    "selfInvite": "You are already part of the project.",
+    "alreadyInvited": "This person already has a pending invitation.",
+    "alreadyContributor": "This person is already on the team.",
+    "teamFull": "The team is full, pending invitations included.",
+    "invitationDeclined": "This person declined or left the project less than 30 days ago.",
+    "invitationNotPending": "This invitation is no longer valid.",
+    "notContributor": "You are not on this project’s team.",
+    "contributorNotFound": "This person is no longer on the team."
   },
   "auth": {
     "loginTitle": "Sign in with a passkey",
@@ -787,7 +795,8 @@
         "empty": "No project yet.",
         "emptyOwn": "Add your first project: a GitHub repository, a school project, a side project.",
         "addCta": "Add a project",
-        "votes": "+{count}"
+        "votes": "+{count}",
+        "with": "With <owner></owner>"
       },
       "resourceScore": {
         "title": "Resources",
@@ -1291,13 +1300,14 @@
     },
     "dashboard": {
       "title": "My projects",
-      "description": "The projects you show on your profile. Other members can give them a +1.",
+      "description": "The projects you show on your profile, yours and those you contribute to. Other members can give them a +1.",
       "addCta": "Add a project",
       "empty": "You have no project yet. Add a GitHub repository, a school project or a side project.",
       "editCta": "Edit",
       "viewCta": "View",
       "profileLink": "View my profile",
-      "loadError": "Your projects cannot be loaded right now."
+      "loadError": "Your projects cannot be loaded right now.",
+      "teamCta": "Team"
     },
     "hub": {
       "title": "Projects",
@@ -1323,14 +1333,71 @@
       "lookingForHelp": "Looking for help",
       "emptyHelpTitle": "No project is looking for help right now",
       "emptyHelpDescription": "Need help on your own project? Open it and choose “Ask for help”.",
-      "skill": "Skill"
+      "skill": "Skill",
+      "contributors": "{count, plural, one {and one other} other {and # others}}"
     },
     "help": {
       "askCta": "Ask for help",
-      "description": "The author would like help or a review. Open a request to answer.",
+      "description": "This project needs help or a review. Open a request to answer.",
       "urgent": "Urgent",
       "answers": "{count, plural, =0 {No answer yet} one {# answer} other {# answers}}"
     },
-    "supportAria": "Support and help requests"
+    "supportAria": "Support and help requests",
+    "byTeam": "By <owner></owner>, with <team></team>, on {date}",
+    "deleteConfirmTeam": "{count, plural, one {Delete this project? It will leave your profile and one co-contributor’s.} other {Delete this project? It will leave your profile and those of # co-contributors.}}",
+    "team": {
+      "title": "Team",
+      "description": "The people who built this project with you. Each one accepts before showing here, then has it on their profile.",
+      "inviteTitle": "Invite someone",
+      "inviteToProject": "Invite to a project",
+      "pickLabel": "Member",
+      "pickPlaceholder": "Pick someone",
+      "pickHint": "The list comes from your conversations. You can also invite someone from their profile.",
+      "noCandidate": "Nobody to invite among your conversations. Write to the person first, or invite them from their profile.",
+      "inviteCta": "Invite",
+      "sent": "Invitation sent to {name}",
+      "sentNote": "The invitation shows in their projects. A message helps them notice it.",
+      "writeTo": "Write to {name}",
+      "full": "The team is full: {max} co-contributors at most, pending invitations included.",
+      "membersTitle": "Members",
+      "seats": "{taken} of {max} seats taken",
+      "owner": "Created the project",
+      "contributor": "Team member",
+      "invitedOn": "Invited on {date}",
+      "status": {
+        "pending": "Pending",
+        "expired": "Expired",
+        "declined": "Declined",
+        "left": "Left the project"
+      },
+      "cancelCta": "Cancel invitation",
+      "cancelAria": "Cancel the invitation of {name}",
+      "removeCta": "Remove",
+      "removeAria": "Remove {name} from the team",
+      "removeConfirm": "Remove {name} from the team? The project will leave their profile.",
+      "leaveCta": "Leave the project",
+      "leaveConfirm": "Leave this project? It will leave your profile, and you cannot be invited again for 30 days.",
+      "dialogTitle": "Invite {name}",
+      "dialogDescription": "{name} has to accept before showing on the project.",
+      "projectLabel": "Project",
+      "cancel": "Cancel",
+      "close": "Close",
+      "dailyLimit": "You sent 10 invitations in 24 hours. Try again later.",
+      "blocked": "A block prevents this invitation."
+    },
+    "invitation": {
+      "pageTitle": "{name} invites you to join this project",
+      "listTitle": "{count, plural, one {An invitation to contribute} other {# invitations to contribute}}",
+      "waiting": "{count, plural, one {Pending} other {# pending}}",
+      "from": "Invitation from <owner></owner>",
+      "until": "Valid until {date}",
+      "ifYouAccept": "If you accept:",
+      "termPublic": "your name and photo show on the project page, which is public. Search engines are asked not to list it;",
+      "termProfile": "the project shows on your profile;",
+      "termIntuition": "once a member gives the project a +1, the link between your profile address and this project can be written on Intuition. It cannot be erased from there, even if you leave the project.",
+      "voteWithdrawn": "You gave this project a +1. It will be withdrawn if you accept: nobody backs their own project.",
+      "accept": "Accept",
+      "decline": "Decline"
+    }
   }
 }

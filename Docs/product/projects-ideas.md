@@ -12,7 +12,7 @@ Related: [projects.md](projects.md) (source of truth for what is specified and b
 | 4 | +1 by skill | M | Built (slice 7) |
 | 5 | Verified GitHub repository | M | To do |
 | 6 | "This project is looking for help" | M | Built ([slice 8](projects.md#slice-8--looking-for-help-specified-2026-12-22)): linked help request. Contribution spots come after idea 7 (decided 2026-12-23) |
-| 7 | Co-contributors | M | Specified, not built ([slices 9 to 11](projects.md#slices-9-to-11--co-contributors-specified-2026-12-23)) |
+| 7 | Co-contributors | M | Slice 9 (the team) built, slices 10 and 11 specified ([slices 9 to 11](projects.md#slices-9-to-11--co-contributors-specified-2026-12-23)) |
 | 8 | Project news in the feed | M | To do |
 | 9 | AI help when filling in a project | S | To do |
 

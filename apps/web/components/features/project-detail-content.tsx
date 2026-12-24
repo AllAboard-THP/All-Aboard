@@ -5,11 +5,16 @@ import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
 import { Card, CardContent } from "@allaboard/ui/components/card";
 import { Page, PageColumns, PageHeader } from "@allaboard/ui/components/page-header";
+import { Panel } from "@allaboard/ui/components/panel";
 import { Node, Row, Rows, RowTitle } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { ProjectDeleteButton } from "@/components/features/project-delete-button";
+import { ProjectInvitationAnswer } from "@/components/features/project-invitation-answer";
+import { ProjectInvitationTerms } from "@/components/features/project-invitation-terms";
+import { ProjectLeaveButton } from "@/components/features/project-leave-button";
 import { ProjectMarkdown } from "@/components/features/project-markdown";
+import { ProjectNames } from "@/components/features/project-names";
 import { ProjectVotePanel } from "@/components/features/project-vote-panel";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -33,11 +38,14 @@ export async function ProjectDetailContent({
   const t = await getTranslations("projects");
   const locale = (await getLocale()) as AppLocale;
   const isOwner = project.owner.id === viewerId;
+  const isContributor = project.contributors.some((person) => person.id === viewerId);
 
   const hasBody = Boolean(project.bodyMarkdown || project.githubRepoUrl);
   const support = (
     <>
       <ProjectVotePanel
+        // Joining or leaving the team changes the count and the controls: start over.
+        key={isContributor ? "team" : "member"}
         projectId={project.id}
         initialCount={project.voteCount}
         initialVoted={project.viewerHasVoted ?? false}
@@ -47,6 +55,7 @@ export async function ProjectDetailContent({
         initialViewerSkillIds={project.viewerVouchedSkillIds ?? []}
         proof={project.proof}
         isOwner={isOwner}
+        isContributor={isContributor}
         signedIn={signedIn}
       />
 
@@ -60,7 +69,7 @@ export async function ProjectDetailContent({
             <h2 id="project-help-title" className="text-heading m-0 text-foreground">
               {t("hub.lookingForHelp")}
             </h2>
-            {isOwner ? null : (
+            {isOwner || isContributor ? null : (
               <p className="mt-1.5 mb-0 text-sm leading-relaxed text-copy">{t("help.description")}</p>
             )}
           </div>
@@ -108,8 +117,9 @@ export async function ProjectDetailContent({
         meta={
           <>
             <span>
-              {t.rich("byOwner", {
+              {t.rich(project.contributors.length > 0 ? "byTeam" : "byOwner", {
                 date: formatDate(project.createdAt, locale),
+                team: () => <ProjectNames people={project.contributors} locale={locale} />,
                 owner: () => (
                   <Link href={`/users/${project.owner.id}`} className="link-quiet">
                     {project.owner.displayName}
@@ -128,15 +138,45 @@ export async function ProjectDetailContent({
               <Button variant="outline" asChild>
                 <Link href={`/projects/${project.id}/edit`}>{t("editCta")}</Link>
               </Button>
+              <Button variant="outline" asChild>
+                <Link href={`/projects/${project.id}/team`} data-testid="project-team-link">
+                  {t("team.title")}
+                </Link>
+              </Button>
               <Button asChild>
                 <Link href={`/help/new?project=${project.id}`} data-testid="project-ask-help">
                   {t("help.askCta")}
                 </Link>
               </Button>
             </>
+          : isContributor ?
+            <Button asChild>
+              <Link href={`/help/new?project=${project.id}`} data-testid="project-ask-help">
+                {t("help.askCta")}
+              </Link>
+            </Button>
           : undefined
         }
       />
+
+      {project.viewerInvitation ?
+        <Panel
+          title={t("invitation.pageTitle", { name: project.owner.displayName })}
+          status={t("invitation.until", {
+            date: formatDate(project.viewerInvitation.expiresAt, locale),
+          })}
+          data-testid="project-invitation"
+        >
+          <div className="flex flex-col gap-5 px-(--gutter) py-5 text-sm leading-relaxed text-copy">
+            <ProjectInvitationTerms />
+            <ProjectInvitationAnswer
+              projectId={project.id}
+              hasVoted={project.viewerHasVoted ?? false}
+              main
+            />
+          </div>
+        </Panel>
+      : null}
 
       {hasBody ?
         <PageColumns>
@@ -177,9 +217,21 @@ export async function ProjectDetailContent({
         </PageColumns>
       : support}
 
-      {isOwner || viewerIsAdmin ?
-        <div>
-          <ProjectDeleteButton projectId={project.id} ownerId={project.owner.id} />
+      {isOwner || isContributor || viewerIsAdmin ?
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {isContributor ? <ProjectLeaveButton projectId={project.id} /> : null}
+          {viewerIsAdmin && !isOwner ?
+            <Button variant="quiet" className="ml-0" asChild>
+              <Link href={`/projects/${project.id}/team`}>{t("team.title")}</Link>
+            </Button>
+          : null}
+          {isOwner || viewerIsAdmin ?
+            <ProjectDeleteButton
+              projectId={project.id}
+              ownerId={project.owner.id}
+              contributors={project.contributors.length}
+            />
+          : null}
         </div>
       : null}
     </Page>

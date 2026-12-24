@@ -6,7 +6,9 @@ import type {
   CreateProjectBody,
   ProjectReadmeResponse,
   ProjectResponse,
+  ProjectTeamResponse,
   ProjectVoteResponse,
+  UpdateMyContributionBody,
   UpdateProjectBody,
 } from "@allaboard/types";
 
@@ -73,6 +75,30 @@ export async function voteForProject(
 
 export async function withdrawProjectVote(id: string): Promise<void> {
   const res = await fetch(`${projectPath(id)}/vote`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
+}
+
+/** Owner: invites a member to contribute (projects.md, slice 9). */
+export function inviteContributor(id: string, userId: string): Promise<ProjectTeamResponse> {
+  return sendJson(`${projectPath(id)}/contributors`, "POST", { userId });
+}
+
+/** The member accepts, declines or leaves. */
+export function updateMyContribution(
+  id: string,
+  status: UpdateMyContributionBody["status"],
+): Promise<ProjectResponse> {
+  return sendJson(`${projectPath(id)}/contributors/me`, "PATCH", { status });
+}
+
+/** Owner or admin: cancels an invitation, or removes a co-contributor. */
+export async function removeContributor(id: string, userId: string): Promise<void> {
+  const res = await fetch(`${projectPath(id)}/contributors/${encodeURIComponent(userId)}`, {
     method: "DELETE",
     credentials: "include",
   });

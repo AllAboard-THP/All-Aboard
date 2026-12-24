@@ -3,7 +3,7 @@
  * with a README-like page and an optional GitHub repository. Postgres only.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, count, desc, eq, exists, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type {
   ProjectReadmeResponse,
   ProjectResponse,
@@ -47,6 +47,7 @@ import {
   type ProjectRow,
 } from "../lib/projects-query.js";
 import { activeCall } from "../lib/project-help.js";
+import { contributedProjectIds, isProjectContributor } from "../lib/project-team.js";
 import {
   createProjectBodySchema,
   PROJECT_BODY_MAX,
@@ -94,6 +95,27 @@ async function writeVoteEvent(tx: Tx, row: ProjectVoteRow, skillIds: string[] = 
       target: [outboxEvents.eventType, outboxEvents.aggregateId],
       set: { payload, processedAt: null, createdAt: sql`now()` },
     });
+}
+
+/** Withdraws an active +1, its skills and its deposit with it. */
+export async function withdrawVote(
+  tx: Tx,
+  project: { id: string; ownerId: string },
+  vote: ProjectVoteRow,
+): Promise<void> {
+  const now = new Date();
+  const [row] = await tx
+    .update(projectVotes)
+    .set({ revokedAt: now, updatedAt: now })
+    .where(eq(projectVotes.id, vote.id))
+    .returning();
+  await writeVoteEvent(tx, row!);
+  await syncProjectVotePosition(tx, {
+    voteId: row!.id,
+    voterId: row!.voterId,
+    project,
+    voted: false,
+  });
 }
 
 /** Projects per page of the hub. */
@@ -465,7 +487,10 @@ export function registerProjectRoutes(
       if (!project) {
         return reply.code(404).send({ error: "project_not_found" });
       }
-      if (project.ownerId === viewer.id) {
+      if (
+        project.ownerId === viewer.id ||
+        (await isProjectContributor(db!, project.id, viewer.id))
+      ) {
         return reply.code(400).send({ error: "self_vote" });
       }
       const parsed = projectVoteBodySchema.safeParse(request.body ?? {});
@@ -510,7 +535,14 @@ export function registerProjectRoutes(
       if (!(await underVoteLimit(viewer.id))) {
         return reply.code(429).send({ error: "rate_limited" });
       }
-      await db!.transaction(async (tx) => {
+      const joined = await db!.transaction(async (tx) => {
+        // Accepting an invitation locks the same row: nobody joins and +1s at once.
+        await tx
+          .select({ id: projects.id })
+          .from(projects)
+          .where(eq(projects.id, project.id))
+          .for("share");
+        if (await isProjectContributor(tx, project.id, viewer.id)) return true;
         const now = new Date();
         const [row] = await tx
           .insert(projectVotes)
@@ -531,7 +563,11 @@ export function registerProjectRoutes(
         });
         // The project's terms go on Intuition with its first +1 (ADR 0011 §2c).
         if (!project.termsPublishedAt) await enqueueProjectTerms(tx, project.id);
+        return false;
       });
+      if (joined) {
+        return reply.code(400).send({ error: "self_vote" });
+      }
       return voteState(project.id, viewer.id);
     },
   );
@@ -554,21 +590,7 @@ export function registerProjectRoutes(
       if (!(await underVoteLimit(viewer.id))) {
         return reply.code(429).send({ error: "rate_limited" });
       }
-      await db!.transaction(async (tx) => {
-        const now = new Date();
-        const [row] = await tx
-          .update(projectVotes)
-          .set({ revokedAt: now, updatedAt: now })
-          .where(eq(projectVotes.id, current.id))
-          .returning();
-        await writeVoteEvent(tx, row!);
-        await syncProjectVotePosition(tx, {
-          voteId: row!.id,
-          voterId: viewer.id,
-          project,
-          voted: false,
-        });
-      });
+      await db!.transaction((tx) => withdrawVote(tx, project, current));
       return reply.code(204).send();
     },
   );
@@ -682,7 +704,15 @@ export function registerProjectRoutes(
       if (!user) {
         return reply.code(404).send({ error: "user_not_found" });
       }
-      return { items: await loadProjects(db, { where: eq(projects.ownerId, user.id) }) };
+      // Owned, or contributed to (slice 9).
+      return {
+        items: await loadProjects(db, {
+          where: or(
+            eq(projects.ownerId, user.id),
+            inArray(projects.id, contributedProjectIds(db, user.id)),
+          ),
+        }),
+      };
     },
   );
 }

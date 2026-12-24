@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.28.0
+  version: 0.29.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -1125,7 +1125,7 @@ paths:
       description: |
         Applique la modération (regex + denylist, puis second avis agent si hit).
         Contenu flaggé : masqué du fil public jusqu'à approbation admin.
-        `projectId` : projet de l'auteur pour lequel il demande de l'aide (non modifiable ensuite).
+        `projectId` : projet dont l'auteur fait partie, pour lequel il demande de l'aide (non modifiable ensuite).
       security:
         - bearerAuth: []
       requestBody:
@@ -1154,7 +1154,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: "`project_not_owned` : le projet appartient à un autre membre"
+          description: "`project_not_owned` : l'auteur n'est pas dans l'équipe du projet"
           content:
             application/json:
               schema:
@@ -1631,8 +1631,8 @@ paths:
       tags: [me]
       summary: Compteurs de la barre latérale (JWT)
       description: >-
-        Messages non lus et demandes d'aide ayant reçu une réponse, calculés
-        par deux requêtes COUNT, sans charger les listes.
+        Messages non lus, demandes d'aide ayant reçu une réponse et invitations
+        à contribuer, calculés par des requêtes COUNT, sans charger les listes.
       security:
         - bearerAuth: []
       responses:
@@ -4763,7 +4763,7 @@ paths:
     put:
       operationId: voteForProject
       tags: [projects]
-      summary: +1 sur un projet (tout membre sauf le propriétaire)
+      summary: +1 sur un projet (tout membre hors de l'équipe)
       description: |
         Répéter le +1 ne change rien. 20 actions (+1, changement de compétences ou retrait) par membre
         sur 24 h glissantes. `skillIds` (tranche 7) : compétences du projet que le votant confirme ;
@@ -4926,11 +4926,192 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /projects/{id}/contributors:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: getProjectTeam
+      tags: [projects]
+      summary: Équipe et invitations (propriétaire ou admin, tranche 9)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Équipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTeamResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: inviteProjectContributor
+      tags: [projects]
+      summary: Inviter un co-contributeur (propriétaire)
+      description: |
+        5 co-contributeurs au plus, invitations en attente comprises ; 10 invitations par propriétaire
+        sur 24 h glissantes ; une invitation expire après 30 jours.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteContributorBody"
+      responses:
+        "201":
+          description: Équipe après l'invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTeamResponse"
+        "400":
+          description: "`invalid_body`, `self_invite`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`, `blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`already_invited`, `already_contributor`, `team_full`, `invitation_declined` (refus ou départ il y a moins de 30 jours)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/contributors/me:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    patch:
+      operationId: updateMyProjectContribution
+      tags: [projects]
+      summary: Accepter, refuser ou quitter
+      description: |
+        Accepter retire le +1 du membre sur ce projet, sans limite quotidienne. Quitter délie ses demandes
+        d'aide du projet. Répéter la même réponse ne change rien.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyContributionBody"
+      responses:
+        "200":
+          description: Projet après la réponse
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`invitation_not_pending` (absente, annulée ou expirée), `not_contributor` (rien à quitter)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/contributors/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: removeProjectContributor
+      tags: [projects]
+      summary: Annuler une invitation ou retirer un co-contributeur (propriétaire ou admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Fait
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `contributor_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/project-invitations:
+    get:
+      operationId: listMyProjectInvitations
+      tags: [projects]
+      summary: Invitations à contribuer en attente de ma réponse
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Invitations, plus récentes d'abord
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectInvitationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /users/{id}/projects:
     get:
       operationId: listUserProjects
       tags: [projects]
-      summary: Projets d'un profil (non supprimés)
+      summary: Projets d'un profil, créés ou en co-contribution (non supprimés)
       parameters:
         - name: id
           in: path
@@ -5500,7 +5681,7 @@ components:
         projectId:
           type: string
           format: uuid
-          description: Projet de l'auteur (`invalid_project` 400, `project_not_owned` 403)
+          description: Projet dont l'auteur fait partie (`invalid_project` 400, `project_not_owned` 403)
 
     UpdateHelpRequestBody:
       type: object
@@ -5636,7 +5817,7 @@ components:
 
     MeBadgesResponse:
       type: object
-      required: [unreadMessages, answeredHelpRequests]
+      required: [unreadMessages, answeredHelpRequests, projectInvitations]
       properties:
         unreadMessages:
           type: integer
@@ -5644,6 +5825,10 @@ components:
         answeredHelpRequests:
           type: integer
           minimum: 0
+        projectInvitations:
+          type: integer
+          minimum: 0
+          description: Invitations à contribuer à un projet, en attente de réponse
 
     LoginBody:
       type: object
@@ -8068,6 +8253,92 @@ components:
             type: string
             format: uuid
 
+    ProjectTeamMember:
+      type: object
+      required: [person, status, invitedAt]
+      properties:
+        person:
+          $ref: "#/components/schemas/MissionPerson"
+        status:
+          type: string
+          enum: [accepted, pending, expired, declined, left]
+          description: "`declined` et `left` sont listés pendant les 30 jours sans nouvelle invitation possible"
+        invitedAt:
+          type: string
+          format: date-time
+
+    ProjectTeamResponse:
+      type: object
+      required: [items, seats]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectTeamMember"
+        seats:
+          type: object
+          required: [taken, max]
+          properties:
+            taken:
+              type: integer
+              description: Co-contributeurs et invitations en attente
+            max:
+              type: integer
+
+    InviteContributorBody:
+      type: object
+      additionalProperties: false
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+
+    UpdateMyContributionBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [accepted, declined, left]
+
+    ProjectInvitation:
+      type: object
+      required: [project, owner, invitedAt, expiresAt, viewerHasVoted]
+      properties:
+        project:
+          type: object
+          required: [id, title, summary]
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            summary:
+              type: string
+        owner:
+          $ref: "#/components/schemas/MissionPerson"
+        invitedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        viewerHasVoted:
+          type: boolean
+          description: Accepter retirera ce +1
+
+    ProjectInvitationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectInvitation"
+
     ProjectHelpRequest:
       type: object
       required: [id, title, createdAt, responsesCount, urgent]
@@ -8143,8 +8414,24 @@ components:
 
     Project:
       type: object
-      required: [id, title, summary, skills, owner, voteCount, skillVouches, lookingForHelp, createdAt, updatedAt]
+      required: [id, title, summary, skills, owner, contributors, voteCount, skillVouches, lookingForHelp, createdAt, updatedAt]
       properties:
+        contributors:
+          type: array
+          description: Co-contributeurs qui ont accepté, par ordre d'arrivée (tranche 9)
+          items:
+            $ref: "#/components/schemas/MissionPerson"
+        viewerInvitation:
+          type: object
+          description: Sur `GET /projects/{id}`, invitation en attente de la personne connectée
+          required: [invitedAt, expiresAt]
+          properties:
+            invitedAt:
+              type: string
+              format: date-time
+            expiresAt:
+              type: string
+              format: date-time
         lookingForHelp:
           type: boolean
           description: Le propriétaire a une demande d'aide ouverte, visible, de moins de 30 jours (tranche 8)

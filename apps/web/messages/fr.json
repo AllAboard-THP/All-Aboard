@@ -143,7 +143,15 @@
     "voteNotFound": "Tu n’as pas de +1 actif sur ce projet.",
     "skillNotOnProject": "Cette compétence n’est pas liée au projet.",
     "invalidProject": "Ce projet n’existe plus.",
-    "projectNotOwned": "Tu ne peux demander de l’aide que pour tes propres projets."
+    "projectNotOwned": "Tu ne peux demander de l’aide que pour un projet dont tu fais partie.",
+    "selfInvite": "Tu fais déjà partie du projet.",
+    "alreadyInvited": "Cette personne a déjà une invitation en attente.",
+    "alreadyContributor": "Cette personne est déjà dans l’équipe.",
+    "teamFull": "L’équipe est complète, invitations en attente comprises.",
+    "invitationDeclined": "Cette personne a refusé ou quitté le projet il y a moins de 30 jours.",
+    "invitationNotPending": "Cette invitation n’est plus valable.",
+    "notContributor": "Tu ne fais pas partie de l’équipe de ce projet.",
+    "contributorNotFound": "Cette personne n’est plus dans l’équipe."
   },
   "auth": {
     "loginTitle": "Se connecter avec une passkey",
@@ -787,7 +795,8 @@
         "empty": "Aucun projet pour l’instant.",
         "emptyOwn": "Ajoute ton premier projet : un dépôt GitHub, un projet d’école, un side project.",
         "addCta": "Ajouter un projet",
-        "votes": "+{count}"
+        "votes": "+{count}",
+        "with": "Avec <owner></owner>"
       },
       "resourceScore": {
         "title": "Ressources",
@@ -1291,13 +1300,14 @@
     },
     "dashboard": {
       "title": "Mes projets",
-      "description": "Les projets que tu montres sur ton profil. Les autres membres peuvent leur donner un +1.",
+      "description": "Les projets que tu montres sur ton profil, les tiens et ceux auxquels tu contribues. Les autres membres peuvent leur donner un +1.",
       "addCta": "Ajouter un projet",
       "empty": "Tu n’as pas encore de projet. Ajoute un dépôt GitHub, un projet d’école ou un side project.",
       "editCta": "Modifier",
       "viewCta": "Voir",
       "profileLink": "Voir mon profil",
-      "loadError": "Impossible de charger tes projets pour le moment."
+      "loadError": "Impossible de charger tes projets pour le moment.",
+      "teamCta": "Équipe"
     },
     "hub": {
       "title": "Projets",
@@ -1323,14 +1333,71 @@
       "lookingForHelp": "Cherche de l’aide",
       "emptyHelpTitle": "Aucun projet ne cherche de l’aide en ce moment",
       "emptyHelpDescription": "Besoin d’aide sur ton projet ? Ouvre-le et choisis « Demander de l’aide ».",
-      "skill": "Compétence"
+      "skill": "Compétence",
+      "contributors": "{count, plural, one {et une autre personne} other {et # autres personnes}}"
     },
     "help": {
       "askCta": "Demander de l’aide",
-      "description": "L’auteur aimerait de l’aide ou une relecture. Ouvre une demande pour y répondre.",
+      "description": "Ce projet a besoin d’aide ou d’une relecture. Ouvre une demande pour y répondre.",
       "urgent": "Urgent",
       "answers": "{count, plural, =0 {Pas encore de réponse} one {# réponse} other {# réponses}}"
     },
-    "supportAria": "Soutiens et demandes d’aide"
+    "supportAria": "Soutiens et demandes d’aide",
+    "byTeam": "Par <owner></owner>, avec <team></team>, le {date}",
+    "deleteConfirmTeam": "{count, plural, one {Supprimer ce projet ? Il disparaîtra de ton profil et de celui d’un co-contributeur.} other {Supprimer ce projet ? Il disparaîtra de ton profil et de celui de # co-contributeurs.}}",
+    "team": {
+      "title": "Équipe",
+      "description": "Les personnes qui ont réalisé ce projet avec toi. Chacune accepte avant d’apparaître, et le montre ensuite sur son profil.",
+      "inviteTitle": "Inviter quelqu’un",
+      "inviteToProject": "Inviter sur un projet",
+      "pickLabel": "Membre",
+      "pickPlaceholder": "Choisir une personne",
+      "pickHint": "La liste vient de tes conversations. Tu peux aussi inviter quelqu’un depuis son profil.",
+      "noCandidate": "Personne à inviter parmi tes conversations. Écris d’abord à la personne, ou invite-la depuis son profil.",
+      "inviteCta": "Inviter",
+      "sent": "Invitation envoyée à {name}",
+      "sentNote": "L’invitation apparaît dans ses projets. Un message l’aide à la remarquer.",
+      "writeTo": "Écrire à {name}",
+      "full": "L’équipe est complète : {max} co-contributeurs au plus, invitations en attente comprises.",
+      "membersTitle": "Membres",
+      "seats": "{taken} sur {max} places prises",
+      "owner": "A créé le projet",
+      "contributor": "Membre de l’équipe",
+      "invitedOn": "Invitation du {date}",
+      "status": {
+        "pending": "En attente",
+        "expired": "Expirée",
+        "declined": "Refusée",
+        "left": "A quitté le projet"
+      },
+      "cancelCta": "Annuler l’invitation",
+      "cancelAria": "Annuler l’invitation de {name}",
+      "removeCta": "Retirer",
+      "removeAria": "Retirer {name} de l’équipe",
+      "removeConfirm": "Retirer {name} de l’équipe ? Le projet disparaîtra de son profil.",
+      "leaveCta": "Quitter le projet",
+      "leaveConfirm": "Quitter ce projet ? Il disparaîtra de ton profil, et tu ne pourras pas y être réinvité avant 30 jours.",
+      "dialogTitle": "Inviter {name}",
+      "dialogDescription": "{name} devra accepter avant d’apparaître sur le projet.",
+      "projectLabel": "Projet",
+      "cancel": "Annuler",
+      "close": "Fermer",
+      "dailyLimit": "Tu as envoyé 10 invitations en 24 heures. Réessaie plus tard.",
+      "blocked": "Un blocage empêche cette invitation."
+    },
+    "invitation": {
+      "pageTitle": "{name} t’invite à rejoindre ce projet",
+      "listTitle": "{count, plural, one {Une invitation à contribuer} other {# invitations à contribuer}}",
+      "waiting": "{count, plural, one {En attente} other {# en attente}}",
+      "from": "Invitation de <owner></owner>",
+      "until": "Valable jusqu’au {date}",
+      "ifYouAccept": "Si tu acceptes :",
+      "termPublic": "ton nom et ta photo apparaissent sur la page du projet, qui est publique. On demande aux moteurs de recherche de ne pas l’afficher ;",
+      "termProfile": "le projet apparaît sur ton profil ;",
+      "termIntuition": "dès qu’un membre donne un +1 au projet, le lien entre l’adresse de ton profil et ce projet peut être inscrit sur Intuition. Il ne peut pas en être effacé, même si tu quittes le projet.",
+      "voteWithdrawn": "Tu as donné un +1 à ce projet. Il sera retiré si tu acceptes : on ne soutient pas son propre projet.",
+      "accept": "Accepter",
+      "decline": "Refuser"
+    }
   }
 }
