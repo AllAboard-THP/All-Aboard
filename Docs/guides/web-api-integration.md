@@ -107,7 +107,7 @@ Type source of truth: [packages/types/src/index.ts](../packages/types/src/index.
 Minimal example (smoke retrocompat):
 
 ```json
-{ "items": [{ "id": "uuid", "title": "…", "authorId": "bob@dev.local", "createdAt": "2026-05-19T12:00:00.000Z", "tags": ["rails"] }], "pagination": { "page": 1, "limit": 20, "total": 1 } }
+{ "items": [{ "id": "uuid", "title": "…", "authorId": "uuid", "createdAt": "2026-05-19T12:00:00.000Z", "tags": ["rails"] }], "pagination": { "page": 1, "limit": 20, "total": 1 } }
 ```
 
 Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parity-phase1/README.md).

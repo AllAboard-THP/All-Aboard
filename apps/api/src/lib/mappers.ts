@@ -24,6 +24,15 @@ type HelpRequestRow = typeof helpRequests.$inferSelect;
 type ResponseRow = typeof responses.$inferSelect;
 type SubjectRow = typeof subjects.$inferSelect;
 
+/**
+ * Public `authorId` of a help request or response. `author_id` is text: rows
+ * from before June 2026 hold an email or a short name (`bob`) instead of the
+ * user id. Known authors get their id; an address is never published.
+ */
+function publicAuthorId(authorId: string, author?: AuthorProfile): string {
+  return author?.id ?? authorId.split("@")[0]!;
+}
+
 export function rowToSubjectSummary(row: SubjectRow): SubjectSummary {
   return {
     id: row.id,
@@ -52,7 +61,7 @@ export function rowToHelpRequest(
   const item: HelpRequest = {
     id: row.id,
     title: row.title,
-    authorId: row.authorId,
+    authorId: publicAuthorId(row.authorId, author),
     createdAt: row.createdAt.toISOString(),
     ...(tags ? { tags } : {}),
   };
@@ -106,18 +115,19 @@ type SubjectRequestRow = typeof subjectRequests.$inferSelect;
 export function rowToResource(
   row: ResourceRow,
   subject?: SubjectRow | null,
-  authorEmail?: string,
+  authorDisplayName?: string,
   tags: string[] = [],
 ): Resource {
   const item: Resource = {
     id: row.id,
     title: row.title,
     body: row.body,
-    authorId: authorEmail ?? row.userId,
+    authorId: row.userId,
     status: row.status as ResourceStatus,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+  if (authorDisplayName) item.authorDisplayName = authorDisplayName;
   if (row.subjectId) item.subjectId = row.subjectId;
   if (subject) item.subject = rowToSubjectSummary(subject);
   if (tags.length > 0) item.tags = tags;
@@ -144,7 +154,7 @@ export function rowToResponse(
     id: row.id,
     helpRequestId: row.helpRequestId,
     body: row.body,
-    authorId: row.authorId,
+    authorId: publicAuthorId(row.authorId, author),
     createdAt: row.createdAt.toISOString(),
   };
   if (author) {

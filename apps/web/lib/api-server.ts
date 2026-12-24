@@ -1291,14 +1291,12 @@ export async function fetchResource(
   accessToken?: string,
 ): Promise<FetchResourceResult> {
   const url = `${getApiBaseUrl()}/resources/${encodeURIComponent(id)}`;
-  const headers: HeadersInit = accessToken
-    ? { authorization: `Bearer ${accessToken}` }
-    : {};
   try {
-    const { ok, status, json } = await fetchJson(url, {
-      headers,
-      next: { revalidate: 60 },
-    });
+    // Members read it live: authors come back here right after an edit.
+    const { ok, status, json } = await fetchJson(
+      url,
+      accessToken ? bearer(accessToken) : { next: { revalidate: 60 } },
+    );
     if (status === 404) {
       return { ok: false, error: "not_found", status: 404 };
     }

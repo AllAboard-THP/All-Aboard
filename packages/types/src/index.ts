@@ -21,6 +21,7 @@ export type Subject = SubjectSummary & {
 export type HelpRequest = {
   id: string;
   title: string;
+  /** Author's user id. Old rows may give a short name (`bob`) instead. Never an email. */
   authorId: string;
   /** Public profile UUID (`users.id`) when the author is a registered user. */
   authorProfileId?: string;
@@ -84,6 +85,7 @@ export type Response = {
   id: string;
   helpRequestId: string;
   body: string;
+  /** Author's user id. Old rows may give a short name (`bob`) instead. Never an email. */
   authorId: string;
   /** Public profile UUID (`users.id`) when the author is a registered user. */
   authorProfileId?: string;
@@ -584,7 +586,10 @@ export type Resource = {
   id: string;
   title: string;
   body: string;
+  /** Author's user id (`users.id`), as in `/users/:id`. */
   authorId: string;
+  /** Author's display name (full name, or derived from the email). */
+  authorDisplayName?: string;
   status: ResourceStatus;
   subjectId?: string;
   subject?: SubjectSummary;

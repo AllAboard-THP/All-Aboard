@@ -8,7 +8,7 @@ info:
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
     Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.28.0
+  version: 0.29.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -119,7 +119,7 @@ paths:
                 items:
                   - id: "550e8400-e29b-41d4-a716-446655440000"
                     title: "Comment déboguer une migration Rails ?"
-                    authorId: bob
+                    authorId: "7cc5b34a-a7d8-403a-a53c-6f8dfa2890dd"
                     createdAt: "2026-05-19T12:00:00.000Z"
                     tags: ["rails"]
         "503":
@@ -5044,6 +5044,7 @@ components:
           type: string
         authorId:
           type: string
+          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid
@@ -5168,6 +5169,7 @@ components:
           type: string
         authorId:
           type: string
+          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid
@@ -5258,6 +5260,11 @@ components:
           type: string
         authorId:
           type: string
+          format: uuid
+          description: Author's user id, as in `/users/{id}`.
+        authorDisplayName:
+          type: string
+          description: Author's display name (full name, or derived from the email).
         status:
           $ref: "#/components/schemas/ResourceStatus"
         subjectId:
