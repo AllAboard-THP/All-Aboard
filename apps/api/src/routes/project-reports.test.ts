@@ -63,8 +63,7 @@ describe.skipIf(!process.env.DATABASE_URL)("demo link and project reports (datab
     url: string,
     payload?: Record<string, unknown>,
   ) {
-    // The dashboard reads the role from the session, the reports from the database.
-    const claims = user ? { sub: user.id, ...(user === admin ? { role: "admin" } : {}) } : null;
+    const claims = user ? { sub: user.id } : null;
     return app.inject({
       method,
       url,
