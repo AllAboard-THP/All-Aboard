@@ -21,6 +21,7 @@ import {
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import { clearProjectCover, releaseCovers } from "../lib/project-covers.js";
 import { softDeleteProject } from "../lib/project-deletion.js";
 import { isProjectContributor } from "../lib/project-team.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
@@ -46,10 +47,14 @@ const createBodySchema = z
   .strict();
 
 const updateBodySchema = z
-  .object({ status: statusSchema, deleteProject: z.boolean().optional() })
+  .object({
+    status: statusSchema,
+    deleteProject: z.boolean().optional(),
+    removeCover: z.boolean().optional(),
+  })
   .strict()
-  .refine((body) => !body.deleteProject || body.status === "resolved", {
-    message: "delete_project_requires_resolved",
+  .refine((body) => !(body.deleteProject || body.removeCover) || body.status === "resolved", {
+    message: "action_requires_resolved",
   });
 
 const listQuerySchema = z.object({ status: statusSchema.or(z.literal("all")).default("open") });
@@ -112,6 +117,14 @@ async function loadAdminProjectReports(
         title: report.snapshotTitle,
         summary: report.snapshotSummary,
         ...(report.snapshotDemoUrl ? { demoUrl: report.snapshotDemoUrl } : {}),
+        ...(report.snapshotCoverVersion
+          ? {
+              cover: {
+                version: report.snapshotCoverVersion,
+                current: report.snapshotCoverVersion === project.coverVersion,
+              },
+            }
+          : {}),
       },
     };
   });
@@ -210,6 +223,7 @@ export function registerProjectReportRoutes(app: FastifyInstance, db: AppDatabas
             snapshotTitle: project.title,
             snapshotSummary: project.summary,
             snapshotDemoUrl: project.demoUrl,
+            snapshotCoverVersion: project.coverVersion,
           })
           // Two clicks at once: the unique index keeps one.
           .onConflictDoNothing()
@@ -260,9 +274,10 @@ export function registerProjectReportRoutes(app: FastifyInstance, db: AppDatabas
       if (!parsed.success) {
         return reply.code(400).send({ error: "invalid_body" });
       }
-      const { status, deleteProject } = parsed.data;
+      const { status, deleteProject, removeCover } = parsed.data;
       const reopened = status === "open";
 
+      let covers = [report.snapshotCoverVersion];
       const conflict = await db!.transaction(async (tx) => {
         if (reopened) {
           // The reporter may have sent a new one since: one open report per member and project.
@@ -276,7 +291,17 @@ export function registerProjectReportRoutes(app: FastifyInstance, db: AppDatabas
                 eq(projectReports.status, "open"),
               ),
             );
-          if (other && other.id !== report.id) return true;
+          if (other && other.id !== report.id) return "already_reported" as const;
+        }
+        // The project first, then its reports: the order of every other change.
+        if (deleteProject) covers = await softDeleteProject(tx, report.projectId, admin.id);
+        else if (removeCover) {
+          const removed = await clearProjectCover(tx, report.projectId, {
+            byModeration: true,
+            onlyVersion: report.snapshotCoverVersion,
+          });
+          // Replaced or removed since: the admin has not seen what is there now.
+          if (!removed) return "cover_changed" as const;
         }
         await tx
           .update(projectReports)
@@ -286,14 +311,20 @@ export function registerProjectReportRoutes(app: FastifyInstance, db: AppDatabas
             handledAt: reopened ? null : new Date(),
           })
           .where(eq(projectReports.id, report.id));
-        if (deleteProject) await softDeleteProject(tx, report.projectId, admin.id);
-        return false;
+        return null;
       });
       if (conflict) {
-        return reply.code(409).send({ error: "already_reported" });
+        return reply.code(409).send({ error: conflict });
       }
+      // A closed report no longer keeps the cover it named.
+      if (!reopened) await releaseCovers(db!, request.log, report.projectId, covers);
       request.log.info(
-        { reportId: report.id, status, deleteProject: Boolean(deleteProject) },
+        {
+          reportId: report.id,
+          status,
+          deleteProject: Boolean(deleteProject),
+          removeCover: Boolean(removeCover),
+        },
         "project report handled",
       );
       const [item] = await loadAdminProjectReports(db!, { id: report.id });

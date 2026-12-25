@@ -15,10 +15,17 @@ type Props = {
   status: ProjectReportStatus;
   /** Nothing left to delete, and nothing to look at again. */
   projectDeleted: boolean;
+  /** The project still shows the reported cover. */
+  canRemoveCover?: boolean;
 };
 
-/** Resolve (optionally deleting the project), dismiss or reopen a project report. */
-export function AdminProjectReportActions({ reportId, status, projectDeleted }: Props) {
+/** Resolve (optionally removing the cover or deleting the project), dismiss or reopen a project report. */
+export function AdminProjectReportActions({
+  reportId,
+  status,
+  projectDeleted,
+  canRemoveCover = false,
+}: Props) {
   const router = useRouter();
   const t = useTranslations("admin.projectReports");
   const tErrors = useTranslations("errors");
@@ -60,6 +67,20 @@ export function AdminProjectReportActions({ reportId, status, projectDeleted }: 
             >
               {t("dismiss")}
             </Button>
+            {canRemoveCover ?
+              <Button
+                size="sm"
+                variant="quietDanger"
+                disabled={isPending}
+                data-testid={`admin-project-report-cover-${reportId}`}
+                onClick={() => {
+                  if (!window.confirm(t("removeCoverConfirm"))) return;
+                  mutation.mutate({ status: "resolved", removeCover: true });
+                }}
+              >
+                {t("removeCover")}
+              </Button>
+            : null}
             {projectDeleted ? null : (
               <Button
                 size="sm"

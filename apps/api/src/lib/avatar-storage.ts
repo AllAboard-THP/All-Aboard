@@ -1,25 +1,22 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  DeleteObjectCommand,
-  GetObjectCommand,
-  PutObjectCommand,
-  type S3Client,
-} from "@aws-sdk/client-s3";
+import type { S3Client } from "@aws-sdk/client-s3";
 import { isUuid } from "../auth/passkey/config.js";
+import {
+  createLocalImageStorage,
+  createS3ImageStorage,
+  type ImageFileStorage,
+} from "./image-file-storage.js";
 import {
   getMessageMediaStorageMode,
   readS3MediaConfig,
   type S3MediaConfig,
 } from "./media-storage/index.js";
-import { createS3Client, isS3NotFound } from "./media-storage/s3-provider.js";
 
 /** Where the API serves avatars, whatever the storage behind. */
 export const AVATAR_PUBLIC_PATH = "/uploads/avatars";
 
 const AVATAR_CONTENT_TYPE = "image/webp";
-/** Next to the `messages/` prefix of the chat media, which `media:gc` cleans. */
 const AVATAR_S3_PREFIX = "avatars";
 
 const apiRoot = path.join(
@@ -98,67 +95,18 @@ export interface AvatarStorage {
   delete(userId: string): Promise<void>;
 }
 
-function isFileNotFound(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException).code === "ENOENT";
+function avatarStorage(files: ImageFileStorage): AvatarStorage {
+  return {
+    save: (userId, image) => files.save(avatarFileName(userId), image, AVATAR_CONTENT_TYPE),
+    read: (userId) => files.read(avatarFileName(userId)),
+    delete: (userId) => files.delete(avatarFileName(userId)),
+  };
 }
 
-export const localAvatarStorage: AvatarStorage = {
-  async save(userId, image) {
-    const dir = getAvatarStorageDir();
-    await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, avatarFileName(userId)), image);
-  },
-  async read(userId) {
-    try {
-      return await fs.readFile(
-        path.join(getAvatarStorageDir(), avatarFileName(userId)),
-      );
-    } catch (error) {
-      if (isFileNotFound(error)) return null;
-      throw error;
-    }
-  },
-  async delete(userId) {
-    try {
-      await fs.unlink(path.join(getAvatarStorageDir(), avatarFileName(userId)));
-    } catch (error) {
-      if (!isFileNotFound(error)) throw error;
-    }
-  },
-};
+export const localAvatarStorage = avatarStorage(createLocalImageStorage(getAvatarStorageDir));
 
-export function createS3AvatarStorage(
-  config: S3MediaConfig,
-  client: S3Client = createS3Client(config),
-): AvatarStorage {
-  const object = (userId: string) => ({
-    Bucket: config.bucket,
-    Key: `${AVATAR_S3_PREFIX}/${avatarFileName(userId)}`,
-  });
-  return {
-    async save(userId, image) {
-      await client.send(
-        new PutObjectCommand({
-          ...object(userId),
-          Body: image,
-          ContentType: AVATAR_CONTENT_TYPE,
-          ContentLength: image.length,
-        }),
-      );
-    },
-    async read(userId) {
-      try {
-        const res = await client.send(new GetObjectCommand(object(userId)));
-        return res.Body ? Buffer.from(await res.Body.transformToByteArray()) : null;
-      } catch (error) {
-        if (isS3NotFound(error)) return null;
-        throw error;
-      }
-    },
-    async delete(userId) {
-      await client.send(new DeleteObjectCommand(object(userId)));
-    },
-  };
+export function createS3AvatarStorage(config: S3MediaConfig, client?: S3Client): AvatarStorage {
+  return avatarStorage(createS3ImageStorage(config, AVATAR_S3_PREFIX, client));
 }
 
 let s3Storage: AvatarStorage | null = null;

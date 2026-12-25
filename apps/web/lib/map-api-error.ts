@@ -68,6 +68,7 @@ export type ApiErrorMessageKey =
   | "alreadyReported"
   | "messageDeleted"
   | "imageTooSmall"
+  | "coverChanged"
   | "invalidImage"
   | "unknown";
 
@@ -164,6 +165,7 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   already_reported: "alreadyReported",
   message_deleted: "messageDeleted",
   image_too_small: "imageTooSmall",
+  cover_changed: "coverChanged",
   invalid_image: "invalidImage",
   invalid_file_type: "invalidImage",
   not_author: "forbidden",

@@ -11,10 +11,18 @@ import { Input } from "@allaboard/ui/components/input";
 import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
+import { ProjectCoverField } from "@/components/features/project-cover-field";
 import { GITHUB_REPO_RE } from "@/components/features/mission-form";
 import { useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
-import { createProject, fetchProjectReadme, updateProject } from "@/lib/project-client";
+import {
+  createProject,
+  fetchProjectReadme,
+  removeProjectCover,
+  updateProject,
+  uploadProjectCover,
+} from "@/lib/project-client";
+import { coverErrorOf, coverSrc, type CoverError } from "@/lib/project-cover";
 
 /** Same limits as the API (`apps/api/src/lib/schemas.ts`). */
 const TITLE_MAX = 120;
@@ -26,9 +34,11 @@ type Props = {
   skills: Skill[];
   /** Edit mode when set. */
   initial?: Project;
+  /** The project was just created, but its cover was refused. */
+  coverError?: CoverError;
 };
 
-export function ProjectForm({ skills, initial }: Props) {
+export function ProjectForm({ skills, initial, coverError }: Props) {
   const t = useTranslations("projects.form");
   const tErrors = useTranslations("errors");
   const router = useRouter();
@@ -38,6 +48,10 @@ export function ProjectForm({ skills, initial }: Props) {
   const [bodyMarkdown, setBodyMarkdown] = useState(initial?.bodyMarkdown ?? "");
   const [githubRepoUrl, setGithubRepoUrl] = useState(initial?.githubRepoUrl ?? "");
   const [demoUrl, setDemoUrl] = useState(initial?.demoUrl ?? "");
+  const [coverVersion, setCoverVersion] = useState(initial?.cover?.version);
+  const [coverAlt, setCoverAlt] = useState(initial?.cover?.alt ?? "");
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverRefusal, setCoverRefusal] = useState(coverError ?? null);
   const [skillIds, setSkillIds] = useState<string[]>(
     initial?.skills.map((skill) => skill.id) ?? [],
   );
@@ -71,19 +85,49 @@ export function ProjectForm({ skills, initial }: Props) {
         bodyMarkdown: bodyMarkdown.trim() || null,
         githubRepoUrl: githubRepoUrl.trim() || null,
         demoUrl: demoUrl.trim() || null,
+        coverAlt: coverAlt.trim() || null,
         skillIds,
         ...(readmeImported ? { readmeImported: true } : {}),
       };
-      return initial ? updateProject(initial.id, body) : createProject(body);
+      const { item } = await (initial ? updateProject(initial.id, body) : createProject(body));
+      let refusal: CoverError | null = null;
+      // The texts first: they are safe whatever happens to the picture.
+      if (coverFile) {
+        try {
+          await uploadProjectCover(item.id, coverFile);
+        } catch (error) {
+          refusal = coverErrorOf(error instanceof ApiRequestError ? error.code : undefined);
+        }
+      }
+      return { id: item.id, refusal };
     },
-    onSuccess: (data) => {
-      router.push(`/projects/${data.item.id}`);
+    onSuccess: ({ id, refusal }) => {
+      if (refusal && initial) {
+        setCoverRefusal(refusal);
+        return;
+      }
+      if (refusal) {
+        // The project exists: sending this form again would make a second one.
+        router.replace(`/projects/${id}/edit?cover=${refusal}`);
+        return;
+      }
+      router.push(`/projects/${id}`);
+      router.refresh();
+    },
+  });
+
+  const coverRemoval = useMutation({
+    mutationFn: () => removeProjectCover(initial!.id),
+    onSuccess: () => {
+      setCoverVersion(undefined);
+      setCoverAlt("");
       router.refresh();
     },
   });
 
   function submit() {
     setLocalError(null);
+    setCoverRefusal(null);
     if (title.trim().length < 3) return setLocalError(t("titleTooShort"));
     if (summary.trim().length < 10) return setLocalError(t("summaryTooShort"));
     if (githubRepoUrl.trim() && !GITHUB_REPO_RE.test(githubRepoUrl.trim())) {
@@ -102,7 +146,7 @@ export function ProjectForm({ skills, initial }: Props) {
     );
   }
 
-  const failure = mutation.error ?? readmeImport.error;
+  const failure = mutation.error ?? readmeImport.error ?? coverRemoval.error;
   const apiError =
     failure instanceof ApiRequestError ?
       tErrors(mapApiError({ status: failure.status, body: { error: failure.code } }))
@@ -140,6 +184,22 @@ export function ProjectForm({ skills, initial }: Props) {
         />
         <p className="m-0 text-meta text-muted-foreground">{t("summaryHint")}</p>
       </div>
+
+      <ProjectCoverField
+        savedSrc={initial && coverVersion ? coverSrc(initial.id, coverVersion) : undefined}
+        alt={coverAlt}
+        onAltChange={setCoverAlt}
+        onFileChange={(file) => {
+          setCoverFile(file);
+          setCoverRefusal(null);
+        }}
+        onRemove={() => coverRemoval.mutate()}
+        removing={coverRemoval.isPending}
+        removedByModeration={initial?.coverRemovedByModeration ?? false}
+        error={
+          coverRefusal ? t("coverNotSaved", { reason: t(`coverError.${coverRefusal}`) }) : null
+        }
+      />
 
       <div className="grid gap-2">
         <Label htmlFor="project-repo">{t("repo")}</Label>

@@ -252,6 +252,17 @@ export async function loadProjects(
     ...(project.bodyMarkdown ? { bodyMarkdown: project.bodyMarkdown } : {}),
     ...(project.githubRepoUrl ? { githubRepoUrl: project.githubRepoUrl } : {}),
     ...(project.demoUrl ? { demoUrl: project.demoUrl } : {}),
+    ...(project.coverVersion
+      ? {
+          cover: {
+            version: project.coverVersion,
+            ...(project.coverAlt ? { alt: project.coverAlt } : {}),
+          },
+        }
+      : {}),
+    ...(project.coverRemovedAt && project.ownerId === options.viewerId
+      ? { coverRemovedByModeration: true }
+      : {}),
     ...(project.readmeImportedAt
       ? { readmeImportedAt: project.readmeImportedAt.toISOString() }
       : {}),

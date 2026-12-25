@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). Slice 12 (demo link and reports) is built; slice 13 (cover and share image) is specified, not built ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)).
 
 ---
 
@@ -556,12 +556,12 @@ The other rules below were settled while writing this spec, and can be changed w
 - `/admin/project-reports`, next to "Chat reports": open ones first, with the project, its owner, the reason and the details. Actions: "Resolve" (handled another way, for example by writing to the owner), "Dismiss", "Delete the project" (the existing soft delete, with its confirmation) and, from slice 13, "Remove the cover". A closed report can be reopened, unless its project is deleted. Deleting the project, from here or from its page, closes every open report about it.
 - The admin dashboard counts the open ones under "To review".
 
-### Slice 13 — Cover and share image
+### Slice 13 — Cover and share image (built)
 
 **Cover**
 
 - One image, owner only. JPEG, PNG or WebP, 5 MB at most, at least 800 × 450 pixels. What counts is the content of the file, not its name.
-- The server crops it to 16:9 around the centre and stores two files: WebP 1600 × 900 for the site, JPEG 1200 × 630 for previews, since several networks do not read WebP. It applies the rotation and **drops all metadata**, GPS position included, as for profile photos.
+- The server crops it to 16:9 around the centre and stores three files: WebP 1600 × 900 for the page, WebP 480 × 270 for the hub, where a page can show 24 of them, and JPEG 1200 × 630 for previews, since several networks do not read WebP. See-through areas turn white. Over 60 million pixels, the picture is refused, however light the file. It applies the rotation and **drops all metadata**, GPS position included, as for profile photos.
 - The form shows the crop before saving. No cropping tool: the owner picks another image if the centre does not work.
 - Optional description of the image, 140 characters, moderated, read by screen readers on the project page. In the hub the picture is decorative (`alt=""`): the title says the rest.
 - The form asks not to show a face without that person's agreement.
@@ -571,26 +571,26 @@ The other rules below were settled while writing this spec, and can be changed w
 **Showing**
 
 - Project page: across the reading column, above the text and the +1 panel, with its size reserved so that nothing jumps while it loads.
-- Hub: a 16:9 thumbnail **on the right** of the row, so that every title keeps the same left edge, with or without a cover. Smaller on a phone. Loaded when it comes near the screen.
+- Hub: a 16:9 thumbnail **on the right** of the row, beside the summary, so that every title keeps the same left edge, with or without a cover. The states stay on the line of the title. Smaller on a phone. Loaded when it comes near the screen.
 - No cover: nothing, no placeholder.
 
 **Share image**
 
 - With a cover: the 1200 × 630 JPEG.
-- Without: an image generated on request with the title (two lines at most) and the summary (two lines at most), on the dark stage of the art direction with the logo. No member name, no count, so it does not go stale.
+- Without: an image generated on request with the title (two lines at most) and the summary (two lines at most), on the dark stage of the art direction with the logo. No member name, no count, so it does not go stale. The font has Latin letters only: other scripts and emoji are left out, and a text mostly made of them is not drawn. Nothing is fetched from Google Fonts or from an emoji CDN.
 - `twitter:card` becomes `summary_large_image`. The page stays `noindex`.
 - The address must be absolute, and the web app does not know its own origin today. It takes it from the request (`x-forwarded-host`, `x-forwarded-proto`): the page is rendered for each request, so nothing is cached under a wrong host.
 - Networks keep their own copy of a preview. Next to "Remove the cover", the form says that the image can stay visible in previews already shared.
 
 **Removal**
 
-- The owner removes the cover at any time. An admin does it from a report or from the project page.
+- The owner removes the cover at any time. An admin does it from a report or from the project page. From a report, only the cover that was reported: if the project shows another one since, the admin is told to look first (`cover_changed`).
 - After an admin removal, the edit page tells the owner "Your cover was removed by moderation" until they add another one. They can: if it happens again, the admin deletes the project.
 - Replacing, removing the cover or deleting the project deletes the files, **except a version named by an open report**, kept until the report is closed. Only admins can still read it.
 
 ### Storage and addresses
 
-- Same choice as profile photos: local disk or R2 (`MESSAGE_MEDIA_STORAGE`), under a `projects/` prefix that `media:gc` does not touch. One file name per version: `projects/{projectId}/{version}.webp` and `.jpg`.
+- Same choice as profile photos: local disk or R2 (`MESSAGE_MEDIA_STORAGE`), under a `projects/` prefix that `media:gc` does not touch. One name per version: `projects/{projectId}/{version}.webp`, `{version}-thumb.webp` and `{version}.jpg`.
 - The web app serves covers from **its own address** (`/api/projects/{id}/cover/{version}`), relaying the API. No new variable to set on each environment, unlike `AVATAR_PUBLIC_BASE_URL`.
 - `Cache-Control: private, max-age=86400`, as for photos: a shared cache must not keep serving a removed image.
 
@@ -618,10 +618,10 @@ Unique index on `(project_id, reporter_id)` where `status = 'open'`; index on `(
 | `GET /projects`, `GET /projects/:id`, `GET /users/:id/projects` | 12, 13 | `Project` gains `demoUrl?`, then `cover?: { version, alt? }`. For the owner, `coverRemovedByModeration` on `GET /projects/:id` |
 | `POST /projects/:id/reports` | 12 | `{ reason, details? }`. **403** `own_project` for the team; **409** `already_reported`; **429** `rate_limited` |
 | `GET /admin/project-reports?status=` | 12 | Admin |
-| `PATCH /admin/project-reports/:id` | 12, 13 | `{ status, deleteProject?, removeCover? }` |
+| `PATCH /admin/project-reports/:id` | 12, 13 | `{ status, deleteProject?, removeCover? }`. **409** `cover_changed` |
 | `PUT /projects/:id/cover` | 13 | Owner. **400** `invalid_image`, `image_too_small`; **413** `image_too_large`; **429** `rate_limited` |
 | `DELETE /projects/:id/cover` | 13 | Owner or admin |
-| `GET /projects/:id/cover/:version` | 13 | Public for the current version; `?format=share` for the JPEG. A version kept for a report: admins only. **404** otherwise |
+| `GET /projects/:id/cover/:version` | 13 | Public for the current version; `?format=thumb` for the hub, `?format=share` for the JPEG. A version kept for a report: admins only. **404** otherwise |
 
 ### On Intuition
 

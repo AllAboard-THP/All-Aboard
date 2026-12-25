@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.34.0
+  version: 0.35.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -3766,7 +3766,8 @@ paths:
       description: >
         `deleteProject: true` (with `status: resolved` only) soft-deletes the
         project, as `DELETE /projects/{id}` does, and closes its other open
-        reports.
+        reports. `removeCover: true` (same condition) takes the reported cover
+        off, if the project still shows it.
       security:
         - bearerAuth: []
       parameters:
@@ -3790,7 +3791,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/UpdateAdminProjectReportResponse"
         "400":
-          description: "`invalid_body` (also `deleteProject` without `resolved`)"
+          description: "`invalid_body` (also `deleteProject` or `removeCover` without `resolved`)"
           content:
             application/json:
               schema:
@@ -3810,7 +3811,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "`already_reported`: reopening it while the same member has a newer open report on this project"
+          description: "`already_reported`: reopening it while the same member has a newer open report on this project. `cover_changed`: the project no longer shows the reported cover"
           content:
             application/json:
               schema:
@@ -5173,6 +5174,140 @@ paths:
                 $ref: "#/components/schemas/UserProjectSkillVouchesResponse"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /projects/{id}/cover:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    put:
+      operationId: uploadProjectCover
+      tags: [projects]
+      summary: Add or replace the cover (projects.md, slice 13)
+      description: >
+        Owner only. The body is the picture: 5 MB at most, at least 800 × 450
+        pixels. It is cropped to 16:9 around the centre and loses its metadata.
+        Its description is `coverAlt` on the project. 20 uploads per member in
+        a rolling hour, refused files included.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Project with its new `cover.version`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          description: "`invalid_image`, `image_too_small`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`: not the owner"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: "`image_too_large`: over 5 MB, or over 60 million pixels"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteProjectCover
+      tags: [projects]
+      summary: Remove the cover
+      description: >
+        Owner or admin. After an admin removal, the owner reads
+        `coverRemovedByModeration` until they add another cover.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: No cover any more
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/cover/{version}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getProjectCover
+      tags: [projects]
+      summary: File of a cover
+      description: >
+        Public for the cover the project shows. An older one named by an open
+        report is served to admins only, without caching.
+      parameters:
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [page, thumb, share]
+            default: page
+          description: "`page` 1600 × 900 and `thumb` 480 × 270 in WebP, `share` 1200 × 630 in JPEG"
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "400":
+          description: "`invalid_query`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`cover_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /projects/{id}/reports:
     parameters:
@@ -7622,6 +7757,17 @@ components:
             demoUrl:
               type: string
               format: uri
+            cover:
+              type: object
+              description: Absent once its files are deleted
+              required: [version, current]
+              properties:
+                version:
+                  type: string
+                  format: uuid
+                current:
+                  type: boolean
+                  description: The project still shows it
 
     AdminProjectReportsResponse:
       type: object
@@ -7640,6 +7786,8 @@ components:
         status:
           $ref: "#/components/schemas/ProjectReportStatus"
         deleteProject:
+          type: boolean
+        removeCover:
           type: boolean
 
     UpdateAdminProjectReportResponse:
@@ -8952,6 +9100,20 @@ components:
           type: string
           format: uri
           description: Where the project runs, `https` only (slice 12). Never opened by the API.
+        cover:
+          type: object
+          description: Files at `/projects/{id}/cover/{version}` (slice 13)
+          required: [version]
+          properties:
+            version:
+              type: string
+              format: uuid
+              description: New at each upload
+            alt:
+              type: string
+        coverRemovedByModeration:
+          type: boolean
+          description: For the owner, on `GET /projects/{id}`, until they add another cover
         readmeImportedAt:
           type: string
           format: date-time
@@ -9019,6 +9181,10 @@ components:
           type: [string, "null"]
           maxLength: 300
           description: "`https` only; no user name or password, `localhost`, IP address or host without a dot"
+        coverAlt:
+          type: [string, "null"]
+          maxLength: 140
+          description: Description of the cover, for screen readers. Moderated.
         skillIds:
           type: array
           maxItems: 10
@@ -9065,6 +9231,10 @@ components:
           type: [string, "null"]
           maxLength: 300
           description: "`https` only; no user name or password, `localhost`, IP address or host without a dot"
+        coverAlt:
+          type: [string, "null"]
+          maxLength: 140
+          description: Description of the cover, for screen readers. Moderated.
         skillIds:
           type: array
           maxItems: 10

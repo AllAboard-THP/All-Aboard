@@ -11,17 +11,25 @@ import { cancelUnsignedDeposits, INCLUSION_SOURCE } from "../intuition/unsigned-
 
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
 
-/** `handledBy`: the admin acting on a report, recorded on the reports it closes. */
+/**
+ * `handledBy`: the admin acting on a report, recorded on the reports it closes.
+ * Returns the cover versions to hand to `releaseCovers` once committed.
+ */
 export async function softDeleteProject(
   tx: Tx,
   projectId: string,
   handledBy: string | null = null,
-): Promise<void> {
+): Promise<Array<string | null>> {
   const now = new Date();
   // First: it locks the row, so a report sent at the same time is closed below or refused.
+  const [project] = await tx
+    .select({ coverVersion: projects.coverVersion })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .for("update");
   await tx
     .update(projects)
-    .set({ deletedAt: now, updatedAt: now })
+    .set({ deletedAt: now, updatedAt: now, coverVersion: null, coverAlt: null })
     .where(and(eq(projects.id, projectId), isNull(projects.deletedAt)));
   // +1s go with the project: drop the deposits their voters had not signed
   // yet. Signed positions stay on-chain as history, and a withdrawal still
@@ -44,4 +52,9 @@ export async function softDeleteProject(
     .update(projectReports)
     .set({ status: "resolved", handledBy, handledAt: now })
     .where(and(eq(projectReports.projectId, projectId), eq(projectReports.status, "open")));
+  const reported = await tx
+    .selectDistinct({ version: projectReports.snapshotCoverVersion })
+    .from(projectReports)
+    .where(eq(projectReports.projectId, projectId));
+  return [project?.coverVersion ?? null, ...reported.map((row) => row.version)];
 }
