@@ -39,7 +39,11 @@ export type CertificationPublishResult = {
   errors: number;
 };
 
-export async function markProcessed(db: AppDatabase, outboxId: string, at: Date) {
+export async function markProcessed(
+  db: Pick<AppDatabase, "update">,
+  outboxId: string,
+  at: Date,
+) {
   await db
     .update(outboxEvents)
     .set({ processedAt: at })

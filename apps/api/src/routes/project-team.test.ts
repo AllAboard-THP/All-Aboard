@@ -15,7 +15,6 @@ import type {
   UserProjectsResponse,
 } from "@allaboard/types";
 import { buildApp } from "../app";
-import { seedUsers } from "../db/seed";
 import {
   outboxEvents,
   projectContributors,
@@ -30,12 +29,9 @@ import { PROJECT_CONTRIBUTORS_MAX, PROJECT_INVITATIONS_PER_DAY } from "../lib/pr
 import { ensureMigrated } from "../test/ensure-migrated.js";
 import { PROJECT_VOTE_CHANGED, PROJECT_VOTES_PER_DAY } from "./projects";
 
-const seedPassword =
-  process.env.DEV_SEED_PASSWORD?.trim() || process.env.MVP_LOGIN_PASSWORD?.trim() || "";
-
 type User = { id: string };
 
-describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
+describe.skipIf(!process.env.DATABASE_URL)(
   "co-contributors of a project (database)",
   () => {
     let pool: pg.Pool;
@@ -43,14 +39,17 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
     let app: Awaited<ReturnType<typeof buildApp>>;
     const run = randomUUID().slice(0, 8);
 
+    /** Without a password: nobody signs in here, and hashing them takes seconds on a busy machine. */
     async function createUser(name: string, role: "student" | "admin" = "student") {
-      const email = `team-${name}-${run}@test.local`;
-      await seedUsers(db, [{ email, role, password: seedPassword, fullName: `${name} ${run}` }]);
       const [row] = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.email, email))
-        .limit(1);
+        .insert(users)
+        .values({
+          email: `team-${name}-${run}@test.local`,
+          passwordHash: null,
+          role,
+          fullName: `${name} ${run}`,
+        })
+        .returning({ id: users.id });
       return row!;
     }
 

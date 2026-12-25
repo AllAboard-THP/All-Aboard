@@ -7,6 +7,7 @@ import { processCertificationEvents } from "./certification-publisher.js";
 import { processExperienceEvents } from "./experience-publisher.js";
 import { processMemberAccountEvents } from "./member-account-publisher.js";
 import { processResourceEvents } from "./resource-publisher.js";
+import { processProjectContributorEvents } from "./project-contributor-publisher.js";
 import { processProjectEvents } from "./project-publisher.js";
 import { loadMemberAccountsConfig } from "./member-accounts/config.js";
 import { getMemberAccountsInfra } from "./member-accounts/index.js";
@@ -335,6 +336,10 @@ export function startIntuitionPublisher(
         }
         if (projectVotesOnChainEnabled()) {
           await processProjectEvents(db, chain, {
+            profileOrigin: config.profileOrigin,
+            log,
+          });
+          await processProjectContributorEvents(db, chain, {
             profileOrigin: config.profileOrigin,
             log,
           });

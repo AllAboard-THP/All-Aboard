@@ -1231,6 +1231,15 @@ export const projectContributors = pgTable(
     invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
     /** Last answer, departure or removal. */
     statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),
+    /** Holds one of the project's 10 co-contributor claims (slice 11). */
+    termsRequestedAt: timestamp("terms_requested_at", { withTimezone: true }),
+    /** `(co-contributor) contributedTo (project)` on Intuition, created at the first +1 that includes them (ADR 0011 §2c). */
+    claimTripleId: text("claim_triple_id"),
+    termsTxHash: text("terms_tx_hash"),
+    termsPublishedAt: timestamp("terms_published_at", { withTimezone: true }),
+    publishAttempts: integer("publish_attempts").notNull().default(0),
+    publishError: text("publish_error"),
+    nextPublishAt: timestamp("next_publish_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

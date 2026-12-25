@@ -18,6 +18,7 @@ import {
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
 import { loadProject, type ProjectRow } from "../lib/projects-query.js";
+import { openContributorPositions } from "../intuition/project-team-positions.js";
 import { areProjectSkills } from "../lib/project-skills.js";
 import { setContributorSkills } from "../lib/project-team-votes.js";
 import {
@@ -249,6 +250,9 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
           )
           .limit(1);
         if (vote) await withdrawVote(tx, project, vote);
+        // Back on the team: the +1s that still include them get their deposit again
+        // (slice 11). Nothing on-chain for someone who joins for the first time.
+        await openContributorPositions(tx, row.id);
       });
       if (!done) return;
       const item = await loadProject(db!, id, viewer.id);

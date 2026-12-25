@@ -14,6 +14,7 @@ import {
   sessionKeyValidatorData,
   uninstallSessionKeyCall,
   webAuthnChallenge,
+  projectTerms,
 } from "@allaboard/blockchain";
 import type {
   CreateMemberSessionKeyResponse,
@@ -22,6 +23,7 @@ import type {
   MemberSessionKeyListResponse,
   PrepareMemberOperationResponse,
   RevokeMemberSessionKeyResponse,
+  ProjectResponse,
 } from "@allaboard/types";
 import {
   decodeAbiParameters,
@@ -41,14 +43,16 @@ import { defaultSeedSkills, seedSkills, seedUsers } from "../../db/seed";
 import {
   certifications,
   helpRequests,
-  resources,
-  resourceVotes,
-  subjects,
   memberAccounts,
   memberAttestations,
   memberSessionKeys,
+  projectContributors,
+  projects,
+  resources,
+  resourceVotes,
   responses,
   skills,
+  subjects,
   users,
   webauthnCredentials,
 } from "../../db/schema";
@@ -614,6 +618,77 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
           .where(and(eq(memberAttestations.userId, userId), eq(memberAttestations.status, "pending")));
         expect(pending).toEqual([]);
       });
+    });
+
+    it("signs a +1 for a team in one operation, and its withdrawal in another (projects.md, slice 11)", async () => {
+      const { userId, passkey } = await member("team-voter", 0);
+      const { device, id } = await approvedDevice(userId, passkey);
+      const people = await Promise.all(["owner", "bob", "carol"].map((name) => createUser(`team-${name}`)));
+      const [owner, ...others] = people as [string, ...string[]];
+      const [project] = await db
+        .insert(projects)
+        .values({ ownerId: owner, title: "Bike map", summary: "A map of bike lanes." })
+        .returning({ id: projects.id });
+      const projectId = project!.id;
+      await db
+        .insert(projectContributors)
+        .values(others.map((contributor) => ({ projectId, userId: contributor, status: "accepted" as const })));
+      const claims = people.map((person) =>
+        projectTerms({ profileOrigin: PROFILE_ORIGIN, projectId, ownerId: person }).claim.id.toLowerCase(),
+      );
+      const url = `/projects/${projectId}/vote`;
+      const send = async (method: "PUT" | "DELETE") => {
+        const res = await app.inject({ method, url, headers: auth(userId) });
+        expect(res.statusCode).toBe(method === "PUT" ? 200 : 204);
+      };
+      const signature = async () => {
+        const res = await app.inject({ method: "GET", url: `/projects/${projectId}`, headers: auth(userId) });
+        return (JSON.parse(res.payload) as ProjectResponse).item.viewerVoteSignature;
+      };
+      const calls = () =>
+        decodeKernelExecute(infra.sent.at(-1)!.callData).map((call) => {
+          const decoded = decodeMultiVaultCall(call.data!);
+          return `${decoded.functionName}:${decoded.termId.toLowerCase()}`;
+        });
+      const sign = async () => {
+        const { submitted } = await signWithDevice(userId, device, id);
+        infra.mine();
+        await trackMemberOperations(db, infra.bundler, { userId });
+        return submitted?.body.count;
+      };
+
+      await send("PUT");
+      // The owner's claim is on-chain first: the +1 is not confirmed until everyone's deposit is.
+      infra.terms.add(claims[0]!);
+      expect(await sign()).toBe(1);
+      expect((await signature())?.status).toBe("pending");
+      for (const claim of claims) infra.terms.add(claim);
+      expect(await sign()).toBe(2);
+      expect(calls().sort()).toEqual(claims.slice(1).map((claim) => `deposit:${claim}`).sort());
+      expect(await signature()).toMatchObject({ status: "confirmed", txHash: `0x${"ab".repeat(32)}` });
+
+      // Bob leaves: nobody signs anything, and the withdrawal still takes back his deposit.
+      const left = await app.inject({
+        method: "PATCH",
+        url: `/projects/${projectId}/contributors/me`,
+        headers: auth(others[0]!),
+        payload: { status: "left" },
+      });
+      expect(left.statusCode).toBe(200);
+      expect(await sign()).toBeUndefined();
+      await send("DELETE");
+      expect(await sign()).toBe(3);
+      expect(calls().sort()).toEqual(claims.map((claim) => `redeem:${claim}`).sort());
+      const [account] = await db.select().from(memberAccounts).where(eq(memberAccounts.userId, userId));
+      for (const claim of claims) {
+        expect(infra.shares.get(`${getAddress(account!.address)}:${claim}`) ?? 0n).toBe(0n);
+      }
+
+      // A new +1 with every claim on-chain: one operation for the whole team of the moment.
+      await send("PUT");
+      expect(await sign()).toBe(2);
+      expect(calls().sort()).toEqual([claims[0]!, claims[2]!].map((claim) => `deposit:${claim}`).sort());
+      expect((await signature())?.status).toBe("confirmed");
     });
 
     it("stops listing the devices of an account whose owner passkey was deleted", async () => {

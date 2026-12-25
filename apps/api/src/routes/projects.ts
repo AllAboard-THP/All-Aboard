@@ -17,15 +17,21 @@ import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   helpRequests,
-  memberAttestations,
   outboxEvents,
   projects,
   projectSkills,
+  projectVoteContributors,
   projectVotes,
   projectVoteSkills,
   skills,
 } from "../db/schema.js";
 import { enqueueProjectTerms } from "../intuition/project-publisher.js";
+import {
+  cancelUnsignedDeposits,
+  closeVotePositions,
+  INCLUSION_SOURCE,
+  openVotePositions,
+} from "../intuition/project-team-positions.js";
 import { syncProjectVotePosition } from "../intuition/project-vote-positions.js";
 import {
   getJwtUser,
@@ -117,7 +123,7 @@ export async function withdrawVote(
     .set({ revokedAt: now, updatedAt: now })
     .where(eq(projectVotes.id, vote.id))
     .returning();
-  await excludeEveryone(tx, row!.id, now);
+  const closed = await excludeEveryone(tx, row!.id, now);
   await writeVoteEvent(tx, row!);
   await syncProjectVotePosition(tx, {
     voteId: row!.id,
@@ -125,6 +131,7 @@ export async function withdrawVote(
     project,
     voted: false,
   });
+  await closeVotePositions(tx, row!, closed);
 }
 
 /** Projects per page of the hub. */
@@ -513,12 +520,13 @@ export function registerProjectRoutes(
 
       const refusal = await db!.transaction(async (tx) => {
         // Changing the team locks the same row (`project-team.ts`): nobody joins and
-        // +1s at once, and the +1 includes the team of this moment.
+        // +1s at once, the +1 includes the team of this moment, and the project's
+        // co-contributor claims are counted one +1 after the other.
         await tx
           .select({ id: projects.id })
           .from(projects)
           .where(eq(projects.id, project.id))
-          .for("share");
+          .for("update");
         if (await isProjectContributor(tx, project.id, viewer.id)) return "self_vote" as const;
 
         const current = await activeVote(tx, project.id, viewer.id);
@@ -547,13 +555,17 @@ export function registerProjectRoutes(
         // A new +1 supports the whole team; an active one extends only when asked (slice 10).
         if (!current || extend) await includeTeam(tx, row!);
         await writeVoteEvent(tx, row!, skillIds);
+        if (!current) {
+          await syncProjectVotePosition(tx, {
+            voteId: row!.id,
+            voterId: viewer.id,
+            project,
+            voted: true,
+          });
+        }
+        // One deposit per person the +1 supports, one claim per co-contributor (slice 11).
+        if (!current || extend) await openVotePositions(tx, row!.id);
         if (current) return null;
-        await syncProjectVotePosition(tx, {
-          voteId: row!.id,
-          voterId: viewer.id,
-          project,
-          voted: true,
-        });
         // The project's terms go on Intuition with its first +1 (ADR 0011 §2c).
         if (!project.termsPublishedAt) await enqueueProjectTerms(tx, project.id);
         return null;
@@ -605,22 +617,22 @@ export function registerProjectRoutes(
       }
       const now = new Date();
       await db!.transaction(async (tx) => {
-        // +1s go with the project: drop what their voters had not signed yet.
-        // Signed positions stay on-chain as history.
+        // +1s go with the project: drop the deposits their voters had not signed
+        // yet. Signed positions stay on-chain as history, and a withdrawal still
+        // to sign keeps its redeem.
         const votes = tx
           .select({ id: projectVotes.id })
           .from(projectVotes)
           .where(eq(projectVotes.projectId, project.id));
-        await tx
-          .update(memberAttestations)
-          .set({ status: "cancelled", updatedAt: now })
-          .where(
-            and(
-              eq(memberAttestations.sourceType, "project_vote"),
-              inArray(memberAttestations.sourceId, votes),
-              eq(memberAttestations.status, "pending"),
-            ),
-          );
+        await cancelUnsignedDeposits(tx, "project_vote", votes);
+        await cancelUnsignedDeposits(
+          tx,
+          INCLUSION_SOURCE,
+          tx
+            .select({ id: projectVoteContributors.id })
+            .from(projectVoteContributors)
+            .where(inArray(projectVoteContributors.voteId, votes)),
+        );
         await tx
           .update(projects)
           .set({ deletedAt: now, updatedAt: now })

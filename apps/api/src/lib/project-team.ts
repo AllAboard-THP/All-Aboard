@@ -4,7 +4,7 @@
  */
 import { and, asc, count, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type {
-  MissionPerson,
+  ProjectContributor,
   ProjectInvitation,
   ProjectTeamMember,
 } from "@allaboard/types";
@@ -16,7 +16,9 @@ import {
   projectVotes,
   users,
 } from "../db/schema.js";
+import { cancelContributorDeposits } from "../intuition/project-team-positions.js";
 import { rowToPerson } from "./missions-query.js";
+import { projectProof } from "./project-proof.js";
 import { loadSkillsByProject } from "./project-skills.js";
 
 /** Co-contributors per project, the owner not included. */
@@ -32,7 +34,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ProjectContributorRow = typeof projectContributors.$inferSelect;
 type Reader = Pick<AppDatabase, "select">;
-type Writer = Pick<AppDatabase, "select" | "update">;
+type Writer = Pick<AppDatabase, "select" | "insert" | "update">;
 
 /** An invitation still waiting for an answer. */
 export const liveInvitation = and(
@@ -126,15 +128,15 @@ const person = {
   avatarUrl: users.avatarUrl,
 };
 
-/** Accepted co-contributors per project, in the order they joined. */
+/** Accepted co-contributors per project, in the order they joined, with their claim. */
 export async function loadContributors(
   db: Reader,
   projectIds: string[],
-): Promise<Map<string, MissionPerson[]>> {
-  const byProject = new Map<string, MissionPerson[]>();
+): Promise<Map<string, ProjectContributor[]>> {
+  const byProject = new Map<string, ProjectContributor[]>();
   if (projectIds.length === 0) return byProject;
   const rows = await db
-    .select({ projectId: projectContributors.projectId, person })
+    .select({ contributor: projectContributors, person })
     .from(projectContributors)
     .innerJoin(users, eq(projectContributors.userId, users.id))
     .where(
@@ -144,10 +146,11 @@ export async function loadContributors(
       ),
     )
     .orderBy(asc(projectContributors.statusChangedAt), asc(projectContributors.id));
-  for (const row of rows) {
-    const list = byProject.get(row.projectId) ?? [];
-    list.push(rowToPerson(row.person));
-    byProject.set(row.projectId, list);
+  for (const { contributor, person: member } of rows) {
+    const list = byProject.get(contributor.projectId) ?? [];
+    const proof = projectProof(contributor);
+    list.push({ ...rowToPerson(member), ...(proof ? { proof } : {}) });
+    byProject.set(contributor.projectId, list);
   }
   return byProject;
 }
@@ -248,6 +251,8 @@ export async function endContribution(
     .where(
       and(eq(helpRequests.projectId, row.projectId), eq(helpRequests.authorId, row.userId)),
     );
+  // Their claim and the deposits already signed stay on-chain as history (slice 11).
+  await cancelContributorDeposits(tx, row.id);
 }
 
 /** A block cancels the invitations between the two members, whoever owns the project. */

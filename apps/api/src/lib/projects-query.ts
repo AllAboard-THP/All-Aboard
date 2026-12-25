@@ -2,7 +2,7 @@
  * Read side of projects (Docs/product/projects.md): rows to API shapes, with
  * owner and skills loaded in batched queries. Deleted projects are never read.
  */
-import { and, count, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type {
   Project,
   ProjectSkillVouch,
@@ -15,30 +15,34 @@ import {
   memberUserOperations,
   projects,
   projectSkills,
+  projectVoteContributors,
   projectVotes,
   projectVoteSkills,
   users,
 } from "../db/schema.js";
+import { INCLUSION_SOURCE } from "../intuition/project-team-positions.js";
 import { rowToPerson } from "./missions-query.js";
 import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
+import { projectProof } from "./project-proof.js";
 import { loadSkillsByProject } from "./project-skills.js";
 import { expiresAt, findContributor, isLiveInvitation, loadContributors } from "./project-team.js";
 import { contributorSkillIds, missingFromVote } from "./project-team-votes.js";
 
 export type ProjectRow = typeof projects.$inferSelect;
 
-const BYTES32 = /^0x[0-9a-f]{64}$/i;
-
 /**
- * The voter's deposit for an active +1 (ADR 0011 §2c): the latest live
- * deposit row of this vote, with its account and transaction once signed.
+ * The voter's deposits for an active +1 (ADR 0011 §2c): the owner's, with its
+ * account and transaction once signed, and one per co-contributor it includes
+ * (slice 11). The least advanced one gives the status.
  */
 export async function projectVoteSignature(
   db: AppDatabase,
   voteId: string,
 ): Promise<ProjectVoteSignature | null> {
-  const [row] = await db
+  const rows = await db
     .select({
+      sourceType: memberAttestations.sourceType,
+      sourceId: memberAttestations.sourceId,
       action: memberAttestations.action,
       status: memberAttestations.status,
       account: memberAccounts.address,
@@ -49,18 +53,47 @@ export async function projectVoteSignature(
     .leftJoin(memberUserOperations, eq(memberAttestations.operationId, memberUserOperations.id))
     .where(
       and(
-        eq(memberAttestations.sourceType, "project_vote"),
-        eq(memberAttestations.sourceId, voteId),
+        or(
+          and(
+            eq(memberAttestations.sourceType, "project_vote"),
+            eq(memberAttestations.sourceId, voteId),
+          ),
+          and(
+            eq(memberAttestations.sourceType, INCLUSION_SOURCE),
+            inArray(
+              memberAttestations.sourceId,
+              db
+                .select({ id: projectVoteContributors.id })
+                .from(projectVoteContributors)
+                .where(
+                  and(
+                    eq(projectVoteContributors.voteId, voteId),
+                    isNull(projectVoteContributors.revokedAt),
+                  ),
+                ),
+            ),
+          ),
+        ),
         inArray(memberAttestations.status, ["pending", "submitted", "confirmed"]),
       ),
     )
-    .orderBy(desc(memberAttestations.createdAt))
-    .limit(1);
-  if (!row || row.action !== "deposit") return null;
+    .orderBy(desc(memberAttestations.createdAt));
+  // The latest live row of each source says where its position is going.
+  const latest = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) {
+    const source = `${row.sourceType}:${row.sourceId}`;
+    if (!latest.has(source)) latest.set(source, row);
+  }
+  const owner = latest.get(`project_vote:${voteId}`);
+  if (!owner || owner.action !== "deposit") return null;
+  const deposits = [...latest.values()].filter((row) => row.action === "deposit");
+  const status = (["pending", "submitted", "confirmed"] as const).find((one) =>
+    deposits.some((row) => row.status === one),
+  )!;
   return {
-    status: row.status as ProjectVoteSignature["status"],
-    ...(row.account ? { account: row.account } : {}),
-    ...(row.status === "confirmed" && row.txHash ? { txHash: row.txHash } : {}),
+    status,
+    ...(owner.account ? { account: owner.account } : {}),
+    ...(status === "confirmed" && owner.txHash ? { txHash: owner.txHash } : {}),
   };
 }
 
@@ -234,16 +267,7 @@ export async function loadProjects(
     ...(viewerMissing.has(project.id)
       ? { viewerVoteMissingIds: viewerMissing.get(project.id)! }
       : {}),
-    ...(project.termsPublishedAt && project.claimTripleId && BYTES32.test(project.claimTripleId)
-      ? {
-          proof: {
-            network: "intuition-testnet" as const,
-            claimTripleId: project.claimTripleId,
-            ...(project.termsTxHash ? { txHash: project.termsTxHash } : {}),
-            publishedAt: project.termsPublishedAt.toISOString(),
-          },
-        }
-      : {}),
+    ...(projectProof(project) ? { proof: projectProof(project)! } : {}),
     lookingForHelp: lookingForHelp.has(project.id),
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),

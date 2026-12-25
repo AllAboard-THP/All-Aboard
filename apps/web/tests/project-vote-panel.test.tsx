@@ -1,4 +1,4 @@
-import type { ProjectVoteResponse } from "@allaboard/types";
+import type { ProjectContributor, ProjectProof, ProjectVoteResponse } from "@allaboard/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,7 +39,8 @@ function renderPanel(
     isOwner?: boolean;
     isContributor?: boolean;
     signedIn?: boolean;
-    team?: { id: string; displayName: string }[];
+    team?: ProjectContributor[];
+    proof?: ProjectProof;
     missing?: string[];
   } = {},
 ) {
@@ -58,6 +59,7 @@ function renderPanel(
         isContributor={props.isContributor ?? false}
         signedIn={props.signedIn ?? true}
         team={props.team}
+        proof={props.proof}
         initialMissingIds={props.missing}
       />
     </QueryClientProvider>,
@@ -162,5 +164,26 @@ describe("ProjectVotePanel for a team (projects.md, slice 10)", () => {
     fireEvent.click(screen.getByRole("button", { name: "+1" }));
     await screen.findByRole("button", { name: "Withdraw my +1" });
     expect(screen.queryByTestId("project-vote-missing")).toBeNull();
+  });
+
+  it("links each person's own claim once a co-contributor has one (slice 11)", () => {
+    const proofOf = (digit: string): ProjectProof => ({
+      network: "intuition-testnet",
+      claimTripleId: `0x${digit.repeat(64)}`,
+      txHash: `0x${digit.repeat(64)}`,
+      publishedAt: "2026-12-25T10:00:00.000Z",
+    });
+    // Carol joined after the last +1: she has no claim yet.
+    renderPanel({ proof: proofOf("a"), team: [team[0]!, { ...team[1]!, proof: proofOf("b") }, team[2]!] });
+    const links = [...screen.getByTestId("project-team-proofs").querySelectorAll("a")];
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Alice ↗", `https://testnet.explorer.intuition.systems/tx/0x${"a".repeat(64)}`],
+      ["Bob ↗", `https://testnet.explorer.intuition.systems/tx/0x${"b".repeat(64)}`],
+    ]);
+    expect(screen.getByRole("link", { name: "Proof of Bob’s contribution on Intuition" })).toBeTruthy();
+    cleanup();
+    renderPanel({ proof: proofOf("a"), team });
+    expect(screen.queryByTestId("project-team-proofs")).toBeNull();
+    expect(screen.getByRole("link", { name: "Project on Intuition ↗" })).toBeTruthy();
   });
 });
