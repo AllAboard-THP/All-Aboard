@@ -96,7 +96,7 @@ describe("fetchGithubReadme", () => {
     });
     const result = await fetchGithubReadme({ owner: "acme", repo: "bike-map" }, {
       fetch,
-      token: "ghp_test",
+      authorization: "Bearer ghp_test",
     });
     expect(calls[0]?.url).toBe("https://api.github.com/repos/acme/bike-map/readme");
     expect((calls[0]?.init.headers as Record<string, string>).authorization).toBe(

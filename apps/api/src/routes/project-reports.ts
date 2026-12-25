@@ -24,6 +24,7 @@ import {
 import { clearProjectCover, releaseCovers } from "../lib/project-covers.js";
 import { softDeleteProject } from "../lib/project-deletion.js";
 import { isProjectContributor } from "../lib/project-team.js";
+import { loadRepoProofs } from "../lib/repo-proofs.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
 
 /** Reports one member can send in a rolling 24 hours. */
@@ -94,6 +95,7 @@ async function loadAdminProjectReports(
     .select()
     .from(users)
     .where(inArray(users.id, [...userIds]));
+  const proofs = await loadRepoProofs(db, [...new Set(rows.map((row) => row.project.id))]);
   const people = new Map(userRows.map((row) => [row.id, toAdminUser(row)]));
 
   return rows.map(({ report, project }) => {
@@ -112,6 +114,7 @@ async function loadAdminProjectReports(
         title: project.title,
         owner: people.get(project.ownerId)!,
         deleted: project.deletedAt !== null,
+        ...(proofs.has(project.id) ? { repoProof: proofs.get(project.id)! } : {}),
       },
       reported: {
         title: report.snapshotTitle,

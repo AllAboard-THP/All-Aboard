@@ -6,8 +6,9 @@ import type {
 } from "@allaboard/types";
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
-import { helpRequests, responses, subjects, users } from "../db/schema.js";
+import { githubAccounts, helpRequests, responses, subjects, users } from "../db/schema.js";
 import { getJwtUser, authorIdKeysFromRow } from "../lib/auth-helpers.js";
+import { getGithubConfig } from "../lib/github-api.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
 import {
   parsePublicUserQuery,
@@ -111,7 +112,17 @@ export function registerUserRoutes(
         postsCount: await countUserPosts(db, row),
         responsesCount: await countUserResponses(db, row),
       };
-      const profile = rowToUserPublicProfile(row, stats, competenceSubjects);
+      const [github] =
+        getGithubConfig() ?
+          await db
+            .select({ login: githubAccounts.login })
+            .from(githubAccounts)
+            .where(and(eq(githubAccounts.userId, row.id), eq(githubAccounts.showOnProfile, true)))
+        : [];
+      const profile = {
+        ...rowToUserPublicProfile(row, stats, competenceSubjects),
+        ...(github ? { githubLogin: github.login } : {}),
+      };
       // Old rows hold the email or a short name in `author_id`: match every form,
       // publish the user id.
       const authorKeys = authorIdKeysFromRow(row);

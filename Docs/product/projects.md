@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified GitHub repository is specified, not built: slices 14 (connect GitHub) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified GitHub repository: slice 14 (connect GitHub) is built, slice 15 (co-contributors) is specified, not built ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)).
 
 ---
 
@@ -692,7 +692,7 @@ Commits have an author that anyone can type. It does not help a cheater: to have
 5. Three months later, Alice makes her repository private. The next check fails, and so does the one of the day after. The badge goes, and she reads why on her project page.
 6. Alice disconnects GitHub from her profile. Every badge that came from it goes at once.
 
-### Slice 14 — Connect GitHub, badges and repository information
+### Slice 14 — Connect GitHub, badges and repository information (built)
 
 **Connecting**
 
@@ -717,10 +717,10 @@ Commits have an author that anyone can type. It does not help a cheater: to have
 | When | How |
 | --- | --- |
 | GitHub is connected, or the repository of a project changes | In the background, within minutes |
-| The owner clicks "Check again" | At once, 10 times per member in a rolling hour |
+| The owner clicks "Check again", or comes back from GitHub to a project | At once, 10 times per member in a rolling hour |
 | Every week | In the background |
 
-- **A failed check** is a clear answer from GitHub: repository gone, or no link with the member any more. The next check comes one day later; a second failure removes the badge. A success resets the count.
+- **A failed check** is a clear answer from GitHub: repository gone, or no link with the member any more. The next check comes one day later; a second failure removes the badge. A success resets the count. "Check again" never counts as the second failure: two clicks in a row are not two checks a day apart.
 - **GitHub not answering**, or its rate limit, is not a failure. The check is tried again an hour later and the badge stays.
 - **At once, without a second check**: the owner changes the repository, disconnects GitHub, or another repository now answers at this address (its id is different). A freed name can be taken by anyone.
 - A renamed or transferred repository keeps its id: the project's link follows it to the new address, and the proof is checked again.
@@ -733,7 +733,7 @@ Commits have an author that anyone can type. It does not help a cheater: to have
 **Showing**
 
 - Project page: the badge as a state under the title. Next to "Continue on GitHub": the badge with its date, one sentence saying what it means, then the information line.
-- Hub and profile card: "Verified repository" or "Verified contribution" takes the place of "GitHub".
+- Hub and profile card: "Verified repository" or "Verified contribution" takes the place of "GitHub". On the profile of a co-contributor, nothing: the badge is the owner's.
 - The owner alone sees "Connect GitHub", "Check again" and the reasons.
 - `/admin/project-reports`: the badge, or its absence, next to the project. It helps to judge "This is not their work".
 
@@ -767,7 +767,7 @@ A separate table for repositories keeps `projects` readable, and the missions th
 | Route | Slice | Change |
 | --- | --- | --- |
 | `GET /me/github` | 14 | `{ configured, account: { login, showOnProfile, linkedAt } \| null }` |
-| `GET /me/github/connect?returnTo=` | 14 | Redirects to GitHub. `returnTo`: internal path only. **503** `github_not_configured` |
+| `GET /me/github/connect?returnTo=` | 14 | Redirects to GitHub. `returnTo`: internal path only. **429** `rate_limited` (10 per hour); **503** `github_not_configured` |
 | `GET /me/github/callback` | 14 | Redirects to `returnTo` with `github=linked`, `denied`, `already_linked` or `failed` |
 | `PATCH /me/github` | 14 | `{ showOnProfile }` |
 | `DELETE /me/github` | 14 | **204**. Deletes the account and its proofs |

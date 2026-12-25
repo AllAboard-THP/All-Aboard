@@ -26,6 +26,7 @@ import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
 import { projectProof } from "./project-proof.js";
 import { loadSkillsByProject } from "./project-skills.js";
 import { expiresAt, findContributor, isLiveInvitation, loadContributors } from "./project-team.js";
+import { loadRepoCheck, loadRepoProofs, loadRepositories } from "./repo-proofs.js";
 import { contributorSkillIds, missingFromVote } from "./project-team-votes.js";
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -228,6 +229,8 @@ export async function loadProjects(
   const vouches = await countSkillVouches(db, ids);
   const lookingForHelp = await projectsLookingForHelp(db, ids);
   const contributors = await loadContributors(db, ids);
+  const repositories = await loadRepositories(db, ids);
+  const repoProofs = await loadRepoProofs(db, ids);
   // Only the single-project page needs the viewer's deposit and vouched skills.
   const signatures = new Map<string, ProjectVoteSignature>();
   const viewerSkills = new Map<string, string[]>();
@@ -251,6 +254,8 @@ export async function loadProjects(
     summary: project.summary,
     ...(project.bodyMarkdown ? { bodyMarkdown: project.bodyMarkdown } : {}),
     ...(project.githubRepoUrl ? { githubRepoUrl: project.githubRepoUrl } : {}),
+    ...(repositories.has(project.id) ? { repository: repositories.get(project.id)! } : {}),
+    ...(repoProofs.has(project.id) ? { repoProof: repoProofs.get(project.id)! } : {}),
     ...(project.demoUrl ? { demoUrl: project.demoUrl } : {}),
     ...(project.coverVersion
       ? {
@@ -294,8 +299,13 @@ export async function loadProject(
   const [item] = await loadProjects(db, { where: eq(projects.id, id), limit: 1, viewerId });
   if (!item) return null;
   const own = viewerId ? await findContributor(db, id, viewerId) : null;
+  const repoCheck =
+    item.githubRepoUrl && viewerId === item.owner.id ?
+      await loadRepoCheck(db, { id, ownerId: item.owner.id })
+    : null;
   return {
     ...item,
+    ...(repoCheck ? { repoCheck } : {}),
     helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [],
     ...(own && isLiveInvitation(own) ?
       {

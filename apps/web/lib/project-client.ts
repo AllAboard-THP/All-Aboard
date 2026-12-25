@@ -112,6 +112,11 @@ export async function removeContributor(id: string, userId: string): Promise<voi
   }
 }
 
+/** Owner: asks GitHub about the repository now (projects.md, slice 14). */
+export function checkProjectRepository(id: string): Promise<ProjectResponse> {
+  return sendJson(`${projectPath(id)}/repository/check`, "POST", {});
+}
+
 /** Owner: sends a new cover (projects.md, slice 13). */
 export async function uploadProjectCover(id: string, file: File): Promise<ProjectResponse> {
   const res = await fetch(`${projectPath(id)}/cover`, {

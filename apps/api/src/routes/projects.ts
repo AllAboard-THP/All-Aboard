@@ -34,6 +34,7 @@ import {
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
 import { parseDemoUrl } from "../lib/demo-url.js";
+import { githubReadAuthorization } from "../lib/github-api.js";
 import {
   fetchGithubReadme,
   parseGithubRepoUrl,
@@ -72,6 +73,7 @@ import {
   contentShouldBeFlagged,
   moderationContentFromFields,
 } from "../services/profanity.js";
+import { resetProjectRepository } from "../services/project-repo-check.js";
 import { loadUserById } from "../services/user-profile.js";
 
 /** Projects one member can create in a rolling 24 hours. */
@@ -152,7 +154,7 @@ export function registerProjectRoutes(
   app: FastifyInstance,
   db: AppDatabase | null,
   evaluateModeration: EvaluateModerationFn,
-  options: { githubFetch?: GithubFetch; githubToken?: string } = {},
+  options: { githubFetch?: GithubFetch } = {},
 ) {
   const readmeImportAllowed = createRollingLimit(README_IMPORTS_PER_HOUR, HOUR_MS);
 
@@ -272,7 +274,7 @@ export function registerProjectRoutes(
       }
       const result = await fetchGithubReadme(ref, {
         fetch: options.githubFetch,
-        token: options.githubToken,
+        authorization: githubReadAuthorization(),
       });
       if (!result.ok) {
         const status =
@@ -421,6 +423,12 @@ export function registerProjectRoutes(
             updatedAt: new Date(),
           })
           .where(eq(projects.id, project.id));
+        if (
+          body.githubRepoUrl !== undefined &&
+          (emptyToNull(body.githubRepoUrl) ?? null) !== project.githubRepoUrl
+        ) {
+          await resetProjectRepository(tx, project.id);
+        }
         if (skillIds) {
           await tx.delete(projectSkills).where(eq(projectSkills.projectId, project.id));
           if (skillIds.length > 0) {

@@ -1210,6 +1210,73 @@ export const projects = pgTable(
   ],
 );
 
+/**
+ * GitHub account a member connected (projects.md, slice 14), to prove their link
+ * with a repository. Apart from `oauthAccounts`: it is not a way to sign in.
+ */
+export const githubAccounts = pgTable("github_accounts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** Durable, unlike the user name. */
+  githubId: bigint("github_id", { mode: "number" }).notNull().unique(),
+  login: text("login").notNull(),
+  showOnProfile: boolean("show_on_profile").notNull().default(false),
+  linkedAt: timestamp("linked_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** What GitHub says of a project's repository, as last read. */
+export const projectRepositories = pgTable(
+  "project_repositories",
+  {
+    projectId: uuid("project_id")
+      .primaryKey()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** Null until the first answer. Another id at the same address: another repository. */
+    githubRepoId: bigint("github_repo_id", { mode: "number" }),
+    fullName: text("full_name"),
+    /** Null: not a fork. */
+    forkOf: text("fork_of"),
+    language: text("language"),
+    license: text("license"),
+    pushedAt: timestamp("pushed_at", { withTimezone: true }),
+    archived: boolean("archived").notNull().default(false),
+    /** Checks in a row that found no repository. */
+    failures: integer("failures").notNull().default(0),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    nextCheckAt: timestamp("next_check_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("project_repositories_next_check_idx").on(table.nextCheckAt)],
+);
+
+export const repoProofKindEnum = pgEnum("repo_proof_kind", ["owner", "contributor"]);
+
+/** Result of the last check of a member against a project's repository. */
+export const projectRepoProofs = pgTable(
+  "project_repo_proofs",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The badge. Null: no link found. */
+    kind: repoProofKindEnum("kind"),
+    commitCount: integer("commit_count"),
+    /** Start of the current badge. */
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    /** Checks in a row that did not confirm the badge. */
+    failures: integer("failures").notNull().default(0),
+    failureReason: text("failure_reason"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.userId] }),
+    index("project_repo_proofs_user_idx").on(table.userId),
+  ],
+);
+
 export const projectReportReasonEnum = pgEnum("project_report_reason", [
   "inappropriate",
   "spam",

@@ -96,13 +96,27 @@ Off unless all three are set; the API logs `push: on` or `push: off` at startup 
 
 **Diagnosing.** Each chat activity logs one line, for example `push: message conversation=<id> outcome=sent targets=1 delivered=1 gone=0 failed=0`. Outcomes: `sent`, `watching` (the recipient has the conversation open), `throttled` (one push per recipient and conversation every 2 minutes), `no_subscription` (the recipient never turned the bell on, or did it as another account in that browser), `blocked`, `off`, `error`. A refused push logs `push: send failed host=… status=…` with the push service's answer. `push: subscribed user=<id> host=…` confirms a browser was saved. In the browser, the bell logs `push toggle failed` to the console; Chrome's `AbortError: Registration failed - push service error` means the browser cannot reach its push service (Brave's default setting, a VPN or a DNS blocker).
 
-### Projects (API)
+### GitHub
 
-README import on project forms ([projects.md](../product/projects.md)).
+Verified repositories and README import ([projects.md](../product/projects.md), slices 2 and 14). API only.
 
 | Variable | Required | Default | Role |
 | --- | --- | --- | --- |
-| `GITHUB_TOKEN` | No | unset | GitHub token without any scope, sent to `api.github.com` when reading a public README. Without it GitHub allows 60 requests per hour per server IP; with it, 5,000 |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | For verified repositories | unset | OAuth app. They also read public data at 5,000 requests per hour, instead of 60 |
+| `OAUTH_GITHUB_CALLBACK_URL` | With them | unset | `https://<web host>/api/me/github/callback`, the same as in the app |
+| `WEB_APP_URL` | With them | unset | Web origin, shared with Google sign-in |
+| `GITHUB_TOKEN` | No | unset | Token without scope for the README import, only useful without the OAuth app |
+
+When one of the first four is missing, the feature is hidden and the API logs `github: repository checks off` at startup.
+
+**Creating the OAuth app** (an owner of the GitHub organisation, once per environment):
+
+1. Organisation settings → Developer settings → OAuth Apps → New OAuth App.
+2. Homepage URL: the web origin. Authorization callback URL: `https://<web host>/api/me/github/callback`. Leave wildcard matching off.
+3. Generate a client secret, and add the variables to the API service.
+4. After the deployment, the startup log says `github: repository checks on`.
+
+The app asks members for no scope. After replacing the secret, delete the old one on GitHub.
 
 ### Auth / security variables
 

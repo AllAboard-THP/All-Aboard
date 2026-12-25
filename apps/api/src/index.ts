@@ -3,6 +3,7 @@ import { buildApp } from "./app.js";
 import { createDb, createPool } from "./db/client.js";
 import { startIntuitionPublisher } from "./intuition/index.js";
 import { startMemberAccountsInfra } from "./intuition/member-accounts/index.js";
+import { startRepositoryChecks } from "./services/project-repo-check.js";
 import { startAiSummaryWorker } from "./services/ai-summary-worker.js";
 import { verifyMessageMediaStorageAccess } from "./lib/media-storage/index.js";
 import { runMigrationsIfConfigured } from "./migrate.js";
@@ -37,6 +38,12 @@ const pool = createPool();
 const db = pool !== null ? createDb(pool) : null;
 const intuitionPublisher = db ? startIntuitionPublisher(db) : null;
 const aiSummaryWorker = db ? startAiSummaryWorker(db) : null;
+const repositoryChecks = db ? startRepositoryChecks(db) : null;
+console.log(
+  repositoryChecks
+    ? "github: repository checks on"
+    : "github: repository checks off (set GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, OAUTH_GITHUB_CALLBACK_URL and WEB_APP_URL to enable)",
+);
 const memberAccounts = startMemberAccountsInfra();
 
 const app = await buildApp({ pool: pool ?? null });
@@ -46,6 +53,7 @@ const host = process.env.HOST ?? "0.0.0.0";
 const shutdown = async () => {
   intuitionPublisher?.stop();
   aiSummaryWorker?.stop();
+  repositoryChecks?.stop();
   memberAccounts?.stop();
   await app.close();
   if (pool) await pool.end();

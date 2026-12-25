@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.35.0
+  version: 0.36.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -5175,6 +5175,187 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /me/github:
+    get:
+      operationId: getMyGithubAccount
+      tags: [projects]
+      summary: GitHub account of the member (projects.md, slice 14)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The account, and whether the server has a GitHub app
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubAccountResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      operationId: updateMyGithubAccount
+      tags: [projects]
+      summary: Show or hide the account on the public profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [showOnProfile]
+              properties:
+                showOnProfile:
+                  type: boolean
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubAccountResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`github_not_linked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteMyGithubAccount
+      tags: [projects]
+      summary: Disconnect GitHub. The account and every proof it gave are deleted
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Nothing left, also when there was no account
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/github/connect:
+    get:
+      operationId: connectGithub
+      tags: [projects]
+      summary: Leave for GitHub, without scope
+      description: 10 times per member in a rolling hour.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: returnTo
+          in: query
+          schema:
+            type: string
+            maxLength: 300
+          description: Path of the web app to come back to. Anything else gives `/profile`
+      responses:
+        "302":
+          description: To GitHub
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "`github_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/github/callback:
+    get:
+      operationId: githubCallback
+      tags: [projects]
+      summary: Back from GitHub
+      description: >
+        Needs the session that left. Always redirects to `returnTo` with
+        `github=linked`, `denied`, `already_linked` or `failed`. The
+        authorisation is deleted on GitHub and no token is kept.
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        "302":
+          description: To the web app
+        "503":
+          description: "`github_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/repository/check:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      operationId: checkProjectRepository
+      tags: [projects]
+      summary: Check the repository now
+      description: Owner only, 10 times per member in a rolling hour. A failing badge keeps its day.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Project with the result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `repository_not_linked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: "`github_unavailable`: nothing changed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "`github_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /projects/{id}/cover:
     parameters:
       - $ref: "#/components/parameters/ProjectId"
@@ -6840,6 +7021,9 @@ components:
           type: string
         educationLevel:
           type: string
+        githubLogin:
+          type: string
+          description: GitHub user name, when the member shows it
         competenceSubjects:
           type: array
           items:
@@ -7672,6 +7856,74 @@ components:
         item:
           $ref: "#/components/schemas/AdminChatReport"
 
+    RepoProof:
+      type: object
+      description: Link of a member with a repository, confirmed by GitHub
+      required: [kind, verifiedAt]
+      properties:
+        kind:
+          type: string
+          enum: [owner, contributor]
+          description: "`owner`: on their own account and not a fork. `contributor`: it has commits of theirs"
+        commitCount:
+          type: integer
+          minimum: 1
+          description: "`contributor` only"
+        verifiedAt:
+          type: string
+          format: date-time
+
+    ProjectRepository:
+      type: object
+      description: What GitHub says of a public repository
+      required: [fullName]
+      properties:
+        fullName:
+          type: string
+        forkOf:
+          type: string
+        language:
+          type: string
+        license:
+          type: string
+          description: SPDX id
+        lastActivityAt:
+          type: string
+          format: date-time
+        archived:
+          type: boolean
+
+    ProjectRepoCheck:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [not_connected, pending, verified, failing, none]
+          description: "`failing`: the badge still shows, the check of the next day decides"
+        reason:
+          type: string
+          enum: [repository_missing, no_commits, fork_without_commits, account_missing]
+
+    GithubAccountResponse:
+      type: object
+      required: [configured, account]
+      properties:
+        configured:
+          type: boolean
+          description: False when the server has no GitHub app
+        account:
+          type: [object, "null"]
+          required: [login, showOnProfile, linkedAt]
+          properties:
+            login:
+              type: string
+            showOnProfile:
+              type: boolean
+            linkedAt:
+              type: string
+              format: date-time
+
     ProjectReportReason:
       type: string
       enum: [inappropriate, spam, not_theirs, other]
@@ -7745,6 +7997,8 @@ components:
               $ref: "#/components/schemas/AdminChatReportUser"
             deleted:
               type: boolean
+            repoProof:
+              $ref: "#/components/schemas/RepoProof"
         reported:
           type: object
           description: What the reporter saw
@@ -9100,6 +9354,12 @@ components:
           type: string
           format: uri
           description: Where the project runs, `https` only (slice 12). Never opened by the API.
+        repository:
+          $ref: "#/components/schemas/ProjectRepository"
+        repoProof:
+          $ref: "#/components/schemas/RepoProof"
+        repoCheck:
+          $ref: "#/components/schemas/ProjectRepoCheck"
         cover:
           type: object
           description: Files at `/projects/{id}/cover/{version}` (slice 13)

@@ -208,7 +208,7 @@ Application messages are only returned to the mission's author and to the applic
 
 ### Projects (slices 1–4)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.35.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.36.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
 
 | Route | Who | Notes |
 | --- | --- | --- |
@@ -228,6 +228,9 @@ Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.
 | `PUT /projects/:id/cover` | Owner | The body is the picture (`image/jpeg`, `image/png`, `image/webp`), 5 MB at most, at least 800 × 450. Returns the project, with a new `cover.version`. **400** `invalid_image`, `image_too_small`; **413** `image_too_large`; **429** `rate_limited` (20 per hour) |
 | `DELETE /projects/:id/cover` | Owner or admin | **204**, also without a cover. After an admin removal, the owner reads `coverRemovedByModeration` on `GET /projects/:id` until the next upload |
 | `GET /projects/:id/cover/:version?format=` | Public | `page` (default, 1600 × 900 WebP), `thumb` (480 × 270 WebP), `share` (1200 × 630 JPEG). A replaced version answers **404** `cover_not_found`, except to admins while an open report names it |
+| `POST /projects/:id/repository/check` | Owner | Asks GitHub now and returns the project. **404** `repository_not_linked`; **429** `rate_limited` (10 per hour); **502** `github_unavailable`; **503** `github_not_configured` |
+| `GET /me/github`, `PATCH`, `DELETE` | Signed in | `{ configured, account }`; `{ showOnProfile }`; disconnects and deletes the proofs |
+| `GET /me/github/connect?returnTo=`, `GET /me/github/callback` | Signed in | Redirects, relayed by `/api/me/github/…` of the web app. Back with `?github=linked`, `denied`, `already_linked` or `failed` |
 | `POST /projects/:id/reports` | Signed in, not on the team | `{ reason, details? }`, `reason` in `inappropriate`, `spam`, `not_theirs`, `other`. **403** `own_project`; **409** `already_reported` (one open report per member and project); **429** `rate_limited` (10 per day). The team is never told |
 | `GET /admin/project-reports?status=open\|resolved\|dismissed\|all` | Admin | Open ones first. Reporter, project today (`deleted`), and `reported`: title, summary, demo link and `cover` (`{ version, current }`) when it was reported. Their open count is `openProjectReports` in `GET /admin/dashboard` |
 | `PATCH /admin/project-reports/:id` | Admin | `{ status, deleteProject?, removeCover? }`; the two actions only with `resolved`. `deleteProject` soft-deletes the project and closes its other open reports; `removeCover` takes the reported cover off. **409** `already_reported` when reopening one the member has replaced, `cover_changed` when the project shows another cover |
@@ -235,6 +238,8 @@ Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.
 | `GET /users/:id/projects` | Public | Profile "Projects" card: owned and contributed to, newest first |
 
 Web: `/projects` (title only for now), `/projects/new`, `/projects/[id]`, `/projects/[id]/edit`, and the `/p/[id]` alias (308 to the page). The page renders `bodyMarkdown` with `react-markdown` + `remark-gfm`, without raw HTML.
+
+Every project read carries `repository` (what GitHub says of it) and `repoProof` (the badge of its owner), once checked in the background; the owner also gets `repoCheck` on `GET /projects/:id`. All of it is absent when the server has no GitHub app ([settings](../deployment/environment-variables.md#github)).
 
 Covers go through the web app: `/api/projects/[id]/cover/[version]` relays the API, so they need no public API address. The page's `og:image` is the `share` format of the cover, or `/api/projects/[id]/share-image`, drawn by `next/og` from the title and the summary. Both are absolute, from `x-forwarded-host`, and always `https` for a public name: behind Cloudflare, `x-forwarded-proto` says `http`. The font of the drawn image has Latin letters only: `drawableText()` leaves the rest out, because `next/og` would otherwise ask Google Fonts and an emoji CDN for it.
 
