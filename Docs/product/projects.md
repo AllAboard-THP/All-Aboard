@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified GitHub repository is specified, not built: slices 14 (connect GitHub) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)).
 
 ---
 
@@ -506,7 +506,7 @@ One PR each, in this order. Between 9 and 10, a +1 still supports the owner only
 - A role or a text per co-contributor ("design", "backend"): the ticked skills say it for now.
 - Letting the voter pick which team members to support.
 - Push or email notifications for invitations.
-- Checking contributions against the commits of the GitHub repository (idea 5).
+- Checking contributions against the commits of the GitHub repository: slice 15.
 
 ---
 
@@ -654,10 +654,179 @@ One PR each, in this order.
 
 ---
 
+## Slices 14 and 15 — A verified repository, specified 2026-12-25
+
+**Why.** Anyone can paste the address of any public repository. A visitor, and above all a recruiter, cannot tell whose work it is, and "This is not their work" is one of the reasons to report a project. These two slices let a member prove their link with the repository, and show that the project is alive. It is idea 5 of [projects-ideas.md](projects-ideas.md).
+
+### Decisions (2026-12-25)
+
+| Question | Decision |
+| --- | --- |
+| How a member proves it | **They connect their GitHub account.** The first idea, a link to add in the README, is dropped |
+| Repository on another account (group project, school organisation) | **Two badges.** "Verified repository" when it is on the member's own account; "Verified contribution", with the number of commits, when they have commits in it |
+| Over time | **Checked again every week.** The badge goes after two failed checks in a row, and the owner is told on the project page |
+| Repository information | **Main language, last activity, licence.** No stars: the +1 stays the only counter |
+| Where the badge shows | **Project page, hub, and "Projects" card of the profile.** No filter |
+| Co-contributors | **In the next slice (15)**, each with their own commits |
+| GitHub account on the public profile | **The member chooses.** Off at first |
+
+The other rules below were settled while writing this spec, and can be changed when it is reviewed.
+
+### What the badges say, and what they do not
+
+| | It proves | It does not prove |
+| --- | --- | --- |
+| **Verified repository** | The repository is on the GitHub account of the project's owner | That they wrote all of it. A copy pushed again as a new repository looks the same |
+| **Verified contribution** | GitHub attributes commits of the default branch to their account | How much they matter. The page gives the number, and the reader judges |
+
+A **fork** is on the member's account without being their work: it never gets "Verified repository". It gets "Verified contribution" if they have commits in it, and the page says "Fork of `owner/repo`".
+
+Commits have an author that anyone can type. It does not help a cheater: to have commits in someone else's repository, you need its maintainers to accept them.
+
+### Journey
+
+1. Alice opens her project "Bike map". Under the repository she reads "Prove that this repository is yours" and clicks "Connect GitHub".
+2. A short text says what All-Aboard reads and keeps. She continues, GitHub asks her to confirm, and she comes back to her project.
+3. The page shows "Verified repository", with the date, and "TypeScript · Last activity on 20 Dec 2026 · MIT licence". The hub and her profile show the badge too. Her other projects are checked in the next minutes.
+4. Bob's project is hosted on Carol's account. He connects GitHub: his page shows "Verified contribution · 12 commits".
+5. Three months later, Alice makes her repository private. The next check fails, and so does the one of the day after. The badge goes, and she reads why on her project page.
+6. Alice disconnects GitHub from her profile. Every badge that came from it goes at once.
+
+### Slice 14 — Connect GitHub, badges and repository information
+
+**Connecting**
+
+- From the profile (`/profile`, a "GitHub" section) or from the project page, for the owner of a project with a repository.
+- Standard OAuth web flow, with PKCE and **no scope**: All-Aboard can only read what is already public. No access to code, private repositories or e-mail address.
+- **No token is kept.** The API reads the account's id and user name, then deletes the authorisation on GitHub. Every later check uses public data only.
+- The signed `state` holds the member's id, and the callback refuses it for another session: nobody can be made to connect someone else's GitHub account.
+- One GitHub account per member, and one member per GitHub account (`github_already_linked`).
+- **Not a way to sign in.** Signing in stays passkey, password and Google. The account goes in its own table, so that a login query can never pick it up, as for wallets in [ADR 0012](../adr/0012-optional-wallet-link.md#4-data-model-a-separate-linked_wallets-table).
+- The text before leaving for GitHub says: what is read, what is kept (id and user name), and that **"Verified repository" publicly ties the GitHub account in the repository's address to the member's name**.
+- "Show my GitHub on my profile" is off at first. On: a link to `github.com/<user name>` on the public profile. The badges work either way, and "Verified contribution" never shows the user name when it is off.
+- Disconnecting takes one click. The account and its proofs are deleted at once.
+- The privacy page (`/legal/privacy`) names the two items kept, why, and how to delete them. The text is reviewed with the PR of the slice.
+
+**Checking a project**
+
+1. Read the repository. Not found: it is private, deleted or misspelt.
+2. Not a fork, and its owner is the member's account: **Verified repository**. The comparison uses GitHub's numeric ids, never names, which change hands.
+3. Otherwise, count the commits of the default branch attributed to the member. One or more: **Verified contribution**.
+4. Otherwise, no badge. The owner reads why, and what to do: GitHub attributes a commit through its e-mail address, which must be added to their GitHub account.
+
+| When | How |
+| --- | --- |
+| GitHub is connected, or the repository of a project changes | In the background, within minutes |
+| The owner clicks "Check again" | At once, 10 times per member in a rolling hour |
+| Every week | In the background |
+
+- **A failed check** is a clear answer from GitHub: repository gone, or no link with the member any more. The next check comes one day later; a second failure removes the badge. A success resets the count.
+- **GitHub not answering**, or its rate limit, is not a failure. The check is tried again an hour later and the badge stays.
+- **At once, without a second check**: the owner changes the repository, disconnects GitHub, or another repository now answers at this address (its id is different). A freed name can be taken by anyone.
+- A renamed or transferred repository keeps its id: the project's link follows it to the new address, and the proof is checked again.
+
+**Repository information**
+
+- For every project with a public repository, verified or not: main language, last activity (GitHub's last push), licence, "Archived", "Fork of". What GitHub does not know is left out.
+- No stars, forks or open issues.
+
+**Showing**
+
+- Project page: the badge as a state under the title. Next to "Continue on GitHub": the badge with its date, one sentence saying what it means, then the information line.
+- Hub and profile card: "Verified repository" or "Verified contribution" takes the place of "GitHub".
+- The owner alone sees "Connect GitHub", "Check again" and the reasons.
+- `/admin/project-reports`: the badge, or its absence, next to the project. It helps to judge "This is not their work".
+
+### Slice 15 — Co-contributors
+
+- The same check for each co-contributor who connected GitHub. On the project page, next to their name: "12 verified commits", or "Repository owner" when it is on their account.
+- Accepting an invitation offers to connect GitHub, without asking for it.
+- A co-contributor who leaves or is removed loses their proof on the project.
+- The project's badge in the lists stays the one of its owner. A repository on a co-contributor's account does not verify the project for the owner, who still needs commits.
+- Someone who left before connecting, or who never connects, shows nothing. The team never sees "not verified".
+
+### Data model
+
+| Table | Column | Slice | Notes |
+| --- | --- | --- | --- |
+| `github_accounts` | `user_id` | 14 | Primary key, cascade |
+| | `github_id` | 14 | Unique, `bigint`. Durable, unlike the user name |
+| | `login` | 14 | Refreshed at each weekly check |
+| | `show_on_profile`, `linked_at` | 14 | `show_on_profile` is false at first |
+| `project_repositories` | `project_id` | 14 | Primary key, cascade |
+| | `github_repo_id`, `full_name`, `fork_of`, `language`, `license`, `pushed_at`, `archived` | 14 | As last read |
+| | `checked_at`, `next_check_at`, `failures` | 14 | `next_check_at` drives the background job |
+| `project_repo_proofs` | `project_id`, `user_id` | 14 | Primary key on both, cascade. The owner in slice 14, co-contributors in 15 |
+| | `kind`, `commit_count` | 14 | `owner` or `contributor` |
+| | `verified_at`, `checked_at`, `failures`, `failure_reason` | 14 | `verified_at`: start of the current proof |
+
+A separate table for repositories keeps `projects` readable, and the missions that link one could use the same check later.
+
+### API
+
+| Route | Slice | Change |
+| --- | --- | --- |
+| `GET /me/github` | 14 | `{ configured, account: { login, showOnProfile, linkedAt } \| null }` |
+| `GET /me/github/connect?returnTo=` | 14 | Redirects to GitHub. `returnTo`: internal path only. **503** `github_not_configured` |
+| `GET /me/github/callback` | 14 | Redirects to `returnTo` with `github=linked`, `denied`, `already_linked` or `failed` |
+| `PATCH /me/github` | 14 | `{ showOnProfile }` |
+| `DELETE /me/github` | 14 | **204**. Deletes the account and its proofs |
+| `POST /projects/:id/repository/check` | 14 | Owner. Returns the project. **404** `repository_not_linked`; **429** `rate_limited`; **502** `github_unavailable` |
+| `GET /projects`, `GET /projects/:id`, `GET /users/:id/projects` | 14 | `Project` gains `repository?` (information) and `repoProof?: { kind, commitCount?, verifiedAt }`. For the owner, `repoCheck` on `GET /projects/:id`: state and reason |
+| `GET /users/:id` | 14 | `githubLogin?`, when the member shows it |
+| `GET /admin/project-reports` | 14 | `project.repoProof?` |
+| Contributors in every project read | 15 | `repoProof?` on each |
+
+The web app relays the two redirects from its own address (`/api/me/github/connect`, `/api/me/github/callback`), as for Google ([ADR 0007](../adr/0007-oauth-google-sso.md)).
+
+### Settings
+
+| Variable (API) | Notes |
+| --- | --- |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth app, one per environment so that dev never holds the production secret |
+| `OAUTH_GITHUB_CALLBACK_URL` | `https://<web host>/api/me/github/callback` |
+| `WEB_APP_URL` | Already set for Google |
+
+- An owner of the `AllAboard-THP` organisation creates each OAuth app on GitHub, and adds the variables in Dokploy. Wildcard matching of the callback stays off.
+- Without them, everything stays hidden: no section, no button, no check. The app works as today.
+- The same id and secret read public data at 5,000 requests per hour, against 60 without. The README import uses them too, so **`GITHUB_TOKEN` is no longer needed** (question 2). A check costs three requests at most.
+
+### On Intuition
+
+Nothing. A proof can be lost, and a claim cannot be erased. Publishing it can be discussed with the visibility setting, before mainnet.
+
+### Delivery
+
+| Slice | Scope | Migration | Web3 |
+| --- | --- | --- | --- |
+| 14 — Connect GitHub | Connection, badges, repository information, weekly check, profile option, badge in the reports | Yes | None |
+| 15 — Co-contributors | Their verified commits on the project page | None | None |
+
+One PR each, in this order. The OAuth app of dev is needed to try slice 14 for real, not to build it.
+
+### Tests
+
+- **API, slice 14**, with a fake GitHub: `state` of another member, expired or altered; refused consent; account already linked; authorisation deleted and token never stored or logged; owner, contributor, fork with and without commits, organisation; same name but another id; renamed repository; private repository; one failure, two failures, then a success; GitHub down and rate limited; "Check again" limit; disconnecting removes every proof; nothing about the account for other members when the profile option is off; hidden without settings.
+- **API, slice 15**: each member's own proof, leaving the team, a co-contributor who owns the repository.
+- **Web**: section and button states, each return from GitHub, wording of the two badges, lists with and without a badge.
+- **Browser**: the journey above in French and English, at 390 and 320 px, against a fake GitHub that only answers outside production.
+- **On dev**: a real account, a personal repository, a group repository and a fork.
+
+### Out of scope
+
+- Signing in with GitHub, or choosing a repository from a list.
+- Private repositories: checking them needs an access All-Aboard does not ask for.
+- GitLab, Codeberg and other hosts.
+- Showing commits, contribution graphs or statistics.
+- Verifying the repository of a mission.
+- A "Verified" filter in the hub.
+
+---
+
 ## Open questions
 
 1. ~~Turn the on-chain +1 on or keep it off by default?~~ **On by default** (decided 2026-12-19).
-2. **Unauthenticated GitHub API**: 60 requests per hour per server IP. A token (`GITHUB_TOKEN`, no scope) raises it to 5,000. The API reads it when set (slice 2); to decide whether dev and production get one.
+2. ~~Unauthenticated GitHub API~~: 60 requests per hour per server IP. The OAuth app of slice 14 raises it to 5,000, so no `GITHUB_TOKEN` is needed (specified 2026-12-25). Until then, the API reads a token when set (slice 2).
 3. ~~Co-contributors~~: invited by the owner, each with their own `contributedTo` claim, slices 9 to 11 (specified 2026-12-23). Contribution spots (places and skills wanted) come later.
 4. ~~Contents of `/projects`~~: list with sort and skill filter, slice 6 (specified 2026-12-20).
 5. ~~Skills evidence~~: yes, through the +1 by skill, slice 7 (specified 2026-12-20).
@@ -672,7 +841,6 @@ One PR each, in this order.
 ## Out of scope
 
 - Linking a project to a mission.
-- Checking that the owner really committed to the repository (GitHub API or OAuth).
 - Repositories outside GitHub (GitLab, Codeberg). The field is GitHub-only, as for missions.
 - Syncing the README automatically after the import.
 - -1 or reasons on projects.
