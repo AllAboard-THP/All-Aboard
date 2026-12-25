@@ -47,6 +47,7 @@ import {
   loadProjects,
   type ProjectRow,
 } from "../lib/projects-query.js";
+import { releaseCovers } from "../lib/project-covers.js";
 import { softDeleteProject } from "../lib/project-deletion.js";
 import { activeCall } from "../lib/project-help.js";
 import { areProjectSkills } from "../lib/project-skills.js";
@@ -57,6 +58,7 @@ import {
   includeTeam,
   missingFromVote,
 } from "../lib/project-team-votes.js";
+import { createRollingLimit } from "../lib/rolling-limit.js";
 import {
   createProjectBodySchema,
   PROJECT_BODY_MAX,
@@ -151,20 +153,7 @@ export function registerProjectRoutes(
   evaluateModeration: EvaluateModerationFn,
   options: { githubFetch?: GithubFetch; githubToken?: string } = {},
 ) {
-  /** Recent imports per member. In memory: one API instance today. */
-  const readmeImports = new Map<string, number[]>();
-
-  function readmeImportAllowed(userId: string): boolean {
-    const since = Date.now() - HOUR_MS;
-    const recent = (readmeImports.get(userId) ?? []).filter((at) => at > since);
-    if (recent.length >= README_IMPORTS_PER_HOUR) {
-      readmeImports.set(userId, recent);
-      return false;
-    }
-    recent.push(Date.now());
-    readmeImports.set(userId, recent);
-    return true;
-  }
+  const readmeImportAllowed = createRollingLimit(README_IMPORTS_PER_HOUR, HOUR_MS);
 
   async function flagged(fields: Array<string | null | undefined>): Promise<boolean> {
     const content = moderationContentFromFields(fields);
@@ -353,7 +342,7 @@ export function registerProjectRoutes(
         return reply.code(429).send({ error: "rate_limited" });
       }
 
-      if (await flagged([body.title, body.summary, body.bodyMarkdown, demo.url])) {
+      if (await flagged([body.title, body.summary, body.bodyMarkdown, demo.url, body.coverAlt])) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
@@ -367,6 +356,7 @@ export function registerProjectRoutes(
             bodyMarkdown: emptyToNull(body.bodyMarkdown) ?? null,
             githubRepoUrl: emptyToNull(body.githubRepoUrl) ?? null,
             demoUrl: demo.url,
+            coverAlt: emptyToNull(body.coverAlt) ?? null,
             readmeImportedAt: body.readmeImported ? new Date() : null,
           })
           .returning({ id: projects.id });
@@ -410,7 +400,7 @@ export function registerProjectRoutes(
       if (skillIds && !(await checkSkillIds(skillIds))) {
         return reply.code(404).send({ error: "skill_not_found" });
       }
-      if (await flagged([body.title, body.summary, body.bodyMarkdown, demo.url])) {
+      if (await flagged([body.title, body.summary, body.bodyMarkdown, demo.url, body.coverAlt])) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
@@ -427,6 +417,9 @@ export function registerProjectRoutes(
               ? { githubRepoUrl: emptyToNull(body.githubRepoUrl) ?? null }
               : {}),
             ...(body.demoUrl !== undefined ? { demoUrl: demo.url } : {}),
+            ...(body.coverAlt !== undefined
+              ? { coverAlt: emptyToNull(body.coverAlt) ?? null }
+              : {}),
             ...(body.readmeImported ? { readmeImportedAt: new Date() } : {}),
             updatedAt: new Date(),
           })
@@ -621,7 +614,8 @@ export function registerProjectRoutes(
       if (project.ownerId !== viewer.id && viewer.role !== "admin") {
         return reply.code(403).send({ error: "forbidden" });
       }
-      await db!.transaction((tx) => softDeleteProject(tx, project.id));
+      const covers = await db!.transaction((tx) => softDeleteProject(tx, project.id));
+      await releaseCovers(db!, request.log, project.id, covers);
       void reply.code(204);
       return;
     },

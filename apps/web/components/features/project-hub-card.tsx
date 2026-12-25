@@ -8,6 +8,7 @@ import { Row, RowFooter, RowMeta, RowText, RowTitle } from "@allaboard/ui/compon
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { Link } from "@/i18n/navigation";
+import { coverSrc } from "@/lib/project-cover";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -73,7 +74,22 @@ export async function ProjectHubCard({ project }: { project: Project }) {
         </RowFooter>
       }
     >
-      <RowText className="line-clamp-2">{project.summary}</RowText>
+      {project.cover ?
+        // Under the title and the states: on a phone the three do not fit side by side.
+        <div className="flex items-start justify-between gap-4">
+          <RowText className="line-clamp-2 min-w-0">{project.summary}</RowText>
+          {/* eslint-disable-next-line @next/next/no-img-element -- already sized by the API */}
+          <img
+            src={coverSrc(project.id, project.cover.version, "thumb")}
+            alt=""
+            width={480}
+            height={270}
+            loading="lazy"
+            className="mt-2 aspect-video h-auto w-24 shrink-0 rounded-sm bg-background object-cover sm:w-36"
+            data-testid="project-hub-cover"
+          />
+        </div>
+      : <RowText className="line-clamp-2">{project.summary}</RowText>}
     </Row>
   );
 }

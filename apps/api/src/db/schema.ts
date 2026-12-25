@@ -1181,6 +1181,11 @@ export const projects = pgTable(
     githubRepoUrl: text("github_repo_url"),
     /** Where the project runs, https only (slice 12). Never opened by the API. */
     demoUrl: text("demo_url"),
+    /** Cover (slice 13): name of its files, new at each upload. Null: no cover. */
+    coverVersion: uuid("cover_version"),
+    coverAlt: text("cover_alt"),
+    /** An admin removed the cover. Cleared by the next upload. */
+    coverRemovedAt: timestamp("cover_removed_at", { withTimezone: true }),
     /** Last import of the repository's README (slice 2). */
     readmeImportedAt: timestamp("readme_imported_at", { withTimezone: true }),
     /** Owner or admin deletion. Reads ignore deleted projects. */
@@ -1231,6 +1236,8 @@ export const projectReports = pgTable(
     snapshotTitle: text("snapshot_title").notNull(),
     snapshotSummary: text("snapshot_summary").notNull(),
     snapshotDemoUrl: text("snapshot_demo_url"),
+    /** Its files are kept while the report is open. Null once they are deleted. */
+    snapshotCoverVersion: uuid("snapshot_cover_version"),
     status: chatReportStatusEnum("status").notNull().default("open"),
     handledBy: uuid("handled_by").references(() => users.id, { onDelete: "set null" }),
     handledAt: timestamp("handled_at", { withTimezone: true }),

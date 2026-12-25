@@ -1,4 +1,4 @@
-# Message media and avatar storage — local disk and S3 / MinIO
+# Message media, avatar and project cover storage — local disk and S3 / MinIO
 
 Async chat audio and video are files. The API stores an attachment key in Postgres and builds a playback URL when the message is read.
 
@@ -28,12 +28,24 @@ In both modes the API serves them at `/uploads/avatars/{userId}.webp`: a profile
 
 **Every deployed API needs `AVATAR_PUBLIC_BASE_URL`**, for example `https://api-dev.allaboard.fr/uploads/avatars`. The web server calls the API on its internal Docker name, which browsers cannot reach, so the API cannot guess its public address. Until it is set, uploads answer 503 `avatar_url_unconfigured` and the startup log shows `avatars: upload off`.
 
+## Project covers
+
+Covers ([projects.md](../product/projects.md), slice 13) follow the same `MESSAGE_MEDIA_STORAGE` choice, with the same bucket and keys. Each upload is a new version, in three files:
+
+| Mode | Where the files live |
+| --- | --- |
+| `local` | `PROJECT_COVER_STORAGE_DIR` (default `data/uploads/projects`) |
+| `s3` | Bucket objects `projects/{projectId}/{version}.webp`, `{version}-thumb.webp` and `{version}.jpg` |
+
+The web app relays them from its own address, so there is no public URL to configure. `media:gc` never touches `projects/`. A version is deleted when it is replaced or removed, unless an open report names it: then it goes when the report is closed. If the storage refuses a deletion, the cover still leaves the page and the API logs `project cover files not deleted`.
+
 ## Environment variables (API)
 
 | Variable | Required | Default | Role |
 | --- | --- | --- | --- |
-| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3`, for chat media and avatars |
+| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3`, for chat media, avatars and project covers |
 | `AVATAR_STORAGE_DIR` | No | `data/uploads/avatars` | Local directory of the avatars. Ignored when mode is `s3` |
+| `PROJECT_COVER_STORAGE_DIR` | No | `data/uploads/projects` | Local directory of the project covers. Ignored when mode is `s3` |
 | `AVATAR_PUBLIC_BASE_URL` | Yes when deployed | API origin + `/uploads/avatars`, outside production | Public address of the avatars, see [Avatars](#avatars) |
 | `MESSAGE_MEDIA_STORAGE_DIR` | No | `data/uploads/messages` | Local directory. Ignored for writes when mode is `s3` |
 | `MESSAGE_MEDIA_PUBLIC_BASE_URL` | Prod local, or public S3 | API origin + `/uploads/messages` | Local: public prefix. S3 public read: origin the object key is appended to (include the bucket path, not the `messages/` prefix) |
@@ -129,7 +141,7 @@ Leave `MESSAGE_MEDIA_S3_PUBLIC_READ` unset. The API uploads with no object ACL a
 
 The URL is embedded in `ChatMessage.attachment.url` for REST and for the WebSocket push. It expires. Opening the thread again requests a new one. Raise `MESSAGE_MEDIA_SIGNED_URL_TTL_SECONDS` if a long-lived tab must keep playing without a refresh. IAM user keys can sign for at most 7 days.
 
-The API key needs `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, and `s3:HeadObject` on `arn:aws:s3:::BUCKET/messages/*` and `arn:aws:s3:::BUCKET/avatars/*`. The cleanup job (`media:gc`, see [Retention](#retention-and-cleanup-241)) also needs `s3:ListBucket` on `arn:aws:s3:::BUCKET`. An R2 **Object Read & Write** token covers all of them.
+The API key needs `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, and `s3:HeadObject` on `arn:aws:s3:::BUCKET/messages/*`, `arn:aws:s3:::BUCKET/avatars/*` and `arn:aws:s3:::BUCKET/projects/*`. The cleanup job (`media:gc`, see [Retention](#retention-and-cleanup-241)) also needs `s3:ListBucket` on `arn:aws:s3:::BUCKET`. An R2 **Object Read & Write** token covers all of them.
 
 ## Public read (optional)
 

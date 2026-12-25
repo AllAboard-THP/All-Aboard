@@ -9,6 +9,7 @@ import { Panel } from "@allaboard/ui/components/panel";
 import { Node, Row, Rows, RowTitle } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { ProjectCoverRemoveButton } from "@/components/features/project-cover-remove-button";
 import { ProjectDeleteButton } from "@/components/features/project-delete-button";
 import { ProjectInvitationAnswer } from "@/components/features/project-invitation-answer";
 import { ProjectInvitationTerms } from "@/components/features/project-invitation-terms";
@@ -22,6 +23,7 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { DEMO_LINK_REL, demoHost } from "@/lib/demo-link";
 import { formatDate } from "@/lib/format-datetime";
+import { coverSrc } from "@/lib/project-cover";
 
 /** The demo goes under the team's buttons: side by side, they leave no room for the title. */
 const TEAM_ACTIONS =
@@ -221,6 +223,19 @@ export async function ProjectDetailContent({
         </Panel>
       : null}
 
+      {project.cover ?
+        // eslint-disable-next-line @next/next/no-img-element -- already sized by the API
+        <img
+          src={coverSrc(project.id, project.cover.version)}
+          alt={project.cover.alt ?? ""}
+          width={1600}
+          height={900}
+          fetchPriority="high"
+          className="aspect-video h-auto w-full rounded-lg bg-card object-cover"
+          data-testid="project-cover"
+        />
+      : null}
+
       {hasBody ?
         <PageColumns>
           <aside aria-label={t("supportAria")} className="flex flex-col gap-6 [--gutter:1.25rem]">
@@ -267,6 +282,9 @@ export async function ProjectDetailContent({
             <Button variant="quiet" className="ml-0" asChild>
               <Link href={`/projects/${project.id}/team`}>{t("team.title")}</Link>
             </Button>
+          : null}
+          {viewerIsAdmin && !isOwner && project.cover ?
+            <ProjectCoverRemoveButton projectId={project.id} />
           : null}
           {isOwner || viewerIsAdmin ?
             <ProjectDeleteButton

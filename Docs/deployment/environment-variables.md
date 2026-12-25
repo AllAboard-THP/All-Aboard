@@ -70,7 +70,8 @@ Chat audio and video, and profile photos. Local disk is the default for local de
 | --- | --- | --- | --- |
 | `AVATAR_PUBLIC_BASE_URL` | **Yes when deployed** | API origin, outside production | Public address of the avatars, e.g. `https://api-dev.allaboard.fr/uploads/avatars`. Without it, avatar uploads answer 503 |
 | `AVATAR_STORAGE_DIR` | No | `data/uploads/avatars` | Local directory of the avatars |
-| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3`, for chat media and avatars |
+| `PROJECT_COVER_STORAGE_DIR` | No | `data/uploads/projects` | Local directory of the project covers |
+| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3`, for chat media, avatars and project covers |
 | `MESSAGE_MEDIA_STORAGE_DIR` | No | `data/uploads/messages` | Local directory |
 | `MESSAGE_MEDIA_PUBLIC_BASE_URL` | Behind a proxy, or public S3 | `http://127.0.0.1:$PORT/uploads/messages` | Public URL prefix. In S3 public-read mode the object key (`messages/...`) is appended |
 | `S3_ENDPOINT` | MinIO / non-AWS | unset | S3 API endpoint. Omit for AWS |

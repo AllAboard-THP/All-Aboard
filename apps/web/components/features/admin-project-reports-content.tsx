@@ -22,6 +22,7 @@ import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { DEMO_LINK_REL } from "@/lib/demo-link";
 import { formatDateTime } from "@/lib/format-datetime";
+import { coverSrc } from "@/lib/project-cover";
 
 const FILTERS = ["open", "resolved", "dismissed", "all"] as const;
 
@@ -110,6 +111,7 @@ export async function AdminProjectReportsContent({ status, reports, error }: Pro
                       reportId={report.id}
                       status={report.status}
                       projectDeleted={report.project.deleted}
+                      canRemoveCover={report.reported.cover?.current ?? false}
                     />
                   </RowFooter>
                 }
@@ -137,6 +139,23 @@ export async function AdminProjectReportsContent({ status, reports, error }: Pro
                   data-testid="admin-project-report-snapshot"
                 >
                   <p className="m-0 text-meta text-muted-foreground">{t("whenReported")}</p>
+                  {report.reported.cover ?
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- our own route */}
+                      <img
+                        src={coverSrc(report.project.id, report.reported.cover.version)}
+                        alt={t("coverAlt")}
+                        width={1600}
+                        height={900}
+                        loading="lazy"
+                        className="aspect-video h-auto w-full max-w-md rounded-sm bg-card object-cover"
+                        data-testid="admin-project-report-cover"
+                      />
+                      {report.reported.cover.current || report.project.deleted ? null : (
+                        <p className="m-0 text-meta text-muted-foreground">{t("coverReplaced")}</p>
+                      )}
+                    </>
+                  : null}
                   <p className="m-0 text-[0.95rem] leading-relaxed font-[600] break-words text-foreground">
                     {report.reported.title}
                   </p>

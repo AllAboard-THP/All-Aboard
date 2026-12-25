@@ -6,11 +6,12 @@ import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 
 import { ProjectForm } from "@/components/features/project-form";
 import { Link } from "@/i18n/navigation";
+import type { CoverError } from "@/lib/project-cover";
 
-type Props = { skills: Skill[]; initial?: Project };
+type Props = { skills: Skill[]; initial?: Project; coverError?: CoverError };
 
 /** Shell of `/projects/new` and `/projects/[id]/edit`. */
-export async function ProjectFormPage({ skills, initial }: Props) {
+export async function ProjectFormPage({ skills, initial, coverError }: Props) {
   const t = await getTranslations("projects.form");
   return (
     <Page>
@@ -28,7 +29,7 @@ export async function ProjectFormPage({ skills, initial }: Props) {
       />
       <Card>
         <CardContent>
-          <ProjectForm skills={skills} initial={initial} />
+          <ProjectForm skills={skills} initial={initial} coverError={coverError} />
         </CardContent>
       </Card>
     </Page>

@@ -112,6 +112,32 @@ export async function removeContributor(id: string, userId: string): Promise<voi
   }
 }
 
+/** Owner: sends a new cover (projects.md, slice 13). */
+export async function uploadProjectCover(id: string, file: File): Promise<ProjectResponse> {
+  const res = await fetch(`${projectPath(id)}/cover`, {
+    method: "PUT",
+    headers: { "content-type": file.type },
+    credentials: "include",
+    body: file,
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throwFromApiResponse(res.status, text);
+  }
+  return JSON.parse(text) as ProjectResponse;
+}
+
+/** Owner or admin. */
+export async function removeProjectCover(id: string): Promise<void> {
+  const res = await fetch(`${projectPath(id)}/cover`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
+}
+
 /** A member who is not on the team reports the project (projects.md, slice 12). */
 export function reportProject(
   id: string,

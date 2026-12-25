@@ -1648,6 +1648,13 @@ export type UserExperiencesResponse = {
 
 // --- Projects (Docs/product/projects.md) ---
 
+export type ProjectCover = {
+  /** New at each upload. */
+  version: string;
+  /** Written by the owner, for screen readers. */
+  alt?: string;
+};
+
 /** A member's project: README-like page, optional GitHub repository. */
 export type Project = {
   id: string;
@@ -1658,6 +1665,10 @@ export type Project = {
   githubRepoUrl?: string;
   /** Where the project runs, `https` only (slice 12). */
   demoUrl?: string;
+  /** Files at `GET /projects/:id/cover/:version` (slice 13). */
+  cover?: ProjectCover;
+  /** For the owner, on `GET /projects/:id`: until they add another cover. */
+  coverRemovedByModeration?: boolean;
   readmeImportedAt?: string;
   skills: Skill[];
   owner: MissionPerson;
@@ -1825,6 +1836,8 @@ export type CreateProjectBody = {
   githubRepoUrl?: string | null;
   /** `https` only, 300 characters. `null` clears it. */
   demoUrl?: string | null;
+  /** Description of the cover, 140 characters. The image goes to `PUT /projects/:id/cover`. */
+  coverAlt?: string | null;
   skillIds?: string[];
   /** The body was filled by the README import: the page says so. */
   readmeImported?: boolean;
@@ -1871,7 +1884,13 @@ export type AdminProjectReport = {
     deleted: boolean;
   };
   /** What the reporter saw. */
-  reported: { title: string; summary: string; demoUrl?: string };
+  reported: {
+    title: string;
+    summary: string;
+    demoUrl?: string;
+    /** `current`: the project still shows it. Absent once its files are deleted. */
+    cover?: { version: string; current: boolean };
+  };
 };
 
 /** `GET /admin/project-reports`: open ones first, then newest first. */
@@ -1884,6 +1903,8 @@ export type UpdateAdminProjectReportBody = {
   status: ProjectReportStatus;
   /** Delete the project and close its other open reports (resolving only). */
   deleteProject?: boolean;
+  /** Remove the reported cover, if the project still shows it (resolving only). */
+  removeCover?: boolean;
 };
 
 export type UpdateAdminProjectReportResponse = {

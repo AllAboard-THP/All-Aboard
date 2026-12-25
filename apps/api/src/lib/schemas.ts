@@ -356,6 +356,7 @@ export const validateMissionApplicationBodySchema = z.object({
 export const PROJECT_TITLE_MAX = 120;
 export const PROJECT_SUMMARY_MAX = 280;
 export const PROJECT_BODY_MAX = 20_000;
+export const PROJECT_COVER_ALT_MAX = 140;
 
 const projectFields = {
   title: z.string().trim().min(3).max(PROJECT_TITLE_MAX),
@@ -364,6 +365,7 @@ const projectFields = {
   githubRepoUrl: githubRepoUrlSchema.nullable().optional(),
   /** Checked by `parseDemoUrl`, which answers `invalid_demo_url`. */
   demoUrl: z.string().nullable().optional(),
+  coverAlt: optionalText(PROJECT_COVER_ALT_MAX),
   skillIds: z.array(z.string().uuid()).max(10).optional(),
   /** The body comes from the GitHub README import: sets `readme_imported_at`. */
   readmeImported: z.boolean().optional(),
