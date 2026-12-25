@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors come next: slice 9 (the team) is built, slices 10 and 11 are specified ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors come next: slices 9 (the team) and 10 (+1 for the team) are built, slice 11 is specified ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)).
 
 ---
 
@@ -157,7 +157,7 @@ Specified 2026-12-23 in [Slices 9 to 11](#slices-9-to-11--co-contributors-specif
 | Slice | Scope | Migration | Web3 |
 | --- | --- | --- | --- |
 | 9 — Team (**built**) | Invitations by the owner, consent, team shown on the project and on each profile, help requests by co-contributors | Yes | None |
-| 10 — +1 for the team | A +1 includes the whole team, vouches count for the skills each co-contributor ticked | Yes | None |
+| 10 — +1 for the team (**built**) | A +1 includes the whole team, vouches count for the skills each co-contributor ticked | Yes | None |
 | 11 — Claims of co-contributors | One `contributedTo` claim per co-contributor, one deposit per person | Yes | Testnet |
 
 ---
@@ -418,7 +418,7 @@ The other rules below were settled while writing this spec, and can be changed w
 
 Indexes on `(user_id, status)` for the profile and invitations, and `(project_id, status)` for the team.
 
-**`project_contributor_skills`** (slice 10): `(contributor_id, skill_id)`, unique together, cascade on the contributor. A member who accepted in slice 9 has none until they tick them. A skill removed from the project stops counting; the row stays, as for votes.
+**`project_contributor_skills`** (slice 10): `(contributor_id, skill_id)`, unique together, cascade on the contributor. A member who accepted in slice 9 has none until they tick them, on the project page ("Your skills here"). Skills go with an acceptance or alone, never with a refusal. A skill removed from the project stops counting; the row stays, as for votes.
 
 **`project_vote_contributors`** (slice 10): the co-contributors a +1 includes. The owner is always included and has no row.
 
@@ -446,7 +446,8 @@ These rows are **kept and reopened, never deleted and recreated**. A redeem take
 | `GET /users/:id/projects` | 9 | Also returns the projects the member contributes to |
 | `POST /help-requests` | 9 | `projectId` accepted from the owner and co-contributors. Others still get **403** `project_not_owned` |
 | `PUT /projects/:id/vote` | 9, 10 | `self_vote` for the team (9). A new +1 includes the whole team; on an active +1, `{ includeTeam: true }` adds those who joined since (10) |
-| `GET /projects/:id`, vote responses | 10 | `viewerVoteMissingIds`: co-contributors the viewer's +1 does not include |
+| `GET /projects/:id`, vote responses | 10 | `viewerVoteMissingIds`: co-contributors the viewer's +1 does not include. For a co-contributor, `viewerContributionSkillIds`: the skills they ticked |
+| `GET /me/project-invitations` | 10 | Each project comes with its skills, to tick before accepting |
 | `GET /users/:id/project-skill-vouches` | 10 | Also counts projects the member contributes to |
 
 Accepting and voting check the team inside their transaction, on a locked project row, so that a member cannot join and +1 at the same moment. Each API PR updates `openapi.yaml` and [web-api-integration.md](../guides/web-api-integration.md).

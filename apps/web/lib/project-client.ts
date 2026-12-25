@@ -7,6 +7,7 @@ import type {
   ProjectReadmeResponse,
   ProjectResponse,
   ProjectTeamResponse,
+  ProjectVoteBody,
   ProjectVoteResponse,
   UpdateMyContributionBody,
   UpdateProjectBody,
@@ -54,17 +55,17 @@ export async function fetchProjectReadme(repoUrl: string): Promise<ProjectReadme
 
 /**
  * +1 on a project, with the skills the voter vouches for. Repeating it with
- * the same skills changes nothing.
+ * the same skills changes nothing. `includeTeam` adds who joined since.
  */
 export async function voteForProject(
   id: string,
-  skillIds?: string[],
+  body: ProjectVoteBody,
 ): Promise<ProjectVoteResponse> {
   const res = await fetch(`${projectPath(id)}/vote`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
     credentials: "include",
-    body: JSON.stringify(skillIds ? { skillIds } : {}),
+    body: JSON.stringify(body),
   });
   const text = await res.text();
   if (!res.ok) {
@@ -88,12 +89,12 @@ export function inviteContributor(id: string, userId: string): Promise<ProjectTe
   return sendJson(`${projectPath(id)}/contributors`, "POST", { userId });
 }
 
-/** The member accepts, declines or leaves. */
+/** The member accepts, declines or leaves, or says which skills they worked with. */
 export function updateMyContribution(
   id: string,
-  status: UpdateMyContributionBody["status"],
+  body: UpdateMyContributionBody,
 ): Promise<ProjectResponse> {
-  return sendJson(`${projectPath(id)}/contributors/me`, "PATCH", { status });
+  return sendJson(`${projectPath(id)}/contributors/me`, "PATCH", body);
 }
 
 /** Owner or admin: cancels an invitation, or removes a co-contributor. */

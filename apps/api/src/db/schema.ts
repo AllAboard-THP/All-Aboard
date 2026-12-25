@@ -1313,3 +1313,55 @@ export const projectVoteSkills = pgTable(
     index("project_vote_skills_skill_idx").on(table.skillId),
   ],
 );
+
+/**
+ * Skills a co-contributor worked with (Docs/product/projects.md, slice 10).
+ * Only skills still on the project count, as for {@link projectVoteSkills}.
+ */
+export const projectContributorSkills = pgTable(
+  "project_contributor_skills",
+  {
+    contributorId: uuid("contributor_id")
+      .notNull()
+      .references(() => projectContributors.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id),
+  },
+  (table) => [
+    uniqueIndex("project_contributor_skills_contributor_skill_unique").on(
+      table.contributorId,
+      table.skillId,
+    ),
+    index("project_contributor_skills_skill_idx").on(table.skillId),
+  ],
+);
+
+/**
+ * Co-contributors a +1 includes; the owner always is, without a row. Kept and
+ * reopened, never recreated: the id is the source of a deposit in slice 11.
+ */
+export const projectVoteContributors = pgTable(
+  "project_vote_contributors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    voteId: uuid("vote_id")
+      .notNull()
+      .references(() => projectVotes.id, { onDelete: "cascade" }),
+    contributorId: uuid("contributor_id")
+      .notNull()
+      .references(() => projectContributors.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** Set when the +1 is withdrawn, cleared when it is given again. */
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("project_vote_contributors_vote_contributor_unique").on(
+      table.voteId,
+      table.contributorId,
+    ),
+    index("project_vote_contributors_contributor_idx").on(table.contributorId),
+  ],
+);

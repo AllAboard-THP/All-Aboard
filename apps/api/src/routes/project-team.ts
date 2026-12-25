@@ -18,6 +18,8 @@ import {
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
 import { loadProject, type ProjectRow } from "../lib/projects-query.js";
+import { areProjectSkills } from "../lib/project-skills.js";
+import { setContributorSkills } from "../lib/project-team-votes.js";
 import {
   countRecentInvitations,
   countTakenSeats,
@@ -196,7 +198,7 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
     },
   );
 
-  /** The member's own answer, or departure. */
+  /** The member's own answer, their skills on the project, or their departure. */
   app.patch(
     "/projects/:id/contributors/me",
     { preHandler: [app.authenticate] },
@@ -209,10 +211,18 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
         return reply.code(400).send({ error: "invalid_body" });
       }
       const { status } = parsed.data;
+      const skillIds = parsed.data.skillIds && [...new Set(parsed.data.skillIds)];
       const done = await changeTeam(id, reply, async (tx, project) => {
         const row = await findContributor(tx, project.id, viewer.id);
-        // Sending the same answer twice changes nothing.
-        if (row?.status === status) return;
+        if (skillIds && !(await areProjectSkills(tx, project.id, skillIds))) {
+          throw new Refusal(400, "skill_not_on_project");
+        }
+        if (!status || row?.status === status) {
+          // Skills alone, or the same answer sent twice, which changes nothing else.
+          if (!status && row?.status !== "accepted") throw new Refusal(409, "not_contributor");
+          if (skillIds) await setContributorSkills(tx, row!.id, skillIds);
+          return;
+        }
         if (status === "left") {
           if (row?.status !== "accepted") throw new Refusal(409, "not_contributor");
           await endContribution(tx, row, "left");
@@ -225,6 +235,7 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
           .set({ status, statusChangedAt: now, updatedAt: now })
           .where(eq(projectContributors.id, row.id));
         if (status !== "accepted") return;
+        if (skillIds) await setContributorSkills(tx, row.id, skillIds);
         // A team member cannot +1 their project. No daily limit on this withdrawal.
         const [vote] = await tx
           .select()

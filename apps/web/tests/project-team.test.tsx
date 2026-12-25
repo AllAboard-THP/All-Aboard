@@ -6,6 +6,7 @@ import { ProjectInvitationAnswer } from "@/components/features/project-invitatio
 import { ProjectInviteDialog } from "@/components/features/project-invite-dialog";
 import { ProjectInviteForm } from "@/components/features/project-invite-form";
 import { ProjectLeaveButton } from "@/components/features/project-leave-button";
+import { ProjectMySkills } from "@/components/features/project-my-skills";
 import { ProjectNames } from "@/components/features/project-names";
 import { ProjectTeamRemoveButton } from "@/components/features/project-team-remove-button";
 import { ApiRequestError } from "@/lib/map-api-error";
@@ -56,16 +57,16 @@ afterEach(() => {
 
 describe("ProjectInvitationAnswer", () => {
   it("accepts in place when there is no +1 to withdraw", async () => {
-    show(<ProjectInvitationAnswer projectId="p-1" hasVoted={false} />);
+    show(<ProjectInvitationAnswer projectId="p-1" skills={[]} hasVoted={false} />);
     expect(screen.queryByText(/You gave this project a \+1/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(updateMyContribution).toHaveBeenCalledWith("p-1", "accepted");
+    expect(updateMyContribution).toHaveBeenCalledWith("p-1", { status: "accepted" });
     expect(push).not.toHaveBeenCalled();
   });
 
   it("says the +1 will go, then leads to the page that takes the deposit back", async () => {
-    const { invalidate } = show(<ProjectInvitationAnswer projectId="p-1" hasVoted />);
+    const { invalidate } = show(<ProjectInvitationAnswer projectId="p-1" skills={[]} hasVoted />);
     expect(screen.getByText(/It will be withdrawn if you accept/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/projects/p-1"));
@@ -74,11 +75,59 @@ describe("ProjectInvitationAnswer", () => {
 
   it("declines, and explains an invitation cancelled meanwhile", async () => {
     updateMyContribution.mockRejectedValue(refusal(409, "invitation_not_pending"));
-    show(<ProjectInvitationAnswer projectId="p-1" hasVoted />);
+    show(<ProjectInvitationAnswer projectId="p-1" skills={[]} hasVoted />);
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
     expect((await screen.findByRole("alert")).textContent).toBe("This invitation is no longer valid.");
-    expect(updateMyContribution).toHaveBeenCalledWith("p-1", "declined");
+    expect(updateMyContribution).toHaveBeenCalledWith("p-1", { status: "declined" });
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+const SKILLS = [
+  { id: "s-1", slug: "typescript", label: "TypeScript", active: true },
+  { id: "s-2", slug: "design", label: "Design", active: true },
+];
+const pressed = (name: string) =>
+  screen.getByRole("button", { name }).getAttribute("aria-pressed");
+
+describe("the skills a co-contributor worked with", () => {
+  it("are ticked before accepting, and sent with the answer", async () => {
+    show(<ProjectInvitationAnswer projectId="p-1" skills={SKILLS} hasVoted={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "TypeScript" }));
+    fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    expect([pressed("TypeScript"), pressed("Design")]).toEqual(["true", "false"]);
+    expect(updateMyContribution).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    await waitFor(() =>
+      expect(updateMyContribution).toHaveBeenCalledWith("p-1", {
+        status: "accepted",
+        skillIds: ["s-1"],
+      }),
+    );
+  });
+
+  it("do not go with a refusal", async () => {
+    show(<ProjectInvitationAnswer projectId="p-1" skills={SKILLS} hasVoted={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    await waitFor(() =>
+      expect(updateMyContribution).toHaveBeenCalledWith("p-1", { status: "declined" }),
+    );
+  });
+
+  it("are saved on each click once on the team, and shown as saved when refused", async () => {
+    show(<ProjectMySkills projectId="p-1" skills={SKILLS} initial={["s-1"]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    await waitFor(() =>
+      expect(updateMyContribution).toHaveBeenCalledWith("p-1", { skillIds: ["s-1", "s-2"] }),
+    );
+    await waitFor(() => expect(pressed("Design")).toBe("true"));
+
+    updateMyContribution.mockRejectedValueOnce(refusal(409, "not_contributor"));
+    fireEvent.click(screen.getByRole("button", { name: "TypeScript" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("You are not on this project’s team.");
+    expect([pressed("TypeScript"), pressed("Design")]).toEqual(["true", "true"]);
   });
 });
 
@@ -148,7 +197,7 @@ describe("leaving the team", () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole("button", { name: "Leave the project" }));
-    await waitFor(() => expect(updateMyContribution).toHaveBeenCalledWith("p-1", "left"));
+    await waitFor(() => expect(updateMyContribution).toHaveBeenCalledWith("p-1", { status: "left" }));
   });
 });
 

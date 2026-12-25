@@ -1,10 +1,11 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import type {
+  MissionPerson,
   ProjectProof,
   ProjectSkillVouch,
   ProjectVoteResponse,
@@ -39,9 +40,17 @@ type Props = {
   isContributor?: boolean;
   /** Logged out: a sign-in link replaces the controls. */
   signedIn: boolean;
+  /** The owner, then the co-contributors: a +1 supports them all (slice 10). */
+  team?: MissionPerson[];
+  /** Who joined after the viewer's +1, which does not include them. */
+  initialMissingIds?: string[];
 };
 
-type Action = { kind: "vote"; skillIds: string[] } | { kind: "skills"; skillIds: string[] } | { kind: "withdraw" };
+type Action =
+  | { kind: "vote"; skillIds: string[] }
+  | { kind: "skills"; skillIds: string[] }
+  | { kind: "include" }
+  | { kind: "withdraw" };
 
 /**
  * +1 on a project (Docs/product/projects.md). The voter can tick the skills
@@ -60,9 +69,12 @@ export function ProjectVotePanel({
   isOwner,
   isContributor = false,
   signedIn,
+  team = [],
+  initialMissingIds = [],
 }: Props) {
   const onTeam = isOwner || isContributor;
   const t = useTranslations("projects.vote");
+  const locale = useLocale();
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
   const [count, setCount] = useState(initialCount);
@@ -71,6 +83,7 @@ export function ProjectVotePanel({
   const [vouches, setVouches] = useState(initialVouches);
   /** Ticked skills: the viewer's vouches once voted, a draft before. */
   const [ticked, setTicked] = useState<string[]>(initialViewerSkillIds);
+  const [missingIds, setMissingIds] = useState(initialMissingIds);
 
   function apply(state: ProjectVoteResponse) {
     setCount(state.voteCount);
@@ -78,6 +91,7 @@ export function ProjectVotePanel({
     setSignature(state.viewerVoteSignature);
     setVouches(state.skillVouches);
     setTicked(state.viewerVouchedSkillIds);
+    setMissingIds(state.viewerVoteMissingIds ?? []);
   }
 
   const mutation = useMutation({
@@ -86,7 +100,10 @@ export function ProjectVotePanel({
         await withdrawProjectVote(projectId);
         return null;
       }
-      return voteForProject(projectId, action.skillIds);
+      return voteForProject(
+        projectId,
+        action.kind === "include" ? { includeTeam: true } : { skillIds: action.skillIds },
+      );
     },
     onSuccess: (state) => {
       // A +1 queues a deposit to sign, a withdrawal a redeem (ADR 0011 §2c).
@@ -104,6 +121,7 @@ export function ProjectVotePanel({
           .filter((vouch) => vouch.count > 0),
       );
       setTicked([]);
+      setMissingIds([]);
     },
   });
 
@@ -127,6 +145,11 @@ export function ProjectVotePanel({
     vouches.find((vouch) => vouch.skillId === skillId)?.count ?? 0;
   const vouched = skills.filter((skill) => countFor(skill.id) > 0);
   const canPick = signedIn && !onTeam && skills.length > 0;
+  const names = (people: MissionPerson[]) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(
+      people.map((person) => person.displayName),
+    );
+  const missing = voted ? team.filter((person) => missingIds.includes(person.id)) : [];
 
   return (
     <Recognition
@@ -175,6 +198,30 @@ export function ProjectVotePanel({
             </a>
           : null}
         </div>
+
+        {signedIn && !onTeam && team.length > 1 && missing.length === 0 ?
+          <p className="m-0 text-sm leading-relaxed text-copy" data-testid="project-vote-team">
+            {t("wholeTeam", { names: names(team) })}
+          </p>
+        : null}
+        {missing.length > 0 ?
+          // A +1 never extends by itself to someone who joins later: the voter decides.
+          <div className="flex flex-col items-start gap-2" data-testid="project-vote-missing">
+            <p className="m-0 text-sm leading-relaxed text-copy">
+              {t("missing", { names: names(missing), count: missing.length })}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={mutation.isPending}
+              data-testid="project-vote-include"
+              onClick={() => mutation.mutate({ kind: "include" })}
+            >
+              {t("include", { name: missing[0]!.displayName, count: missing.length })}
+            </Button>
+          </div>
+        : null}
 
         {vouched.length > 0 && !canPick ?
           <ul

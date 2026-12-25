@@ -1311,7 +1311,10 @@
       "proofLink": "Project on Intuition ↗",
       "signInToVote": "Sign in to give a +1",
       "skillsBefore": "Do you vouch for some skills? Tick them before your +1.",
-      "skillsVoted": "Skills you vouch for:"
+      "skillsVoted": "Skills you vouch for:",
+      "wholeTeam": "Your +1 supports the whole team: {names}",
+      "missing": "Your +1 does not support {names} yet: {count, plural, one {this person} other {they}} joined the team since.",
+      "include": "{count, plural, one {Include {name}} other {Include them}}"
     },
     "dashboard": {
       "title": "My projects",
@@ -1398,7 +1401,9 @@
       "cancel": "Cancel",
       "close": "Close",
       "dailyLimit": "You sent 10 invitations in 24 hours. Try again later.",
-      "blocked": "A block prevents this invitation."
+      "blocked": "A block prevents this invitation.",
+      "mySkillsTitle": "Your skills here",
+      "mySkillsHint": "Tick those you worked with. When a +1 vouches for them, it counts on your profile."
     },
     "invitation": {
       "pageTitle": "{name} invites you to join this project",
@@ -1412,7 +1417,8 @@
       "termIntuition": "once a member gives the project a +1, the link between your profile address and this project can be written on Intuition. It cannot be erased from there, even if you leave the project.",
       "voteWithdrawn": "You gave this project a +1. It will be withdrawn if you accept: nobody backs their own project.",
       "accept": "Accept",
-      "decline": "Decline"
+      "decline": "Decline",
+      "skills": "Skills you worked with on this project (optional):"
     }
   }
 }
