@@ -19,3 +19,4 @@ Format: `NNNN-short-title.md` (incrementing number, **no duplicates**).
 | [0009](0009-certifications-intuition.md) | Skill certifications on Intuition (operator publisher, testnet) | Accepté — 2026-11-13 ([#161](https://github.com/AllAboard-THP/All-Aboard/issues/161)) |
 | [0010](0010-experience-certifications-missions.md) | Experience certifications from missions (`contributedTo`, mission URL atom) | Proposé — 2026-11-24 ([#193](https://github.com/AllAboard-THP/All-Aboard/issues/193)) |
 | [0011](0011-member-smart-accounts.md) | Member smart accounts (passkey, ERC-4337): members sign their attestations, All-Aboard pays | Accepté — 2026-12-01 ([#205](https://github.com/AllAboard-THP/All-Aboard/issues/205)) |
+| [0012](0012-optional-wallet-link.md) | Optional wallet link on the profile (signed proof, no signing or payment with it) | Proposé — 2026-12-25 |
