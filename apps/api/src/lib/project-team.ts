@@ -16,7 +16,7 @@ import {
   projectVotes,
   users,
 } from "../db/schema.js";
-import { cancelContributorDeposits } from "../intuition/project-team-positions.js";
+import { cancelContributorDeposits } from "../intuition/unsigned-deposits.js";
 import { rowToPerson } from "./missions-query.js";
 import { projectProof } from "./project-proof.js";
 import { loadSkillsByProject } from "./project-skills.js";
@@ -34,7 +34,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ProjectContributorRow = typeof projectContributors.$inferSelect;
 type Reader = Pick<AppDatabase, "select">;
-type Writer = Pick<AppDatabase, "select" | "insert" | "update">;
+type Writer = Pick<AppDatabase, "select" | "update">;
 
 /** An invitation still waiting for an answer. */
 export const liveInvitation = and(

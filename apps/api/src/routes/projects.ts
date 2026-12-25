@@ -26,13 +26,9 @@ import {
   skills,
 } from "../db/schema.js";
 import { enqueueProjectTerms } from "../intuition/project-publisher.js";
-import {
-  cancelUnsignedDeposits,
-  closeVotePositions,
-  INCLUSION_SOURCE,
-  openVotePositions,
-} from "../intuition/project-team-positions.js";
+import { closeVotePositions, openVotePositions } from "../intuition/project-team-positions.js";
 import { syncProjectVotePosition } from "../intuition/project-vote-positions.js";
+import { cancelUnsignedDeposits, INCLUSION_SOURCE } from "../intuition/unsigned-deposits.js";
 import {
   getJwtUser,
   resolveAuthenticatedUser,

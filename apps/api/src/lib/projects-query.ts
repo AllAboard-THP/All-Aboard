@@ -20,7 +20,7 @@ import {
   projectVoteSkills,
   users,
 } from "../db/schema.js";
-import { INCLUSION_SOURCE } from "../intuition/project-team-positions.js";
+import { INCLUSION_SOURCE } from "../intuition/unsigned-deposits.js";
 import { rowToPerson } from "./missions-query.js";
 import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
 import { projectProof } from "./project-proof.js";

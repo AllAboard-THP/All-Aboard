@@ -5,21 +5,17 @@
  * `(co-contributor) contributedTo (project)`.
  */
 import { projectContributorTerms } from "@allaboard/blockchain";
-import { and, asc, count, eq, inArray, isNotNull, isNull, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
 import {
-  memberAttestations,
   outboxEvents,
   projectContributors,
   projectVoteContributors,
   projectVotes,
 } from "../db/schema.js";
 import { projectVotesOnChainEnabled } from "./config.js";
-import {
-  memberAttestationConfig,
-  reconcileMemberPosition,
-  type MemberAttestationSource,
-} from "./member-accounts/attestations.js";
+import { memberAttestationConfig, reconcileMemberPosition } from "./member-accounts/attestations.js";
+import { INCLUSION_SOURCE } from "./unsigned-deposits.js";
 
 export const PROJECT_CONTRIBUTOR_TERMS_EVENT = "project_contributor.terms_requested" as const;
 
@@ -29,8 +25,6 @@ export const PROJECT_CONTRIBUTOR_TERMS_EVENT = "project_contributor.terms_reques
  * co-contributor shows in the app without a proof.
  */
 export const PROJECT_CONTRIBUTOR_CLAIMS_MAX = 10;
-
-export const INCLUSION_SOURCE = "project_vote_contributor" satisfies MemberAttestationSource;
 
 type Tx = Pick<AppDatabase, "select" | "insert" | "update">;
 type Contributor = Pick<
@@ -173,38 +167,4 @@ export async function closeVotePositions(
       contributorUserId: null,
     });
   }
-}
-
-/**
- * Drops deposits nobody signed yet. Signed ones stay on-chain as history, and
- * a redeem still to sign stays too: its deposit is on-chain, waiting for it.
- */
-export async function cancelUnsignedDeposits(
-  tx: Tx,
-  sourceType: MemberAttestationSource,
-  sourceIds: SQLWrapper,
-): Promise<void> {
-  await tx
-    .update(memberAttestations)
-    .set({ status: "cancelled", updatedAt: new Date() })
-    .where(
-      and(
-        eq(memberAttestations.sourceType, sourceType),
-        inArray(memberAttestations.sourceId, sourceIds),
-        eq(memberAttestations.action, "deposit"),
-        eq(memberAttestations.status, "pending"),
-      ),
-    );
-}
-
-/** A co-contributor left the team. */
-export async function cancelContributorDeposits(tx: Tx, contributorId: string): Promise<void> {
-  await cancelUnsignedDeposits(
-    tx,
-    INCLUSION_SOURCE,
-    tx
-      .select({ id: projectVoteContributors.id })
-      .from(projectVoteContributors)
-      .where(eq(projectVoteContributors.contributorId, contributorId)),
-  );
 }

@@ -19,10 +19,10 @@ import { ensureMigrated } from "../test/ensure-migrated.js";
 import { fakeIntuitionChain } from "../test/fake-intuition-chain.js";
 import { processProjectContributorEvents } from "./project-contributor-publisher";
 import {
-  INCLUSION_SOURCE,
   PROJECT_CONTRIBUTOR_CLAIMS_MAX,
   PROJECT_CONTRIBUTOR_TERMS_EVENT,
 } from "./project-team-positions";
+import { INCLUSION_SOURCE } from "./unsigned-deposits";
 
 const ORIGIN = "https://dev.allaboard.fr";
 
