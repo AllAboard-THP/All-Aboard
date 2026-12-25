@@ -20,7 +20,7 @@ import {
   createAgentRoutingEvaluator,
   type EvaluateRoutingFn,
 } from "./agent/routing.js";
-import { SESSION_MAX_AGE_SECONDS } from "./auth/session.js";
+import { SESSION_MAX_AGE_SECONDS, verifySession } from "./auth/session.js";
 import { jwtSecret } from "./lib/auth-helpers.js";
 import {
   assertMessageMediaStorageReady,
@@ -142,9 +142,7 @@ export async function buildApp(options?: BuildAppOptions) {
       request: FastifyRequest,
       reply: FastifyReply,
     ) {
-      try {
-        await request.jwtVerify();
-      } catch {
+      if (!(await verifySession(request, db))) {
         await reply.code(401).send({ error: "unauthorized" });
       }
     },

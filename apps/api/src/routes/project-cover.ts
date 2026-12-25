@@ -5,6 +5,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { ProjectResponse } from "@allaboard/types";
 import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import type { AppDatabase } from "../db/client.js";
 import { projectReports, projects } from "../db/schema.js";
 import { getJwtUser, resolveAuthenticatedUser } from "../lib/auth-helpers.js";
@@ -162,11 +163,7 @@ export function registerProjectCoverRoutes(app: FastifyInstance, db: AppDatabase
     projectId: string,
     version: string,
   ): Promise<boolean> {
-    try {
-      await request.jwtVerify();
-    } catch {
-      return false;
-    }
+    if (!(await verifySession(request, db))) return false;
     if ((await viewerOf(request))?.role !== "admin") return false;
     const [report] = await db!
       .select({ id: projectReports.id })

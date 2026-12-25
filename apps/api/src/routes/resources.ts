@@ -7,6 +7,7 @@ import type {
   UpdateResourceResponse,
 } from "@allaboard/types";
 import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   memberAttestations,
@@ -185,11 +186,12 @@ export function registerResourceRoutes(
       let viewerRole: ReturnType<typeof roleFromJwtClaims> | null = null;
       let viewerUserId: string | null = null;
       try {
-        await request.jwtVerify();
-        const jwtUser = getJwtUser(request);
-        viewerRole = roleFromJwtClaims(jwtUser.sub, jwtUser.role);
-        const user = await loadUserFromJwtSub(db, jwtUser.sub);
-        viewerUserId = user?.id ?? null;
+        if (await verifySession(request, db)) {
+          const jwtUser = getJwtUser(request);
+          viewerRole = roleFromJwtClaims(jwtUser.sub, jwtUser.role);
+          const user = await loadUserFromJwtSub(db, jwtUser.sub);
+          viewerUserId = user?.id ?? null;
+        }
       } catch {
         // public access for published only
       }

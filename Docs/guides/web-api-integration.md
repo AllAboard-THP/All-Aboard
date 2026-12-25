@@ -117,6 +117,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 
 - **Body:** `{ "email": string, "password": string }` (see [ADR 0003](../adr/0003-authentication-users-production.md)). Legacy dev alias: `{ "userId": "bob"|"alice", "password" }` when MVP fallback is active.
 - **200**: `{ "ok": true, "userId": string, "role": "student" | "mentor" }` + httpOnly cookie `access_token` (JWT `sub` = email, `role` from `users`).
+- **Role changes apply at once:** on every authenticated request, the API reads the role from `users` and ignores the token's `role` claim. A promotion or a demotion needs no new login.
 - **400**: `{ "error": "invalid_body" }`
 - **401**: `{ "error": "invalid_credentials" }`
 - **503**: `{ "error": "login_not_configured" }`
