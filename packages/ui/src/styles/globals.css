@@ -327,9 +327,11 @@
       }
 
       & .stage-ribbon-edge {
+        /* It stops at the edge of a laptop screen, or the page would scroll sideways. */
+        right: 0;
         left: calc(var(--column-end) + 3.5rem);
         display: block;
-        width: 18rem;
+        max-width: 18rem;
         height: var(--gone, 21rem);
         background-position: left top;
         background-size: auto 46rem;
