@@ -1179,6 +1179,8 @@ export const projects = pgTable(
     /** README-like page, Markdown. Moderated. */
     bodyMarkdown: text("body_markdown"),
     githubRepoUrl: text("github_repo_url"),
+    /** Where the project runs, https only (slice 12). Never opened by the API. */
+    demoUrl: text("demo_url"),
     /** Last import of the repository's README (slice 2). */
     readmeImportedAt: timestamp("readme_imported_at", { withTimezone: true }),
     /** Owner or admin deletion. Reads ignore deleted projects. */
@@ -1200,6 +1202,45 @@ export const projects = pgTable(
   (table) => [
     index("projects_owner_created_idx").on(table.ownerId, table.createdAt),
     index("projects_created_idx").on(table.createdAt),
+  ],
+);
+
+export const projectReportReasonEnum = pgEnum("project_report_reason", [
+  "inappropriate",
+  "spam",
+  "not_theirs",
+  "other",
+]);
+
+/**
+ * A member reports a project (projects.md, slice 12). The snapshot keeps what
+ * they saw: the owner may change the page before an admin looks.
+ */
+export const projectReports = pgTable(
+  "project_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reason: projectReportReasonEnum("reason").notNull(),
+    details: text("details"),
+    snapshotTitle: text("snapshot_title").notNull(),
+    snapshotSummary: text("snapshot_summary").notNull(),
+    snapshotDemoUrl: text("snapshot_demo_url"),
+    status: chatReportStatusEnum("status").notNull().default("open"),
+    handledBy: uuid("handled_by").references(() => users.id, { onDelete: "set null" }),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("project_reports_one_open_idx")
+      .on(table.projectId, table.reporterId)
+      .where(sql`${table.status} = 'open'`),
+    index("project_reports_status_created_idx").on(table.status, table.createdAt),
   ],
 );
 

@@ -1185,6 +1185,7 @@ export type AdminDashboardStats = {
   flaggedCount: number;
   pendingSubjectRequests: number;
   pendingResources: number;
+  openProjectReports: number;
 };
 
 export type AdminDashboardResponse = {
@@ -1655,6 +1656,8 @@ export type Project = {
   /** Markdown. Absent when the project is only a link. */
   bodyMarkdown?: string;
   githubRepoUrl?: string;
+  /** Where the project runs, `https` only (slice 12). */
+  demoUrl?: string;
   readmeImportedAt?: string;
   skills: Skill[];
   owner: MissionPerson;
@@ -1820,12 +1823,72 @@ export type CreateProjectBody = {
   summary: string;
   bodyMarkdown?: string | null;
   githubRepoUrl?: string | null;
+  /** `https` only, 300 characters. `null` clears it. */
+  demoUrl?: string | null;
   skillIds?: string[];
   /** The body was filled by the README import: the page says so. */
   readmeImported?: boolean;
 };
 
 export type UpdateProjectBody = Partial<CreateProjectBody>;
+
+/** `not_theirs`: the reporter says it is not the owner's work. */
+export type ProjectReportReason = "inappropriate" | "spam" | "not_theirs" | "other";
+
+export type ProjectReportStatus = "open" | "resolved" | "dismissed";
+
+/** `POST /projects/:id/reports`: any member who is not on the team. */
+export type CreateProjectReportBody = {
+  reason: ProjectReportReason;
+  details?: string;
+};
+
+export type CreateProjectReportResponse = {
+  item: { id: string; status: ProjectReportStatus; createdAt: string };
+};
+
+export type AdminProjectReportUser = {
+  id: string;
+  displayName: string;
+  email: string;
+};
+
+export type AdminProjectReport = {
+  id: string;
+  reason: ProjectReportReason;
+  details?: string;
+  status: ProjectReportStatus;
+  createdAt: string;
+  handledAt?: string;
+  /** Absent too when the owner deleted the project, which closes its reports. */
+  handledBy?: AdminProjectReportUser;
+  reporter: AdminProjectReportUser;
+  project: {
+    id: string;
+    /** Its title today. */
+    title: string;
+    owner: AdminProjectReportUser;
+    deleted: boolean;
+  };
+  /** What the reporter saw. */
+  reported: { title: string; summary: string; demoUrl?: string };
+};
+
+/** `GET /admin/project-reports`: open ones first, then newest first. */
+export type AdminProjectReportsResponse = {
+  items: AdminProjectReport[];
+};
+
+/** `PATCH /admin/project-reports/:id`. */
+export type UpdateAdminProjectReportBody = {
+  status: ProjectReportStatus;
+  /** Delete the project and close its other open reports (resolving only). */
+  deleteProject?: boolean;
+};
+
+export type UpdateAdminProjectReportResponse = {
+  item: AdminProjectReport;
+};
 
 /** `GET /projects/readme?repo=`: README of a public repository, links made absolute. */
 export type ProjectReadmeResponse = {

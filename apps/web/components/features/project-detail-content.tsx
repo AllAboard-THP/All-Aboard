@@ -15,11 +15,17 @@ import { ProjectInvitationTerms } from "@/components/features/project-invitation
 import { ProjectLeaveButton } from "@/components/features/project-leave-button";
 import { ProjectMarkdown } from "@/components/features/project-markdown";
 import { ProjectMySkills } from "@/components/features/project-my-skills";
+import { ProjectReportDialog } from "@/components/features/project-report-dialog";
 import { ProjectNames } from "@/components/features/project-names";
 import { ProjectVotePanel } from "@/components/features/project-vote-panel";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
+import { DEMO_LINK_REL, demoHost } from "@/lib/demo-link";
 import { formatDate } from "@/lib/format-datetime";
+
+/** The demo goes under the team's buttons: side by side, they leave no room for the title. */
+const TEAM_ACTIONS =
+  "flex w-full flex-wrap items-center gap-2 max-sm:[&>*:not(:only-child)]:grow md:max-w-[26rem] md:justify-end";
 
 type Props = {
   project: Project;
@@ -40,6 +46,27 @@ export async function ProjectDetailContent({
   const locale = (await getLocale()) as AppLocale;
   const isOwner = project.owner.id === viewerId;
   const isContributor = project.contributors.some((person) => person.id === viewerId);
+
+  const canReport = signedIn && !isOwner && !isContributor;
+
+  const demo =
+    project.demoUrl ?
+      <Button variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal md:max-w-[18rem]" asChild>
+        <a
+          href={project.demoUrl}
+          target="_blank"
+          rel={DEMO_LINK_REL}
+          data-testid="project-demo-link"
+        >
+          <span className="flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-center">
+            <span>{t("demoCta")} ↗</span>
+            <span className="text-meta font-[450] [overflow-wrap:anywhere] text-muted-foreground">
+              {demoHost(project.demoUrl)}
+            </span>
+          </span>
+        </a>
+      </Button>
+    : null;
 
   const hasBody = Boolean(project.bodyMarkdown || project.githubRepoUrl);
   const support = (
@@ -145,7 +172,7 @@ export async function ProjectDetailContent({
         }
         actions={
           isOwner ?
-            <>
+            <div className={TEAM_ACTIONS}>
               <Button variant="outline" asChild>
                 <Link href={`/projects/${project.id}/edit`}>{t("editCta")}</Link>
               </Button>
@@ -159,14 +186,18 @@ export async function ProjectDetailContent({
                   {t("help.askCta")}
                 </Link>
               </Button>
-            </>
+              {demo}
+            </div>
           : isContributor ?
-            <Button asChild>
-              <Link href={`/help/new?project=${project.id}`} data-testid="project-ask-help">
-                {t("help.askCta")}
-              </Link>
-            </Button>
-          : undefined
+            <div className={TEAM_ACTIONS}>
+              <Button asChild>
+                <Link href={`/help/new?project=${project.id}`} data-testid="project-ask-help">
+                  {t("help.askCta")}
+                </Link>
+              </Button>
+              {demo}
+            </div>
+          : (demo ?? undefined)
         }
       />
 
@@ -229,7 +260,7 @@ export async function ProjectDetailContent({
         </PageColumns>
       : support}
 
-      {isOwner || isContributor || viewerIsAdmin ?
+      {isOwner || isContributor || viewerIsAdmin || canReport ?
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {isContributor ? <ProjectLeaveButton projectId={project.id} /> : null}
           {viewerIsAdmin && !isOwner ?
@@ -244,6 +275,7 @@ export async function ProjectDetailContent({
               contributors={project.contributors.length}
             />
           : null}
+          {canReport ? <ProjectReportDialog projectId={project.id} /> : null}
         </div>
       : null}
     </Page>

@@ -31,6 +31,7 @@ import {
   denylistPatterns,
   helpRequests,
   outboxEvents,
+  projectReports,
   skills,
   resources,
   responses,
@@ -116,6 +117,10 @@ export function registerAdminRoutes(
         .select({ value: count() })
         .from(resources)
         .where(eq(resources.status, "pending"));
+      const [openProjectReportsRow] = await db
+        .select({ value: count() })
+        .from(projectReports)
+        .where(eq(projectReports.status, "open"));
 
       const recentRows = await db
         .select({
@@ -142,6 +147,7 @@ export function registerAdminRoutes(
             Number(flaggedResponsesRow?.value ?? 0),
           pendingSubjectRequests: Number(pendingSubjectRow?.value ?? 0),
           pendingResources: Number(pendingResourcesRow?.value ?? 0),
+          openProjectReports: Number(openProjectReportsRow?.value ?? 0),
         },
         recentHelpRequests: recentRows.map(({ helpRequest, subject }) =>
           rowToHelpRequest(helpRequest, subject),

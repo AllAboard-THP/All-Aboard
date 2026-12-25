@@ -288,6 +288,13 @@
       "when": 1750608000000,
       "tag": "0039_project_contributor_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1750694400000,
+      "tag": "0040_project_demo_reports",
+      "breakpoints": true
     }
   ]
 }

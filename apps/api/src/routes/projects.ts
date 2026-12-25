@@ -20,7 +20,6 @@ import {
   outboxEvents,
   projects,
   projectSkills,
-  projectVoteContributors,
   projectVotes,
   projectVoteSkills,
   skills,
@@ -28,12 +27,12 @@ import {
 import { enqueueProjectTerms } from "../intuition/project-publisher.js";
 import { closeVotePositions, openVotePositions } from "../intuition/project-team-positions.js";
 import { syncProjectVotePosition } from "../intuition/project-vote-positions.js";
-import { cancelUnsignedDeposits, INCLUSION_SOURCE } from "../intuition/unsigned-deposits.js";
 import {
   getJwtUser,
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import { parseDemoUrl } from "../lib/demo-url.js";
 import {
   fetchGithubReadme,
   parseGithubRepoUrl,
@@ -48,6 +47,7 @@ import {
   loadProjects,
   type ProjectRow,
 } from "../lib/projects-query.js";
+import { softDeleteProject } from "../lib/project-deletion.js";
 import { activeCall } from "../lib/project-help.js";
 import { areProjectSkills } from "../lib/project-skills.js";
 import { contributedProjectIds, isProjectContributor } from "../lib/project-team.js";
@@ -331,6 +331,10 @@ export function registerProjectRoutes(
         return reply.code(400).send({ error: "invalid_body" });
       }
       const body = parsed.data;
+      const demo = parseDemoUrl(body.demoUrl);
+      if (!demo.ok) {
+        return reply.code(400).send({ error: "invalid_demo_url" });
+      }
       const skillIds = [...new Set(body.skillIds ?? [])];
       if (!(await checkSkillIds(skillIds))) {
         return reply.code(404).send({ error: "skill_not_found" });
@@ -349,7 +353,7 @@ export function registerProjectRoutes(
         return reply.code(429).send({ error: "rate_limited" });
       }
 
-      if (await flagged([body.title, body.summary, body.bodyMarkdown])) {
+      if (await flagged([body.title, body.summary, body.bodyMarkdown, demo.url])) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
@@ -362,6 +366,7 @@ export function registerProjectRoutes(
             summary: body.summary,
             bodyMarkdown: emptyToNull(body.bodyMarkdown) ?? null,
             githubRepoUrl: emptyToNull(body.githubRepoUrl) ?? null,
+            demoUrl: demo.url,
             readmeImportedAt: body.readmeImported ? new Date() : null,
           })
           .returning({ id: projects.id });
@@ -397,11 +402,15 @@ export function registerProjectRoutes(
         return reply.code(400).send({ error: "invalid_body" });
       }
       const body = parsed.data;
+      const demo = parseDemoUrl(body.demoUrl);
+      if (!demo.ok) {
+        return reply.code(400).send({ error: "invalid_demo_url" });
+      }
       const skillIds = body.skillIds ? [...new Set(body.skillIds)] : undefined;
       if (skillIds && !(await checkSkillIds(skillIds))) {
         return reply.code(404).send({ error: "skill_not_found" });
       }
-      if (await flagged([body.title, body.summary, body.bodyMarkdown])) {
+      if (await flagged([body.title, body.summary, body.bodyMarkdown, demo.url])) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
@@ -417,6 +426,7 @@ export function registerProjectRoutes(
             ...(body.githubRepoUrl !== undefined
               ? { githubRepoUrl: emptyToNull(body.githubRepoUrl) ?? null }
               : {}),
+            ...(body.demoUrl !== undefined ? { demoUrl: demo.url } : {}),
             ...(body.readmeImported ? { readmeImportedAt: new Date() } : {}),
             updatedAt: new Date(),
           })
@@ -611,29 +621,7 @@ export function registerProjectRoutes(
       if (project.ownerId !== viewer.id && viewer.role !== "admin") {
         return reply.code(403).send({ error: "forbidden" });
       }
-      const now = new Date();
-      await db!.transaction(async (tx) => {
-        // +1s go with the project: drop the deposits their voters had not signed
-        // yet. Signed positions stay on-chain as history, and a withdrawal still
-        // to sign keeps its redeem.
-        const votes = tx
-          .select({ id: projectVotes.id })
-          .from(projectVotes)
-          .where(eq(projectVotes.projectId, project.id));
-        await cancelUnsignedDeposits(tx, "project_vote", votes);
-        await cancelUnsignedDeposits(
-          tx,
-          INCLUSION_SOURCE,
-          tx
-            .select({ id: projectVoteContributors.id })
-            .from(projectVoteContributors)
-            .where(inArray(projectVoteContributors.voteId, votes)),
-        );
-        await tx
-          .update(projects)
-          .set({ deletedAt: now, updatedAt: now })
-          .where(eq(projects.id, project.id));
-      });
+      await db!.transaction((tx) => softDeleteProject(tx, project.id));
       void reply.code(204);
       return;
     },

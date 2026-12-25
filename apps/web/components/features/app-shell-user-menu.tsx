@@ -41,7 +41,13 @@ function userInitials(displayName: string): string {
 }
 
 function adminPendingCount(stats: AdminDashboardStats): number {
-  return stats.flaggedCount + stats.pendingSubjectRequests + stats.pendingResources;
+  return (
+    stats.flaggedCount +
+    stats.pendingSubjectRequests +
+    stats.pendingResources +
+    // Absent from an API one version behind.
+    (stats.openProjectReports ?? 0)
+  );
 }
 
 export function AppShellUserMenu({

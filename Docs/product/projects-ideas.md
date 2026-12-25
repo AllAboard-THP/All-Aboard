@@ -8,7 +8,7 @@ Related: [projects.md](projects.md) (source of truth for what is specified and b
 |---|------|--------|---------------------|
 | 1 | Public, shareable project page | S | Built (slice 5) |
 | 2 | Fill the `/projects` page | S | Built (slice 6; "looking for help" filter in slice 8) |
-| 3 | A more visual page | S | Specified, not built ([slices 12 and 13](projects.md#slices-12-and-13--a-more-visual-page-specified-2026-12-25)): demo link, cover, share image. No demo video |
+| 3 | A more visual page | S | Demo link and reports built (slice 12), cover and share image specified ([slices 12 and 13](projects.md#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). No demo video |
 | 4 | +1 by skill | M | Built (slice 7) |
 | 5 | Verified GitHub repository | M | To do |
 | 6 | "This project is looking for help" | M | Built ([slice 8](projects.md#slice-8--looking-for-help-specified-2026-12-22)): linked help request. Contribution spots come after idea 7 (decided 2026-12-23) |

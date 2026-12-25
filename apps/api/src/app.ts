@@ -42,6 +42,7 @@ import {
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerProjectRoutes } from "./routes/projects.js";
+import { registerProjectReportRoutes } from "./routes/project-reports.js";
 import { registerProjectTeamRoutes } from "./routes/project-team.js";
 import type { GithubFetch } from "./lib/github-readme.js";
 import { registerFeedRoutes } from "./routes/feed.js";
@@ -192,6 +193,7 @@ export async function buildApp(options?: BuildAppOptions) {
     githubToken: process.env.GITHUB_TOKEN?.trim() || undefined,
   });
   registerProjectTeamRoutes(app, db);
+  registerProjectReportRoutes(app, db);
   assertMessageMediaStorageReady();
   if (getMessageMediaStorageMode() === "local") {
     await ensureMessageMediaStorageDir();
