@@ -51,6 +51,7 @@ One **canonical source** per topic. Task backlog and priorities: [GitHub Project
 | Missions and experience certifications | [product/missions.md](product/missions.md) | [certifications.md](product/certifications.md), ADR 0009 |
 | Community votes on resources (web3) | [product/resource-votes.md](product/resource-votes.md) | [certifications.md](product/certifications.md), ADR 0009 |
 | Member projects and their +1 (web3) | [product/projects.md](product/projects.md) | [missions.md](product/missions.md), ADR 0011 |
+| Optional wallet link on the profile (proposed) | [adr/0012-optional-wallet-link.md](adr/0012-optional-wallet-link.md) | [ADR 0011](adr/0011-member-smart-accounts.md) |
 | Ideas to enrich member projects (brainstorm, not decided) | [product/projects-ideas.md](product/projects-ideas.md) | [projects.md](product/projects.md) |
 | Screen recordings and video annotations (chat) | [product/video-annotations.md](product/video-annotations.md) | ADR 0008, [message-media-storage.md](deployment/message-media-storage.md) |
 | Chat essentials: deletion, retention, reports, blocks, edit, reactions, search, push | [product/messaging-essentials.md](product/messaging-essentials.md) | [video-annotations.md](product/video-annotations.md), [message-media-storage.md](deployment/message-media-storage.md) |
