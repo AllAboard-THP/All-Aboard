@@ -4,11 +4,15 @@
  */
 import type {
   CreateProjectBody,
+  CreateProjectReportBody,
+  CreateProjectReportResponse,
   ProjectReadmeResponse,
   ProjectResponse,
   ProjectTeamResponse,
   ProjectVoteBody,
   ProjectVoteResponse,
+  UpdateAdminProjectReportBody,
+  UpdateAdminProjectReportResponse,
   UpdateMyContributionBody,
   UpdateProjectBody,
 } from "@allaboard/types";
@@ -106,6 +110,22 @@ export async function removeContributor(id: string, userId: string): Promise<voi
   if (!res.ok) {
     throwFromApiResponse(res.status, await res.text());
   }
+}
+
+/** A member who is not on the team reports the project (projects.md, slice 12). */
+export function reportProject(
+  id: string,
+  body: CreateProjectReportBody,
+): Promise<CreateProjectReportResponse> {
+  return sendJson(`${projectPath(id)}/reports`, "POST", body);
+}
+
+/** Admin: resolves, dismisses or reopens a report, or deletes the project. */
+export function updateAdminProjectReport(
+  reportId: string,
+  body: UpdateAdminProjectReportBody,
+): Promise<UpdateAdminProjectReportResponse> {
+  return sendJson(`/api/admin/project-reports/${encodeURIComponent(reportId)}`, "PATCH", body);
 }
 
 export async function deleteProject(id: string): Promise<void> {

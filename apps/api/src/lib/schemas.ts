@@ -362,6 +362,8 @@ const projectFields = {
   summary: z.string().trim().min(10).max(PROJECT_SUMMARY_MAX),
   bodyMarkdown: optionalText(PROJECT_BODY_MAX),
   githubRepoUrl: githubRepoUrlSchema.nullable().optional(),
+  /** Checked by `parseDemoUrl`, which answers `invalid_demo_url`. */
+  demoUrl: z.string().nullable().optional(),
   skillIds: z.array(z.string().uuid()).max(10).optional(),
   /** The body comes from the GitHub README import: sets `readme_imported_at`. */
   readmeImported: z.boolean().optional(),

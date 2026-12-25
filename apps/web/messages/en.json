@@ -138,6 +138,8 @@
     "imageTooSmall": "This image is too small: 64 pixels a side at least.",
     "invalidImage": "This image cannot be read. Choose a JPG, PNG or WebP file.",
     "invalidRepo": "This link is not a GitHub repository.",
+    "invalidDemoUrl": "The demo link must start with https:// and lead to a public site, without a user name or password, in 300 characters at most.",
+    "ownProject": "You cannot report a project you are part of.",
     "readmeNotFound": "No README found: the repository is private, does not exist or has no README.",
     "readmeTooLarge": "This README is over 20,000 characters: paste a shorter version.",
     "githubRateLimited": "GitHub is limiting requests for now. Try again in a few minutes.",
@@ -1012,6 +1014,7 @@
     "waitingTitle": "To review",
     "waitingCount": "{count, plural, =0 {Nothing waiting} other {# waiting}}",
     "statsFlagged": "Flagged content",
+    "statsProjectReports": "Reported projects",
     "statsSubjectRequests": "Subject proposals",
     "statsPendingResources": "Resources to review",
     "recentRequestsTitle": "Recent requests",
@@ -1023,7 +1026,8 @@
       "denylist": "Denylist",
       "users": "Users",
       "subjectRequests": "Subjects",
-      "chatReports": "Chat reports"
+      "chatReports": "Chat reports",
+      "projectReports": "Project reports"
     },
     "moderation": {
       "title": "Moderation",
@@ -1135,6 +1139,41 @@
       "reopen": "Reopen",
       "actionErrorTitle": "Action failed",
       "openPdf": "Open the reported PDF"
+    },
+    "projectReports": {
+      "title": "Project reports",
+      "description": "Projects reported by members. A project’s team is not told about them.",
+      "filterAria": "Filter by status",
+      "filter": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed",
+        "all": "All"
+      },
+      "status": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "dismissed": "Dismissed"
+      },
+      "reason": {
+        "inappropriate": "Inappropriate content",
+        "spam": "Spam or advertising",
+        "not_theirs": "Not their work",
+        "other": "Other"
+      },
+      "reportedBy": "Reported by {name}, <email></email>",
+      "owner": "Project of {name}, <email></email>",
+      "whenReported": "When it was reported",
+      "projectDeleted": "Project deleted",
+      "handledBy": "Handled by {name} on {date}",
+      "closed": "Closed on {date}",
+      "empty": "No reports in this category.",
+      "resolve": "Resolve",
+      "dismiss": "Dismiss",
+      "deleteProject": "Delete the project",
+      "reopen": "Reopen",
+      "deleteConfirm": "Delete this project? It will leave the profile of its whole team, and its other open reports will be closed.",
+      "reopenConflict": "This person sent a new report about this project: handle that one instead."
     }
   },
   "missions": {
@@ -1277,6 +1316,7 @@
     "deleteCta": "Delete",
     "deleteConfirm": "Delete this project? It will leave your profile.",
     "continueOnGithub": "Continue on GitHub",
+    "demoCta": "See the demo",
     "form": {
       "newTitle": "New project",
       "editTitle": "Edit project",
@@ -1285,6 +1325,9 @@
       "summary": "Summary",
       "summaryHint": "One or two sentences, shown on your profile.",
       "repo": "GitHub repository (optional)",
+      "demo": "Live demo (optional)",
+      "demoHint": "The address where your project runs, in https. The site’s name shows on the “See the demo” button.",
+      "demoInvalid": "The demo link must start with https://",
       "body": "Description (Markdown)",
       "bodyHint": "Write it like a README: headings, lists, code, links. HTML is not displayed.",
       "skills": "Skills used",
@@ -1342,6 +1385,7 @@
       },
       "allSkills": "All skills",
       "githubBadge": "GitHub",
+      "demoBadge": "Demo",
       "loadErrorTitle": "Projects cannot be loaded",
       "emptyTitle": "No project yet",
       "emptySkillTitle": "No {skill} project yet",
@@ -1421,6 +1465,26 @@
       "accept": "Accept",
       "decline": "Decline",
       "skills": "Skills you worked with on this project (optional):"
+    },
+    "report": {
+      "cta": "Report this project",
+      "title": "Report this project",
+      "description": "An All-Aboard admin will look at the page. The project’s team will not know you reported it.",
+      "reasonLabel": "What is wrong?",
+      "reason": {
+        "inappropriate": "Inappropriate content",
+        "spam": "Spam or advertising",
+        "not_theirs": "This is not their work",
+        "other": "Something else"
+      },
+      "detailsLabel": "Details (optional)",
+      "submit": "Send report",
+      "cancel": "Cancel",
+      "sent": "Report sent",
+      "sentNote": "Thank you. The page stays visible until someone looks at it.",
+      "close": "Close",
+      "already": "You already reported this project. Your report is waiting to be handled.",
+      "dailyLimit": "You sent 10 reports in 24 hours. Try again tomorrow."
     }
   }
 }

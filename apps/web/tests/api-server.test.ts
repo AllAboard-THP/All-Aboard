@@ -445,6 +445,7 @@ describe("parseAdminDashboardResponse", () => {
         flaggedCount: 2,
         pendingSubjectRequests: 1,
         pendingResources: 3,
+        openProjectReports: 0,
       },
       recentHelpRequests: [
         {

@@ -138,6 +138,8 @@
     "imageTooSmall": "Cette image est trop petite : 64 pixels de côté au minimum.",
     "invalidImage": "Cette image n’est pas lisible. Choisissez un fichier JPG, PNG ou WebP.",
     "invalidRepo": "Ce lien n’est pas un dépôt GitHub.",
+    "invalidDemoUrl": "Le lien de la démo doit commencer par https:// et mener à un site public, sans nom d’utilisateur ni mot de passe, en 300 caractères au plus.",
+    "ownProject": "Vous ne pouvez pas signaler un projet dont vous faites partie.",
     "readmeNotFound": "Aucun README trouvé : le dépôt est privé, n’existe pas ou n’a pas de README.",
     "readmeTooLarge": "Ce README dépasse 20 000 caractères : colle une version plus courte.",
     "githubRateLimited": "GitHub limite les requêtes pour le moment. Réessaie dans quelques minutes.",
@@ -1012,6 +1014,7 @@
     "waitingTitle": "À traiter",
     "waitingCount": "{count, plural, =0 {Rien en attente} other {# en attente}}",
     "statsFlagged": "Contenus signalés",
+    "statsProjectReports": "Projets signalés",
     "statsSubjectRequests": "Propositions de matières",
     "statsPendingResources": "Ressources à valider",
     "recentRequestsTitle": "Dernières demandes",
@@ -1023,7 +1026,8 @@
       "denylist": "Liste noire",
       "users": "Utilisateurs",
       "subjectRequests": "Matières",
-      "chatReports": "Signalements du chat"
+      "chatReports": "Signalements du chat",
+      "projectReports": "Signalements de projets"
     },
     "moderation": {
       "title": "Modération",
@@ -1135,6 +1139,41 @@
       "reopen": "Rouvrir",
       "actionErrorTitle": "Action impossible",
       "openPdf": "Ouvrir le PDF signalé"
+    },
+    "projectReports": {
+      "title": "Signalements de projets",
+      "description": "Projets signalés par les membres. L’équipe d’un projet n’en est pas informée.",
+      "filterAria": "Filtrer par état",
+      "filter": {
+        "open": "Ouverts",
+        "resolved": "Résolus",
+        "dismissed": "Classés sans suite",
+        "all": "Tous"
+      },
+      "status": {
+        "open": "Ouvert",
+        "resolved": "Résolu",
+        "dismissed": "Classé sans suite"
+      },
+      "reason": {
+        "inappropriate": "Contenu inapproprié",
+        "spam": "Spam ou publicité",
+        "not_theirs": "Pas son travail",
+        "other": "Autre"
+      },
+      "reportedBy": "Signalé par {name}, <email></email>",
+      "owner": "Projet de {name}, <email></email>",
+      "whenReported": "Au moment du signalement",
+      "projectDeleted": "Projet supprimé",
+      "handledBy": "Traité par {name} le {date}",
+      "closed": "Clos le {date}",
+      "empty": "Aucun signalement dans cette catégorie.",
+      "resolve": "Résoudre",
+      "dismiss": "Classer sans suite",
+      "deleteProject": "Supprimer le projet",
+      "reopen": "Rouvrir",
+      "deleteConfirm": "Supprimer ce projet ? Il disparaîtra du profil de toute son équipe, et ses autres signalements ouverts seront clos.",
+      "reopenConflict": "Cette personne a envoyé un nouveau signalement sur ce projet : traitez plutôt celui-là."
     }
   },
   "missions": {
@@ -1277,6 +1316,7 @@
     "deleteCta": "Supprimer",
     "deleteConfirm": "Supprimer ce projet ? Il disparaîtra de ton profil.",
     "continueOnGithub": "Continuer sur GitHub",
+    "demoCta": "Voir la démo",
     "form": {
       "newTitle": "Nouveau projet",
       "editTitle": "Modifier le projet",
@@ -1285,6 +1325,9 @@
       "summary": "Résumé",
       "summaryHint": "Une ou deux phrases, affichées sur ton profil.",
       "repo": "Dépôt GitHub (facultatif)",
+      "demo": "Démo en ligne (facultatif)",
+      "demoHint": "L’adresse où ton projet tourne, en https. Le nom du site s’affiche sur le bouton « Voir la démo ».",
+      "demoInvalid": "Le lien de la démo doit commencer par https://",
       "body": "Description (Markdown)",
       "bodyHint": "Écris comme un README : titres, listes, code, liens. Le HTML n’est pas affiché.",
       "skills": "Compétences mobilisées",
@@ -1342,6 +1385,7 @@
       },
       "allSkills": "Toutes les compétences",
       "githubBadge": "GitHub",
+      "demoBadge": "Démo",
       "loadErrorTitle": "Impossible de charger les projets",
       "emptyTitle": "Aucun projet pour l’instant",
       "emptySkillTitle": "Aucun projet en {skill} pour l’instant",
@@ -1421,6 +1465,26 @@
       "accept": "Accepter",
       "decline": "Refuser",
       "skills": "Compétences que tu as mises en œuvre sur ce projet (facultatif) :"
+    },
+    "report": {
+      "cta": "Signaler ce projet",
+      "title": "Signaler ce projet",
+      "description": "Une personne qui administre All-Aboard regardera la page. L’équipe du projet ne saura pas que tu l’as signalée.",
+      "reasonLabel": "Que se passe-t-il ?",
+      "reason": {
+        "inappropriate": "Contenu inapproprié",
+        "spam": "Spam ou publicité",
+        "not_theirs": "Ce n’est pas son travail",
+        "other": "Autre chose"
+      },
+      "detailsLabel": "Précisions (facultatif)",
+      "submit": "Envoyer le signalement",
+      "cancel": "Annuler",
+      "sent": "Signalement envoyé",
+      "sentNote": "Merci. La page reste visible en attendant que quelqu’un la regarde.",
+      "close": "Fermer",
+      "already": "Tu as déjà signalé ce projet. Ton signalement attend d’être traité.",
+      "dailyLimit": "Tu as envoyé 10 signalements en 24 heures. Réessaie demain."
     }
   }
 }

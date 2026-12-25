@@ -20,6 +20,7 @@ import { createProject, fetchProjectReadme, updateProject } from "@/lib/project-
 const TITLE_MAX = 120;
 const SUMMARY_MAX = 280;
 const BODY_MAX = 20_000;
+const DEMO_URL_MAX = 300;
 
 type Props = {
   skills: Skill[];
@@ -36,6 +37,7 @@ export function ProjectForm({ skills, initial }: Props) {
   const [summary, setSummary] = useState(initial?.summary ?? "");
   const [bodyMarkdown, setBodyMarkdown] = useState(initial?.bodyMarkdown ?? "");
   const [githubRepoUrl, setGithubRepoUrl] = useState(initial?.githubRepoUrl ?? "");
+  const [demoUrl, setDemoUrl] = useState(initial?.demoUrl ?? "");
   const [skillIds, setSkillIds] = useState<string[]>(
     initial?.skills.map((skill) => skill.id) ?? [],
   );
@@ -68,6 +70,7 @@ export function ProjectForm({ skills, initial }: Props) {
         summary: summary.trim(),
         bodyMarkdown: bodyMarkdown.trim() || null,
         githubRepoUrl: githubRepoUrl.trim() || null,
+        demoUrl: demoUrl.trim() || null,
         skillIds,
         ...(readmeImported ? { readmeImported: true } : {}),
       };
@@ -85,6 +88,10 @@ export function ProjectForm({ skills, initial }: Props) {
     if (summary.trim().length < 10) return setLocalError(t("summaryTooShort"));
     if (githubRepoUrl.trim() && !GITHUB_REPO_RE.test(githubRepoUrl.trim())) {
       return setLocalError(t("repoInvalid"));
+    }
+    // The API checks the rest of the address.
+    if (demoUrl.trim() && !/^https:\/\//i.test(demoUrl.trim())) {
+      return setLocalError(t("demoInvalid"));
     }
     mutation.mutate();
   }
@@ -160,6 +167,19 @@ export function ProjectForm({ skills, initial }: Props) {
             </p>
           : <p className="m-0 text-meta text-muted-foreground">{t("importHint")}</p>}
         </div>
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="project-demo">{t("demo")}</Label>
+        <Input
+          id="project-demo"
+          type="url"
+          value={demoUrl}
+          maxLength={DEMO_URL_MAX}
+          placeholder="https://"
+          onChange={(event) => setDemoUrl(event.target.value)}
+        />
+        <p className="m-0 text-meta text-muted-foreground">{t("demoHint")}</p>
       </div>
 
       <div className="grid gap-2">

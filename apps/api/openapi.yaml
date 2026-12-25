@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.33.0
+  version: 0.34.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -3720,6 +3720,102 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /admin/project-reports:
+    get:
+      operationId: listAdminProjectReports
+      tags: [admin]
+      summary: Project reports (projects.md, slice 12)
+      description: Open ones first, then newest first, at most 200. Admin role required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, resolved, dismissed, all]
+            default: open
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProjectReportsResponse"
+        "400":
+          description: "`invalid_status`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/project-reports/{id}:
+    patch:
+      operationId: updateAdminProjectReport
+      tags: [admin]
+      summary: Resolve, dismiss or reopen a project report
+      description: >
+        `deleteProject: true` (with `status: resolved` only) soft-deletes the
+        project, as `DELETE /projects/{id}` does, and closes its other open
+        reports.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminProjectReportBody"
+      responses:
+        "200":
+          description: Report updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateAdminProjectReportResponse"
+        "400":
+          description: "`invalid_body` (also `deleteProject` without `resolved`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`report_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`already_reported`: reopening it while the same member has a newer open report on this project"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /admin/moderation:
     get:
       operationId: getAdminModeration
@@ -4809,7 +4905,8 @@ paths:
       tags: [projects]
       summary: Créer un projet (tout membre connecté)
       description: |
-        Titre, résumé et texte Markdown passent par la modération (`content_rejected`).
+        Titre, résumé, texte Markdown et lien de démo passent par la modération (`content_rejected`).
+        Lien de démo refusé : **400** `invalid_demo_url`.
         10 projets par membre sur 24 h glissantes (`rate_limited`).
       security:
         - bearerAuth: []
@@ -5001,7 +5098,7 @@ paths:
       operationId: updateProject
       tags: [projects]
       summary: Modifier un projet (propriétaire uniquement)
-      description: "`skillIds` remplace la liste des compétences ; `null` ou chaîne vide efface `bodyMarkdown` et `githubRepoUrl`."
+      description: "`skillIds` remplace la liste des compétences ; `null` ou chaîne vide efface `bodyMarkdown`, `githubRepoUrl` et `demoUrl`. **400** `invalid_demo_url` pour une adresse de démo refusée."
       security:
         - bearerAuth: []
       requestBody:
@@ -5076,6 +5173,61 @@ paths:
                 $ref: "#/components/schemas/UserProjectSkillVouchesResponse"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /projects/{id}/reports:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      operationId: createProjectReport
+      tags: [projects]
+      summary: Report a project (projects.md, slice 12)
+      description: >
+        Any member who is not on the team. One open report per member and
+        project, 10 reports per member in a rolling 24 hours. The report keeps
+        the title, summary and demo link of that moment. The team is not told.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectReportBody"
+      responses:
+        "201":
+          description: Report sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateProjectReportResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`own_project`: the owner or a co-contributor"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`already_reported`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /projects/{id}/contributors:
     parameters:
@@ -7385,6 +7537,118 @@ components:
         item:
           $ref: "#/components/schemas/AdminChatReport"
 
+    ProjectReportReason:
+      type: string
+      enum: [inappropriate, spam, not_theirs, other]
+
+    ProjectReportStatus:
+      type: string
+      enum: [open, resolved, dismissed]
+
+    CreateProjectReportBody:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: "#/components/schemas/ProjectReportReason"
+        details:
+          type: string
+          maxLength: 1000
+
+    CreateProjectReportResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          type: object
+          required: [id, status, createdAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              $ref: "#/components/schemas/ProjectReportStatus"
+            createdAt:
+              type: string
+              format: date-time
+
+    AdminProjectReport:
+      type: object
+      required: [id, reason, status, createdAt, reporter, project, reported]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          $ref: "#/components/schemas/ProjectReportReason"
+        details:
+          type: string
+        status:
+          $ref: "#/components/schemas/ProjectReportStatus"
+        createdAt:
+          type: string
+          format: date-time
+        handledAt:
+          type: string
+          format: date-time
+        handledBy:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        reporter:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        project:
+          type: object
+          description: The project today
+          required: [id, title, owner, deleted]
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            owner:
+              $ref: "#/components/schemas/AdminChatReportUser"
+            deleted:
+              type: boolean
+        reported:
+          type: object
+          description: What the reporter saw
+          required: [title, summary]
+          properties:
+            title:
+              type: string
+            summary:
+              type: string
+            demoUrl:
+              type: string
+              format: uri
+
+    AdminProjectReportsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminProjectReport"
+
+    UpdateAdminProjectReportBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/ProjectReportStatus"
+        deleteProject:
+          type: boolean
+
+    UpdateAdminProjectReportResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/AdminProjectReport"
+
     ConversationSearchHit:
       type: object
       required: [conversationId, otherParticipant, messageId, source, authorId, authorName, messageKind, createdAt, excerpt, highlights]
@@ -7533,6 +7797,7 @@ components:
             - flaggedCount
             - pendingSubjectRequests
             - pendingResources
+            - openProjectReports
           properties:
             totalUsers:
               type: integer
@@ -7543,6 +7808,8 @@ components:
             pendingSubjectRequests:
               type: integer
             pendingResources:
+              type: integer
+            openProjectReports:
               type: integer
         recentHelpRequests:
           type: array
@@ -8681,6 +8948,10 @@ components:
         githubRepoUrl:
           type: string
           format: uri
+        demoUrl:
+          type: string
+          format: uri
+          description: Where the project runs, `https` only (slice 12). Never opened by the API.
         readmeImportedAt:
           type: string
           format: date-time
@@ -8744,6 +9015,10 @@ components:
         githubRepoUrl:
           type: [string, "null"]
           description: "`https://github.com/<owner>/<repo>` uniquement"
+        demoUrl:
+          type: [string, "null"]
+          maxLength: 300
+          description: "`https` only; no user name or password, `localhost`, IP address or host without a dot"
         skillIds:
           type: array
           maxItems: 10
@@ -8786,6 +9061,10 @@ components:
           maxLength: 20000
         githubRepoUrl:
           type: [string, "null"]
+        demoUrl:
+          type: [string, "null"]
+          maxLength: 300
+          description: "`https` only; no user name or password, `localhost`, IP address or host without a dot"
         skillIds:
           type: array
           maxItems: 10

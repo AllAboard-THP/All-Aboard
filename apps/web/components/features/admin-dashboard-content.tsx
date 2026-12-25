@@ -40,6 +40,13 @@ export async function AdminDashboardContent({ dashboard, error }: Props) {
           count: stats.flaggedCount,
         },
         {
+          testId: "admin-stat-project-reports",
+          linkTestId: "admin-quick-project-reports",
+          href: "/admin/project-reports" as const,
+          label: t("statsProjectReports"),
+          count: stats.openProjectReports,
+        },
+        {
           testId: "admin-stat-subject-requests",
           linkTestId: "admin-quick-subject-requests",
           href: "/admin/subject-requests" as const,

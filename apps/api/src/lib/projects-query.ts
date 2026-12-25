@@ -251,6 +251,7 @@ export async function loadProjects(
     summary: project.summary,
     ...(project.bodyMarkdown ? { bodyMarkdown: project.bodyMarkdown } : {}),
     ...(project.githubRepoUrl ? { githubRepoUrl: project.githubRepoUrl } : {}),
+    ...(project.demoUrl ? { demoUrl: project.demoUrl } : {}),
     ...(project.readmeImportedAt
       ? { readmeImportedAt: project.readmeImportedAt.toISOString() }
       : {}),

@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is specified, not built: demo link, cover, share image ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). Slice 12 (demo link and reports) is built; slice 13 (cover and share image) is specified, not built ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)).
 
 ---
 
@@ -536,13 +536,13 @@ The other rules below were settled while writing this spec, and can be changed w
 5. Carol sees a cover that has no place there. She clicks "Report", picks a reason, and sends.
 6. An admin opens "Project reports", sees the reported cover, and removes it. The page keeps its text. On the edit page the owner reads that the image was removed by moderation.
 
-### Slice 12 — Demo link and reports
+### Slice 12 — Demo link and reports (built)
 
 **Demo link**
 
-- Optional, owner only, in the project form. `https` only, 300 characters at most. Refused with a clear message: another scheme, a user name or password in the address, `localhost`, an IP address, a host without a dot.
+- Optional, owner only, in the project form. `https` only, 300 characters at most. Refused with a clear message: another scheme, a user name or password in the address, `localhost`, an IP address, a host without a dot, a `.local` or `.internal` name.
 - The API **never opens the address**: no check that it answers, no preview.
-- Project page: "See the demo ↗" as an outline button next to the title, with the host name written out so that nobody clicks blindly. New tab, `rel="noopener noreferrer nofollow ugc"`.
+- Project page: "See the demo ↗" as an outline button next to the title, with the host name written out in full so that nobody clicks blindly (in punycode when it has other letters than a to z). New tab, `rel="noopener noreferrer nofollow ugc"`.
 - Hub: "Demo" next to "GitHub" in the details of the row.
 - The address goes through the same moderation as the texts.
 
@@ -553,7 +553,8 @@ The other rules below were settled while writing this spec, and can be changed w
 - One open report per member and project (**409** `already_reported`), 10 reports per member in a rolling 24 hours.
 - The team never learns who reported, nor that there was a report, unless an admin acts.
 - The report keeps what was reported: title, summary, demo link and, from slice 13, the version of the cover. The page may change before an admin looks.
-- `/admin/project-reports`, next to "Chat reports": open ones first, with the project, its owner, the reason and the details. Actions: "Dismiss", "Delete the project" (the existing soft delete, with its confirmation) and, from slice 13, "Remove the cover". Closing a report closes the other open ones about the same project when the project is deleted.
+- `/admin/project-reports`, next to "Chat reports": open ones first, with the project, its owner, the reason and the details. Actions: "Resolve" (handled another way, for example by writing to the owner), "Dismiss", "Delete the project" (the existing soft delete, with its confirmation) and, from slice 13, "Remove the cover". A closed report can be reopened, unless its project is deleted. Deleting the project, from here or from its page, closes every open report about it.
+- The admin dashboard counts the open ones under "To review".
 
 ### Slice 13 — Cover and share image
 

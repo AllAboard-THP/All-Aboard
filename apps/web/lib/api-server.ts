@@ -4,6 +4,8 @@ import type {
   AdminDashboardResponse,
   AdminDenylistPatternsResponse,
   AdminModerationResponse,
+  AdminProjectReport,
+  AdminProjectReportsResponse,
   AdminSubjectRequestsResponse,
   AdminUserSummary,
   AdminUsersResponse,
@@ -443,6 +445,11 @@ function isAdminDashboardStats(
   );
 }
 
+/** An API one version behind does not count project reports yet. */
+function withReportCount(stats: AdminDashboardResponse["stats"]): AdminDashboardResponse["stats"] {
+  return { ...stats, openProjectReports: stats.openProjectReports ?? 0 };
+}
+
 export function parseAdminDashboardResponse(
   data: unknown,
 ): AdminDashboardResponse {
@@ -460,7 +467,7 @@ export function parseAdminDashboardResponse(
     throw new Error("Invalid admin dashboard: recentHelpRequests item shape");
   }
   return {
-    stats: o.stats,
+    stats: withReportCount(o.stats),
     recentHelpRequests: o.recentHelpRequests,
   };
 }
@@ -1533,6 +1540,47 @@ export async function fetchAdminChatReports(
     accessToken,
     parseAdminChatReportsResponse,
     "Admin chat reports",
+  );
+}
+
+function isAdminProjectReport(value: unknown): value is AdminProjectReport {
+  if (typeof value !== "object" || value === null) return false;
+  const o = value as Record<string, unknown>;
+  const project = o.project as Record<string, unknown> | null | undefined;
+  const reported = o.reported as Record<string, unknown> | null | undefined;
+  return (
+    typeof o.id === "string" &&
+    typeof o.reason === "string" &&
+    typeof o.status === "string" &&
+    typeof o.createdAt === "string" &&
+    isAdminChatReportUser(o.reporter) &&
+    typeof project?.id === "string" &&
+    typeof project.title === "string" &&
+    typeof project.deleted === "boolean" &&
+    isAdminChatReportUser(project.owner) &&
+    typeof reported?.title === "string" &&
+    typeof reported.summary === "string"
+  );
+}
+
+/** `GET /admin/project-reports` (projects.md, slice 12). */
+export function parseAdminProjectReportsResponse(data: unknown): AdminProjectReportsResponse {
+  const items = (data as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items) || !items.every(isAdminProjectReport)) {
+    throw new Error("Invalid project reports: item shape");
+  }
+  return { items };
+}
+
+export async function fetchAdminProjectReports(
+  accessToken: string,
+  status: "open" | "resolved" | "dismissed" | "all",
+) {
+  return fetchAdminEndpoint(
+    `/admin/project-reports?status=${encodeURIComponent(status)}`,
+    accessToken,
+    parseAdminProjectReportsResponse,
+    "Admin project reports",
   );
 }
 

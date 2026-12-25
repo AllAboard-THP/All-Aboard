@@ -42,6 +42,8 @@ export type ApiErrorMessageKey =
   | "notContributor"
   | "contributorNotFound"
   | "invalidRepo"
+  | "invalidDemoUrl"
+  | "ownProject"
   | "readmeNotFound"
   | "readmeTooLarge"
   | "githubRateLimited"
@@ -139,6 +141,8 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   not_contributor: "notContributor",
   contributor_not_found: "contributorNotFound",
   invalid_repo: "invalidRepo",
+  invalid_demo_url: "invalidDemoUrl",
+  own_project: "ownProject",
   readme_not_found: "readmeNotFound",
   readme_too_large: "readmeTooLarge",
   github_rate_limited: "githubRateLimited",
