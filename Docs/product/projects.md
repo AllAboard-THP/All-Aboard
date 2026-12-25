@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is specified, not built: demo link, cover, share image ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)).
 
 ---
 
@@ -122,6 +122,7 @@ Same split as ADR 0011 §2: the operator creates the terms, the member deposits.
 - **Flag**: `INTUITION_PROJECT_VOTES_ENABLED` gates the terms and the deposits. **On by default** (decided 2026-12-19), unlike resource votes: a project +1 is part of the profile CV. `false` keeps +1s in Postgres only.
 - **Deletion**: unsigned deposits of the project's +1s are cancelled; signed positions stay on-chain as history.
 - **Checked for real on dev (2026-12-23)**: the operator created the project's terms at its first +1, and the voter's own account signed the deposit, then the redeem. The check found that the page left the signing prompt as soon as the +1 was withdrawn, so the redeem was never signed and the deposit stayed on-chain. Fixed in [#278](https://github.com/AllAboard-THP/All-Aboard/pull/278).
+- **Team +1 checked for real on dev (2026-12-25)**: the operator created the co-contributor's claim at the first +1 that included them. The voter's account then made both deposits in one transaction, and took both back in another when the +1 was withdrawn.
 
 ---
 
@@ -509,6 +510,149 @@ One PR each, in this order. Between 9 and 10, a +1 still supports the owner only
 
 ---
 
+## Slices 12 and 13 — A more visual page, specified 2026-12-25
+
+**Why.** A project page now carries real evidence: +1s, skills, a team, claims on Intuition. But it is only text, and a link to it shared on LinkedIn or Discord has no image. A visitor cannot see the project running without looking for a link in the README. These two slices let the owner show the project at a glance. It is idea 3 of [projects-ideas.md](projects-ideas.md).
+
+### Decisions (2026-12-25)
+
+| Question | Decision |
+| --- | --- |
+| What the owner adds | **A link to a live demo, and one cover image.** No gallery of screenshots: a README already shows images hosted on GitHub |
+| Inappropriate images | **Published at once, with a report button.** Any member can report a project, and an admin can take the image off without deleting the project |
+| Share preview without a cover | **An image with the project's title and summary**, in the colours of All-Aboard. No member name, as decided for share metadata |
+| Where the cover shows | **On the project page and in the hub.** Profiles and "My projects" stay as they are |
+
+The other rules below were settled while writing this spec, and can be changed when it is reviewed.
+
+**Reports come first.** The cover is the first image a member publishes to visitors without an account, so the way to report and remove it ships before it. Reports are useful at once: they also cover the text and the demo link.
+
+### Journey
+
+1. Alice edits "Bike map". She pastes the address of her demo and saves. The page shows "See the demo ↗" with the site's name.
+2. She adds a cover from her computer, sees it cropped in the form, and saves. It opens the page, and shows as a small picture in the hub.
+3. She shares the link. The preview shows her cover.
+4. Bob shares his own project, which has no cover. The preview shows its title and summary on an All-Aboard background.
+5. Carol sees a cover that has no place there. She clicks "Report", picks a reason, and sends.
+6. An admin opens "Project reports", sees the reported cover, and removes it. The page keeps its text. On the edit page the owner reads that the image was removed by moderation.
+
+### Slice 12 — Demo link and reports
+
+**Demo link**
+
+- Optional, owner only, in the project form. `https` only, 300 characters at most. Refused with a clear message: another scheme, a user name or password in the address, `localhost`, an IP address, a host without a dot.
+- The API **never opens the address**: no check that it answers, no preview.
+- Project page: "See the demo ↗" as an outline button next to the title, with the host name written out so that nobody clicks blindly. New tab, `rel="noopener noreferrer nofollow ugc"`.
+- Hub: "Demo" next to "GitHub" in the details of the row.
+- The address goes through the same moderation as the texts.
+
+**Reports**
+
+- "Report this project", a quiet link at the foot of the page, for any signed-in member who is not on the team. Logged out: nothing.
+- Reasons: `inappropriate`, `spam`, `not_theirs` ("This is not their work"), `other`. Optional details, 1,000 characters.
+- One open report per member and project (**409** `already_reported`), 10 reports per member in a rolling 24 hours.
+- The team never learns who reported, nor that there was a report, unless an admin acts.
+- The report keeps what was reported: title, summary, demo link and, from slice 13, the version of the cover. The page may change before an admin looks.
+- `/admin/project-reports`, next to "Chat reports": open ones first, with the project, its owner, the reason and the details. Actions: "Dismiss", "Delete the project" (the existing soft delete, with its confirmation) and, from slice 13, "Remove the cover". Closing a report closes the other open ones about the same project when the project is deleted.
+
+### Slice 13 — Cover and share image
+
+**Cover**
+
+- One image, owner only. JPEG, PNG or WebP, 5 MB at most, at least 800 × 450 pixels. What counts is the content of the file, not its name.
+- The server crops it to 16:9 around the centre and stores two files: WebP 1600 × 900 for the site, JPEG 1200 × 630 for previews, since several networks do not read WebP. It applies the rotation and **drops all metadata**, GPS position included, as for profile photos.
+- The form shows the crop before saving. No cropping tool: the owner picks another image if the centre does not work.
+- Optional description of the image, 140 characters, moderated, read by screen readers on the project page. In the hub the picture is decorative (`alt=""`): the title says the rest.
+- The form asks not to show a face without that person's agreement.
+- On a new project, the project is created first, then the image is sent. If the image fails, the project exists and the edit page says why.
+- 20 uploads per member in a rolling hour.
+
+**Showing**
+
+- Project page: across the reading column, above the text and the +1 panel, with its size reserved so that nothing jumps while it loads.
+- Hub: a 16:9 thumbnail **on the right** of the row, so that every title keeps the same left edge, with or without a cover. Smaller on a phone. Loaded when it comes near the screen.
+- No cover: nothing, no placeholder.
+
+**Share image**
+
+- With a cover: the 1200 × 630 JPEG.
+- Without: an image generated on request with the title (two lines at most) and the summary (two lines at most), on the dark stage of the art direction with the logo. No member name, no count, so it does not go stale.
+- `twitter:card` becomes `summary_large_image`. The page stays `noindex`.
+- The address must be absolute, and the web app does not know its own origin today. It takes it from the request (`x-forwarded-host`, `x-forwarded-proto`): the page is rendered for each request, so nothing is cached under a wrong host.
+- Networks keep their own copy of a preview. Next to "Remove the cover", the form says that the image can stay visible in previews already shared.
+
+**Removal**
+
+- The owner removes the cover at any time. An admin does it from a report or from the project page.
+- After an admin removal, the edit page tells the owner "Your cover was removed by moderation" until they add another one. They can: if it happens again, the admin deletes the project.
+- Replacing, removing the cover or deleting the project deletes the files, **except a version named by an open report**, kept until the report is closed. Only admins can still read it.
+
+### Storage and addresses
+
+- Same choice as profile photos: local disk or R2 (`MESSAGE_MEDIA_STORAGE`), under a `projects/` prefix that `media:gc` does not touch. One file name per version: `projects/{projectId}/{version}.webp` and `.jpg`.
+- The web app serves covers from **its own address** (`/api/projects/{id}/cover/{version}`), relaying the API. No new variable to set on each environment, unlike `AVATAR_PUBLIC_BASE_URL`.
+- `Cache-Control: private, max-age=86400`, as for photos: a shared cache must not keep serving a removed image.
+
+### Data model
+
+| Table | Column | Slice | Notes |
+| --- | --- | --- | --- |
+| `projects` | `demo_url` | 12 | Nullable |
+| `projects` | `cover_version` | 13 | Nullable uuid, new at each upload. Null: no cover |
+| `projects` | `cover_alt` | 13 | Nullable, 140 characters |
+| `projects` | `cover_removed_at` | 13 | Set by an admin removal, cleared by the next upload |
+| `project_reports` | `id`, `project_id`, `reporter_id` | 12 | Cascade on both |
+| | `reason`, `details` | 12 | |
+| | `snapshot_title`, `snapshot_summary`, `snapshot_demo_url` | 12 | What the reporter saw |
+| | `snapshot_cover_version` | 13 | Nullable |
+| | `status`, `handled_by`, `handled_at`, `created_at` | 12 | `open`, `resolved`, `dismissed`, as `chat_reports` |
+
+Unique index on `(project_id, reporter_id)` where `status = 'open'`; index on `(status, created_at)` for the admin list.
+
+### API
+
+| Route | Slice | Change |
+| --- | --- | --- |
+| `POST /projects`, `PATCH /projects/:id` | 12, 13 | `demoUrl` (**400** `invalid_demo_url`), then `coverAlt`. `null` clears them |
+| `GET /projects`, `GET /projects/:id`, `GET /users/:id/projects` | 12, 13 | `Project` gains `demoUrl?`, then `cover?: { version, alt? }`. For the owner, `coverRemovedByModeration` on `GET /projects/:id` |
+| `POST /projects/:id/reports` | 12 | `{ reason, details? }`. **403** `own_project` for the team; **409** `already_reported`; **429** `rate_limited` |
+| `GET /admin/project-reports?status=` | 12 | Admin |
+| `PATCH /admin/project-reports/:id` | 12, 13 | `{ status, deleteProject?, removeCover? }` |
+| `PUT /projects/:id/cover` | 13 | Owner. **400** `invalid_image`, `image_too_small`; **413** `image_too_large`; **429** `rate_limited` |
+| `DELETE /projects/:id/cover` | 13 | Owner or admin |
+| `GET /projects/:id/cover/:version` | 13 | Public for the current version; `?format=share` for the JPEG. A version kept for a report: admins only. **404** otherwise |
+
+### On Intuition
+
+Nothing. The project stays its URL on-chain, so changing or removing a cover never touches a claim.
+
+### Delivery
+
+| Slice | Scope | Migration | Web3 |
+| --- | --- | --- | --- |
+| 12 — Demo link and reports | `demo_url`, "See the demo", `project_reports`, "Report this project", `/admin/project-reports` | Yes | None |
+| 13 — Cover and share image | Upload, crop, storage, page and hub, share image with or without a cover, admin removal | Yes | None |
+
+One PR each, in this order.
+
+### Tests
+
+- **API, slice 12**: each refused address; the server never requests it; who can report, once, and the daily limit; the snapshot survives an edit; the owner sees no trace of a report; admin only for the list and the actions; deleting the project closes its reports.
+- **API, slice 13**: real files (JPEG with GPS metadata, PNG, WebP, SVG and GIF refused, a renamed text file, too small, too large, a decompression bomb); both sizes and no metadata in what is stored; owner only; a replaced version answers 404, unless an open report names it, and then for admins only; local and S3 storage.
+- **Web**: form errors, preview, failed image after a created project, thumbnail with and without a cover, share metadata with an absolute address behind a proxy.
+- **Browser**: the journey above in French and English, at 390 and 320 px, with a slow image. The generated image with accents and with a title of 120 characters. The Docker build of the web app, where image generation needs its font and files. On dev, a real link pasted in the preview tools of LinkedIn and Discord.
+
+### Out of scope
+
+- A gallery of screenshots, a demo video, a cropping tool, animated images.
+- Checking images automatically (see question 10).
+- Covers on profiles and in "My projects".
+- A share image for the other pages of the site.
+- Reporting a profile, a resource or a help request.
+- Checking that a demo answers, or showing it inside the page.
+
+---
+
 ## Open questions
 
 1. ~~Turn the on-chain +1 on or keep it off by default?~~ **On by default** (decided 2026-12-19).
@@ -520,6 +664,7 @@ One PR each, in this order. Between 9 and 10, a +1 still supports the owner only
 7. ~~Who can vouch for a skill~~: anyone but the owner (decided 2026-12-20). Restricting it to members who hold the skill can come later.
 8. ~~Skill vouches on-chain~~: Postgres only for now (decided 2026-12-20). `(project) hasTag (skill)` claims stay an option for later.
 9. **Accepting without Intuition**: should a co-contributor, or an owner, be able to show a project and refuse the on-chain claim? Not in slices 9 to 11: accepting covers both. To decide with the visibility setting (question 6), before mainnet.
+10. **Checking cover images automatically**: they are published at once, with reports (decided 2026-12-25). Text moderation does not read images, and the agent that could (Claude) is not deployed on dev. To decide again before opening All-Aboard to schools.
 
 ---
 
@@ -531,4 +676,4 @@ One PR each, in this order. Between 9 and 10, a +1 still supports the owner only
 - Syncing the README automatically after the import.
 - -1 or reasons on projects.
 - Comments on projects.
-- Generated share images per project, text search, "trending" sort (slices 5 and 6).
+- Text search, "trending" sort (slices 5 and 6). Generated share images come with slice 13.
