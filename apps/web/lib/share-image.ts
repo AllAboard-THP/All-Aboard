@@ -10,12 +10,16 @@ type HeadersLike = { get(name: string): string | null };
 /**
  * Address of the site as the visitor sees it. Networks need an absolute image
  * address and the app does not know its own: the proxy says it.
+ *
+ * Not for the scheme of a public site: behind Cloudflare, the last proxy hears
+ * plain http and says so. Only local addresses can be http.
  */
 export function requestOrigin(headers: HeadersLike): string | null {
   const first = (name: string) => headers.get(name)?.split(",")[0]?.trim() || null;
   const host = first("x-forwarded-host") ?? first("host");
   if (!host) return null;
-  const proto = first("x-forwarded-proto") === "https" ? "https" : "http";
+  const local = !host.includes(".") || /^[\d.]+(?::\d+)?$/.test(host);
+  const proto = local && first("x-forwarded-proto") !== "https" ? "http" : "https";
   try {
     const url = new URL(`${proto}://${host}`);
     // Only a host: nothing that would change the address that follows.

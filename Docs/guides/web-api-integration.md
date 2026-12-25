@@ -235,7 +235,7 @@ Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.
 
 Web: `/projects` (title only for now), `/projects/new`, `/projects/[id]`, `/projects/[id]/edit`, and the `/p/[id]` alias (308 to the page). The page renders `bodyMarkdown` with `react-markdown` + `remark-gfm`, without raw HTML.
 
-Covers go through the web app: `/api/projects/[id]/cover/[version]` relays the API, so they need no public API address. The page's `og:image` is the `share` format of the cover, or `/api/projects/[id]/share-image`, drawn by `next/og` from the title and the summary. Both are absolute, from `x-forwarded-host` and `x-forwarded-proto`. The font of the drawn image has Latin letters only: `drawableText()` leaves the rest out, because `next/og` would otherwise ask Google Fonts and an emoji CDN for it.
+Covers go through the web app: `/api/projects/[id]/cover/[version]` relays the API, so they need no public API address. The page's `og:image` is the `share` format of the cover, or `/api/projects/[id]/share-image`, drawn by `next/og` from the title and the summary. Both are absolute, from `x-forwarded-host`, and always `https` for a public name: behind Cloudflare, `x-forwarded-proto` says `http`. The font of the drawn image has Latin letters only: `drawableText()` leaves the rest out, because `next/og` would otherwise ask Google Fonts and an emoji CDN for it.
 
 ### Video annotations (#197)
 
