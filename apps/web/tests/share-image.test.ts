@@ -18,7 +18,17 @@ describe("requestOrigin", () => {
     expect(
       origin({ "x-forwarded-host": "allaboard.fr, proxy.internal", "x-forwarded-proto": "https,http" }),
     ).toBe("https://allaboard.fr");
-    expect(origin({ host: "localhost:3000" })).toBe("http://localhost:3000");
+  });
+
+  it("is https for a public site, whatever the last proxy heard", () => {
+    // As on dev: Cloudflare, then a proxy reached in http.
+    expect(origin({ host: "dev.allaboard.fr", "x-forwarded-proto": "http" })).toBe(
+      "https://dev.allaboard.fr",
+    );
+    expect(origin({ host: "dev.allaboard.fr" })).toBe("https://dev.allaboard.fr");
+    for (const host of ["localhost:3000", "127.0.0.1:3000", "192.168.1.10:3000", "web:3000"]) {
+      expect(origin({ host })).toBe(`http://${host}`);
+    }
   });
 
   it("refuses what is not a host", () => {

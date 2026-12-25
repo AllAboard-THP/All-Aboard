@@ -579,7 +579,7 @@ The other rules below were settled while writing this spec, and can be changed w
 - With a cover: the 1200 × 630 JPEG.
 - Without: an image generated on request with the title (two lines at most) and the summary (two lines at most), on the dark stage of the art direction with the logo. No member name, no count, so it does not go stale. The font has Latin letters only: other scripts and emoji are left out, and a text mostly made of them is not drawn. Nothing is fetched from Google Fonts or from an emoji CDN.
 - `twitter:card` becomes `summary_large_image`. The page stays `noindex`.
-- The address must be absolute, and the web app does not know its own origin today. It takes it from the request (`x-forwarded-host`, `x-forwarded-proto`): the page is rendered for each request, so nothing is cached under a wrong host.
+- The address must be absolute, and the web app does not know its own origin today. It takes it from the request (`x-forwarded-host`), always in `https` for a public name, since the last proxy behind Cloudflare says `http`: the page is rendered for each request, so nothing is cached under a wrong host.
 - Networks keep their own copy of a preview. Next to "Remove the cover", the form says that the image can stay visible in previews already shared.
 
 **Removal**
