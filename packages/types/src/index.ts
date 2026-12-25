@@ -237,6 +237,8 @@ export type UserPublicProfile = {
   bio?: string;
   avatarUrl?: string;
   educationLevel?: string;
+  /** GitHub user name, when the member shows it. */
+  githubLogin?: string;
   competenceSubjects?: SubjectSummary[];
   stats: {
     postsCount: number;
@@ -1648,6 +1650,61 @@ export type UserExperiencesResponse = {
 
 // --- Projects (Docs/product/projects.md) ---
 
+export type ProjectRepository = {
+  /** `owner/repo` today. */
+  fullName: string;
+  /** The repository it was copied from. */
+  forkOf?: string;
+  language?: string;
+  /** SPDX id, for example `MIT`. */
+  license?: string;
+  /** Last push, on any branch. */
+  lastActivityAt?: string;
+  archived?: boolean;
+};
+
+/**
+ * `owner`: the repository is on the member's own GitHub account, and is not a
+ * fork. `contributor`: it has commits of theirs.
+ */
+export type RepoProof = {
+  kind: "owner" | "contributor";
+  /** `contributor` only. */
+  commitCount?: number;
+  verifiedAt: string;
+};
+
+export type RepoCheckReason =
+  /** Private, deleted or misspelt. */
+  | "repository_missing"
+  /** On another account, without commits of the member. */
+  | "no_commits"
+  /** A fork without commits of the member. */
+  | "fork_without_commits"
+  /** The GitHub account no longer exists. */
+  | "account_missing";
+
+/**
+ * `failing`: the badge still shows, and the next check decides. `none`: GitHub
+ * found no link.
+ */
+export type ProjectRepoCheck = {
+  status: "not_connected" | "pending" | "verified" | "failing" | "none";
+  reason?: RepoCheckReason;
+};
+
+/** `GET /me/github`. `configured: false`: the feature is off on this server. */
+export type GithubAccountResponse = {
+  configured: boolean;
+  account: { login: string; showOnProfile: boolean; linkedAt: string } | null;
+};
+
+/** `PATCH /me/github`. */
+export type UpdateGithubAccountBody = { showOnProfile: boolean };
+
+/** `?github=` on the page the member comes back to. */
+export type GithubLinkResult = "linked" | "denied" | "already_linked" | "failed";
+
 export type ProjectCover = {
   /** New at each upload. */
   version: string;
@@ -1665,6 +1722,12 @@ export type Project = {
   githubRepoUrl?: string;
   /** Where the project runs, `https` only (slice 12). */
   demoUrl?: string;
+  /** What GitHub says of a public repository (slice 14). */
+  repository?: ProjectRepository;
+  /** Link of the project's owner with the repository, confirmed by GitHub. */
+  repoProof?: RepoProof;
+  /** For the owner, on `GET /projects/:id`: where their proof stands. */
+  repoCheck?: ProjectRepoCheck;
   /** Files at `GET /projects/:id/cover/:version` (slice 13). */
   cover?: ProjectCover;
   /** For the owner, on `GET /projects/:id`: until they add another cover. */
@@ -1882,6 +1945,8 @@ export type AdminProjectReport = {
     title: string;
     owner: AdminProjectReportUser;
     deleted: boolean;
+    /** Helps to judge `not_theirs`. */
+    repoProof?: RepoProof;
   };
   /** What the reporter saw. */
   reported: {

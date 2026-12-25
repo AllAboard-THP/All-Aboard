@@ -16,7 +16,9 @@ import { ProjectInvitationTerms } from "@/components/features/project-invitation
 import { ProjectLeaveButton } from "@/components/features/project-leave-button";
 import { ProjectMarkdown } from "@/components/features/project-markdown";
 import { ProjectMySkills } from "@/components/features/project-my-skills";
+import { ProjectRepoOwner } from "@/components/features/project-repo-owner";
 import { ProjectReportDialog } from "@/components/features/project-report-dialog";
+import { ProjectRepositoryInfo } from "@/components/features/project-repository";
 import { ProjectNames } from "@/components/features/project-names";
 import { ProjectVotePanel } from "@/components/features/project-vote-panel";
 import { Link } from "@/i18n/navigation";
@@ -154,6 +156,11 @@ export async function ProjectDetailContent({
         title={typesetTitle(project.title)}
         titleTestId="project-title"
         description={typesetTitle(project.summary)}
+        status={
+          project.repoProof ?
+            <Badge data-testid="project-repo-badge">{t(`repo.badge.${project.repoProof.kind}`)}</Badge>
+          : undefined
+        }
         meta={
           <>
             <span>
@@ -268,6 +275,10 @@ export async function ProjectDetailContent({
                   <p className="mt-1 mb-0 text-meta break-all text-muted-foreground">
                     {project.githubRepoUrl.replace(/^https:\/\/github\.com\//, "")}
                   </p>
+                  <ProjectRepositoryInfo project={project} locale={locale} />
+                  {project.repoCheck ?
+                    <ProjectRepoOwner projectId={project.id} check={project.repoCheck} />
+                  : null}
                 </div>
               : null}
             </CardContent>

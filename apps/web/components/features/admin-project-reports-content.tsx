@@ -130,6 +130,15 @@ export async function AdminProjectReportsContent({ status, reports, error }: Pro
                       email: () => <span className="break-all">{report.project.owner.email}</span>,
                     })}
                   </span>
+                  {report.project.repoProof ?
+                    <span data-testid="admin-project-report-proof">
+                      {t(`proof.${report.project.repoProof.kind}`, {
+                        count: report.project.repoProof.commitCount ?? 1,
+                      })}
+                    </span>
+                  : report.reason === "not_theirs" ?
+                    <span data-testid="admin-project-report-proof">{t("proof.none")}</span>
+                  : null}
                 </RowMeta>
                 {report.details ?
                   <RowText className="whitespace-pre-wrap">{report.details}</RowText>

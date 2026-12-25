@@ -132,6 +132,17 @@ export async function UserPublicContent({
                 })}
               </span>
             ) : null}
+            {profile.githubLogin ? (
+              <a
+                href={`https://github.com/${profile.githubLogin}`}
+                target="_blank"
+                rel="noopener noreferrer me"
+                className="link-quiet break-all"
+                data-testid="user-github"
+              >
+                {t("github", { login: profile.githubLogin })}
+              </a>
+            ) : null}
           </>
         }
         actions={

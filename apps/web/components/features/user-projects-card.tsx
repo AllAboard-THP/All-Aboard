@@ -20,6 +20,7 @@ type Props = {
 /** Profile "Projects" card (Docs/product/projects.md). */
 export async function UserProjectsCard({ userId, items, isOwnProfile }: Props) {
   const t = await getTranslations("profile.public.projects");
+  const tRepo = await getTranslations("projects.repo");
   const tHub = await getTranslations("projects.hub");
 
   return (
@@ -67,7 +68,7 @@ export async function UserProjectsCard({ userId, items, isOwnProfile }: Props) {
                 }
               >
                 <RowText>{item.summary}</RowText>
-                {item.skills.length > 0 || item.owner.id !== userId ?
+                {item.skills.length > 0 || item.owner.id !== userId || item.repoProof ?
                   <RowMeta className="mt-1.5">
                     {item.owner.id !== userId ?
                       <span data-testid="project-item-with">
@@ -79,6 +80,12 @@ export async function UserProjectsCard({ userId, items, isOwnProfile }: Props) {
                           ),
                         })}
                       </span>
+                    : null}
+                    {/* The proof is the owner's: on a co-contributor's profile it would mislead. */}
+                    {item.repoProof && item.owner.id === userId ?
+                      <Badge data-testid="project-item-verified">
+                        {tRepo(`badge.${item.repoProof.kind}`)}
+                      </Badge>
                     : null}
                     {item.skills.map((skill) => (
                       <span key={skill.id}>{skill.label}</span>

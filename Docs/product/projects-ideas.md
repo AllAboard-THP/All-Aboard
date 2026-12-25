@@ -10,7 +10,7 @@ Related: [projects.md](projects.md) (source of truth for what is specified and b
 | 2 | Fill the `/projects` page | S | Built (slice 6; "looking for help" filter in slice 8) |
 | 3 | A more visual page | S | Built: demo link and reports, cover and share image ([slices 12 and 13](projects.md#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). No demo video |
 | 4 | +1 by skill | M | Built (slice 7) |
-| 5 | Verified GitHub repository | M | Specified, not built ([slices 14 and 15](projects.md#slices-14-and-15--a-verified-repository-specified-2026-12-25)): the member connects GitHub, instead of a link in the README |
+| 5 | Verified GitHub repository | M | Connection and badges built (slice 14), co-contributors specified ([slices 14 and 15](projects.md#slices-14-and-15--a-verified-repository-specified-2026-12-25)): the member connects GitHub, instead of a link in the README |
 | 6 | "This project is looking for help" | M | Built ([slice 8](projects.md#slice-8--looking-for-help-specified-2026-12-22)): linked help request. Contribution spots come after idea 7 (decided 2026-12-23) |
 | 7 | Co-contributors | M | Built: the team, +1 for the team, their claims on Intuition ([slices 9 to 11](projects.md#slices-9-to-11--co-contributors-specified-2026-12-23)) |
 | 8 | Project news in the feed | M | To do |

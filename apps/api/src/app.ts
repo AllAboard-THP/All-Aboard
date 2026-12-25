@@ -42,6 +42,7 @@ import {
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerProjectRoutes } from "./routes/projects.js";
+import { registerGithubAccountRoutes } from "./routes/github-account.js";
 import { registerProjectCoverRoutes } from "./routes/project-cover.js";
 import { registerProjectReportRoutes } from "./routes/project-reports.js";
 import { registerProjectTeamRoutes } from "./routes/project-team.js";
@@ -75,7 +76,7 @@ export type BuildAppOptions = {
   suggestTags?: SuggestTagsFn;
   /** Injected in tests: chain, bundler and paymaster of the signing flow (#213). */
   memberSigning?: MemberSigningDepsFactory;
-  /** Injected in tests: GitHub API client of the README import. */
+  /** Injected in tests: calls to GitHub (README import, verified repositories). */
   githubFetch?: GithubFetch;
 };
 
@@ -191,11 +192,11 @@ export async function buildApp(options?: BuildAppOptions) {
   registerMissionRoutes(app, db, evaluateModeration);
   registerProjectRoutes(app, db, evaluateModeration, {
     githubFetch: options?.githubFetch,
-    githubToken: process.env.GITHUB_TOKEN?.trim() || undefined,
   });
   registerProjectTeamRoutes(app, db);
   registerProjectReportRoutes(app, db);
   registerProjectCoverRoutes(app, db);
+  registerGithubAccountRoutes(app, db, { githubFetch: options?.githubFetch });
   assertMessageMediaStorageReady();
   if (getMessageMediaStorageMode() === "local") {
     await ensureMessageMediaStorageDir();

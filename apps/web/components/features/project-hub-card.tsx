@@ -19,6 +19,7 @@ function initials(name: string): string {
 /** One project in the hub: title, summary, owner, skills, +1s, GitHub and demo. */
 export async function ProjectHubCard({ project }: { project: Project }) {
   const t = await getTranslations("projects.hub");
+  const tRepo = await getTranslations("projects.repo");
   const tVotes = await getTranslations("profile.public.projects");
   const skills = project.skills.map((skill) => skill.label);
 
@@ -67,7 +68,13 @@ export async function ProjectHubCard({ project }: { project: Project }) {
           {skills.length > 0 || project.githubRepoUrl || project.demoUrl ?
             <RowMeta className="facts gap-x-0">
               {skills.length > 0 ? <span>{skills.join(", ")}</span> : null}
-              {project.githubRepoUrl ? <span>{t("githubBadge")}</span> : null}
+              {project.repoProof ?
+                <span data-testid="project-hub-verified">
+                  <Badge>{tRepo(`badge.${project.repoProof.kind}`)}</Badge>
+                </span>
+              : project.githubRepoUrl ?
+                <span>{t("githubBadge")}</span>
+              : null}
               {project.demoUrl ? <span>{t("demoBadge")}</span> : null}
             </RowMeta>
           : null}

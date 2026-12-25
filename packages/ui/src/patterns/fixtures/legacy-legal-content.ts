@@ -88,7 +88,7 @@ export const legacyLegalCguFr: LegalPageContent = {
 export const legacyLegalPrivacyFr: LegalPageContent = {
   slug: "privacy",
   title: "Politique de confidentialité",
-  updatedAt: "19 mars 2026",
+  updatedAt: "25 décembre 2026",
   sections: [
     {
       title: "1. Responsable du traitement",
@@ -103,6 +103,7 @@ export const legacyLegalPrivacyFr: LegalPageContent = {
         "Données d’identification : nom complet, adresse e-mail",
         "Données de profil : headline, niveau d’études, bio",
         "Contenus publiés : posts, commentaires, messages",
+        "Compte GitHub, si vous le connectez : identifiant et pseudo, pour vérifier les dépôts de vos projets. Ils sont effacés dès que vous le déconnectez depuis votre profil",
       ],
     },
     {
@@ -208,7 +209,7 @@ export const legacyLegalCguEn: LegalPageContent = {
 export const legacyLegalPrivacyEn: LegalPageContent = {
   slug: "privacy",
   title: "Privacy Policy",
-  updatedAt: "March 19, 2026",
+  updatedAt: "December 25, 2026",
   sections: [
     {
       title: "1. Data controller",
@@ -223,6 +224,7 @@ export const legacyLegalPrivacyEn: LegalPageContent = {
         "Identification data: full name, email address",
         "Profile data: headline, education level, bio",
         "Published content: posts, comments, messages",
+        "GitHub account, if you connect it: id and user name, to verify the repositories of your projects. Deleted as soon as you disconnect it from your profile",
       ],
     },
     {

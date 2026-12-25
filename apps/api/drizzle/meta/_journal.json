@@ -302,6 +302,13 @@
       "when": 1750780800000,
       "tag": "0041_project_covers",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1750867200000,
+      "tag": "0042_verified_repositories",
+      "breakpoints": true
     }
   ]
 }

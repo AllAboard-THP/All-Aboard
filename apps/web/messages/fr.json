@@ -140,6 +140,8 @@
     "invalidImage": "Cette image n’est pas lisible. Choisissez un fichier JPG, PNG ou WebP.",
     "invalidRepo": "Ce lien n’est pas un dépôt GitHub.",
     "invalidDemoUrl": "Le lien de la démo doit commencer par https:// et mener à un site public, sans nom d’utilisateur ni mot de passe, en 300 caractères au plus.",
+    "githubNotConfigured": "La connexion à GitHub n’est pas disponible pour le moment.",
+    "repositoryNotLinked": "Aucun dépôt GitHub n’est lié à ce projet.",
     "ownProject": "Vous ne pouvez pas signaler un projet dont vous faites partie.",
     "readmeNotFound": "Aucun README trouvé : le dépôt est privé, n’existe pas ou n’a pas de README.",
     "readmeTooLarge": "Ce README dépasse 20 000 caractères : colle une version plus courte.",
@@ -753,6 +755,7 @@
     "public": {
       "aboutTitle": "À propos",
       "subjects": "Aide en {subjects}",
+      "github": "GitHub : {login}",
       "responsesTotal": "{count, plural, one {# réponse donnée} other {# réponses données}}",
       "postsTotal": "{count, plural, one {# demande publiée} other {# demandes publiées}}",
       "tabPosts": "Demandes",
@@ -1164,6 +1167,11 @@
       },
       "reportedBy": "Signalé par {name}, <email></email>",
       "owner": "Projet de {name}, <email></email>",
+      "proof": {
+        "owner": "Dépôt vérifié",
+        "contributor": "Contribution vérifiée ({count, plural, one {# commit} other {# commits}})",
+        "none": "Aucun lien prouvé avec un dépôt"
+      },
       "whenReported": "Au moment du signalement",
       "projectDeleted": "Projet supprimé",
       "handledBy": "Traité par {name} le {date}",
@@ -1512,6 +1520,53 @@
       "close": "Fermer",
       "already": "Tu as déjà signalé ce projet. Ton signalement attend d’être traité.",
       "dailyLimit": "Tu as envoyé 10 signalements en 24 heures. Réessaie demain."
+    },
+    "repo": {
+      "badge": {
+        "owner": "Dépôt vérifié",
+        "contributor": "Contribution vérifiée"
+      },
+      "meansOwner": "{name} a ce dépôt sur son compte GitHub.",
+      "meansContributor": "Selon GitHub, {name} a {count, plural, one {# commit} other {# commits}} dans ce dépôt.",
+      "since": "depuis le {date}",
+      "lastActivity": "Dernière activité le {date}",
+      "license": "Licence {license}",
+      "archived": "Archivé",
+      "forkOf": "Copie (fork) de {name}",
+      "prove": "Prouve que ce dépôt est à toi, ou que tu y as contribué : un badge le dira à tout le monde.",
+      "pending": "Vérification du dépôt en cours : elle prend quelques minutes.",
+      "checkAgain": "Vérifier à nouveau",
+      "checking": "Vérification…",
+      "checkLimit": "Tu as demandé 10 vérifications en une heure. Réessaie plus tard.",
+      "failing": "Nous vérifierons encore dans un jour : sans changement, le badge partira.",
+      "reason": {
+        "repository_missing": "GitHub ne trouve pas ce dépôt. Il est privé, supprimé, ou son adresse est fausse.",
+        "no_commits": "Ce dépôt est sur un autre compte, et GitHub n’y voit aucun commit de toi. Si tu y as travaillé, ajoute l’adresse e-mail de tes commits à ton compte GitHub, puis vérifie à nouveau.",
+        "fork_without_commits": "Ce dépôt est une copie (fork) sans commit de toi. Le badge viendra avec tes premiers commits sur sa branche principale.",
+        "account_missing": "Ton compte GitHub n’existe plus. Déconnecte-le depuis ton profil, puis connecte le nouveau."
+      }
+    }
+  },
+  "githubAccount": {
+    "title": "GitHub",
+    "description": "Prouve que le dépôt d’un de vos projets est bien le vôtre. Ce n’est pas un moyen de connexion à All-Aboard.",
+    "connect": "Connecter GitHub",
+    "dialogTitle": "Connecter GitHub",
+    "dialogDescription": "GitHub demande une confirmation, puis renvoie sur cette page.",
+    "reads": "All-Aboard lit l’identifiant et le pseudo du compte, et ce que ses dépôts montrent déjà à tout le monde. Ni le code privé, ni l’adresse e-mail.",
+    "keeps": "Seuls l’identifiant et le pseudo sont gardés. L’accès est rendu aussitôt, et tout est effacé à la déconnexion.",
+    "public": "« Dépôt vérifié » sur un projet montre à tout le monde à qui est le compte GitHub du dépôt.",
+    "continue": "Continuer sur GitHub",
+    "cancel": "Annuler",
+    "connected": "Compte connecté : <account></account>",
+    "showOnProfile": "Afficher mon GitHub sur mon profil public",
+    "disconnect": "Déconnecter GitHub",
+    "disconnectConfirm": "Déconnecter GitHub ? Vos projets perdent tout de suite leurs badges « Dépôt vérifié » et « Contribution vérifiée ».",
+    "result": {
+      "linked": "GitHub est connecté. Les projets liés à un dépôt sont vérifiés dans les minutes qui viennent.",
+      "denied": "Pas de confirmation sur GitHub : rien n’a changé.",
+      "already_linked": "Ce compte GitHub est déjà connecté à un autre membre d’All-Aboard.",
+      "failed": "La connexion à GitHub n’a pas abouti. Il faut recommencer."
     }
   }
 }
