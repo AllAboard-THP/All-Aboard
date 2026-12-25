@@ -1659,7 +1659,7 @@ export type Project = {
   skills: Skill[];
   owner: MissionPerson;
   /** Co-contributors who accepted, in the order they joined (slice 9). */
-  contributors: MissionPerson[];
+  contributors: ProjectContributor[];
   /** The signed-in viewer is invited to contribute, on `GET /projects/:id`. */
   viewerInvitation?: { invitedAt: string; expiresAt: string };
   /** Active +1s (withdrawn ones excluded). */
@@ -1739,7 +1739,11 @@ export type ProjectHelpRequest = {
   urgent: boolean;
 };
 
-/** A member's +1 deposit: absent when member signing is off or nothing is queued. */
+/**
+ * A member's +1 deposits, one per person it supports: confirmed once they all
+ * are, with the transaction of the owner's. Absent when member signing is off
+ * or nothing is queued.
+ */
 export type ProjectVoteSignature = {
   /** `pending`: not signed yet; `submitted`: on its way; `confirmed`: on-chain. */
   status: "pending" | "submitted" | "confirmed";
@@ -1749,10 +1753,16 @@ export type ProjectVoteSignature = {
   txHash?: string;
 };
 
-/** The project's terms on Intuition (ADR 0011 §2c), created at its first +1. */
+/** A co-contributor, with their own claim once a +1 included them (slice 11). */
+export type ProjectContributor = MissionPerson & { proof?: ProjectProof };
+
+/**
+ * A claim on Intuition (ADR 0011 §2c), created at the project's first +1 for
+ * its owner, and at the first +1 that includes them for a co-contributor.
+ */
 export type ProjectProof = {
   network: "intuition-testnet";
-  /** `(owner) contributedTo (project)`: +1s deposit in its vault. */
+  /** `(owner or co-contributor) contributedTo (project)`: +1s deposit in its vault. */
   claimTripleId: string;
   /** Transaction that created the claim; absent if it already existed. */
   txHash?: string;

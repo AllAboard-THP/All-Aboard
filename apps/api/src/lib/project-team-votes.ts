@@ -65,14 +65,19 @@ export async function includeTeam(
     });
 }
 
-/** Withdrawing a +1 withdraws it for everyone, former co-contributors included. */
-export async function excludeEveryone(tx: Writer, voteId: string, now: Date): Promise<void> {
-  await tx
+/**
+ * Withdrawing a +1 withdraws it for everyone, former co-contributors included.
+ * Returns the rows it closed: their deposits must be taken back.
+ */
+export async function excludeEveryone(tx: Writer, voteId: string, now: Date): Promise<string[]> {
+  const rows = await tx
     .update(projectVoteContributors)
     .set({ revokedAt: now })
     .where(
       and(eq(projectVoteContributors.voteId, voteId), isNull(projectVoteContributors.revokedAt)),
-    );
+    )
+    .returning({ id: projectVoteContributors.id });
+  return rows.map((row) => row.id);
 }
 
 /** Skills a co-contributor says they worked with, limited to the project's. */

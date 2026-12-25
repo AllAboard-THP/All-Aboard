@@ -1314,7 +1314,9 @@
       "skillsVoted": "Skills you vouch for:",
       "wholeTeam": "Your +1 supports the whole team: {names}",
       "missing": "Your +1 does not support {names} yet: {count, plural, one {this person} other {they}} joined the team since.",
-      "include": "{count, plural, one {Include {name}} other {Include them}}"
+      "include": "{count, plural, one {Include {name}} other {Include them}}",
+      "proofNoteTeam": "+1s are published on Intuition (testnet): each one makes a deposit per person it supports, from the account of the person who gives it. Proof of each contribution:",
+      "proofOf": "Proof of {name}’s contribution on Intuition"
     },
     "dashboard": {
       "title": "My projects",

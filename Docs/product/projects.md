@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors come next: slices 9 (the team) and 10 (+1 for the team) are built, slice 11 is specified ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)).
 
 ---
 
@@ -158,7 +158,7 @@ Specified 2026-12-23 in [Slices 9 to 11](#slices-9-to-11--co-contributors-specif
 | --- | --- | --- | --- |
 | 9 — Team (**built**) | Invitations by the owner, consent, team shown on the project and on each profile, help requests by co-contributors | Yes | None |
 | 10 — +1 for the team (**built**) | A +1 includes the whole team, vouches count for the skills each co-contributor ticked | Yes | None |
-| 11 — Claims of co-contributors | One `contributedTo` claim per co-contributor, one deposit per person | Yes | Testnet |
+| 11 — Claims of co-contributors (**built**) | One `contributedTo` claim per co-contributor, one deposit per person | Yes | Testnet |
 
 ---
 
@@ -414,6 +414,7 @@ The other rules below were settled while writing this spec, and can be changed w
 | `invited_at` | Start of the 30-day expiry and of the daily limit |
 | `status_changed_at` | Last answer, departure or removal. Start of the 30-day wait before a new invitation |
 | `created_at`, `updated_at` | |
+| `terms_requested_at` | Slice 11. Set when a claim is asked for: it holds one of the project's 10. Cleared if they left before it was created |
 | `claim_triple_id`, `terms_tx_hash`, `terms_published_at`, `publish_attempts`, `publish_error`, `next_publish_at` | Slice 11, as on `projects` |
 
 Indexes on `(user_id, status)` for the profile and invitations, and `(project_id, status)` for the team.
@@ -461,9 +462,11 @@ The shape is the one of [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-
 - **Rows**: the owner's deposit stays a `project_vote` row. Each co-contributor's deposit is a `member_attestations` row with `source_type = project_vote_contributor` and the `project_vote_contributors` id, reconciled with `reconcileMemberPosition`, which holds one position per source. Session keys accept this source.
 - **Proof of the voter's +1**: shown as confirmed once all its deposits are. The link leads to the deposit on the owner's claim.
 - **Someone leaves**: their unsigned deposits are cancelled. The claim and the signed deposits stay as history; voters are not asked to sign anything. A voter who withdraws later redeems everything they hold for this project, this claim included. If the member returns, the cancelled deposits of active +1s are queued again.
-- **Project deleted**: unsigned deposits of both sources are cancelled, signed ones stay.
+- **Project deleted**: unsigned deposits of both sources are cancelled, signed ones stay. A withdrawal still to sign keeps its redeem (before slice 11 it was cancelled too, which left the deposit in the vault).
 - **Flag**: `INTUITION_PROJECT_VOTES_ENABLED`, as for the owner's claim. `false` keeps everything in Postgres.
 - **+1s given before slice 11**: their deposits for co-contributors are queued when the claim is created, at the next +1 that includes them.
+- **Beyond the cap**: no claim, so no deposit either. It would wait for ever in the voter's prompt.
+- **Project page**: once a co-contributor has a claim, the panel links each person's proof instead of the project's only.
 
 **Cost on testnet**
 

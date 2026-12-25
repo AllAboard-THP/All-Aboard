@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import type {
-  MissionPerson,
+  ProjectContributor,
   ProjectProof,
   ProjectSkillVouch,
   ProjectVoteResponse,
@@ -41,7 +41,7 @@ type Props = {
   /** Logged out: a sign-in link replaces the controls. */
   signedIn: boolean;
   /** The owner, then the co-contributors: a +1 supports them all (slice 10). */
-  team?: MissionPerson[];
+  team?: ProjectContributor[];
   /** Who joined after the viewer's +1, which does not include them. */
   initialMissingIds?: string[];
 };
@@ -145,10 +145,16 @@ export function ProjectVotePanel({
     vouches.find((vouch) => vouch.skillId === skillId)?.count ?? 0;
   const vouched = skills.filter((skill) => countFor(skill.id) > 0);
   const canPick = signedIn && !onTeam && skills.length > 0;
-  const names = (people: MissionPerson[]) =>
+  const names = (people: ProjectContributor[]) =>
     new Intl.ListFormat(locale, { type: "conjunction" }).format(
       people.map((person) => person.displayName),
     );
+  /** Each person's own claim, the owner's included, once a co-contributor has one (slice 11). */
+  const teamProofs = team.flatMap((person, index) => {
+    const url = txExplorerUrl((index === 0 ? proof : person.proof)?.txHash);
+    return url ? [{ id: person.id, name: person.displayName, url }] : [];
+  });
+  const showTeamProofs = team.slice(1).some((person) => person.proof);
   const missing = voted ? team.filter((person) => missingIds.includes(person.id)) : [];
 
   return (
@@ -278,8 +284,23 @@ export function ProjectVotePanel({
         : null}
         {proof ?
           <p className="m-0 text-meta leading-relaxed text-muted-foreground" data-testid="project-votes-proof">
-            {t("proofNote")}{" "}
-            {proofUrl ?
+            {t(showTeamProofs ? "proofNoteTeam" : "proofNote")}{" "}
+            {showTeamProofs ?
+              <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1" data-testid="project-team-proofs">
+                {teamProofs.map((one) => (
+                  <a
+                    key={one.id}
+                    href={one.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="link"
+                    aria-label={t("proofOf", { name: one.name })}
+                  >
+                    {one.name} ↗
+                  </a>
+                ))}
+              </span>
+            : proofUrl ?
               <a
                 href={proofUrl}
                 target="_blank"

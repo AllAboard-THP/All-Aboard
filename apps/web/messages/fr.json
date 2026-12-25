@@ -1314,7 +1314,9 @@
       "skillsVoted": "Compétences que tu confirmes :",
       "wholeTeam": "Ton +1 soutient toute l’équipe : {names}",
       "missing": "Ton +1 ne soutient pas encore {names} : {count, plural, one {cette personne a} other {ces personnes ont}} rejoint l’équipe depuis.",
-      "include": "{count, plural, one {Inclure {name}} other {Les inclure}}"
+      "include": "{count, plural, one {Inclure {name}} other {Les inclure}}",
+      "proofNoteTeam": "Les +1 sont publiés sur Intuition (testnet) : chacun fait un dépôt par personne soutenue, depuis le compte de la personne qui le donne. Preuve de chaque contribution :",
+      "proofOf": "Preuve de la contribution de {name} sur Intuition"
     },
     "dashboard": {
       "title": "Mes projets",

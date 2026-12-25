@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.32.0
+  version: 0.33.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -8565,7 +8565,9 @@ components:
 
     ProjectVoteSignature:
       type: object
-      description: Dépôt du +1 depuis le compte du membre (ADR 0011 §2c). Absent si la signature membre est coupée.
+      description: |
+        Dépôts du +1 depuis le compte du membre, un par personne soutenue (ADR 0011 §2c). `confirmed` quand ils
+        le sont tous ; `txHash` est celui du propriétaire. Absent si la signature membre est coupée.
       required: [status]
       properties:
         status:
@@ -8576,9 +8578,20 @@ components:
         txHash:
           type: string
 
+    ProjectContributor:
+      description: Co-contributeur, avec sa propre preuve une fois qu'un +1 l'a inclus (tranche 11)
+      allOf:
+        - $ref: "#/components/schemas/MissionPerson"
+        - type: object
+          properties:
+            proof:
+              $ref: "#/components/schemas/ProjectProof"
+
     ProjectProof:
       type: object
-      description: Termes du projet sur Intuition, créés au premier +1 (ADR 0011 §2c)
+      description: |
+        Contribution inscrite sur Intuition (ADR 0011 §2c) : au premier +1 du projet pour son propriétaire,
+        au premier +1 qui l'inclut pour un co-contributeur.
       required: [network, claimTripleId, publishedAt]
       properties:
         network:
@@ -8586,7 +8599,7 @@ components:
           enum: [intuition-testnet]
         claimTripleId:
           type: string
-          description: "`(owner) contributedTo (project)`"
+          description: "`(owner ou co-contributeur) contributedTo (project)`"
         txHash:
           type: string
         publishedAt:
@@ -8601,7 +8614,7 @@ components:
           type: array
           description: Co-contributeurs qui ont accepté, par ordre d'arrivée (tranche 9)
           items:
-            $ref: "#/components/schemas/MissionPerson"
+            $ref: "#/components/schemas/ProjectContributor"
         viewerInvitation:
           type: object
           description: Sur `GET /projects/{id}`, invitation en attente de la personne connectée
