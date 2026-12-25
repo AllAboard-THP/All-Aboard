@@ -27,6 +27,7 @@ import {
   userAuthorIdKeys,
 } from "../lib/auth-helpers.js";
 import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import {
   contentShouldBeFlagged,
   moderationContentFromFields,
@@ -140,9 +141,7 @@ export function registerHelpRequestRoutes(
       const filterByCertifications = query.filterByCertifications === "true";
 
       if (filterByCertifications) {
-        try {
-          await request.jwtVerify();
-        } catch {
+        if (!(await verifySession(request, db))) {
           return reply.code(401).send({ error: "unauthorized" });
         }
         const user = getJwtUser(request);
@@ -175,19 +174,20 @@ export function registerHelpRequestRoutes(
         );
       } else {
         try {
-          await request.jwtVerify();
-          const jwtUser = getJwtUser(request);
-          const authUser = await resolveAuthenticatedUser(
-            db,
-            jwtUser.sub,
-            jwtUser.role,
-          );
-          if (authUser) {
-            viewerAuthorKeys = userAuthorIdKeys(authUser);
+          if (await verifySession(request, db)) {
+            const jwtUser = getJwtUser(request);
+            const authUser = await resolveAuthenticatedUser(
+              db,
+              jwtUser.sub,
+              jwtUser.role,
+            );
+            if (authUser) {
+              viewerAuthorKeys = userAuthorIdKeys(authUser);
+            }
+            viewerIsAdmin = isAdminRole(
+              roleFromJwtClaims(jwtUser.sub, jwtUser.role),
+            );
           }
-          viewerIsAdmin = isAdminRole(
-            roleFromJwtClaims(jwtUser.sub, jwtUser.role),
-          );
         } catch {
           /* public */
         }

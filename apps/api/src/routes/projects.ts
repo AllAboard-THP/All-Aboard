@@ -14,6 +14,7 @@ import type {
 } from "@allaboard/types";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   helpRequests,
@@ -181,11 +182,7 @@ export function registerProjectRoutes(
 
   /** Viewer for public routes: null without a valid token. */
   async function optionalViewer(request: FastifyRequest): Promise<AuthenticatedUser | null> {
-    try {
-      await request.jwtVerify();
-    } catch {
-      return null;
-    }
+    if (!(await verifySession(request, db))) return null;
     const jwtUser = getJwtUser(request);
     return resolveAuthenticatedUser(db!, jwtUser.sub, jwtUser.role);
   }

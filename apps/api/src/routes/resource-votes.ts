@@ -10,6 +10,7 @@ import type {
 } from "@allaboard/types";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   helpRequests,
@@ -84,11 +85,7 @@ async function optionalViewer(
   db: AppDatabase,
   request: FastifyRequest,
 ): Promise<AuthenticatedUser | null> {
-  try {
-    await request.jwtVerify();
-  } catch {
-    return null;
-  }
+  if (!(await verifySession(request, db))) return null;
   return resolveViewer(db, request);
 }
 
