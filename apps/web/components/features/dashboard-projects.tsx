@@ -76,6 +76,7 @@ export async function DashboardProjects({ userId, items, invitations }: Props) {
                   footer={
                     <ProjectInvitationAnswer
                       projectId={invitation.project.id}
+                      skills={invitation.project.skills}
                       hasVoted={invitation.viewerHasVoted}
                     />
                   }

@@ -14,6 +14,7 @@ import { ProjectInvitationAnswer } from "@/components/features/project-invitatio
 import { ProjectInvitationTerms } from "@/components/features/project-invitation-terms";
 import { ProjectLeaveButton } from "@/components/features/project-leave-button";
 import { ProjectMarkdown } from "@/components/features/project-markdown";
+import { ProjectMySkills } from "@/components/features/project-my-skills";
 import { ProjectNames } from "@/components/features/project-names";
 import { ProjectVotePanel } from "@/components/features/project-vote-panel";
 import { Link } from "@/i18n/navigation";
@@ -57,7 +58,17 @@ export async function ProjectDetailContent({
         isOwner={isOwner}
         isContributor={isContributor}
         signedIn={signedIn}
+        team={[project.owner, ...project.contributors]}
+        initialMissingIds={project.viewerVoteMissingIds ?? []}
       />
+
+      {isContributor && project.skills.length > 0 ?
+        <ProjectMySkills
+          projectId={project.id}
+          skills={project.skills}
+          initial={project.viewerContributionSkillIds ?? []}
+        />
+      : null}
 
       {project.helpRequests && project.helpRequests.length > 0 ?
         <section
@@ -171,6 +182,7 @@ export async function ProjectDetailContent({
             <ProjectInvitationTerms />
             <ProjectInvitationAnswer
               projectId={project.id}
+              skills={project.skills}
               hasVoted={project.viewerHasVoted ?? false}
               main
             />

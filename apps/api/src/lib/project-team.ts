@@ -17,6 +17,7 @@ import {
   users,
 } from "../db/schema.js";
 import { rowToPerson } from "./missions-query.js";
+import { loadSkillsByProject } from "./project-skills.js";
 
 /** Co-contributors per project, the owner not included. */
 export const PROJECT_CONTRIBUTORS_MAX = 5;
@@ -39,7 +40,7 @@ export const liveInvitation = and(
   sql`${projectContributors.invitedAt} > now() - make_interval(days => ${PROJECT_INVITATION_DAYS})`,
 )!;
 
-function expiresAt(row: { invitedAt: Date }): Date {
+export function expiresAt(row: { invitedAt: Date }): Date {
   return new Date(row.invitedAt.getTime() + PROJECT_INVITATION_DAYS * DAY_MS);
 }
 
@@ -203,8 +204,12 @@ export async function loadInvitations(db: Reader, userId: string): Promise<Proje
       and(eq(projectContributors.userId, userId), liveInvitation, isNull(projects.deletedAt)),
     )
     .orderBy(desc(projectContributors.invitedAt), asc(projectContributors.id));
+  const skillsByProject = await loadSkillsByProject(
+    db,
+    rows.map((row) => row.project.id),
+  );
   return rows.map((row) => ({
-    project: row.project,
+    project: { ...row.project, skills: skillsByProject.get(row.project.id) ?? [] },
     owner: rowToPerson(row.owner),
     invitedAt: row.invitedAt.toISOString(),
     expiresAt: expiresAt(row).toISOString(),

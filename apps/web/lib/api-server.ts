@@ -26,6 +26,7 @@ import type {
   MentorFeedItem,
   MentorFeedResponse,
   MissionResponse,
+  Project,
   ProjectInvitationsResponse,
   ProjectResponse,
   ProjectTeamResponse,
@@ -1733,17 +1734,35 @@ export function fetchUserExperiences(
   );
 }
 
+/**
+ * The site and the API deploy separately: for a few minutes the site can read
+ * an API that does not send the newest lists yet. Missing ones read as empty.
+ */
+function withProjectDefaults(project: Project): Project {
+  return {
+    ...project,
+    skills: project.skills ?? [],
+    contributors: project.contributors ?? [],
+    skillVouches: project.skillVouches ?? [],
+  };
+}
+
+function mapData<T>(result: FetchJsonResult<T>, change: (data: T) => T): FetchJsonResult<T> {
+  return result.ok ? { ...result, data: change(result.data) } : result;
+}
+
 /** Project page (`GET /projects/:id`, Docs/product/projects.md). */
-export function fetchProject(
+export async function fetchProject(
   id: string,
   /** Optional: the page is public (projects.md, slice 5); a token adds viewer fields. */
   accessToken?: string,
 ): Promise<FetchJsonResult<ProjectResponse>> {
-  return fetchTypedJson<ProjectResponse>(
+  const result = await fetchTypedJson<ProjectResponse>(
     `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}`,
     accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Project",
   );
+  return mapData(result, (data) => ({ ...data, item: withProjectDefaults(data.item) }));
 }
 
 /** Team page (`GET /projects/:id/contributors`, slice 9): owner or admin, 403 otherwise. */
@@ -1759,26 +1778,34 @@ export function fetchProjectTeam(
 }
 
 /** Invitations waiting for the viewer's answer (`GET /me/project-invitations`, slice 9). */
-export function fetchProjectInvitations(
+export async function fetchProjectInvitations(
   accessToken: string,
 ): Promise<FetchJsonResult<ProjectInvitationsResponse>> {
-  return fetchTypedJson<ProjectInvitationsResponse>(
+  const result = await fetchTypedJson<ProjectInvitationsResponse>(
     `${getApiBaseUrl()}/me/project-invitations`,
     bearer(accessToken),
     "Project invitations",
   );
+  return mapData(result, (data) => ({
+    ...data,
+    items: data.items.map((item) => ({
+      ...item,
+      project: { ...item.project, skills: item.project.skills ?? [] },
+    })),
+  }));
 }
 
 /** Projects hub (`GET /projects`, slice 6). `query` starts with `?` or is empty. */
-export function fetchProjects(
+export async function fetchProjects(
   accessToken: string,
   query: string,
 ): Promise<FetchJsonResult<ProjectsResponse>> {
-  return fetchTypedJson<ProjectsResponse>(
+  const result = await fetchTypedJson<ProjectsResponse>(
     `${getApiBaseUrl()}/projects${query}`,
     bearer(accessToken),
     "Projects",
   );
+  return mapData(result, (data) => ({ ...data, items: data.items.map(withProjectDefaults) }));
 }
 
 /** "Recognised through their projects" (`GET /users/:id/project-skill-vouches`, slice 7). */
@@ -1793,12 +1820,13 @@ export function fetchUserProjectSkillVouches(
 }
 
 /** Profile "Projects" card (`GET /users/:id/projects`). */
-export function fetchUserProjects(
+export async function fetchUserProjects(
   userId: string,
 ): Promise<FetchJsonResult<UserProjectsResponse>> {
-  return fetchTypedJson<UserProjectsResponse>(
+  const result = await fetchTypedJson<UserProjectsResponse>(
     `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/projects`,
     { cache: "no-store" },
     "Projects",
   );
+  return mapData(result, (data) => ({ ...data, items: data.items.map(withProjectDefaults) }));
 }

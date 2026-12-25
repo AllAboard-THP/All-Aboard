@@ -375,9 +375,12 @@ export const updateProjectBodySchema = z.object({
   summary: projectFields.summary.optional(),
 });
 
-/** `PUT /projects/:id/vote`: skills the voter vouches for (slice 7). */
+/** `PUT /projects/:id/vote`: skills the voter vouches for (slice 7), team to include (slice 10). */
 export const projectVoteBodySchema = z
-  .object({ skillIds: z.array(z.string().uuid()).max(10).optional() })
+  .object({
+    skillIds: z.array(z.string().uuid()).max(10).optional(),
+    includeTeam: z.literal(true).optional(),
+  })
   .strict();
 
 /** `GET /projects`: hub list (projects.md, slice 6). */
@@ -394,8 +397,15 @@ export const inviteContributorBodySchema = z.object({ userId: z.string().uuid() 
 
 /** `PATCH /projects/:id/contributors/me` */
 export const updateMyContributionBodySchema = z
-  .object({ status: z.enum(["accepted", "declined", "left"]) })
-  .strict();
+  .object({
+    status: z.enum(["accepted", "declined", "left"]).optional(),
+    skillIds: z.array(z.string().uuid()).max(10).optional(),
+  })
+  .strict()
+  // Skills go with an acceptance, or alone; never with a refusal or a departure.
+  .refine((body) =>
+    body.skillIds ? !body.status || body.status === "accepted" : Boolean(body.status),
+  );
 
 /** `GET /projects/readme?repo=` */
 export const projectReadmeQuerySchema = z.object({

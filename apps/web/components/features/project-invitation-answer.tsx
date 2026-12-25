@@ -1,10 +1,13 @@
 "use client";
 
+import type { Skill } from "@allaboard/types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { Button } from "@allaboard/ui/components/button";
 
+import { ProjectSkillPicker } from "@/components/features/project-skill-picker";
 import { useRouter } from "@/i18n/navigation";
 import { MEMBER_SIGNING_QUERY_KEY } from "@/lib/member-signing-client";
 import { updateMyContribution } from "@/lib/project-client";
@@ -12,6 +15,8 @@ import { useTeamError } from "@/lib/use-team-error";
 
 type Props = {
   projectId: string;
+  /** Skills of the project: the member ticks those they worked with (slice 10). */
+  skills: Skill[];
   /** Accepting withdraws the member's +1: said before the button. */
   hasVoted: boolean;
   /** On the project page the answer is the main action; in a list it is one of many. */
@@ -19,12 +24,17 @@ type Props = {
 };
 
 /** Accept or decline an invitation to contribute (projects.md, slice 9). */
-export function ProjectInvitationAnswer({ projectId, hasVoted, main = false }: Props) {
+export function ProjectInvitationAnswer({ projectId, skills, hasVoted, main = false }: Props) {
   const t = useTranslations("projects.invitation");
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [ticked, setTicked] = useState<string[]>([]);
   const mutation = useMutation({
-    mutationFn: (status: "accepted" | "declined") => updateMyContribution(projectId, status),
+    mutationFn: (status: "accepted" | "declined") =>
+      updateMyContribution(projectId, {
+        status,
+        ...(status === "accepted" && skills.length > 0 ? { skillIds: ticked } : {}),
+      }),
     onSuccess: (_, status) => {
       if (status === "accepted" && hasVoted) {
         // The withdrawn +1 may have a deposit to take back: the project page has the prompt.
@@ -37,7 +47,16 @@ export function ProjectInvitationAnswer({ projectId, hasVoted, main = false }: P
   const error = useTeamError(mutation.error);
 
   return (
-    <div className="flex flex-col gap-3" data-testid="project-invitation-answer">
+    <div className="flex flex-col gap-4" data-testid="project-invitation-answer">
+      {skills.length > 0 ?
+        <ProjectSkillPicker
+          legend={t("skills")}
+          skills={skills}
+          value={ticked}
+          disabled={mutation.isPending}
+          onChange={setTicked}
+        />
+      : null}
       {hasVoted ?
         <p className="m-0 max-w-[38rem] text-sm leading-relaxed text-copy">{t("voteWithdrawn")}</p>
       : null}

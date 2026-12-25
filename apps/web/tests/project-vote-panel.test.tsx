@@ -30,10 +30,18 @@ const voted: ProjectVoteResponse = {
   viewerHasVoted: true,
   skillVouches: [],
   viewerVouchedSkillIds: [],
+  viewerVoteMissingIds: [],
 };
 
 function renderPanel(
-  props: { voted?: boolean; isOwner?: boolean; isContributor?: boolean; signedIn?: boolean } = {},
+  props: {
+    voted?: boolean;
+    isOwner?: boolean;
+    isContributor?: boolean;
+    signedIn?: boolean;
+    team?: { id: string; displayName: string }[];
+    missing?: string[];
+  } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const invalidate = vi.spyOn(queryClient, "invalidateQueries");
@@ -49,6 +57,8 @@ function renderPanel(
         isOwner={props.isOwner ?? false}
         isContributor={props.isContributor ?? false}
         signedIn={props.signedIn ?? true}
+        team={props.team}
+        initialMissingIds={props.missing}
       />
     </QueryClientProvider>,
     { locale: "en" },
@@ -93,5 +103,64 @@ describe("ProjectVotePanel on-chain (ADR 0011 §2c)", () => {
     cleanup();
     renderPanel({ signedIn: false });
     expect(screen.queryByTestId("member-signing-prompt")).toBeNull();
+  });
+});
+
+describe("ProjectVotePanel for a team (projects.md, slice 10)", () => {
+  const team = [
+    { id: "a", displayName: "Alice" },
+    { id: "b", displayName: "Bob" },
+    { id: "c", displayName: "Carol" },
+  ];
+
+  beforeEach(() => {
+    voteForProject.mockReset().mockResolvedValue(voted);
+    withdrawProjectVote.mockReset().mockResolvedValue(undefined);
+  });
+  afterEach(cleanup);
+
+  it("names who a +1 supports, only when there are several", () => {
+    renderPanel({ team });
+    expect(screen.getByTestId("project-vote-team").textContent).toBe(
+      "Your +1 supports the whole team: Alice, Bob, and Carol",
+    );
+    cleanup();
+    renderPanel({ team: team.slice(0, 1) });
+    expect(screen.queryByTestId("project-vote-team")).toBeNull();
+    cleanup();
+    renderPanel({ team, isContributor: true });
+    expect(screen.queryByTestId("project-vote-team")).toBeNull();
+  });
+
+  it("offers to include who joined after the +1", async () => {
+    renderPanel({ team, voted: true, missing: ["b"] });
+    expect(screen.queryByTestId("project-vote-team")).toBeNull();
+    expect(screen.getByTestId("project-vote-missing").textContent).toContain(
+      "does not support Bob yet",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Include Bob" }));
+    await screen.findByTestId("project-vote-team");
+    expect(voteForProject).toHaveBeenCalledWith("p-1", { includeTeam: true });
+    expect(screen.queryByTestId("project-vote-missing")).toBeNull();
+  });
+
+  it("has nobody left to include once the +1 is withdrawn", async () => {
+    renderPanel({ team, voted: true, missing: ["b", "c"] });
+    expect(screen.getByRole("button", { name: "Include them" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Withdraw my +1" }));
+    await screen.findByRole("button", { name: "+1" });
+    expect(screen.queryByTestId("project-vote-missing")).toBeNull();
+    // The next +1 supports the team as it is.
+    expect(screen.getByTestId("project-vote-team")).toBeTruthy();
+  });
+
+  it("reads an older API, which does not say who is missing", async () => {
+    const { viewerVoteMissingIds: _dropped, ...older } = voted;
+    void _dropped;
+    voteForProject.mockResolvedValue(older);
+    renderPanel({ team });
+    fireEvent.click(screen.getByRole("button", { name: "+1" }));
+    await screen.findByRole("button", { name: "Withdraw my +1" });
+    expect(screen.queryByTestId("project-vote-missing")).toBeNull();
   });
 });

@@ -3,7 +3,7 @@
  * with a README-like page and an optional GitHub repository. Postgres only.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, count, desc, eq, exists, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, eq, exists, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type {
   ProjectReadmeResponse,
   ProjectResponse,
@@ -47,7 +47,14 @@ import {
   type ProjectRow,
 } from "../lib/projects-query.js";
 import { activeCall } from "../lib/project-help.js";
+import { areProjectSkills } from "../lib/project-skills.js";
 import { contributedProjectIds, isProjectContributor } from "../lib/project-team.js";
+import {
+  countMemberVouches,
+  excludeEveryone,
+  includeTeam,
+  missingFromVote,
+} from "../lib/project-team-votes.js";
 import {
   createProjectBodySchema,
   PROJECT_BODY_MAX,
@@ -77,6 +84,7 @@ export const PROJECT_VOTES_PER_DAY = 20;
 
 type ProjectVoteRow = typeof projectVotes.$inferSelect;
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type Reader = Pick<AppDatabase, "select">;
 
 async function writeVoteEvent(tx: Tx, row: ProjectVoteRow, skillIds: string[] = []) {
   const payload = {
@@ -97,7 +105,7 @@ async function writeVoteEvent(tx: Tx, row: ProjectVoteRow, skillIds: string[] = 
     });
 }
 
-/** Withdraws an active +1, its skills and its deposit with it. */
+/** Withdraws an active +1 for the whole team, with its skills and its deposit. */
 export async function withdrawVote(
   tx: Tx,
   project: { id: string; ownerId: string },
@@ -109,6 +117,7 @@ export async function withdrawVote(
     .set({ revokedAt: now, updatedAt: now })
     .where(eq(projectVotes.id, vote.id))
     .returning();
+  await excludeEveryone(tx, row!.id, now);
   await writeVoteEvent(tx, row!);
   await syncProjectVotePosition(tx, {
     voteId: row!.id,
@@ -423,8 +432,8 @@ export function registerProjectRoutes(
     },
   );
 
-  async function activeVote(projectId: string, voterId: string) {
-    const [row] = await db!
+  async function activeVote(from: Reader, projectId: string, voterId: string) {
+    const [row] = await from
       .select()
       .from(projectVotes)
       .where(
@@ -441,7 +450,8 @@ export function registerProjectRoutes(
   async function voteState(projectId: string, viewerId: string): Promise<ProjectVoteResponse> {
     const counts = await countProjectVotes(db!, [projectId]);
     const vouches = await countSkillVouches(db!, [projectId]);
-    const own = await activeVote(projectId, viewerId);
+    const own = await activeVote(db!, projectId, viewerId);
+    const missing = own ? await missingFromVote(db!, own) : [];
     const signature = own ? await projectVoteSignature(db!, own.id) : null;
     return {
       voteCount: counts.get(projectId) ?? 0,
@@ -449,6 +459,7 @@ export function registerProjectRoutes(
       ...(signature ? { viewerVoteSignature: signature } : {}),
       skillVouches: vouches.get(projectId) ?? [],
       viewerVouchedSkillIds: own ? await vouchedSkillIds(db!, own) : [],
+      viewerVoteMissingIds: missing.map((one) => one.userId),
     };
   }
 
@@ -462,8 +473,8 @@ export function registerProjectRoutes(
     }
   }
 
-  async function underVoteLimit(voterId: string): Promise<boolean> {
-    const [recent] = await db!
+  async function underVoteLimit(from: Reader, voterId: string): Promise<boolean> {
+    const [recent] = await from
       .select({ value: count() })
       .from(projectVotes)
       .where(
@@ -487,10 +498,7 @@ export function registerProjectRoutes(
       if (!project) {
         return reply.code(404).send({ error: "project_not_found" });
       }
-      if (
-        project.ownerId === viewer.id ||
-        (await isProjectContributor(db!, project.id, viewer.id))
-      ) {
+      if (project.ownerId === viewer.id) {
         return reply.code(400).send({ error: "self_vote" });
       }
       const parsed = projectVoteBodySchema.safeParse(request.body ?? {});
@@ -499,50 +507,31 @@ export function registerProjectRoutes(
       }
       const requested =
         parsed.data.skillIds ? [...new Set(parsed.data.skillIds)].sort() : undefined;
-      if (requested && requested.length > 0) {
-        const onProject = await db!
-          .select({ skillId: projectSkills.skillId })
-          .from(projectSkills)
-          .where(
-            and(eq(projectSkills.projectId, project.id), inArray(projectSkills.skillId, requested)),
-          );
-        if (onProject.length !== requested.length) {
-          return reply.code(400).send({ error: "skill_not_on_project" });
-        }
+      if (requested && !(await areProjectSkills(db!, project.id, requested))) {
+        return reply.code(400).send({ error: "skill_not_on_project" });
       }
 
-      const current = await activeVote(project.id, viewer.id);
-      if (current) {
-        // Same +1, same skills (or none sent): nothing changes, no action counted.
-        if (!requested) return voteState(project.id, viewer.id);
-        const held = await vouchedSkillIds(db!, current);
-        if (held.join() === requested.join()) return voteState(project.id, viewer.id);
-        if (!(await underVoteLimit(viewer.id))) {
-          return reply.code(429).send({ error: "rate_limited" });
-        }
-        await db!.transaction(async (tx) => {
-          const [row] = await tx
-            .update(projectVotes)
-            .set({ updatedAt: new Date() })
-            .where(eq(projectVotes.id, current.id))
-            .returning();
-          await setVoteSkills(tx, current.id, requested);
-          await writeVoteEvent(tx, row!, requested);
-        });
-        return voteState(project.id, viewer.id);
-      }
-
-      if (!(await underVoteLimit(viewer.id))) {
-        return reply.code(429).send({ error: "rate_limited" });
-      }
-      const joined = await db!.transaction(async (tx) => {
-        // Accepting an invitation locks the same row: nobody joins and +1s at once.
+      const refusal = await db!.transaction(async (tx) => {
+        // Changing the team locks the same row (`project-team.ts`): nobody joins and
+        // +1s at once, and the +1 includes the team of this moment.
         await tx
           .select({ id: projects.id })
           .from(projects)
           .where(eq(projects.id, project.id))
           .for("share");
-        if (await isProjectContributor(tx, project.id, viewer.id)) return true;
+        if (await isProjectContributor(tx, project.id, viewer.id)) return "self_vote" as const;
+
+        const current = await activeVote(tx, project.id, viewer.id);
+        const held = current ? await vouchedSkillIds(tx, current) : [];
+        const skillIds = requested ?? held;
+        const extend =
+          current !== null &&
+          parsed.data.includeTeam === true &&
+          (await missingFromVote(tx, current)).length > 0;
+        // Same +1, same skills (or none sent), same team: nothing changes, no action counted.
+        if (current && !extend && held.join() === skillIds.join()) return null;
+        if (!(await underVoteLimit(tx, viewer.id))) return "rate_limited" as const;
+
         const now = new Date();
         const [row] = await tx
           .insert(projectVotes)
@@ -552,9 +541,13 @@ export function registerProjectRoutes(
             set: { updatedAt: now, revokedAt: null },
           })
           .returning();
-        // A withdrawn +1 took its skills with it: a new +1 starts from the request.
-        await setVoteSkills(tx, row!.id, requested ?? []);
-        await writeVoteEvent(tx, row!, requested ?? []);
+        // A withdrawn +1 took its skills with it: a new +1 starts from the request. Left
+        // alone otherwise: a skill off the project keeps its row, and may come back.
+        if (!current || requested) await setVoteSkills(tx, row!.id, requested ?? []);
+        // A new +1 supports the whole team; an active one extends only when asked (slice 10).
+        if (!current || extend) await includeTeam(tx, row!);
+        await writeVoteEvent(tx, row!, skillIds);
+        if (current) return null;
         await syncProjectVotePosition(tx, {
           voteId: row!.id,
           voterId: viewer.id,
@@ -563,10 +556,10 @@ export function registerProjectRoutes(
         });
         // The project's terms go on Intuition with its first +1 (ADR 0011 §2c).
         if (!project.termsPublishedAt) await enqueueProjectTerms(tx, project.id);
-        return false;
+        return null;
       });
-      if (joined) {
-        return reply.code(400).send({ error: "self_vote" });
+      if (refusal) {
+        return reply.code(refusal === "self_vote" ? 400 : 429).send({ error: refusal });
       }
       return voteState(project.id, viewer.id);
     },
@@ -583,11 +576,11 @@ export function registerProjectRoutes(
       if (!project) {
         return reply.code(404).send({ error: "project_not_found" });
       }
-      const current = await activeVote(project.id, viewer.id);
+      const current = await activeVote(db!, project.id, viewer.id);
       if (!current) {
         return reply.code(404).send({ error: "vote_not_found" });
       }
-      if (!(await underVoteLimit(viewer.id))) {
+      if (!(await underVoteLimit(db!, viewer.id))) {
         return reply.code(429).send({ error: "rate_limited" });
       }
       await db!.transaction((tx) => withdrawVote(tx, project, current));
@@ -639,8 +632,8 @@ export function registerProjectRoutes(
   );
 
   /**
-   * "Recognised through their projects" (slice 7): distinct members vouching
-   * for each skill across the owner's projects. Public, like the +1s.
+   * "Recognised through their projects" (slices 7 and 10): distinct members
+   * vouching for each skill, over owned and contributed projects. Public, like the +1s.
    */
   app.get(
     "/users/:id/project-skill-vouches",
@@ -653,42 +646,7 @@ export function registerProjectRoutes(
       if (!user) {
         return reply.code(404).send({ error: "user_not_found" });
       }
-      const rows = await db
-        .select({
-          skill: skills,
-          voters: sql<number>`count(distinct ${projectVotes.voterId})::int`,
-        })
-        .from(projectVoteSkills)
-        .innerJoin(projectVotes, eq(projectVoteSkills.voteId, projectVotes.id))
-        .innerJoin(projects, eq(projectVotes.projectId, projects.id))
-        .innerJoin(
-          projectSkills,
-          and(
-            eq(projectSkills.projectId, projects.id),
-            eq(projectSkills.skillId, projectVoteSkills.skillId),
-          ),
-        )
-        .innerJoin(skills, eq(projectVoteSkills.skillId, skills.id))
-        .where(
-          and(
-            eq(projects.ownerId, user.id),
-            isNull(projects.deletedAt),
-            isNull(projectVotes.revokedAt),
-          ),
-        )
-        .groupBy(skills.id)
-        .orderBy(desc(sql`count(distinct ${projectVotes.voterId})`), asc(skills.label));
-      return {
-        items: rows.map((row) => ({
-          skill: {
-            id: row.skill.id,
-            slug: row.skill.slug,
-            label: row.skill.label,
-            active: row.skill.active,
-          },
-          voters: row.voters,
-        })),
-      };
+      return { items: await countMemberVouches(db, user.id) };
     },
   );
 

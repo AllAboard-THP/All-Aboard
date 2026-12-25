@@ -2,12 +2,11 @@
  * Read side of projects (Docs/product/projects.md): rows to API shapes, with
  * owner and skills loaded in batched queries. Deleted projects are never read.
  */
-import { and, asc, count, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import type {
   Project,
   ProjectSkillVouch,
   ProjectVoteSignature,
-  Skill,
 } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import {
@@ -18,12 +17,13 @@ import {
   projectSkills,
   projectVotes,
   projectVoteSkills,
-  skills,
   users,
 } from "../db/schema.js";
 import { rowToPerson } from "./missions-query.js";
 import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
-import { loadContributors, loadInvitations } from "./project-team.js";
+import { loadSkillsByProject } from "./project-skills.js";
+import { expiresAt, findContributor, isLiveInvitation, loadContributors } from "./project-team.js";
+import { contributorSkillIds, missingFromVote } from "./project-team-votes.js";
 
 export type ProjectRow = typeof projects.$inferSelect;
 
@@ -101,7 +101,7 @@ export async function countSkillVouches(
 
 /** Skills of the project a vote vouches for (skills removed from it excluded). */
 export async function vouchedSkillIds(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   vote: { id: string; projectId: string },
 ): Promise<string[]> {
   const rows = await db
@@ -175,23 +175,7 @@ export async function loadProjects(
   if (rows.length === 0) return [];
 
   const ids = rows.map((row) => row.project.id);
-  const skillRows = await db
-    .select({ projectId: projectSkills.projectId, skill: skills })
-    .from(projectSkills)
-    .innerJoin(skills, eq(projectSkills.skillId, skills.id))
-    .where(inArray(projectSkills.projectId, ids))
-    .orderBy(asc(skills.label));
-  const skillsByProject = new Map<string, Skill[]>();
-  for (const row of skillRows) {
-    const list = skillsByProject.get(row.projectId) ?? [];
-    list.push({
-      id: row.skill.id,
-      slug: row.skill.slug,
-      label: row.skill.label,
-      active: row.skill.active,
-    });
-    skillsByProject.set(row.projectId, list);
-  }
+  const skillsByProject = await loadSkillsByProject(db, ids);
 
   const votes = await countProjectVotes(db, ids);
   const viewerVoted = new Map<string, string>();
@@ -214,11 +198,17 @@ export async function loadProjects(
   // Only the single-project page needs the viewer's deposit and vouched skills.
   const signatures = new Map<string, ProjectVoteSignature>();
   const viewerSkills = new Map<string, string[]>();
+  const viewerMissing = new Map<string, string[]>();
   if (rows.length === 1) {
     for (const [projectId, voteId] of viewerVoted) {
       const signature = await projectVoteSignature(db, voteId);
       if (signature) signatures.set(projectId, signature);
       viewerSkills.set(projectId, await vouchedSkillIds(db, { id: voteId, projectId }));
+      const missing = await missingFromVote(db, { id: voteId, projectId });
+      viewerMissing.set(
+        projectId,
+        missing.map((one) => one.userId),
+      );
     }
   }
 
@@ -240,6 +230,9 @@ export async function loadProjects(
     skillVouches: vouches.get(project.id) ?? [],
     ...(viewerSkills.has(project.id)
       ? { viewerVouchedSkillIds: viewerSkills.get(project.id)! }
+      : {}),
+    ...(viewerMissing.has(project.id)
+      ? { viewerVoteMissingIds: viewerMissing.get(project.id)! }
       : {}),
     ...(project.termsPublishedAt && project.claimTripleId && BYTES32.test(project.claimTripleId)
       ? {
@@ -264,15 +257,20 @@ export async function loadProject(
 ): Promise<Project | null> {
   const [item] = await loadProjects(db, { where: eq(projects.id, id), limit: 1, viewerId });
   if (!item) return null;
-  const invitation =
-    viewerId ?
-      (await loadInvitations(db, viewerId)).find((one) => one.project.id === id)
-    : undefined;
+  const own = viewerId ? await findContributor(db, id, viewerId) : null;
   return {
     ...item,
     helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [],
-    ...(invitation ?
-      { viewerInvitation: { invitedAt: invitation.invitedAt, expiresAt: invitation.expiresAt } }
+    ...(own && isLiveInvitation(own) ?
+      {
+        viewerInvitation: {
+          invitedAt: own.invitedAt.toISOString(),
+          expiresAt: expiresAt(own).toISOString(),
+        },
+      }
+    : {}),
+    ...(own?.status === "accepted" ?
+      { viewerContributionSkillIds: await contributorSkillIds(db, own) }
     : {}),
   };
 }

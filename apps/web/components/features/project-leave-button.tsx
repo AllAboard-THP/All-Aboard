@@ -14,7 +14,7 @@ export function ProjectLeaveButton({ projectId, size }: { projectId: string; siz
   const t = useTranslations("projects.team");
   const router = useRouter();
   const mutation = useMutation({
-    mutationFn: () => updateMyContribution(projectId, "left"),
+    mutationFn: () => updateMyContribution(projectId, { status: "left" }),
     onSuccess: () => router.refresh(),
   });
   const error = useTeamError(mutation.error);

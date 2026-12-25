@@ -1672,6 +1672,10 @@ export type Project = {
   skillVouches: ProjectSkillVouch[];
   /** Skills the viewer vouches for, on `GET /projects/:id` with an active +1. */
   viewerVouchedSkillIds?: string[];
+  /** Co-contributors (user ids) who joined after the viewer's active +1 (slice 10). */
+  viewerVoteMissingIds?: string[];
+  /** The viewer is a co-contributor: the skills they worked with, on `GET /projects/:id`. */
+  viewerContributionSkillIds?: string[];
   /** Set once the project's terms are on Intuition. */
   proof?: ProjectProof;
   /** The owner has an open help request of less than 30 days for it (slice 8). */
@@ -1704,11 +1708,18 @@ export type ProjectTeamResponse = {
 export type InviteContributorBody = { userId: string };
 
 /** `PATCH /projects/:id/contributors/me`: the member's own answer or departure. */
-export type UpdateMyContributionBody = { status: "accepted" | "declined" | "left" };
+export type UpdateMyContributionBody = {
+  status?: "accepted" | "declined" | "left";
+  /**
+   * Skills of the project the member worked with (slice 10): with `accepted`, or
+   * alone once on the team. Replaces the list.
+   */
+  skillIds?: string[];
+};
 
 /** An invitation waiting for the viewer's answer. */
 export type ProjectInvitation = {
-  project: { id: string; title: string; summary: string };
+  project: { id: string; title: string; summary: string; skills: Skill[] };
   owner: MissionPerson;
   invitedAt: string;
   expiresAt: string;
@@ -1758,6 +1769,8 @@ export type ProjectSkillVouch = {
 export type ProjectVoteBody = {
   /** Ids among the project's skills. Omitted: keep the current ones. */
   skillIds?: string[];
+  /** Adds to an active +1 who joined the team since. A new +1 always includes the team. */
+  includeTeam?: true;
 };
 
 /** `PUT /projects/:id/vote`: state after the +1. */
@@ -1767,6 +1780,8 @@ export type ProjectVoteResponse = {
   viewerVoteSignature?: ProjectVoteSignature;
   skillVouches: ProjectSkillVouch[];
   viewerVouchedSkillIds: string[];
+  /** Co-contributors (user ids) the viewer's active +1 does not include. */
+  viewerVoteMissingIds: string[];
 };
 
 /** `GET /users/:id/project-skill-vouches`: "Recognised through their projects". */

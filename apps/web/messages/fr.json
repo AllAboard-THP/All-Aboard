@@ -1311,7 +1311,10 @@
       "proofLink": "Projet sur Intuition ↗",
       "signInToVote": "Se connecter pour donner un +1",
       "skillsBefore": "Tu confirmes certaines compétences ? Coche-les avant ton +1.",
-      "skillsVoted": "Compétences que tu confirmes :"
+      "skillsVoted": "Compétences que tu confirmes :",
+      "wholeTeam": "Ton +1 soutient toute l’équipe : {names}",
+      "missing": "Ton +1 ne soutient pas encore {names} : {count, plural, one {cette personne a} other {ces personnes ont}} rejoint l’équipe depuis.",
+      "include": "{count, plural, one {Inclure {name}} other {Les inclure}}"
     },
     "dashboard": {
       "title": "Mes projets",
@@ -1398,7 +1401,9 @@
       "cancel": "Annuler",
       "close": "Fermer",
       "dailyLimit": "Tu as envoyé 10 invitations en 24 heures. Réessaie plus tard.",
-      "blocked": "Un blocage empêche cette invitation."
+      "blocked": "Un blocage empêche cette invitation.",
+      "mySkillsTitle": "Tes compétences ici",
+      "mySkillsHint": "Coche celles que tu as mises en œuvre. Quand un +1 les confirme, ça compte sur ton profil."
     },
     "invitation": {
       "pageTitle": "{name} t’invite à rejoindre ce projet",
@@ -1412,7 +1417,8 @@
       "termIntuition": "dès qu’un membre donne un +1 au projet, le lien entre l’adresse de ton profil et ce projet peut être inscrit sur Intuition. Il ne peut pas en être effacé, même si tu quittes le projet.",
       "voteWithdrawn": "Tu as donné un +1 à ce projet. Il sera retiré si tu acceptes : on ne soutient pas son propre projet.",
       "accept": "Accepter",
-      "decline": "Refuser"
+      "decline": "Refuser",
+      "skills": "Compétences que tu as mises en œuvre sur ce projet (facultatif) :"
     }
   }
 }

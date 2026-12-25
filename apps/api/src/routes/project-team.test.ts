@@ -10,6 +10,8 @@ import type {
   ProjectInvitationsResponse,
   ProjectResponse,
   ProjectTeamResponse,
+  ProjectVoteResponse,
+  UserProjectSkillVouchesResponse,
   UserProjectsResponse,
 } from "@allaboard/types";
 import { buildApp } from "../app";
@@ -18,7 +20,10 @@ import {
   outboxEvents,
   projectContributors,
   projects,
+  projectSkills,
+  projectVoteContributors,
   projectVotes,
+  skills,
   users,
 } from "../db/schema";
 import { PROJECT_CONTRIBUTORS_MAX, PROJECT_INVITATIONS_PER_DAY } from "../lib/project-team";
@@ -430,6 +435,227 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(invitations.items).toEqual([]);
       await expectError(await answer(invited, id, "accepted"), 404, "project_not_found");
       await expectError(await answer(member, id, "left"), 404, "project_not_found");
+    });
+
+    describe("a +1 for the whole team (slice 10)", () => {
+      async function vote(voter: User, id: string, body: Record<string, unknown> = {}) {
+        const res = await call(voter, "PUT", `/projects/${id}/vote`, body);
+        expect(res.statusCode).toBe(200);
+        return JSON.parse(res.payload) as ProjectVoteResponse;
+      }
+      async function vouches(user: User) {
+        const res = await call(null, "GET", `/users/${user.id}/project-skill-vouches`);
+        expect(res.statusCode).toBe(200);
+        return Object.fromEntries(
+          (JSON.parse(res.payload) as UserProjectSkillVouchesResponse).items.map((item) => [
+            item.skill.id,
+            item.voters,
+          ]),
+        );
+      }
+      /** Rows of a +1: which contributor, and whether it is still included. */
+      async function rowsOf(id: string, voter: User) {
+        const rows = await db
+          .select({
+            id: projectVoteContributors.id,
+            userId: projectContributors.userId,
+            revokedAt: projectVoteContributors.revokedAt,
+          })
+          .from(projectVoteContributors)
+          .innerJoin(projectVotes, eq(projectVoteContributors.voteId, projectVotes.id))
+          .innerJoin(
+            projectContributors,
+            eq(projectVoteContributors.contributorId, projectContributors.id),
+          )
+          .where(and(eq(projectVotes.projectId, id), eq(projectVotes.voterId, voter.id)));
+        return new Map(rows.map((row) => [row.userId, row]));
+      }
+      async function createSkills(...names: string[]) {
+        const rows = await db
+          .insert(skills)
+          .values(
+            names.map((name) => ({
+              slug: `team-${name}-${run}`,
+              label: `Team ${name} ${run}`,
+              active: false,
+            })),
+          )
+          .returning({ id: skills.id });
+        return rows.map((row) => row.id);
+      }
+      const setSkills = (member: User, id: string, skillIds: string[], status?: string) =>
+        call(member, "PATCH", `/projects/${id}/contributors/me`, {
+          skillIds,
+          ...(status ? { status } : {}),
+        });
+
+      it("includes the team of that moment; who joins later waits for the voter", async () => {
+        const [owner, bob, carol, voter] = await Promise.all([
+          createUser("inc-owner"),
+          createUser("inc-bob"),
+          createUser("inc-carol"),
+          createUser("inc-voter"),
+        ]);
+        const id = await createProject(owner);
+        await join(owner, id, bob);
+        const first = await vote(voter, id);
+        // One voter is one +1, whatever the size of the team.
+        expect([first.voteCount, first.viewerVoteMissingIds]).toEqual([1, []]);
+        expect([...(await rowsOf(id, voter)).keys()]).toEqual([bob.id]);
+
+        await join(owner, id, carol);
+        const seen = await readProject(voter, id);
+        expect(seen.viewerVoteMissingIds).toEqual([carol.id]);
+        expect((await readProject(null, id)).viewerVoteMissingIds).toBeUndefined();
+        // Repeating the +1, or changing its skills, never extends it by itself.
+        expect((await vote(voter, id)).viewerVoteMissingIds).toEqual([carol.id]);
+        expect((await vote(voter, id, { skillIds: [] })).viewerVoteMissingIds).toEqual([carol.id]);
+        await expectError(
+          await call(voter, "PUT", `/projects/${id}/vote`, { includeTeam: false }),
+          400,
+          "invalid_body",
+        );
+
+        const extended = await vote(voter, id, { includeTeam: true });
+        expect([extended.voteCount, extended.viewerVoteMissingIds]).toEqual([1, []]);
+        const before = await rowsOf(id, voter);
+        expect(new Set(before.keys())).toEqual(new Set([bob.id, carol.id]));
+
+        // Bob leaves: the +1 is not extended to him any more than it is missing him.
+        expect((await answer(bob, id, "left")).statusCode).toBe(200);
+        expect((await readProject(voter, id)).viewerVoteMissingIds).toEqual([]);
+
+        // Withdrawing takes everyone out, the former co-contributor included.
+        expect((await call(voter, "DELETE", `/projects/${id}/vote`)).statusCode).toBe(204);
+        const withdrawn = await rowsOf(id, voter);
+        expect([...withdrawn.values()].every((row) => row.revokedAt instanceof Date)).toBe(true);
+
+        // A new +1 reopens the rows of the current team, with the same ids.
+        await vote(voter, id);
+        const again = await rowsOf(id, voter);
+        expect(again.get(carol.id)).toEqual({ ...before.get(carol.id), revokedAt: null });
+        expect(again.get(bob.id)!.id).toBe(before.get(bob.id)!.id);
+        expect(again.get(bob.id)!.revokedAt).toBeInstanceOf(Date);
+      });
+
+      it("including the team counts as one action of the daily limit", async () => {
+        const [owner, bob, voter] = await Promise.all([
+          createUser("cap-owner"),
+          createUser("cap-bob"),
+          createUser("cap-voter"),
+        ]);
+        const id = await createProject(owner);
+        await vote(voter, id);
+        await join(owner, id, bob);
+        const filler = await db
+          .insert(projects)
+          .values(
+            Array.from({ length: PROJECT_VOTES_PER_DAY }, (_, n) => ({
+              ownerId: owner.id,
+              title: `Cap ${n} ${run}`,
+              summary: "Something to vote for.",
+            })),
+          )
+          .returning({ id: projects.id });
+        await db
+          .insert(projectVotes)
+          .values(filler.map((row) => ({ projectId: row.id, voterId: voter.id })));
+        await expectError(
+          await call(voter, "PUT", `/projects/${id}/vote`, { includeTeam: true }),
+          429,
+          "rate_limited",
+        );
+        // Asking for what is already there costs nothing.
+        const full = filler[0]!.id;
+        expect((await vote(voter, full, { includeTeam: true })).viewerVoteMissingIds).toEqual([]);
+      });
+
+      it("a co-contributor ticks the project's skills, when accepting or later", async () => {
+        const [owner, bob] = await Promise.all([createUser("tick-owner"), createUser("tick-bob")]);
+        const [ts, design, other] = await createSkills("tick-ts", "tick-design", "tick-other");
+        const id = await createProject(owner);
+        await db.insert(projectSkills).values([ts!, design!].map((skillId) => ({ projectId: id, skillId })));
+
+        await expectError(await setSkills(bob, id, [ts!]), 409, "not_contributor");
+        expect((await invite(owner, id, bob)).statusCode).toBe(201);
+        const invitations = JSON.parse(
+          (await call(bob, "GET", "/me/project-invitations")).payload,
+        ) as ProjectInvitationsResponse;
+        expect(invitations.items[0]!.project.skills.map((s) => s.id)).toEqual([design, ts]);
+        await expectError(await setSkills(bob, id, [ts!]), 409, "not_contributor");
+        await expectError(await setSkills(bob, id, [ts!], "declined"), 400, "invalid_body");
+        await expectError(await setSkills(bob, id, [other!], "accepted"), 400, "skill_not_on_project");
+        await expectError(
+          await call(bob, "PATCH", `/projects/${id}/contributors/me`, {}),
+          400,
+          "invalid_body",
+        );
+
+        const accepted = await setSkills(bob, id, [ts!, ts!], "accepted");
+        expect(accepted.statusCode).toBe(200);
+        expect((JSON.parse(accepted.payload) as ProjectResponse).item.viewerContributionSkillIds).toEqual([ts]);
+        expect((await setSkills(bob, id, [design!])).statusCode).toBe(200);
+        expect((await readProject(bob, id)).viewerContributionSkillIds).toEqual([design]);
+        // Accepting again without skills keeps them; the owner has no list of their own.
+        expect((await answer(bob, id, "accepted")).statusCode).toBe(200);
+        expect((await readProject(bob, id)).viewerContributionSkillIds).toEqual([design]);
+        expect((await readProject(owner, id)).viewerContributionSkillIds).toBeUndefined();
+        await expectError(await setSkills(owner, id, [design!]), 409, "not_contributor");
+      });
+
+      it("vouches reach a co-contributor for the skills they ticked, on the +1s that include them", async () => {
+        const [owner, bob, ann, ben] = await Promise.all([
+          createUser("rec-owner"),
+          createUser("rec-bob"),
+          createUser("rec-ann"),
+          createUser("rec-ben"),
+        ]);
+        const [ts, design] = (await createSkills("rec-ts", "rec-design")) as [string, string];
+        const id = await createProject(owner);
+        const own = await createProject(bob, "Bob alone");
+        await db.insert(projectSkills).values([
+          { projectId: id, skillId: ts },
+          { projectId: id, skillId: design },
+          { projectId: own, skillId: ts },
+        ]);
+
+        // Ann votes before Bob joins, Ben after: only Ben's +1 includes him.
+        await vote(ann, id, { skillIds: [ts, design] });
+        expect((await invite(owner, id, bob)).statusCode).toBe(201);
+        expect((await setSkills(bob, id, [ts], "accepted")).statusCode).toBe(200);
+        await vote(ben, id, { skillIds: [ts, design] });
+        expect(await vouches(owner)).toEqual({ [ts]: 2, [design]: 2 });
+        expect(await vouches(bob)).toEqual({ [ts]: 1 });
+
+        await vote(ann, id, { includeTeam: true });
+        expect(await vouches(bob)).toEqual({ [ts]: 2 });
+        // The same voter on two of his projects counts once.
+        await vote(ben, own, { skillIds: [ts] });
+        expect(await vouches(bob)).toEqual({ [ts]: 2 });
+
+        expect((await setSkills(bob, id, [ts, design])).statusCode).toBe(200);
+        expect(await vouches(bob)).toEqual({ [ts]: 2, [design]: 2 });
+
+        // A skill off the project stops counting, and counts again once back.
+        await db
+          .delete(projectSkills)
+          .where(and(eq(projectSkills.projectId, id), eq(projectSkills.skillId, design)));
+        expect(await vouches(bob)).toEqual({ [ts]: 2 });
+        await db.insert(projectSkills).values({ projectId: id, skillId: design });
+        expect(await vouches(bob)).toEqual({ [ts]: 2, [design]: 2 });
+
+        // Off the team, only his own project counts; back on it, the +1s count again.
+        expect((await remove(owner, id, bob)).statusCode).toBe(204);
+        expect(await vouches(bob)).toEqual({ [ts]: 1 });
+        expect((await invite(owner, id, bob)).statusCode).toBe(201);
+        expect(await vouches(bob)).toEqual({ [ts]: 1 });
+        expect((await answer(bob, id, "accepted")).statusCode).toBe(200);
+        expect(await vouches(bob)).toEqual({ [ts]: 2, [design]: 2 });
+
+        expect((await call(ann, "DELETE", `/projects/${id}/vote`)).statusCode).toBe(204);
+        expect(await vouches(bob)).toEqual({ [ts]: 1, [design]: 1 });
+        expect(await vouches(owner)).toEqual({ [ts]: 1, [design]: 1 });
+      });
     });
   },
 );

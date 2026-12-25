@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.31.0
+  version: 0.32.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -4918,7 +4918,8 @@ paths:
         Répéter le +1 ne change rien. 20 actions (+1, changement de compétences ou retrait) par membre
         sur 24 h glissantes. `skillIds` (tranche 7) : compétences du projet que le votant confirme ;
         remplace la liste ; absent = garder la liste actuelle. Écrit un événement `project_vote.changed`
-        (un par vote, réécrit à chaque changement, avec `skillIds`).
+        (un par vote, réécrit à chaque changement, avec `skillIds`). Un +1 soutient le propriétaire et les
+        co-contributeurs du moment ; il ne s'étend à un nouveau venu qu'avec `includeTeam` (tranche 10).
       security:
         - bearerAuth: []
       requestBody:
@@ -5187,7 +5188,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProjectResponse"
         "400":
-          description: "`invalid_body`"
+          description: "`invalid_body`, `skill_not_on_project`"
           content:
             application/json:
               schema:
@@ -8381,8 +8382,14 @@ components:
 
     ProjectVoteResponse:
       type: object
-      required: [voteCount, viewerHasVoted, skillVouches, viewerVouchedSkillIds]
+      required: [voteCount, viewerHasVoted, skillVouches, viewerVouchedSkillIds, viewerVoteMissingIds]
       properties:
+        viewerVoteMissingIds:
+          type: array
+          description: Co-contributeurs (ids de membres) que le +1 actif n'inclut pas (tranche 10)
+          items:
+            type: string
+            format: uuid
         skillVouches:
           type: array
           items:
@@ -8403,6 +8410,12 @@ components:
       type: object
       additionalProperties: false
       properties:
+        includeTeam:
+          type: boolean
+          enum: [true]
+          description: |
+            Ajoute à un +1 actif les membres arrivés depuis (une action de la limite quotidienne).
+            Un nouveau +1 inclut toujours toute l'équipe (tranche 10).
         skillIds:
           type: array
           maxItems: 10
@@ -8454,11 +8467,18 @@ components:
     UpdateMyContributionBody:
       type: object
       additionalProperties: false
-      required: [status]
+      description: "`status`, ou `skillIds` seul une fois dans l'équipe. `skillIds` n'accompagne que `accepted`."
       properties:
         status:
           type: string
           enum: [accepted, declined, left]
+        skillIds:
+          type: array
+          maxItems: 10
+          description: Compétences du projet que le membre a mises en œuvre (tranche 10). Remplace la liste.
+          items:
+            type: string
+            format: uuid
 
     ProjectInvitation:
       type: object
@@ -8466,8 +8486,12 @@ components:
       properties:
         project:
           type: object
-          required: [id, title, summary]
+          required: [id, title, summary, skills]
           properties:
+            skills:
+              type: array
+              items:
+                $ref: "#/components/schemas/Skill"
             id:
               type: string
               format: uuid
@@ -8603,6 +8627,18 @@ components:
           description: +1 actifs qui confirment chaque compétence du projet (tranche 7)
           items:
             $ref: "#/components/schemas/ProjectSkillVouch"
+        viewerVoteMissingIds:
+          type: array
+          description: Sur `GET /projects/{id}` avec un +1 actif, co-contributeurs arrivés depuis (tranche 10)
+          items:
+            type: string
+            format: uuid
+        viewerContributionSkillIds:
+          type: array
+          description: Sur `GET /projects/{id}` pour un co-contributeur, compétences qu'il a cochées (tranche 10)
+          items:
+            type: string
+            format: uuid
         viewerVouchedSkillIds:
           type: array
           description: Sur `GET /projects/{id}`, compétences confirmées par la personne connectée
