@@ -17,6 +17,7 @@ import { denylistPatterns, projects, users } from "../db/schema";
 import { localProjectCoverStorage } from "../lib/project-cover-storage";
 import { COVER_MAX_BYTES } from "../services/project-cover-image";
 import { ensureMigrated } from "../test/ensure-migrated.js";
+import { hubOfProject } from "../test/hub-of-project.js";
 import { COVER_UPLOADS_PER_HOUR } from "./project-cover";
 
 type User = { id: string };
@@ -165,7 +166,9 @@ describe.skipIf(!process.env.DATABASE_URL)("project covers (database)", () => {
       version: first,
       alt: "A map of Bordeaux.",
     });
-    const hub = JSON.parse((await call(alice, "GET", "/projects")).payload) as ProjectsResponse;
+    const hub = JSON.parse(
+      (await call(alice, "GET", await hubOfProject(db, projectId))).payload,
+    ) as ProjectsResponse;
     expect(hub.items.find((one) => one.id === projectId)?.cover?.version).toBe(first);
     await expectError(
       await call(alice, "PATCH", `/projects/${projectId}`, { coverAlt: `a ${denied} map` }),

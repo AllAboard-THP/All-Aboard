@@ -24,6 +24,7 @@ import { createGithubClient, getGithubConfig } from "../lib/github-api";
 import { RECHECK_AFTER_MS, runDueRepositoryChecks } from "../services/project-repo-check";
 import { ensureMigrated } from "../test/ensure-migrated.js";
 import { createFakeGithub } from "../test/fake-github.js";
+import { hubOfProject } from "../test/hub-of-project.js";
 import { REPO_CHECKS_PER_HOUR } from "./github-account";
 
 type User = { id: string };
@@ -313,7 +314,9 @@ describe.skipIf(!process.env.DATABASE_URL)("verified repositories (database)", (
       // The rest is between the owner and GitHub.
       expect(seen.repoCheck).toBeUndefined();
       expect((await read(alice, id)).repoCheck).toEqual({ status: "verified" });
-      const hub = JSON.parse((await call(bob, "GET", "/projects")).payload) as ProjectsResponse;
+      const hub = JSON.parse(
+        (await call(bob, "GET", await hubOfProject(db, id))).payload,
+      ) as ProjectsResponse;
       expect(hub.items.find((one) => one.id === id)?.repoProof?.kind).toBe("owner");
       const card = await call(null, "GET", `/users/${alice.id}/projects`);
       expect((JSON.parse(card.payload) as UserProjectsResponse).items[0]?.repoProof?.kind).toBe(
