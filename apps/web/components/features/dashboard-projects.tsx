@@ -2,12 +2,10 @@ import type { MyProjectApplication, Project, ProjectInvitation } from "@allaboar
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { Alert, AlertDescription } from "@allaboard/ui/components/alert";
-import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { Panel } from "@allaboard/ui/components/panel";
-import { PlusOnes } from "@allaboard/ui/components/plus-ones";
 import { Row, RowFooter, RowMeta, Rows, RowText, RowTitle } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
@@ -15,6 +13,7 @@ import { ProjectInvitationAnswer } from "@/components/features/project-invitatio
 import { ProjectInvitationTerms } from "@/components/features/project-invitation-terms";
 import { ProjectLeaveButton } from "@/components/features/project-leave-button";
 import { ProjectMyApplications } from "@/components/features/project-my-applications";
+import { hasProjectStates, ProjectStates } from "@/components/features/project-states";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format-datetime";
@@ -31,7 +30,6 @@ type Props = {
 export async function DashboardProjects({ userId, items, invitations, applications }: Props) {
   const t = await getTranslations("projects.dashboard");
   const tCard = await getTranslations("profile.public.projects");
-  const tHub = await getTranslations("projects.hub");
   const tHelp = await getTranslations("projects.help");
   const tInvitation = await getTranslations("projects.invitation");
   const locale = (await getLocale()) as AppLocale;
@@ -122,16 +120,7 @@ export async function DashboardProjects({ userId, items, invitations, applicatio
                   </RowTitle>
                 }
                 status={
-                  item.voteCount > 0 || item.lookingForHelp ?
-                    <>
-                      {item.lookingForHelp ?
-                        <Badge data-testid="project-looking-for-help">{tHub("lookingForHelp")}</Badge>
-                      : null}
-                      {item.voteCount > 0 ?
-                        <PlusOnes className="text-[1.35rem]" text={tCard("votes", { count: item.voteCount })} />
-                      : null}
-                    </>
-                  : undefined
+                  hasProjectStates(item) ? <ProjectStates project={item} /> : undefined
                 }
                 footer={
                   <RowFooter

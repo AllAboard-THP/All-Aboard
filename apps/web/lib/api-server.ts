@@ -1799,6 +1799,7 @@ function withProjectDefaults(project: Project): Project {
     skills: project.skills ?? [],
     contributors: project.contributors ?? [],
     newContributors: project.newContributors ?? [],
+    openSpots: project.openSpots ?? [],
     skillVouches: project.skillVouches ?? [],
   };
 }

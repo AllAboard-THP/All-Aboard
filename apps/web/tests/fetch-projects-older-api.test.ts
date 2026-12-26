@@ -25,6 +25,7 @@ describe("project reads while the API is one version behind the site", () => {
     answer({ items: [older], page: 1, hasMore: false });
     const hub = await fetchProjects("token", "");
     expect(hub.ok && [hub.data.hasMore, hub.data.items[0]!.contributors]).toEqual([false, []]);
+    expect(hub.ok && hub.data.items[0]!.openSpots).toEqual([]);
     answer({ items: [older] });
     const profile = await fetchUserProjects("u-1");
     expect(profile.ok && profile.data.items[0]!.contributors).toEqual([]);

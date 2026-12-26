@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.38.0
+  version: 0.39.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -4861,6 +4861,8 @@ paths:
         Projets non supprimés, 24 par page. `sort=recent` (défaut) : plus récents d'abord ;
         `sort=top` : plus de +1 actifs d'abord, puis plus récents. `skill` : slug ou id d'une compétence
         (inconnue : liste vide). `help=1` : seulement les projets qui cherchent de l'aide (tranche 8).
+        `spots=1` : seulement les projets qui ont une place à pourvoir ; `skill` est alors une compétence
+        cherchée par ces places, et non une compétence du projet (tranche 17).
       security:
         - bearerAuth: []
       parameters:
@@ -4875,6 +4877,11 @@ paths:
           schema:
             type: string
         - name: help
+          in: query
+          schema:
+            type: string
+            enum: ["1"]
+        - name: spots
           in: query
           schema:
             type: string
@@ -9504,6 +9511,22 @@ components:
           enum: [pending, declined]
           description: The signed-in viewer's own application. Absent when they can apply
 
+    ProjectOpenSpot:
+      type: object
+      description: What a list says of an open spot (slice 17)
+      required: [id, title, skills]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        skills:
+          type: array
+          description: Skills wanted, on the project or not
+          items:
+            $ref: "#/components/schemas/Skill"
+
     CreateProjectSpotBody:
       type: object
       additionalProperties: false
@@ -9863,7 +9886,7 @@ components:
 
     Project:
       type: object
-      required: [id, title, summary, skills, owner, contributors, voteCount, skillVouches, lookingForHelp, createdAt, updatedAt]
+      required: [id, title, summary, skills, owner, contributors, voteCount, skillVouches, lookingForHelp, openSpots, createdAt, updatedAt]
       properties:
         contributors:
           type: array
@@ -9880,6 +9903,11 @@ components:
           description: On `GET /projects/{id}`, spots open now. None when the team is full
           items:
             $ref: "#/components/schemas/ProjectSpot"
+        openSpots:
+          type: array
+          description: Spots open now, in short, in every project read (slice 17). None when the team is full
+          items:
+            $ref: "#/components/schemas/ProjectOpenSpot"
         viewerInvitation:
           type: object
           description: Sur `GET /projects/{id}`, invitation en attente de la personne connectée

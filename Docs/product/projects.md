@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slice 16 (spots, applications, confirmation) is built, slice 17 (finding one in the hub) is specified ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slices 16 (spots, applications, confirmation) and 17 (finding one in the hub) are built ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)).
 
 ---
 
@@ -919,11 +919,11 @@ The other rules below were settled while writing this spec, and can be changed w
 - Applications never show in a public response, even as a number.
 - The message is erased when the application is withdrawn, not selected, or closed. It stays for an accepted one, which both can read, until the member leaves the team.
 
-### Slice 17 — Finding a spot
+### Slice 17 — Finding a spot (built)
 
 - **Hub card**: "1 open spot" or "2 open spots" as a state, next to "Looking for help".
-- **Hub filter**: "Open spots", `GET /projects?spots=1`, combined with `sort`, `skill`, `help` and `page`. With this filter, `skill` looks at the skills **wanted by the spots** instead of those of the project, and the card names the matching spots under the summary.
-- Empty state with the filter: "No project has an open spot right now", or "No open spot for this skill".
+- **Hub filter**: "Open spots", `GET /projects?spots=1`, combined with `sort`, `skill`, `help` and `page`. With this filter, `skill` looks at the skills **wanted by the spots** instead of those of the project, and the card names the matching spots under the summary. A project that already uses the skill, but looks for another one, does not match.
+- Empty state with the filter: "No project has an open spot right now", or "No open spot for CSS right now", then how to open one.
 - **Profile card and `/dashboard/projects`**: the same state.
 - A project whose team is full, or whose spots are all older than 30 days, does not match. The condition lives in one place, shared by the state, the filter and the project page.
 

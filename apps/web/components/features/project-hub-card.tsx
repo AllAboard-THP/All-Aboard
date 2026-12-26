@@ -1,12 +1,12 @@
-import type { Project } from "@allaboard/types";
+import type { Project, ProjectOpenSpot } from "@allaboard/types";
 import { getTranslations } from "next-intl/server";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@allaboard/ui/components/avatar";
 import { Badge } from "@allaboard/ui/components/badge";
-import { PlusOnes } from "@allaboard/ui/components/plus-ones";
 import { Row, RowFooter, RowMeta, RowText, RowTitle } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { hasProjectStates, ProjectStates } from "@/components/features/project-states";
 import { Link } from "@/i18n/navigation";
 import { coverSrc } from "@/lib/project-cover";
 
@@ -16,11 +16,16 @@ function initials(name: string): string {
   return letters.toUpperCase();
 }
 
+type Props = {
+  project: Project;
+  /** With the "Open spots" filter: those that match, named under the summary (slice 17). */
+  spots?: ProjectOpenSpot[];
+};
+
 /** One project in the hub: title, summary, owner, skills, +1s, GitHub and demo. */
-export async function ProjectHubCard({ project }: { project: Project }) {
+export async function ProjectHubCard({ project, spots = [] }: Props) {
   const t = await getTranslations("projects.hub");
   const tRepo = await getTranslations("projects.repo");
-  const tVotes = await getTranslations("profile.public.projects");
   const skills = project.skills.map((skill) => skill.label);
 
   return (
@@ -33,16 +38,7 @@ export async function ProjectHubCard({ project }: { project: Project }) {
         </RowTitle>
       }
       status={
-        project.voteCount > 0 || project.lookingForHelp ?
-          <>
-            {project.lookingForHelp ?
-              <Badge data-testid="project-looking-for-help">{t("lookingForHelp")}</Badge>
-            : null}
-            {project.voteCount > 0 ?
-              <PlusOnes className="text-[1.35rem]" text={tVotes("votes", { count: project.voteCount })} />
-            : null}
-          </>
-        : undefined
+        hasProjectStates(project) ? <ProjectStates project={project} /> : undefined
       }
       footer={
         <RowFooter
@@ -97,6 +93,14 @@ export async function ProjectHubCard({ project }: { project: Project }) {
           />
         </div>
       : <RowText className="line-clamp-2">{project.summary}</RowText>}
+      {spots.length > 0 ?
+        <RowText className="text-foreground" data-testid="project-hub-spots">
+          {t("spotNames", {
+            count: spots.length,
+            titles: spots.map((spot) => t("spotName", { title: spot.title })).join(", "),
+          })}
+        </RowText>
+      : null}
     </Row>
   );
 }

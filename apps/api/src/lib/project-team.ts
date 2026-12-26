@@ -104,17 +104,14 @@ export function contributedProjectIds(
     );
 }
 
-/** Seats taken: co-contributors and invitations waiting for an answer. */
+/** A seat taken: a co-contributor, or an invitation waiting for an answer. */
+export const takenSeat = or(eq(projectContributors.status, "accepted"), liveInvitation)!;
+
 export async function countTakenSeats(db: Reader, projectId: string): Promise<number> {
   const [row] = await db
     .select({ value: count() })
     .from(projectContributors)
-    .where(
-      and(
-        eq(projectContributors.projectId, projectId),
-        or(eq(projectContributors.status, "accepted"), liveInvitation),
-      ),
-    );
+    .where(and(eq(projectContributors.projectId, projectId), takenSeat));
   return row?.value ?? 0;
 }
 
