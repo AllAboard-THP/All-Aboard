@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). A verified GitHub repository: slice 14 (connect GitHub) is built, slice 15 (co-contributors) is specified, not built ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project, are specified: slices 16 and 17 ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)).
 
 ---
 
@@ -300,7 +300,7 @@ Nothing. Help requests are not published, and the project's claim does not chang
 
 ### Out of scope
 
-- Contribution spots and applications, invitations: with co-contributors (idea 7).
+- Invitations: slice 9. Open spots and applications: slices 16 and 17.
 - Questions from other members about a project.
 - A stored type ("review" or "help"): the title and text say it.
 - Linking an existing help request to a project, or moving one to another project.
@@ -500,7 +500,7 @@ One PR each, in this order. Between 9 and 10, a +1 still supports the owner only
 
 ### Out of scope
 
-- Contribution spots and applications, and requests to join a project.
+- Open spots and applications: slices 16 and 17.
 - Invitation links, member search, inviting someone who has no account.
 - Edit rights for co-contributors, and handing the project over to another owner.
 - A role or a text per co-contributor ("design", "backend"): the ticked skills say it for now.
@@ -825,11 +825,193 @@ One PR each, in this order. The OAuth app of dev is needed to try slice 14 for r
 
 ---
 
+## Slices 16 and 17 — Open spots, specified 2026-12-26
+
+**Why.** A project can ask for help with a problem (slice 8) and name the people who built it (slices 9 to 11), but nobody can find a project to join. The owner has to know the person already, since there is no member search. These two slices let the owner say which people the project needs, and let any member offer to join. It is the second half of idea 6 of [projects-ideas.md](projects-ideas.md).
+
+**Not a mission.** A mission is posted by a mentor, who validates the work and gives an experience certification. An open spot is posted by any project owner, and leads to the project's team. No pay field, no deadline, no certification.
+
+### Decisions (2026-12-26)
+
+| Question | Decision |
+| --- | --- |
+| What the owner publishes | **Named spots**, 3 open at most, each with a title, a few lines and the skills wanted. A member applies to one of them |
+| What accepting an application does | **The member joins the team at once.** They read and accepted the terms when applying, so there is no second step |
+| When someone who joined through a spot is credited | **Once the owner confirms that they contributed.** Until then a +1 does not include them, and nothing about them goes on Intuition |
+
+The other rules below were settled while writing this spec, and can be changed when it is reviewed.
+
+**Why confirm.** An invitation says "I built this with Bob". A spot says "Bob would like to build this with me". The claim on Intuition reads `contributedTo` and cannot be erased, so it must not be written for someone who has done nothing yet.
+
+### Journey
+
+1. Alice needs a designer for "Bike map". On her project she opens "Team", then "Open a spot": "Design of the home page", three lines, and the skill Figma.
+2. The project page shows the spot, and the hub shows "1 open spot" on the card. Carol filters the hub on open spots and Figma, and finds it.
+3. Carol clicks "Apply". She reads what will be public and what can go on Intuition, writes a few lines, and sends.
+4. Alice sees a count on the "Projects" sidebar entry. On the team page she reads Carol's message, opens her profile, and accepts.
+5. Carol is on the team. The spot is filled and leaves the page. The page says "By Alice, with Bob", then "Just joined: Carol". Carol sees the answer in "My projects", and can ask for help for the project.
+6. Two weeks later, the team page shows "Carol, 8 verified commits". Alice clicks "Has contributed". The page now says "with Bob and Carol", the project shows on Carol's profile, and the next +1s include her.
+7. Dan gave a +1 before that. He sees "Your +1 does not include Carol" and can include her, as in slice 10.
+
+### Slice 16 — Spots, applications and confirmation
+
+**Opening a spot**
+
+- Owner only, from the team page. Title (3 to 80 characters), description (10 to 500), and up to 5 skills from the catalogue. They do not have to be skills of the project: a project looks for what it does not have.
+- One spot is one person. For two developers, the owner opens two.
+- **3 open spots at most** per project, and never more than the seats left on the team (5 co-contributors, pending invitations included). **10 spots opened per owner** in a rolling 24 hours.
+- Title and description are moderated like the project's text (**422** `content_rejected`). A project report covers its spots.
+- A spot shows for **30 days**, computed on read, like a help request on a project. The owner can then open it again for 30 more. They can edit it at any time, or close it.
+- An open spot does not hold a seat: invitations still work. If the team fills up, the spots stop showing until a seat is free, and the team page says why.
+
+**Applying**
+
+- Any signed-in member who is not on the team. Logged out, "Apply" leads to the login page and back to the project.
+- Before sending, the member reads the same terms as before accepting an invitation, with one more sentence: they show as "Just joined" first, and the owner confirms their contribution later. If they gave the project a +1, they read that it is withdrawn when they are accepted.
+- A message of 10 to 500 characters, moderated. Only the owner and the applicant can read it.
+- **10 applications per member** in a rolling 24 hours. One application per spot. Applying to two spots of the same project is allowed.
+- A member with a pending invitation to this project answers it instead (**409** `already_invited`).
+- Refused when either one blocked the other (**403** `blocked`). Blocking withdraws the pending applications between the two.
+- The member can withdraw while it is pending, and apply again. After "Not selected", they cannot apply to the same spot again.
+- An application waits **30 days**. After that the owner can no longer accept it: nobody should join a team because of something they wrote months ago. The member can send it again.
+
+**Answering**
+
+- The team page lists the applications by spot, oldest first: name, link to the profile, message, date, then "Accept", "Not selected" and "Write to Carol".
+- **Accepting**, in one transaction on a locked project row:
+  - the member joins the team, not confirmed yet;
+  - the spot is filled. The other applications to it are closed, and their authors read "Spot filled";
+  - the member's other applications and any pending invitation for this project are closed;
+  - their +1 on the project, if any, is withdrawn, as when accepting an invitation;
+  - the skills of the spot that are also on the project are ticked for them. They can change them;
+  - if they connected GitHub, the repository check of slice 15 starts.
+- Refused if the team is full (**409** `team_full`).
+- "Not selected" gives no reason. The applicant reads it in "My projects".
+- The 30-day wait after leaving or declining an invitation (slice 9) does not apply: it protects a member from an owner who insists, and here the member asks.
+
+**Someone who just joined**
+
+| | Just joined | Confirmed |
+| --- | --- | --- |
+| Holds a seat, can leave, can be removed | Yes | Yes |
+| Asks for help for the project, checks their commits | Yes | Yes |
+| Gives the project a +1 | No | No |
+| On the project page | "Just joined: Carol", after the team | "with Bob and Carol" |
+| Counted in "and 2 others" in the hub | No | Yes |
+| Project on their public profile | No | Yes |
+| In "My projects" | Yes, "Just joined" | Yes |
+| Included in +1s, skills recognised | No | Yes |
+| Claim and deposits on Intuition | No | At the next +1 that includes them |
+
+- **"Has contributed"** is a button of the team page, for the owner only, next to the member's verified commits when there are some (slice 15). Commits do not confirm by themselves: a designer has none, and one commit may be a typo.
+- It cannot be undone. The owner can still remove the person, under the rules of slice 9.
+- Confirming someone does not extend the +1s already given: voters read "Your +1 does not include Carol".
+- Members who accept an **invitation** are confirmed at once, as today. Someone confirmed once stays so if they leave and come back.
+- If the owner never confirms, the member can write to them, or leave. An admin does not confirm in their place.
+
+**Telling people**
+
+- No push and no e-mail, as for invitations. The count on the "Projects" sidebar entry adds the applications waiting for the owner, and the answers the applicant has not seen yet.
+- `/dashboard/projects` gains "My applications": project, spot, date, state ("Waiting", "Accepted", "Not selected", "Spot filled", "Expired"), and "Withdraw". An answer shows there for 30 days.
+
+**Privacy**
+
+- Applications never show in a public response, even as a number.
+- The message is erased when the application is withdrawn, not selected, or closed. It stays for an accepted one, which both can read, until the member leaves the team.
+
+### Slice 17 — Finding a spot
+
+- **Hub card**: "1 open spot" or "2 open spots" as a state, next to "Looking for help".
+- **Hub filter**: "Open spots", `GET /projects?spots=1`, combined with `sort`, `skill`, `help` and `page`. With this filter, `skill` looks at the skills **wanted by the spots** instead of those of the project, and the card names the matching spots under the summary.
+- Empty state with the filter: "No project has an open spot right now", or "No open spot for this skill".
+- **Profile card and `/dashboard/projects`**: the same state.
+- A project whose team is full, or whose spots are all older than 30 days, does not match. The condition lives in one place, shared by the state, the filter and the project page.
+
+### Data model
+
+**`project_spots`**
+
+| Column | Notes |
+| --- | --- |
+| `id`, `project_id` | uuid. Cascade on the project |
+| `title`, `description` | Moderated |
+| `status` | `open` \| `filled` \| `closed` |
+| `opened_at` | Start of the 30 days and of the daily limit. Reset when it is opened again |
+| `created_at`, `updated_at` | |
+
+Index on `(project_id, status)`. **`project_spot_skills`**: `(spot_id, skill_id)`, unique together, cascade on the spot, index on `skill_id`.
+
+**`project_applications`**
+
+| Column | Notes |
+| --- | --- |
+| `id` | uuid |
+| `spot_id`, `applicant_id` | Unique together, cascade on both. Applying again reuses the row |
+| `message` | Nullable: erased as described above |
+| `status` | `pending` \| `accepted` \| `declined` \| `withdrawn` \| `closed` |
+| `applied_at` | Start of the 30 days and of the daily limit |
+| `answered_at`, `seen_at` | For the count of answers not seen yet |
+
+Index on `(applicant_id, status)`.
+
+**`project_contributors.confirmed_at`**: nullable. The migration sets it to `status_changed_at` for every accepted row, and for those who left or were removed after being on the team, so that nothing changes for existing teams. Everything about credit reads this column: +1s, vouches, profile, hub count, claims.
+
+### API
+
+| Route | Slice | Change |
+| --- | --- | --- |
+| `POST /projects/:id/spots` | 16 | Owner: `{ title, description, skillIds }`. **403** `forbidden`; **404** `skill_not_found`; **409** `too_many_spots`, `team_full`; **422** `content_rejected`; **429** `rate_limited` |
+| `PATCH /projects/:id/spots/:spotId` | 16 | Owner: the same fields, or `{ status: "open" \| "closed" }`. A filled spot does not change: **409** `spot_filled` |
+| `PUT /projects/:id/spots/:spotId/application` | 16 | The member: `{ message }`. **400** `own_project`; **403** `blocked`; **409** `spot_not_open`, `already_contributor`, `already_invited`, `already_applied`, `application_declined`; **422** `content_rejected`; **429** `rate_limited` |
+| `DELETE /projects/:id/spots/:spotId/application` | 16 | The member withdraws. **404** `application_not_found` |
+| `GET /projects/:id/applications` | 16 | Owner only: spots in every state, with their pending applications |
+| `PATCH /projects/:id/applications/:applicationId` | 16 | Owner: `{ status: "accepted" \| "declined" }`. **409** `application_not_pending`, `team_full` |
+| `PATCH /projects/:id/contributors/:userId` | 16 | Owner: `{ confirmed: true }`. **404** `contributor_not_found`. Again changes nothing |
+| `GET /me/project-applications`, `POST /me/project-applications/seen` | 16 | The member's applications; marks the answers as seen |
+| `GET /me/badges` | 16 | Gains `projectApplications` (waiting for the owner) and `projectAnswers` (not seen by the applicant) |
+| `GET /projects/:id` | 16 | Gains `spots` (open ones: id, title, description, skills, date), public. With a session, the viewer's own application on each |
+| Every project read | 16 | `contributors` lists confirmed members only; `newContributors` the others |
+| `GET /projects/:id/contributors` | 16 | Each member gains `confirmed` and `repoProof?` |
+| `GET /projects` | 17 | `spots=1` filter; `Project` gains `openSpots: { id, title, skills }[]` |
+
+An older web app keeps working during a deployment: it does not know `newContributors`, and shows those members nowhere.
+
+### On Intuition
+
+Nothing new. An open spot, an application and joining write nothing. A confirmed member gets their claim at the first +1 that includes them, as in slice 11, and holds one of the project's 10.
+
+### Delivery
+
+| Slice | Scope | Migration | Web3 |
+| --- | --- | --- | --- |
+| 16 — Spots, applications and confirmation | Tables, team page, project page, "My applications", counts, "Has contributed" | Yes | None (joining can queue the withdrawal of the member's own +1) |
+| 17 — Finding a spot | Hub state and filter, profile card and dashboard | None | None |
+
+One PR each, in this order. Slice 16 is useful alone: spots show on public project pages, which can be shared. Confirmation cannot wait for slice 17, otherwise the first +1 would write a claim for someone who just joined.
+
+### Tests
+
+- **API, slice 16**: only the owner opens, edits, closes and answers; each refusal of the tables above; 3 spots, seats left, daily limits; a spot and an application older than 30 days; accepting fills the spot, closes the others, withdraws the member's +1 and ticks the right skills; two applications accepted at once for the last seat; blocking; messages erased, and never in a public response.
+- **API, confirmation**: someone who just joined is in no +1, vouch, profile or claim, and in "My projects"; confirming opens "Include Carol" and changes no earlier +1; an invitation confirms at once; leaving and coming back; teams from before the migration are unchanged.
+- **API, slice 17**: the filter with `skill`, `sort`, `help` and `page`; full teams, filled, closed and expired spots left out.
+- **Web**: spot form, the application dialog with its terms and the +1 warning, login and back, each state of an application, the counts.
+- **Browser**: the journey above from end to end with three accounts, in French and English, at 390 and 320 px.
+
+### Out of scope
+
+- Pay, deadlines, working hours: a mission is the place for them.
+- Suggesting spots to members from their skills, or members to owners.
+- Sharing a spot on its own page, or in the feed (idea 8).
+- Push or e-mail notifications.
+- Applying without a spot ("I would like to join"), and letting co-contributors open spots or answer.
+
+---
+
 ## Open questions
 
 1. ~~Turn the on-chain +1 on or keep it off by default?~~ **On by default** (decided 2026-12-19).
 2. ~~Unauthenticated GitHub API~~: 60 requests per hour per server IP. The OAuth app of slice 14 raises it to 5,000, so no `GITHUB_TOKEN` is needed (specified 2026-12-25). Until then, the API reads a token when set (slice 2).
-3. ~~Co-contributors~~: invited by the owner, each with their own `contributedTo` claim, slices 9 to 11 (specified 2026-12-23). Contribution spots (places and skills wanted) come later.
+3. ~~Co-contributors~~: invited by the owner, each with their own `contributedTo` claim, slices 9 to 11 (specified 2026-12-23). Open spots (places and skills wanted) follow in slices 16 and 17 (specified 2026-12-26).
 4. ~~Contents of `/projects`~~: list with sort and skill filter, slice 6 (specified 2026-12-20).
 5. ~~Skills evidence~~: yes, through the +1 by skill, slice 7 (specified 2026-12-20).
 6. ~~Indexing of public project pages~~: `noindex` until members have a visibility setting (decided 2026-12-20).
