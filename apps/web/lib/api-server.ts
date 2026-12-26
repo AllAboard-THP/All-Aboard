@@ -29,7 +29,9 @@ import type {
   MentorFeedResponse,
   MissionResponse,
   Project,
+  MyProjectApplicationsResponse,
   ProjectInvitationsResponse,
+  ProjectSpotsResponse,
   ProjectResponse,
   ProjectTeamResponse,
   ProjectsResponse,
@@ -1221,10 +1223,13 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
   if (typeof json !== "object" || json === null) {
     throw new Error("Invalid badges payload");
   }
-  const { unreadMessages, answeredHelpRequests, projectInvitations } = json as Record<
-    string,
-    unknown
-  >;
+  const {
+    unreadMessages,
+    answeredHelpRequests,
+    projectInvitations,
+    projectApplications,
+    projectAnswers,
+  } = json as Record<string, unknown>;
   if (typeof unreadMessages !== "number" || typeof answeredHelpRequests !== "number") {
     throw new Error("Invalid badges payload");
   }
@@ -1232,6 +1237,8 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
     unreadMessages,
     answeredHelpRequests,
     projectInvitations: typeof projectInvitations === "number" ? projectInvitations : 0,
+    projectApplications: typeof projectApplications === "number" ? projectApplications : 0,
+    projectAnswers: typeof projectAnswers === "number" ? projectAnswers : 0,
   };
 }
 
@@ -1791,6 +1798,7 @@ function withProjectDefaults(project: Project): Project {
     ...project,
     skills: project.skills ?? [],
     contributors: project.contributors ?? [],
+    newContributors: project.newContributors ?? [],
     skillVouches: project.skillVouches ?? [],
   };
 }
@@ -1843,6 +1851,29 @@ export async function fetchProjectInvitations(
   }));
 }
 
+/** Spots with who applied to them (`GET /projects/:id/applications`, slice 16): owner only. */
+export function fetchProjectSpots(
+  id: string,
+  accessToken: string,
+): Promise<FetchJsonResult<ProjectSpotsResponse>> {
+  return fetchTypedJson<ProjectSpotsResponse>(
+    `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}/applications`,
+    bearer(accessToken),
+    "Project spots",
+  );
+}
+
+/** The viewer's applications to spots (`GET /me/project-applications`, slice 16). */
+export function fetchMyProjectApplications(
+  accessToken: string,
+): Promise<FetchJsonResult<MyProjectApplicationsResponse>> {
+  return fetchTypedJson<MyProjectApplicationsResponse>(
+    `${getApiBaseUrl()}/me/project-applications`,
+    bearer(accessToken),
+    "My project applications",
+  );
+}
+
 /** Projects hub (`GET /projects`, slice 6). `query` starts with `?` or is empty. */
 export async function fetchProjects(
   accessToken: string,
@@ -1867,13 +1898,17 @@ export function fetchUserProjectSkillVouches(
   );
 }
 
-/** Profile "Projects" card (`GET /users/:id/projects`). */
+/**
+ * Profile "Projects" card (`GET /users/:id/projects`). With the member's own
+ * token, also those they joined and wait to be credited for (slice 16).
+ */
 export async function fetchUserProjects(
   userId: string,
+  accessToken?: string,
 ): Promise<FetchJsonResult<UserProjectsResponse>> {
   const result = await fetchTypedJson<UserProjectsResponse>(
     `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/projects`,
-    { cache: "no-store" },
+    accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Projects",
   );
   return mapData(result, (data) => ({ ...data, items: data.items.map(withProjectDefaults) }));

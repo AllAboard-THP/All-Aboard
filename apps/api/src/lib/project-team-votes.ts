@@ -3,7 +3,7 @@
  * always, and the co-contributors listed in `project_vote_contributors`. A +1
  * never extends by itself to someone who joins later.
  */
-import { and, asc, desc, eq, exists, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
 import type { Skill } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import {
@@ -20,7 +20,10 @@ import {
 type Reader = Pick<AppDatabase, "select">;
 type Writer = Pick<AppDatabase, "select" | "insert" | "update" | "delete">;
 
-/** Members of the team an active +1 does not include, in the order they joined. */
+/**
+ * Members of the team an active +1 does not include, in the order they joined.
+ * Someone whose contribution is not confirmed yet is not one of them (slice 16).
+ */
 export async function missingFromVote(
   db: Reader,
   vote: { id: string; projectId: string },
@@ -32,6 +35,7 @@ export async function missingFromVote(
       and(
         eq(projectContributors.projectId, vote.projectId),
         eq(projectContributors.status, "accepted"),
+        isNotNull(projectContributors.confirmedAt),
         notExists(
           db
             .select({ one: sql`1` })

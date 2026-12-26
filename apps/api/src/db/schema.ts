@@ -1346,6 +1346,12 @@ export const projectContributors = pgTable(
     invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
     /** Last answer, departure or removal. */
     statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),
+    /**
+     * The owner says they contributed (slice 16): at once with an invitation, later
+     * for someone who joined through a spot. Null: no credit yet, in the app or
+     * on-chain. Kept when they leave.
+     */
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     /** Holds one of the project's 10 co-contributor claims (slice 11). */
     termsRequestedAt: timestamp("terms_requested_at", { withTimezone: true }),
     /** `(co-contributor) contributedTo (project)` on Intuition, created at the first +1 that includes them (ADR 0011 §2c). */
@@ -1366,6 +1372,79 @@ export const projectContributors = pgTable(
     uniqueIndex("project_contributors_project_user_unique").on(table.projectId, table.userId),
     index("project_contributors_project_status_idx").on(table.projectId, table.status),
     index("project_contributors_user_status_idx").on(table.userId, table.status),
+  ],
+);
+
+export const projectSpotStatusEnum = pgEnum("project_spot_status", ["open", "filled", "closed"]);
+
+/** Someone the project looks for (Docs/product/projects.md, slice 16). One spot, one person. */
+export const projectSpots = pgTable(
+  "project_spots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    status: projectSpotStatusEnum("status").notNull().default("open"),
+    /** Start of the 30 days it shows, and of the owner's daily limit. */
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("project_spots_project_status_idx").on(table.projectId, table.status)],
+);
+
+/** Skills a spot wants, on the project or not. */
+export const projectSpotSkills = pgTable(
+  "project_spot_skills",
+  {
+    spotId: uuid("spot_id")
+      .notNull()
+      .references(() => projectSpots.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id),
+  },
+  (table) => [
+    uniqueIndex("project_spot_skills_spot_skill_unique").on(table.spotId, table.skillId),
+    index("project_spot_skills_skill_idx").on(table.skillId),
+  ],
+);
+
+export const projectApplicationStatusEnum = pgEnum("project_application_status", [
+  "pending",
+  "accepted",
+  "declined",
+  "withdrawn",
+  /** The spot was filled by someone else, or closed. */
+  "closed",
+]);
+
+/** One row per spot and member: applying again reuses it. */
+export const projectApplications = pgTable(
+  "project_applications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    spotId: uuid("spot_id")
+      .notNull()
+      .references(() => projectSpots.id, { onDelete: "cascade" }),
+    applicantId: uuid("applicant_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Private. Erased unless the application is pending or accepted. */
+    message: text("message"),
+    status: projectApplicationStatusEnum("status").notNull().default("pending"),
+    /** Start of the 30 days it waits, and of the applicant's daily limit. */
+    appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    /** When the applicant read the answer. */
+    seenAt: timestamp("seen_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("project_applications_spot_applicant_unique").on(table.spotId, table.applicantId),
+    index("project_applications_applicant_status_idx").on(table.applicantId, table.status),
   ],
 );
 

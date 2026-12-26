@@ -48,7 +48,7 @@ describe("live navbar badges", () => {
         url === "/api/me/ws-token"
           ? Response.json({ token: "t", expiresIn: 60 }, { status: tokenStatus })
           : Response.json(
-              { unreadMessages: unread, answeredHelpRequests: 0, projectInvitations: 0 },
+              { unreadMessages: unread, answeredHelpRequests: 0, projectInvitations: 0, projectApplications: 0, projectAnswers: 0 },
               { status: badgesStatus },
             ),
       ),

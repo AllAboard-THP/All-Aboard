@@ -2,7 +2,7 @@
  * Co-contributors of a project (Docs/product/projects.md, slice 9). The team is
  * the owner and the members who accepted. Expiry is computed on read: no job.
  */
-import { and, asc, count, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type {
   ProjectContributor,
   ProjectInvitation,
@@ -11,9 +11,11 @@ import type {
 import type { AppDatabase } from "../db/client.js";
 import {
   helpRequests,
+  projectApplications,
   projectContributors,
   projectRepoProofs,
   projects,
+  projectSpots,
   projectVotes,
   users,
 } from "../db/schema.js";
@@ -84,12 +86,21 @@ export async function isProjectContributor(
 }
 
 /** Projects the member contributes to, for a `where` on `projects.id`. */
-export function contributedProjectIds(db: Reader, userId: string) {
+export function contributedProjectIds(
+  db: Reader,
+  userId: string,
+  /** Leaves out those they joined through a spot and wait to be credited for (slice 16). */
+  options: { confirmed?: boolean } = {},
+) {
   return db
     .select({ id: projectContributors.projectId })
     .from(projectContributors)
     .where(
-      and(eq(projectContributors.userId, userId), eq(projectContributors.status, "accepted")),
+      and(
+        eq(projectContributors.userId, userId),
+        eq(projectContributors.status, "accepted"),
+        options.confirmed ? isNotNull(projectContributors.confirmedAt) : undefined,
+      ),
     );
 }
 
@@ -117,6 +128,8 @@ export async function countRecentInvitations(db: Reader, ownerId: string): Promi
       and(
         eq(projects.ownerId, ownerId),
         gt(projectContributors.invitedAt, new Date(Date.now() - DAY_MS)),
+        // Joined through a spot: they asked, the owner did not invite.
+        or(ne(projectContributors.status, "accepted"), isNotNull(projectContributors.confirmedAt)),
       ),
     );
   return row?.value ?? 0;
@@ -129,12 +142,15 @@ const person = {
   avatarUrl: users.avatarUrl,
 };
 
-/** Accepted co-contributors per project, in the order they joined, with their claim. */
+/**
+ * Accepted co-contributors per project, in the order they joined, with their
+ * claim. `confirmed: false`: joined through a spot, no credit yet (slice 16).
+ */
 export async function loadContributors(
   db: Reader,
   projectIds: string[],
-): Promise<Map<string, ProjectContributor[]>> {
-  const byProject = new Map<string, ProjectContributor[]>();
+): Promise<Map<string, { person: ProjectContributor; confirmed: boolean }[]>> {
+  const byProject = new Map<string, { person: ProjectContributor; confirmed: boolean }[]>();
   if (projectIds.length === 0) return byProject;
   const rows = await db
     .select({ contributor: projectContributors, person })
@@ -150,7 +166,10 @@ export async function loadContributors(
   for (const { contributor, person: member } of rows) {
     const list = byProject.get(contributor.projectId) ?? [];
     const proof = projectProof(contributor);
-    list.push({ ...rowToPerson(member), ...(proof ? { proof } : {}) });
+    list.push({
+      person: { ...rowToPerson(member), ...(proof ? { proof } : {}) },
+      confirmed: contributor.confirmedAt !== null,
+    });
     byProject.set(contributor.projectId, list);
   }
   return byProject;
@@ -175,7 +194,9 @@ export async function loadTeam(db: Reader, projectId: string): Promise<ProjectTe
   const now = new Date();
   return rows.flatMap(({ row, person: member }): ProjectTeamMember[] => {
     const base = { person: rowToPerson(member), invitedAt: row.invitedAt.toISOString() };
-    if (row.status === "accepted") return [{ ...base, status: "accepted" }];
+    if (row.status === "accepted") {
+      return [{ ...base, status: "accepted", confirmed: row.confirmedAt !== null }];
+    }
     if (row.status === "pending") {
       return [{ ...base, status: isLiveInvitation(row, now) ? "pending" : "expired" }];
     }
@@ -259,6 +280,23 @@ export async function endContribution(
       and(
         eq(projectRepoProofs.projectId, row.projectId),
         eq(projectRepoProofs.userId, row.userId),
+      ),
+    );
+  // What they wrote to join was between the owner and a team member.
+  await tx
+    .update(projectApplications)
+    .set({ message: null })
+    .where(
+      and(
+        eq(projectApplications.applicantId, row.userId),
+        eq(projectApplications.status, "accepted"),
+        inArray(
+          projectApplications.spotId,
+          tx
+            .select({ id: projectSpots.id })
+            .from(projectSpots)
+            .where(eq(projectSpots.projectId, row.projectId)),
+        ),
       ),
     );
   // Their claim and the deposits already signed stay on-chain as history (slice 11).

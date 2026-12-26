@@ -7,6 +7,7 @@ import {
   projectVoteContributors,
   projectVotes,
 } from "../db/schema.js";
+import { closeProjectApplications } from "./project-spots.js";
 import { cancelUnsignedDeposits, INCLUSION_SOURCE } from "../intuition/unsigned-deposits.js";
 
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -47,6 +48,7 @@ export async function softDeleteProject(
       .from(projectVoteContributors)
       .where(inArray(projectVoteContributors.voteId, votes)),
   );
+  await closeProjectApplications(tx, projectId);
   // Nothing is left to look at.
   await tx
     .update(projectReports)

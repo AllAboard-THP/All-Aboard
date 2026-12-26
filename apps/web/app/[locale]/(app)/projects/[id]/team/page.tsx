@@ -4,7 +4,14 @@ import { getLocale } from "next-intl/server";
 
 import { ProjectTeamContent } from "@/components/features/project-team-content";
 import { redirect } from "@/i18n/navigation";
-import { fetchAuthMe, fetchConversations, fetchProject, fetchProjectTeam } from "@/lib/api-server";
+import {
+  fetchAuthMe,
+  fetchConversations,
+  fetchProject,
+  fetchProjectSpots,
+  fetchProjectTeam,
+  fetchSkills,
+} from "@/lib/api-server";
 
 export const dynamic = "force-dynamic";
 
@@ -30,13 +37,18 @@ export default async function ProjectTeamPage({ params }: Props) {
   }
   const project = result.data.item;
   const isOwner = me.ok && project.owner.id === me.data.userId;
-  const conversations = isOwner ? await fetchConversations(token!) : null;
+  const [conversations, spots, skills] =
+    isOwner ?
+      await Promise.all([fetchConversations(token!), fetchProjectSpots(id, token!), fetchSkills()])
+    : [];
   return (
     <ProjectTeamContent
       project={project}
       team={team.data}
       conversations={conversations?.ok ? conversations.data.items : []}
       isOwner={isOwner}
+      spots={spots?.ok ? spots.data.items : null}
+      skills={skills?.ok ? skills.data.items : []}
     />
   );
 }

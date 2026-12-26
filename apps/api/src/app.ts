@@ -45,6 +45,7 @@ import { registerProjectRoutes } from "./routes/projects.js";
 import { registerGithubAccountRoutes } from "./routes/github-account.js";
 import { registerProjectCoverRoutes } from "./routes/project-cover.js";
 import { registerProjectReportRoutes } from "./routes/project-reports.js";
+import { registerProjectSpotRoutes } from "./routes/project-spots.js";
 import { registerProjectTeamRoutes } from "./routes/project-team.js";
 import type { GithubFetch } from "./lib/github-readme.js";
 import { registerFeedRoutes } from "./routes/feed.js";
@@ -192,6 +193,7 @@ export async function buildApp(options?: BuildAppOptions) {
     githubFetch: options?.githubFetch,
   });
   registerProjectTeamRoutes(app, db);
+  registerProjectSpotRoutes(app, db, evaluateModeration);
   registerProjectReportRoutes(app, db);
   registerProjectCoverRoutes(app, db);
   registerGithubAccountRoutes(app, db, { githubFetch: options?.githubFetch });

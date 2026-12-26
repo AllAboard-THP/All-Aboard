@@ -26,6 +26,7 @@ import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
 import { projectProof } from "./project-proof.js";
 import { loadSkillsByProject } from "./project-skills.js";
 import { expiresAt, findContributor, isLiveInvitation, loadContributors } from "./project-team.js";
+import { loadOpenSpots } from "./project-spots.js";
 import { loadRepoCheck, loadRepoProofs, loadRepositories } from "./repo-proofs.js";
 import { contributorSkillIds, missingFromVote } from "./project-team-votes.js";
 
@@ -248,6 +249,11 @@ export async function loadProjects(
     }
   }
 
+  const team = (projectId: string, confirmed: boolean) =>
+    (contributors.get(projectId) ?? [])
+      .filter((one) => one.confirmed === confirmed)
+      .map(({ person }) => ({ ...person, ...repoProofs.of(projectId, person.id) }));
+
   return rows.map(({ project, owner }) => ({
     id: project.id,
     title: project.title,
@@ -273,10 +279,8 @@ export async function loadProjects(
       : {}),
     skills: skillsByProject.get(project.id) ?? [],
     owner: rowToPerson(owner),
-    contributors: (contributors.get(project.id) ?? []).map((person) => ({
-      ...person,
-      ...repoProofs.of(project.id, person.id),
-    })),
+    contributors: team(project.id, true),
+    newContributors: team(project.id, false),
     voteCount: votes.get(project.id) ?? 0,
     ...(options.viewerId ? { viewerHasVoted: viewerVoted.has(project.id) } : {}),
     ...(signatures.has(project.id) ? { viewerVoteSignature: signatures.get(project.id)! } : {}),
@@ -310,6 +314,7 @@ export async function loadProject(
     ...item,
     ...(repoCheck ? { repoCheck } : {}),
     helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [],
+    spots: await loadOpenSpots(db, id, viewerId),
     ...(own && isLiveInvitation(own) ?
       {
         viewerInvitation: {

@@ -14,12 +14,18 @@ type Props = {
   recipientId: string;
   recipientName: string;
   helpRequestId?: string;
+  /** Default: "Write to" with the name, as the main action of a profile. */
+  label?: string;
+  /** One action among others, in a list. */
+  quiet?: boolean;
 };
 
 export function StartConversationButton({
   recipientId,
   recipientName,
   helpRequestId,
+  label,
+  quiet = false,
 }: Props) {
   const t = useTranslations("messages");
   const tErrors = useTranslations("errors");
@@ -49,13 +55,14 @@ export function StartConversationButton({
     <div className="flex flex-col gap-2">
       <Button
         type="button"
+        {...(quiet ? { variant: "quiet" as const, size: "sm" as const } : {})}
         disabled={mutation.isPending}
         data-testid="start-conversation-button"
         onClick={() => mutation.mutate()}
       >
         {mutation.isPending ?
           t("startPending")
-        : t("startWith", { name: recipientName })}
+        : (label ?? t("startWith", { name: recipientName }))}
       </Button>
       {errorKey ?
         <p className="m-0 text-sm text-destructive" role="alert">

@@ -11,10 +11,12 @@ type Props = {
   value: string[];
   onChange: (next: string[]) => void;
   disabled?: boolean;
+  /** No more than this many ticked. */
+  max?: number;
 };
 
-/** Skills a co-contributor worked with, among the project's (projects.md, slice 10). */
-export function ProjectSkillPicker({ legend, skills, value, onChange, disabled }: Props) {
+/** Skills a co-contributor worked with (projects.md, slice 10), or a spot wants (slice 16). */
+export function ProjectSkillPicker({ legend, skills, value, onChange, disabled, max }: Props) {
   return (
     <fieldset
       className="m-0 min-w-0 border-0 p-0"
@@ -33,6 +35,7 @@ export function ProjectSkillPicker({ legend, skills, value, onChange, disabled }
               variant="choice"
               className="border-border"
               aria-pressed={selected}
+              disabled={!selected && max !== undefined && value.length >= max}
               onClick={() =>
                 onChange(selected ? value.filter((id) => id !== skill.id) : [...value, skill.id])
               }

@@ -1,3 +1,4 @@
+import type { MeBadgesResponse } from "@allaboard/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchMeBadges } from "@/lib/api-server";
@@ -8,24 +9,37 @@ vi.mock("@/lib/api-server", () => ({
   fetchMeBadges: vi.fn(),
 }));
 
+const NOTHING = { projectInvitations: 0, projectApplications: 0, projectAnswers: 0 };
+
 describe("sidebarBadgesFromCounts", () => {
   it("shows no dashboard badge when nothing is pending", () => {
     expect(
-      sidebarBadgesFromCounts({ unreadMessages: 0, answeredHelpRequests: 0, projectInvitations: 0 }),
+      sidebarBadgesFromCounts({ unreadMessages: 0, answeredHelpRequests: 0, ...NOTHING }),
     ).toEqual({ messageCount: 0, feedCount: 0, dashboardCount: 0, projectCount: 0 });
   });
 
   it("counts answered requests up to 2 and unread messages as 1, max 3", () => {
     expect(
-      sidebarBadgesFromCounts({ unreadMessages: 7, answeredHelpRequests: 1, projectInvitations: 2 }),
-    ).toEqual({ messageCount: 7, feedCount: 0, dashboardCount: 2, projectCount: 2 });
+      sidebarBadgesFromCounts({
+        unreadMessages: 7,
+        answeredHelpRequests: 1,
+        projectInvitations: 2,
+        projectApplications: 3,
+        projectAnswers: 1,
+      }),
+    ).toEqual({ messageCount: 7, feedCount: 0, dashboardCount: 2, projectCount: 6 });
     expect(
-      sidebarBadgesFromCounts({ unreadMessages: 4, answeredHelpRequests: 12, projectInvitations: 0 }),
+      sidebarBadgesFromCounts({ unreadMessages: 4, answeredHelpRequests: 12, ...NOTHING }),
     ).toEqual({ messageCount: 4, feedCount: 0, dashboardCount: 3, projectCount: 0 });
     expect(
-      sidebarBadgesFromCounts({ unreadMessages: 0, answeredHelpRequests: 5, projectInvitations: 0 }),
+      sidebarBadgesFromCounts({ unreadMessages: 0, answeredHelpRequests: 5, ...NOTHING }),
     ).toEqual({ messageCount: 0, feedCount: 0, dashboardCount: 2, projectCount: 0 });
   });
+});
+
+it("counts what an older API sends", () => {
+  const older = { unreadMessages: 0, answeredHelpRequests: 0, projectInvitations: 2 };
+  expect(sidebarBadgesFromCounts(older as MeBadgesResponse).projectCount).toBe(2);
 });
 
 describe("fetchSidebarBadgeCounts", () => {
@@ -36,7 +50,7 @@ describe("fetchSidebarBadgeCounts", () => {
   it("maps the /me/badges counters", async () => {
     vi.mocked(fetchMeBadges).mockResolvedValue({
       ok: true,
-      data: { unreadMessages: 3, answeredHelpRequests: 1, projectInvitations: 1 },
+      data: { unreadMessages: 3, answeredHelpRequests: 1, ...NOTHING, projectInvitations: 1 },
     });
     await expect(fetchSidebarBadgeCounts("token")).resolves.toEqual({
       messageCount: 3,

@@ -11,15 +11,16 @@ import type {
 } from "@allaboard/types";
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
-import { projectContributors, projects, projectVotes } from "../db/schema.js";
+import { projectContributors, projects } from "../db/schema.js";
 import {
   getJwtUser,
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
-import { loadProject, type ProjectRow } from "../lib/projects-query.js";
-import { openContributorPositions } from "../intuition/project-team-positions.js";
+import { loadProject } from "../lib/projects-query.js";
+import { changeProject, Refusal } from "../lib/project-change.js";
 import { areProjectSkills } from "../lib/project-skills.js";
+import { loadJoinMessages } from "../lib/project-spots.js";
 import { setContributorSkills } from "../lib/project-team-votes.js";
 import {
   countRecentInvitations,
@@ -33,23 +34,15 @@ import {
   PROJECT_CONTRIBUTORS_MAX,
   PROJECT_INVITATIONS_PER_DAY,
 } from "../lib/project-team.js";
-import { inviteContributorBodySchema, updateMyContributionBodySchema } from "../lib/schemas.js";
+import { loadRepoProofs } from "../lib/repo-proofs.js";
+import {
+  confirmContributorBodySchema,
+  inviteContributorBodySchema,
+  updateMyContributionBodySchema,
+} from "../lib/schemas.js";
 import { canSendWith, loadBlockState } from "../services/chat-safety.js";
-import { queueNewContributor } from "../services/project-repo-check.js";
+import { joinTeam } from "../services/project-join.js";
 import { loadUserById } from "../services/user-profile.js";
-import { withdrawVote } from "./projects.js";
-
-type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
-
-/** Ends the transaction with an API error. */
-class Refusal extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-  ) {
-    super(code);
-  }
-}
 
 export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase | null) {
   async function viewerOrReply(
@@ -69,37 +62,6 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
     return viewer;
   }
 
-  /**
-   * Runs a change of team on a locked project row, so that seats, answers and
-   * +1s (`PUT /projects/:id/vote`) are decided one after the other. False when
-   * the change was refused, with the reply already sent.
-   */
-  async function changeTeam(
-    projectId: string,
-    reply: FastifyReply,
-    change: (tx: Tx, project: ProjectRow) => Promise<void>,
-  ): Promise<boolean> {
-    try {
-      await db!.transaction(async (tx) => {
-        const [project] =
-          isUuid(projectId) ?
-            await tx
-              .select()
-              .from(projects)
-              .where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
-              .for("update")
-          : [];
-        if (!project) throw new Refusal(404, "project_not_found");
-        await change(tx, project);
-      });
-      return true;
-    } catch (error) {
-      if (!(error instanceof Refusal)) throw error;
-      void reply.code(error.status).send({ error: error.code });
-      return false;
-    }
-  }
-
   /** The project, or null once the 404 is sent. */
   async function projectOrReply(id: string, reply: FastifyReply) {
     const [project] =
@@ -117,12 +79,29 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
     return project;
   }
 
-  async function teamResponse(projectId: string): Promise<ProjectTeamResponse> {
-    const [items, taken] = await Promise.all([
+  async function teamResponse(
+    projectId: string,
+    /** What members wrote to join is for the owner alone, not for admins. */
+    forOwner: boolean,
+  ): Promise<ProjectTeamResponse> {
+    const [items, taken, proofs, messages] = await Promise.all([
       loadTeam(db!, projectId),
       countTakenSeats(db!, projectId),
+      loadRepoProofs(db!, [projectId]),
+      forOwner ? loadJoinMessages(db!, projectId) : null,
     ]);
-    return { items, seats: { taken, max: PROJECT_CONTRIBUTORS_MAX } };
+    return {
+      items: items.map((item) => {
+        if (item.status !== "accepted") return item;
+        const application = messages?.get(item.person.id);
+        return {
+          ...item,
+          ...proofs.of(projectId, item.person.id),
+          ...(application ? { application } : {}),
+        };
+      }),
+      seats: { taken, max: PROJECT_CONTRIBUTORS_MAX },
+    };
   }
 
   app.get(
@@ -137,7 +116,7 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
       if (project.ownerId !== viewer.id && viewer.role !== "admin") {
         return reply.code(403).send({ error: "forbidden" });
       }
-      return teamResponse(project.id);
+      return teamResponse(project.id, project.ownerId === viewer.id);
     },
   );
 
@@ -168,7 +147,7 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
       if (!canSendWith(await loadBlockState(db!, viewer.id, userId))) {
         return reply.code(403).send({ error: "blocked" });
       }
-      const done = await changeTeam(id, reply, async (tx, project) => {
+      const done = await changeProject(db!, id, reply, async (tx, project) => {
         const row = await findContributor(tx, project.id, userId);
         if (row?.status === "accepted") throw new Refusal(409, "already_contributor");
         if (row && isLiveInvitation(row)) throw new Refusal(409, "already_invited");
@@ -196,7 +175,7 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
       });
       if (!done) return;
       void reply.code(201);
-      return teamResponse(id);
+      return teamResponse(id, true);
     },
   );
 
@@ -214,7 +193,7 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
       }
       const { status } = parsed.data;
       const skillIds = parsed.data.skillIds && [...new Set(parsed.data.skillIds)];
-      const done = await changeTeam(id, reply, async (tx, project) => {
+      const done = await changeProject(db!, id, reply, async (tx, project) => {
         const row = await findContributor(tx, project.id, viewer.id);
         if (skillIds && !(await areProjectSkills(tx, project.id, skillIds))) {
           throw new Refusal(400, "skill_not_on_project");
@@ -231,30 +210,15 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
           return;
         }
         if (!row || !isLiveInvitation(row)) throw new Refusal(409, "invitation_not_pending");
+        if (status === "accepted") {
+          await joinTeam(tx, project, viewer.id, { through: "invitation", skillIds });
+          return;
+        }
         const now = new Date();
         await tx
           .update(projectContributors)
           .set({ status, statusChangedAt: now, updatedAt: now })
           .where(eq(projectContributors.id, row.id));
-        if (status !== "accepted") return;
-        if (skillIds) await setContributorSkills(tx, row.id, skillIds);
-        // A team member cannot +1 their project. No daily limit on this withdrawal.
-        const [vote] = await tx
-          .select()
-          .from(projectVotes)
-          .where(
-            and(
-              eq(projectVotes.projectId, project.id),
-              eq(projectVotes.voterId, viewer.id),
-              isNull(projectVotes.revokedAt),
-            ),
-          )
-          .limit(1);
-        if (vote) await withdrawVote(tx, project, vote);
-        // Back on the team: the +1s that still include them get their deposit again
-        // (slice 11). Nothing on-chain for someone who joins for the first time.
-        await openContributorPositions(tx, row.id);
-        await queueNewContributor(tx, project.id, viewer.id);
       });
       if (!done) return;
       const item = await loadProject(db!, id, viewer.id);
@@ -262,6 +226,35 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
         return reply.code(404).send({ error: "project_not_found" });
       }
       return { item };
+    },
+  );
+
+  /**
+   * "Has contributed" (slice 16): from now on, +1s include them. Those already
+   * given do not, like for anyone who joins later. It cannot be undone.
+   */
+  app.patch(
+    "/projects/:id/contributors/:userId",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<ProjectTeamResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      const { id, userId } = request.params as { id: string; userId: string };
+      const parsed = confirmContributorBodySchema.safeParse(request.body);
+      const done = await changeProject(db!, id, reply, async (tx, project) => {
+        if (project.ownerId !== viewer.id) throw new Refusal(403, "forbidden");
+        if (!parsed.success) throw new Refusal(400, "invalid_body");
+        const row = isUuid(userId) ? await findContributor(tx, project.id, userId) : null;
+        if (row?.status !== "accepted") throw new Refusal(404, "contributor_not_found");
+        if (row.confirmedAt) return;
+        const now = new Date();
+        await tx
+          .update(projectContributors)
+          .set({ confirmedAt: now, updatedAt: now })
+          .where(eq(projectContributors.id, row.id));
+      });
+      if (!done) return;
+      return teamResponse(id, true);
     },
   );
 
@@ -273,7 +266,7 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
       const viewer = await viewerOrReply(request, reply);
       if (!viewer) return;
       const { id, userId } = request.params as { id: string; userId: string };
-      const done = await changeTeam(id, reply, async (tx, project) => {
+      const done = await changeProject(db!, id, reply, async (tx, project) => {
         if (project.ownerId !== viewer.id && viewer.role !== "admin") {
           throw new Refusal(403, "forbidden");
         }

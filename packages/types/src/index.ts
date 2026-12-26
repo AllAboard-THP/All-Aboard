@@ -203,6 +203,10 @@ export type MeBadgesResponse = {
   answeredHelpRequests: number;
   /** Projects the viewer is invited to contribute to (projects.md, slice 9). */
   projectInvitations: number;
+  /** Applications waiting for the viewer's answer, on their projects (slice 16). */
+  projectApplications: number;
+  /** Answers to the viewer's own applications they have not seen yet (slice 16). */
+  projectAnswers: number;
 };
 
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
@@ -1735,8 +1739,12 @@ export type Project = {
   readmeImportedAt?: string;
   skills: Skill[];
   owner: MissionPerson;
-  /** Co-contributors who accepted, in the order they joined (slice 9). */
+  /** Co-contributors whose contribution is confirmed, in the order they joined (slice 9). */
   contributors: ProjectContributor[];
+  /** On the team through a spot, not confirmed yet: no credit so far (slice 16). */
+  newContributors: ProjectContributor[];
+  /** Spots open now, on `GET /projects/:id` (slice 16). */
+  spots?: ProjectSpot[];
   /** The signed-in viewer is invited to contribute, on `GET /projects/:id`. */
   viewerInvitation?: { invitedAt: string; expiresAt: string };
   /** Active +1s (withdrawn ones excluded). */
@@ -1773,6 +1781,11 @@ export type ProjectTeamMember = {
   person: MissionPerson;
   status: ProjectTeamMemberStatus;
   invitedAt: string;
+  /** `accepted` only. False: joined through a spot, waits for "Has contributed" (slice 16). */
+  confirmed?: boolean;
+  /** What they wrote to join, while they are on the team. */
+  application?: { spotTitle: string; message: string };
+  repoProof?: RepoProof;
 };
 
 /** `GET /projects/:id/contributors`, owner or admin. */
@@ -1806,6 +1819,63 @@ export type ProjectInvitation = {
 
 /** `GET /me/project-invitations` */
 export type ProjectInvitationsResponse = { items: ProjectInvitation[] };
+
+/** `PATCH /projects/:id/contributors/:userId`: the owner says they contributed. */
+export type ConfirmContributorBody = { confirmed: true };
+
+/** Someone a project looks for (projects.md, slice 16). */
+export type ProjectSpot = {
+  id: string;
+  title: string;
+  description: string;
+  /** Skills wanted, on the project or not. */
+  skills: Skill[];
+  openedAt: string;
+  /** The signed-in viewer's own application. Absent: they can apply. */
+  viewerApplication?: "pending" | "declined";
+};
+
+export type CreateProjectSpotBody = { title: string; description: string; skillIds?: string[] };
+
+/** Fields of the spot, or `status`: opening again restarts its 30 days. */
+export type UpdateProjectSpotBody = Partial<CreateProjectSpotBody> | { status: "open" | "closed" };
+
+/** An application waiting for the owner. */
+export type ProjectSpotApplication = {
+  id: string;
+  applicant: MissionPerson;
+  message: string;
+  appliedAt: string;
+};
+
+/** A spot as its owner sees it. `expired`: open for more than 30 days. */
+export type OwnedProjectSpot = Omit<ProjectSpot, "viewerApplication"> & {
+  state: "open" | "expired" | "closed";
+  applications: ProjectSpotApplication[];
+};
+
+/** `GET /projects/:id/applications`, owner only. Filled spots are left out. */
+export type ProjectSpotsResponse = { items: OwnedProjectSpot[] };
+
+export type ApplyToProjectSpotBody = { message: string };
+export type AnswerProjectApplicationBody = { status: "accepted" | "declined" };
+
+/** An application of the viewer. `filled`: someone else has the spot. */
+export type MyProjectApplication = {
+  id: string;
+  project: { id: string; title: string };
+  owner: MissionPerson;
+  spot: { id: string; title: string };
+  state: "pending" | "expired" | "accepted" | "declined" | "filled" | "closed";
+  message?: string;
+  appliedAt: string;
+  answeredAt?: string;
+  /** An answer the viewer has not seen yet. */
+  unseen: boolean;
+};
+
+/** `GET /me/project-applications` */
+export type MyProjectApplicationsResponse = { items: MyProjectApplication[] };
 
 /** An active call for help, on the project page. */
 export type ProjectHelpRequest = {
