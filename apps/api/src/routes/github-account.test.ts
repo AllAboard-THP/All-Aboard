@@ -556,8 +556,10 @@ describe.skipIf(!process.env.DATABASE_URL)("verified repositories (database)", (
       // Nobody else learns it, the owner included.
       expect(JSON.stringify((await read(alice, id)).contributors)).not.toContain("no_commits");
       expect((await read(await createUser("visitor"), id)).repoCheck).toBeUndefined();
-      const hub = JSON.parse((await call(bob, "GET", "/projects")).payload) as ProjectsResponse;
-      expect(hub.items.find((one) => one.id === id)?.contributors[0]?.repoProof).toMatchObject({
+      // Lists too. Not the hub: the other suites fill its first page meanwhile.
+      const card = await call(null, "GET", `/users/${alice.id}/projects`);
+      const [listed] = (JSON.parse(card.payload) as UserProjectsResponse).items;
+      expect(listed?.contributors[0]?.repoProof).toMatchObject({
         kind: "contributor",
         commitCount: 12,
       });
