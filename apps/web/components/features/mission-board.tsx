@@ -1,0 +1,559 @@
+"use client";
+
+import type {
+  Mission,
+  MissionApplication,
+  MyMissionApplicationsResponse,
+  MyMissionsResponse,
+} from "@allaboard/types";
+import { useMutation } from "@tanstack/react-query";
+import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
+
+import { Alert, AlertDescription } from "@allaboard/ui/components/alert";
+import { Badge } from "@allaboard/ui/components/badge";
+import { Button } from "@allaboard/ui/components/button";
+import { Input } from "@allaboard/ui/components/input";
+import { Page, PageHeader, SectionHeader } from "@allaboard/ui/components/page-header";
+import { Panel, PanelNote } from "@allaboard/ui/components/panel";
+import {
+  Node,
+  Row,
+  RowFooter,
+  RowMeta,
+  Rows,
+  RowText,
+  RowTitle,
+} from "@allaboard/ui/components/rows";
+import { Textarea } from "@allaboard/ui/components/textarea";
+import { typesetTitle } from "@allaboard/ui/lib/typeset";
+
+import { Link, useRouter } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
+import { formatShortDateTime } from "@/lib/format-datetime";
+import { certificationProofUrl } from "@/lib/intuition-proof";
+import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import {
+  decideApplication,
+  deleteMission,
+  updateApplication,
+  updateMission,
+  validateApplication,
+  withdrawMyApplication,
+  withdrawValidation,
+} from "@/lib/mission-client";
+
+const COMMENT_MAX = 280;
+
+/** One mutation with refresh on success and a translated error. */
+function useAction<TArgs extends unknown[]>(fn: (...args: TArgs) => Promise<unknown>) {
+  const router = useRouter();
+  const tErrors = useTranslations("errors");
+  const mutation = useMutation({
+    mutationFn: (args: TArgs) => fn(...args),
+    onSuccess: () => router.refresh(),
+  });
+  const error =
+    mutation.error instanceof ApiRequestError ?
+      tErrors(mapApiError({ status: mutation.error.status, body: { error: mutation.error.code } }))
+    : mutation.error ? tErrors("unknown")
+    : null;
+  return {
+    run: (...args: TArgs) => mutation.mutate(args),
+    pending: mutation.isPending,
+    error,
+  };
+}
+
+function ErrorLine({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <Alert variant="destructive" className="mt-2">
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  );
+}
+
+function ProofLink({ application }: { application: MissionApplication }) {
+  const t = useTranslations("missions.board");
+  const proof = application.validation?.proof;
+  if (!application.validation) return null;
+  if (!proof) return <span>{t("proofPending")}</span>;
+  const url = certificationProofUrl(proof);
+  return url ?
+      <a href={url} target="_blank" rel="noopener noreferrer" className="link">
+        {t("proofLink")}
+      </a>
+    : <span>{t("proofPublished")}</span>;
+}
+
+/** Where an application stands. Once the work is validated, that is what counts, in honey. */
+function ApplicationState({
+  application,
+  validatedTestId,
+}: {
+  application: MissionApplication;
+  validatedTestId?: string;
+}) {
+  const t = useTranslations("missions");
+  if (application.validation) {
+    return (
+      <Badge variant="honey" data-testid={validatedTestId}>
+        {t("board.validated")}
+      </Badge>
+    );
+  }
+  const variant =
+    application.status === "accepted" ? "default"
+    : application.status === "pending" ? "info"
+    : "outline";
+  return <Badge variant={variant}>{t(`applicationStatus.${application.status}`)}</Badge>;
+}
+
+function DeliverableLink({ href }: { href: string }) {
+  const t = useTranslations("missions.board");
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="link">
+      {t("deliverable")}
+    </a>
+  );
+}
+
+/** One applicant on the author's board: decide, validate, withdraw a validation. */
+function ApplicantRow({
+  mission,
+  application,
+}: {
+  mission: Mission;
+  application: MissionApplication;
+}) {
+  const t = useTranslations("missions.board");
+  const locale = useLocale() as AppLocale;
+  const [validating, setValidating] = useState(false);
+  const [comment, setComment] = useState("");
+
+  const decide = useAction((decision: "accepted" | "rejected") =>
+    decideApplication(mission.id, application.id, { decision }),
+  );
+  const validate = useAction(() =>
+    validateApplication(mission.id, application.id, {
+      ...(comment.trim() ? { comment: comment.trim() } : {}),
+    }).then(() => {
+      setValidating(false);
+      setComment("");
+    }),
+  );
+  const unvalidate = useAction(() => withdrawValidation(mission.id, application.id));
+  const pending = decide.pending || validate.pending || unvalidate.pending;
+
+  const closed = mission.status === "completed" || mission.status === "cancelled";
+  const canValidate =
+    application.status === "accepted" &&
+    !application.validation &&
+    (mission.status !== "cancelled" || Boolean(application.deliverableUrl));
+
+  return (
+    <li>
+      <Row
+        data-testid="mission-applicant"
+        node={<Node on={application.status === "accepted"} />}
+        head={
+          <RowTitle as="h4">
+            <Link href={`/users/${application.applicant.id}`}>
+              {application.applicant.displayName}
+            </Link>
+          </RowTitle>
+        }
+        status={
+          <ApplicationState
+            application={application}
+            validatedTestId="mission-applicant-validated"
+          />
+        }
+        footer={
+          <>
+            <RowFooter
+              meta={
+                <>
+                  <span>{formatShortDateTime(application.createdAt, locale)}</span>
+                  {application.deliverableUrl ?
+                    <DeliverableLink href={application.deliverableUrl} />
+                  : null}
+                  <ProofLink application={application} />
+                </>
+              }
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                {application.status === "pending" && !closed ?
+                  <Button
+                    size="sm"
+                    variant="soft"
+                    disabled={pending}
+                    onClick={() => decide.run("accepted")}
+                  >
+                    {t("accept")}
+                  </Button>
+                : null}
+                {canValidate && !validating ?
+                  <Button
+                    size="sm"
+                    variant="soft"
+                    disabled={pending}
+                    onClick={() => setValidating(true)}
+                    data-testid="mission-validate-open"
+                  >
+                    {t("validate")}
+                  </Button>
+                : null}
+                {(application.status === "pending" || application.status === "accepted") &&
+                !application.validation ?
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    disabled={pending}
+                    onClick={() => decide.run("rejected")}
+                  >
+                    {t("reject")}
+                  </Button>
+                : null}
+                {application.status === "rejected" && !closed ?
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => decide.run("accepted")}
+                  >
+                    {t("accept")}
+                  </Button>
+                : null}
+                {application.validation ?
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    disabled={pending}
+                    onClick={() => unvalidate.run()}
+                  >
+                    {t("withdrawValidation")}
+                  </Button>
+                : null}
+              </div>
+            </RowFooter>
+
+            {validating ?
+              <form
+                className="mt-4 flex flex-col gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  validate.run();
+                }}
+              >
+                <Textarea
+                  rows={2}
+                  maxLength={COMMENT_MAX}
+                  value={comment}
+                  placeholder={t("commentPlaceholder")}
+                  aria-label={t("commentLabel")}
+                  onChange={(event) => setComment(event.target.value)}
+                />
+                <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+                  {t("validateHint")}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={pending}
+                    data-testid="mission-validate-confirm"
+                  >
+                    {t("validateConfirm")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setValidating(false)}
+                  >
+                    {t("cancel")}
+                  </Button>
+                </div>
+              </form>
+            : null}
+
+            <ErrorLine message={decide.error ?? validate.error ?? unvalidate.error} />
+          </>
+        }
+      >
+        <RowText className="mt-1 whitespace-pre-line">{application.message}</RowText>
+        {application.validation?.comment ?
+          <RowText className="mt-1">{t("commentQuote", { comment: application.validation.comment })}</RowText>
+        : null}
+      </Row>
+    </li>
+  );
+}
+
+function AuthoredMissionCard({
+  mission,
+  applications,
+}: {
+  mission: Mission;
+  applications: MissionApplication[];
+}) {
+  const t = useTranslations("missions.board");
+  const tMissions = useTranslations("missions");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const setStatus = useAction((status: "completed" | "cancelled") =>
+    updateMission(mission.id, { status }),
+  );
+  const remove = useAction(() => deleteMission(mission.id));
+  const closed = mission.status === "completed" || mission.status === "cancelled";
+  const hasValidation = applications.some((a) => a.validation);
+  const error = setStatus.error ?? remove.error;
+
+  return (
+    <Panel
+      as="h3"
+      data-testid="mission-board-card"
+      title={<Link href={`/missions/${mission.id}`}>{typesetTitle(mission.title)}</Link>}
+      description={
+        <RowMeta className="facts gap-x-0">
+          <span>
+            <Badge
+              variant={
+                mission.status === "in_progress" ? "info"
+                : mission.status === "cancelled" ? "outline"
+                : "default"
+              }
+            >
+              {tMissions(`status.${mission.status}`)}
+            </Badge>
+          </span>
+          <span>{tMissions(`kind.${mission.kind}`)}</span>
+          <span>
+            {tMissions("places", { accepted: mission.acceptedCount, places: mission.places })}
+          </span>
+        </RowMeta>
+      }
+      actions={
+        closed ? undefined : (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" asChild>
+              <Link href={`/missions/${mission.id}/edit`}>{tMissions("editCta")}</Link>
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={setStatus.pending}
+              onClick={() => setStatus.run("completed")}
+            >
+              {t("complete")}
+            </Button>
+          </div>
+        )
+      }
+    >
+      {applications.length === 0 ?
+        <PanelNote>{t("noApplicants")}</PanelNote>
+      : <Rows bare>
+          {applications.map((application) => (
+            <ApplicantRow key={application.id} mission={mission} application={application} />
+          ))}
+        </Rows>
+      }
+
+      {!closed ?
+        <div className="inset-rule flex flex-wrap items-center gap-2 px-(--gutter) py-3">
+          {confirmDelete ?
+            <>
+              <span className="text-sm text-copy">{t("deleteConfirm")}</span>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={remove.pending}
+                onClick={() => remove.run()}
+              >
+                {t("deleteYes")}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setConfirmDelete(false)}>
+                {t("cancel")}
+              </Button>
+            </>
+          : <>
+              <Button
+                size="sm"
+                variant="quiet"
+                disabled={setStatus.pending}
+                onClick={() => setStatus.run("cancelled")}
+              >
+                {t("cancelMission")}
+              </Button>
+              {!hasValidation ?
+                <Button size="sm" variant="quietDanger" onClick={() => setConfirmDelete(true)}>
+                  {t("delete")}
+                </Button>
+              : null}
+            </>
+          }
+        </div>
+      : null}
+      {error ?
+        <div className="px-(--gutter) pb-5">
+          <ErrorLine message={error} />
+        </div>
+      : null}
+    </Panel>
+  );
+}
+
+/** The applicant's side: status, deliverable link once accepted, withdraw. */
+function MyApplicationRow({
+  mission,
+  application,
+}: {
+  mission: Mission;
+  application: MissionApplication;
+}) {
+  const t = useTranslations("missions.board");
+  const tMissions = useTranslations("missions");
+  const [deliverable, setDeliverable] = useState(application.deliverableUrl ?? "");
+  const save = useAction((url: string | null) =>
+    updateApplication(mission.id, application.id, { deliverableUrl: url }),
+  );
+  const withdraw = useAction(() => withdrawMyApplication(mission.id));
+  const canWithdraw =
+    !application.validation &&
+    (application.status === "pending" || application.status === "accepted");
+  const canDeliver = application.status === "accepted" && !application.validation;
+
+  return (
+    <Row
+      data-testid="my-application-card"
+      node={<Node on={application.status === "accepted"} />}
+      head={
+        <RowTitle as="h3">
+          <Link href={`/missions/${mission.id}`}>{typesetTitle(mission.title)}</Link>
+        </RowTitle>
+      }
+      status={<ApplicationState application={application} />}
+      footer={
+        <RowFooter
+          meta={
+            <>
+              <span>{tMissions(`kind.${mission.kind}`)}</span>
+              <span>{t("by", { author: mission.author.displayName })}</span>
+              {!canDeliver && application.deliverableUrl ?
+                <DeliverableLink href={application.deliverableUrl} />
+              : null}
+              <ProofLink application={application} />
+            </>
+          }
+        >
+          {canWithdraw ?
+            <Button
+              size="sm"
+              variant="quiet"
+              disabled={withdraw.pending}
+              onClick={() => withdraw.run()}
+            >
+              {tMissions("withdrawApplication")}
+            </Button>
+          : null}
+        </RowFooter>
+      }
+    >
+      {application.validation?.comment ?
+        <RowText>{t("commentQuote", { comment: application.validation.comment })}</RowText>
+      : null}
+      {canDeliver ?
+        <form
+          className="mt-3.5 flex max-w-[38rem] flex-wrap items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.run(deliverable.trim() || null);
+          }}
+        >
+          <Input
+            type="url"
+            className="min-w-[14rem] flex-1"
+            value={deliverable}
+            placeholder={t("deliverablePlaceholder")}
+            aria-label={t("deliverableLabel")}
+            onChange={(event) => setDeliverable(event.target.value)}
+          />
+          <Button type="submit" variant="outline" disabled={save.pending}>
+            {t("saveDeliverable")}
+          </Button>
+        </form>
+      : null}
+      <ErrorLine message={save.error ?? withdraw.error} />
+    </Row>
+  );
+}
+
+type Props = {
+  authored: MyMissionsResponse["items"] | null;
+  applications: MyMissionApplicationsResponse["items"] | null;
+  canPost: boolean;
+};
+
+export function MissionBoard({ authored, applications, canPost }: Props) {
+  const t = useTranslations("missions.board");
+  const tMissions = useTranslations("missions");
+
+  return (
+    <Page>
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href="/missions">{t("browse")}</Link>
+            </Button>
+            {canPost ?
+              <Button asChild>
+                <Link href="/missions/new">{tMissions("newCta")}</Link>
+              </Button>
+            : null}
+          </>
+        }
+      />
+
+      {canPost || (authored && authored.length > 0) ?
+        <section aria-labelledby="board-authored" className="flex flex-col gap-4">
+          <SectionHeader id="board-authored" title={t("authoredTitle")} />
+          {authored === null ?
+            <ErrorLine message={t("loadError")} />
+          : authored.length === 0 ?
+            <p className="m-0 text-sm text-muted-foreground">{t("authoredEmpty")}</p>
+          : authored.map((entry) => (
+              <AuthoredMissionCard
+                key={entry.mission.id}
+                mission={entry.mission}
+                applications={entry.applications}
+              />
+            ))
+          }
+        </section>
+      : null}
+
+      <Panel
+        title={t("applicationsTitle")}
+        empty={applications?.length === 0 ? t("applicationsEmpty") : undefined}
+      >
+        {applications === null ?
+          <div className="px-(--gutter) pt-2 pb-5">
+            <ErrorLine message={t("loadError")} />
+          </div>
+        : <Rows bare>
+            {applications.map((entry) => (
+              <li key={entry.application.id}>
+                <MyApplicationRow mission={entry.mission} application={entry.application} />
+              </li>
+            ))}
+          </Rows>
+        }
+      </Panel>
+    </Page>
+  );
+}

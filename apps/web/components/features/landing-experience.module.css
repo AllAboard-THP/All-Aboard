@@ -1,0 +1,835 @@
+/* The palette lives in packages/ui/src/styles/globals.css, shared with the app. */
+.shell {
+  background: var(--stage);
+  color: var(--paper);
+}
+
+.page {
+  --ribbon-gap: clamp(9rem, 14vw, 14rem);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  overflow-anchor: none;
+  color: var(--paper);
+  background:
+    radial-gradient(ellipse 42% 12% at 81% 5%, #102429 0%, #0b1220 53%, transparent 100%),
+    radial-gradient(ellipse 38% 19% at 13% 36%, #0e2029, #0b1220 58%, transparent 100%),
+    radial-gradient(ellipse 39% 18% at 88% 68%, #10232b, #0b1220 56%, transparent 100%),
+    radial-gradient(ellipse 58% 11% at 52% 100%, #102421, transparent),
+    var(--stage);
+}
+
+.page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+  opacity: .045;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.87' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23grain)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+}
+
+.ribbon canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ribbon [data-landing-reflection] {
+  filter: blur(clamp(10px, 1.5vw, 26px));
+  opacity: .8;
+}
+
+.ribbon {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 100lvh;
+  pointer-events: none;
+}
+
+.page a:focus-visible,
+.page button:focus-visible {
+  outline: 2px solid var(--arrival);
+  outline-offset: 5px;
+}
+
+.slot {
+  min-width: 0;
+  scroll-margin-top: 5rem;
+}
+
+.slot[data-pinned] {
+  height: var(--slot-height);
+}
+
+.slot[data-pinned] > section {
+  position: fixed;
+  top: var(--panel-top);
+  left: var(--panel-left);
+  width: var(--panel-width);
+  transform-origin: top center;
+  scale: var(--panel-scale);
+}
+
+.chapter[data-split] {
+  align-items: center;
+}
+
+.chapter[data-split] > * {
+  grid-area: 1 / 1;
+}
+
+.heroInner {
+  display: grid;
+  align-items: center;
+  width: min(100% - 6rem, 82rem);
+  /* Count the ribbon turn towards the opening screen, even with mobile chrome hidden. */
+  min-height: max(32rem, 100lvh - var(--ribbon-gap));
+  margin-inline: auto;
+}
+
+.heroCopy {
+  width: min(60%, 52rem);
+  padding-block: 4.75rem;
+}
+
+.heroCopy h1,
+.endCopy h2 {
+  margin: 0;
+  font-size: clamp(4rem, 6.35vw, 6rem);
+  line-height: .99;
+  font-weight: 590;
+  letter-spacing: -.058em;
+  text-wrap: balance;
+}
+
+.heroCopy h1 span {
+  display: block;
+  width: fit-content;
+  color: var(--arrival);
+  --title-ink: var(--arrival-gradient);
+  background: var(--title-ink);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding-bottom: .12em;
+  margin-bottom: -.12em;
+}
+
+.heroCopy p,
+.endCopy p {
+  max-width: 28rem;
+  margin-block: 1.55rem 0;
+  color: var(--copy);
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+  line-height: 1.65;
+}
+
+.discover,
+.join {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  gap: .8rem;
+  width: fit-content;
+  text-decoration: none;
+  font-weight: 620;
+}
+
+.discover {
+  margin-top: 2rem;
+  color: var(--paper);
+}
+
+.discover:hover {
+  color: var(--arrival);
+}
+
+.downArrow {
+  display: grid;
+  place-items: center;
+  width: 2.65rem;
+  height: 2.65rem;
+  border: 1px solid #416660;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  color: var(--arrival);
+}
+
+.journey {
+  display: grid;
+  row-gap: clamp(31rem, 100svh, 72rem);
+  width: min(100% - 6rem, 82rem);
+  margin: var(--ribbon-gap) auto;
+  scroll-margin-top: 6rem;
+}
+
+.bank {
+  display: grid;
+  gap: clamp(2.5rem, 6vw, 5rem);
+  width: min(48%, 37rem);
+  min-width: 0;
+}
+
+.bankRight {
+  justify-self: end;
+}
+
+.chapter {
+  display: grid;
+  gap: clamp(1.4rem, 3vw, 2rem);
+  min-width: 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid;
+  border-image: var(--chapter-rule) 1;
+}
+
+.chapterCopy h2 {
+  max-width: 16ch;
+  margin: 0;
+  font-size: clamp(2.25rem, 3.65vw, 3.65rem);
+  line-height: 1.04;
+  font-weight: 575;
+  letter-spacing: -.052em;
+  text-wrap: balance;
+}
+
+.chapterCopy p {
+  max-width: 36rem;
+  margin-block: 1.2rem 0;
+  color: var(--copy);
+  font-size: clamp(1rem, 1.4vw, 1.16rem);
+  line-height: 1.65;
+}
+
+.chapterCopy p + p {
+  margin-top: .75rem;
+  color: var(--quiet);
+}
+
+.threadField,
+.mentorField,
+.progressField {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+
+.threadField::before,
+.progressField::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1.55rem -1rem 1.5rem 1rem;
+  content: "";
+  border: 1px solid var(--arrival-frame);
+  border-radius: 1.15rem;
+}
+
+.thread,
+.feed,
+.progressCard {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--stage-lift);
+}
+
+.thread {
+  padding: clamp(1.2rem, 3.3vw, 2rem);
+}
+
+.threadHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.cardLabel {
+  color: var(--quiet);
+  font-size: .84rem;
+  font-weight: 600;
+}
+
+.threadSubject {
+  color: var(--arrival);
+  font-size: .84rem;
+}
+
+.threadChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-block: 1.45rem 0;
+}
+
+.threadChoices button {
+  min-height: 2.75rem;
+  padding: .45rem .85rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  color: var(--copy);
+  cursor: pointer;
+  font-size: .92rem;
+}
+
+.threadChoices button[aria-pressed="true"],
+.threadChoices button:hover {
+  border-color: var(--arrival-line);
+  background: var(--arrival-fill);
+  color: var(--arrival);
+}
+
+.threadBody {
+  min-height: 11.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.threadBody h3,
+.feed h3,
+.mentorSteps h3,
+.progressCard h3 {
+  margin: 0;
+  color: var(--paper);
+  font-size: clamp(1.15rem, 2vw, 1.42rem);
+  font-weight: 620;
+  letter-spacing: -.025em;
+}
+
+.threadBody p,
+.mentorSteps p,
+.progressCard p {
+  margin: .5rem 0 0;
+  color: var(--copy);
+  line-height: 1.55;
+}
+
+.threadBody code {
+  display: block;
+  margin-top: .9rem;
+  padding: .65rem .85rem;
+  border-radius: .45rem;
+  background: var(--stage);
+  color: var(--arrival);
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+
+.feed {
+  padding: 1.55rem clamp(1rem, 3vw, 2rem) .6rem;
+}
+
+.feed ul,
+.mentorSteps {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .95rem;
+  min-height: 4.65rem;
+  border-top: 1px solid var(--line);
+}
+
+.feed li p {
+  margin: .14rem 0 0;
+  color: var(--paper);
+  line-height: 1.35;
+}
+
+.feedNode,
+.mentorNode {
+  position: relative;
+  display: block;
+  width: .58rem;
+  height: .58rem;
+  border: 1px solid var(--arrival);
+  border-radius: 50%;
+  background: var(--stage-lift);
+}
+
+.feedSubject,
+.feedStatus {
+  color: var(--quiet);
+  font-size: .75rem;
+}
+
+.feedStatus {
+  color: var(--arrival);
+  text-align: right;
+}
+
+.mentorSteps {
+  position: relative;
+  display: grid;
+  gap: .8rem;
+  margin: 0;
+  padding-block: .3rem;
+}
+
+.mentorSteps::before {
+  position: absolute;
+  top: 2.7rem;
+  bottom: 2.7rem;
+  left: 1.25rem;
+  width: 1px;
+  background: var(--rail);
+  content: "";
+}
+
+.mentorSteps li {
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.05rem;
+}
+
+.mentorSteps li > div {
+  width: 100%;
+  padding: .9rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--stage-lift);
+}
+
+.mentorSteps li:last-child > div {
+  border-color: var(--arrival-edge);
+  background: var(--arrival-surface);
+}
+
+.mentorSteps h3 {
+  font-size: 1.02rem;
+}
+
+.mentorSteps p {
+  margin-top: .25rem;
+  font-size: .87rem;
+}
+
+.mentorNode {
+  width: .75rem;
+  height: .75rem;
+  margin-left: .9rem;
+  box-shadow: 0 0 0 .27rem var(--stage);
+}
+
+.progressField {
+  display: grid;
+  min-height: 18rem;
+  align-items: end;
+  padding: 2.2rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 62% 47%, #17312e, var(--stage-lift) 72%);
+}
+
+.progressField::before {
+  inset: .75rem;
+  z-index: 0;
+  border-radius: .6rem;
+  pointer-events: none;
+}
+
+.progressMark {
+  position: absolute;
+  top: 1.2rem;
+  right: 1.8rem;
+  color: var(--arrival);
+  font-size: clamp(5.8rem, 12vw, 10rem);
+  font-weight: 470;
+  line-height: 1;
+  letter-spacing: -.12em;
+  opacity: .92;
+}
+
+.progressCard {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  padding: .8rem 1.1rem;
+  border-color: #3f625a;
+}
+
+.progressCard h3 {
+  margin-top: .25rem;
+}
+
+.progressCard p {
+  margin-top: .2rem;
+  font-size: .86rem;
+}
+
+.end {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: max(31rem, 100svh - 5rem);
+  padding: 10.5rem 2.25rem 5rem;
+}
+
+.end::before {
+  content: "";
+  position: absolute;
+  inset: -20% 0 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse 42% 56% at 54% 76%, #23685c80, transparent);
+  opacity: calc(var(--focus, 0) * (.8 + .2 * var(--arrival-light, 0)));
+}
+
+.endCopy {
+  position: relative;
+  inset-inline-start: clamp(0rem, 4vw, 4rem);
+  max-width: 43rem;
+  text-align: center;
+}
+
+.endCopy h2 {
+  font-size: clamp(3rem, 6.15vw, 5.4rem);
+}
+
+.endCopy p {
+  max-width: 27rem;
+  margin-inline: auto;
+  margin-top: 1.15rem;
+}
+
+.join {
+  margin-top: 1.8rem;
+  padding: .86rem 1.35rem;
+  border-radius: .55rem;
+  background: var(--arrival);
+  color: var(--arrival-ink);
+  font-size: 1rem;
+  box-shadow: 0 0 42px rgb(128 255 216 / calc((.21 + .19 * var(--arrival-light, 0)) * var(--focus, 0)));
+}
+
+.join:hover {
+  background: var(--arrival-hover);
+  box-shadow: 0 0 50px #80ffda59;
+}
+
+@keyframes section-focus {
+  from { filter: blur(1.2px); }
+  to { filter: blur(0); }
+}
+
+@keyframes honey-sweep {
+  from { background-position: var(--sweep-start, 100%) 100%, 0 0; }
+  to { background-position: 0 100%, 0 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .slot > [data-honey] {
+    animation: section-focus .46s ease-out;
+  }
+
+  /* Only the reflection moves. The second layer keeps the original ink,
+     including the mint gradient on the second line of the introduction. */
+  @supports (background-clip: text) {
+    /* The mint line is shorter. Both lines share the hero's width and
+       bottom edge so the angled reflection moves across them as one. */
+    .heroCopy {
+      container-type: inline-size;
+    }
+
+    .heroCopy h1 {
+      --sweep-start: calc(-100cqi - 18rem);
+      --sweep-size: calc(200cqi + 18rem) 3.2em;
+    }
+
+    [data-honey] .heroCopy h1,
+    [data-honey] .heroCopy h1 span,
+    [data-honey] .chapterCopy h2 {
+      background-image:
+        var(--honey-sheen),
+        var(--title-ink, linear-gradient(var(--paper), var(--paper)));
+      background-size: var(--sweep-size, calc(200% + 18rem) 100%), 100% 100%;
+      background-repeat: no-repeat;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: honey-sweep 1.62s cubic-bezier(.4, 0, .4, 1) .14s;
+    }
+  }
+
+  .chapterCopy {
+    position: relative;
+  }
+
+  .chapter[data-honey] .chapterCopy::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1.5rem - 1px) 0 auto;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 39%, var(--honey) 48%, #fff0cc 50%, var(--honey) 52%, transparent 61%)
+      0 50% / 280% 100% no-repeat;
+    filter: drop-shadow(0 0 4px var(--honey));
+    animation: honey-sweep 1.72s cubic-bezier(.4, 0, .4, 1) .19s;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .join,
+  .downArrow {
+    transition: transform .3s ease, box-shadow .3s ease, background .3s ease;
+  }
+
+  .join:hover {
+    transform: translateY(-2px);
+  }
+
+  .discover:hover .downArrow {
+    transform: translateY(3px);
+    background: #80bcaf1a;
+  }
+}
+
+@media (forced-colors: active) {
+  .heroCopy h1 span {
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+@media (max-width: 60rem) {
+  .heroInner,
+  .journey {
+    width: calc(100% - 4rem);
+  }
+}
+
+@media (max-width: 45rem) {
+  .page {
+    --ribbon-gap: clamp(14rem, 74vw, 25rem);
+  }
+
+  .heroInner,
+  .journey {
+    width: calc(100% - 2.5rem);
+  }
+
+  .journey {
+    row-gap: clamp(19rem, 108vw, 36rem);
+  }
+
+  .heroInner {
+    min-height: max(27rem, 100lvh - var(--ribbon-gap));
+  }
+
+  .heroCopy {
+    width: min(84%, 29rem);
+    padding-block: 3.65rem 4rem;
+  }
+
+  .heroCopy h1 {
+    font-size: clamp(2.65rem, 9.2vw, 4.7rem);
+    text-wrap: initial;
+  }
+
+  .heroCopy p {
+    margin-top: 1.2rem;
+  }
+
+  .discover {
+    margin-top: 1.15rem;
+  }
+
+  .bank {
+    justify-self: center;
+    width: min(94%, 32rem);
+  }
+
+  .chapter {
+    border-top: 0;
+  }
+
+  .heroCopy,
+  .chapter,
+  .endCopy {
+    position: relative;
+    isolation: isolate;
+  }
+
+  /* Only the backdrop is feathered. Keep type and controls fully opaque. */
+  .heroCopy::before,
+  .chapter::before,
+  .endCopy::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    inset: -4.5rem -3rem;
+    background: var(--stage);
+    mask-image:
+      linear-gradient(to right, transparent, black 3rem, black calc(100% - 3rem), transparent),
+      linear-gradient(to bottom, transparent, black 4.5rem, black calc(100% - 4.5rem), transparent);
+    mask-composite: intersect;
+  }
+
+  .heroCopy::before {
+    inset-block: -1rem;
+  }
+
+  .chapter::before {
+    top: -3rem;
+    opacity: var(--backdrop-opacity, 1);
+  }
+
+  .endCopy::before {
+    top: -2.25rem;
+  }
+
+  .threadField {
+    margin-top: .5rem;
+    margin-right: .55rem;
+  }
+
+  .threadField::before {
+    right: -.6rem;
+  }
+
+  .feed li {
+    gap: .55rem;
+  }
+
+  .end {
+    min-height: max(26rem, 100svh - 4.75rem);
+    padding: 8.5rem 1.2rem 3rem;
+  }
+
+  .endCopy {
+    inset-inline-start: auto;
+  }
+}
+
+.thread {
+  box-shadow: var(--panel-shadow);
+}
+
+.feed li:first-child .feedNode {
+  box-shadow: inset 0 0 0 2px var(--stage-lift);
+  background: var(--arrival);
+}
+
+.mentorSteps li:nth-child(2) {
+  margin-left: 6%;
+}
+
+.mentorSteps li:nth-child(3) {
+  margin-left: 12%;
+}
+
+.mentorSteps li:nth-child(2) .mentorNode::before,
+.mentorSteps li:nth-child(3) .mentorNode::before {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: calc(6cqi + 2px);
+  height: 1px;
+  background: var(--rail);
+  content: "";
+}
+
+.feed li:first-child {
+  min-height: 5.7rem;
+}
+
+.feedResult {
+  display: block;
+  margin-top: .32rem;
+  color: var(--copy);
+  font-size: .84rem;
+  line-height: 1.35;
+}
+
+.feedSubject,
+.feedStatus {
+  font-size: .81rem;
+}
+
+.mentorField {
+  container-type: inline-size;
+}
+
+.mentorSteps li:nth-child(3) .mentorNode::before {
+  width: calc(12cqi + 2px);
+}
+
+@media (max-width: 22rem) {
+  .shell > header > div {
+    gap: .25rem;
+    padding-inline: .75rem;
+  }
+
+  .shell > header :global(.app-chrome-brand-wordmark) {
+    display: none;
+  }
+
+  .shell > header nav button {
+    min-width: 0;
+    padding-inline: .5rem;
+  }
+
+  .feed li {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-block: .75rem;
+  }
+
+  .feedStatus {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .progressField {
+    padding: 1.25rem;
+  }
+}
+
+/* Fit the opening and closing panels above the footer in landscape. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .slot[data-pinned] .heroInner {
+    min-height: calc(100svh - 5rem);
+  }
+
+  .slot[data-pinned] .heroCopy {
+    padding-block: 1rem;
+  }
+
+  .slot[data-pinned] .heroCopy h1 {
+    font-size: 2.5rem;
+  }
+
+  .slot[data-pinned] .end {
+    min-height: 0;
+    padding-block: 6rem 1rem;
+  }
+
+  .slot[data-pinned] .endCopy {
+    inset-inline-start: auto;
+  }
+
+  .slot[data-pinned] .endCopy h2 {
+    font-size: 1.8rem;
+  }
+
+  .slot[data-pinned] .endCopy p,
+  .slot[data-pinned] .heroCopy p {
+    max-width: 35rem;
+    line-height: 1.35;
+    margin-top: .5rem;
+  }
+
+  .slot[data-pinned] .join,
+  .slot[data-pinned] .discover {
+    margin-top: .75rem;
+  }
+}

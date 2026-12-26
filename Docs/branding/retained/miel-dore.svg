@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 288" role="img" aria-labelledby="name description" lang="fr">
+  <title id="name">AllAboard · Miel doré · #FFC76B</title>
+  <desc id="description">Échantillon de miel doré et exemple de reconnaissance sur fond bleu nuit. Un +1 met en valeur une contribution en JavaScript.</desc>
+  <defs>
+    <radialGradient id="light" cx="62%" cy="47%" r="72%">
+      <stop stop-color="#17312E"/>
+      <stop offset="1" stop-color="#0B1220"/>
+    </radialGradient>
+  </defs>
+  <rect width="840" height="288" rx="22" fill="#06080D"/>
+  <g font-family="Inter, system-ui, sans-serif">
+    <rect x="24" y="24" width="300" height="240" rx="16" fill="#FFC76B"/>
+    <g fill="#06080D">
+      <text x="50" y="193" font-size="32" font-weight="650" letter-spacing="-1">Miel doré</text>
+      <text x="51" y="230" font-size="22" font-family="ui-monospace, monospace">#FFC76B</text>
+    </g>
+    <rect x="344" y="24" width="472" height="240" rx="16" fill="url(#light)" stroke="#263747"/>
+    <rect x="356" y="36" width="448" height="216" rx="10" fill="none" stroke="#2F504E"/>
+    <text x="771" y="146" text-anchor="end" fill="#FFC76B" opacity=".92" font-size="135" font-weight="470" letter-spacing="-12">+1</text>
+    <rect x="376" y="128" width="275" height="104" rx="12" fill="#0B1220" stroke="#3F625A"/>
+    <text x="395" y="155" fill="#9AAAC0" font-size="14" font-weight="600">Exemple sur un profil</text>
+    <text x="395" y="186" fill="#F2F4F7" font-size="24" font-weight="620">JavaScript</text>
+    <text x="395" y="212" fill="#C1CEDE" font-size="14">Un +1 reçu sur cette compétence</text>
+  </g>
+</svg>
