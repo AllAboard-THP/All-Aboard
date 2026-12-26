@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.36.0
+  version: 0.37.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -5313,7 +5313,7 @@ paths:
       operationId: checkProjectRepository
       tags: [projects]
       summary: Check the repository now
-      description: Owner only, 10 times per member in a rolling hour. A failing badge keeps its day.
+      description: Owner or co-contributor, for the whole team, 10 times per member in a rolling hour. A failing badge keeps its day.
       security:
         - bearerAuth: []
       responses:
@@ -7895,6 +7895,7 @@ components:
 
     ProjectRepoCheck:
       type: object
+      description: For the owner and the co-contributors, on `GET /projects/{id}`, about their own proof
       required: [status]
       properties:
         status:
@@ -9248,13 +9249,15 @@ components:
           type: string
 
     ProjectContributor:
-      description: Co-contributeur, avec sa propre preuve une fois qu'un +1 l'a inclus (tranche 11)
+      description: Co-contributor (slice 9)
       allOf:
         - $ref: "#/components/schemas/MissionPerson"
         - type: object
           properties:
             proof:
               $ref: "#/components/schemas/ProjectProof"
+            repoProof:
+              $ref: "#/components/schemas/RepoProof"
 
     ProjectProof:
       type: object

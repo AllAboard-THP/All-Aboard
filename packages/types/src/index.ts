@@ -1726,7 +1726,7 @@ export type Project = {
   repository?: ProjectRepository;
   /** Link of the project's owner with the repository, confirmed by GitHub. */
   repoProof?: RepoProof;
-  /** For the owner, on `GET /projects/:id`: where their proof stands. */
+  /** For the owner and the co-contributors, on `GET /projects/:id`: where their own proof stands. */
   repoCheck?: ProjectRepoCheck;
   /** Files at `GET /projects/:id/cover/:version` (slice 13). */
   cover?: ProjectCover;
@@ -1830,8 +1830,13 @@ export type ProjectVoteSignature = {
   txHash?: string;
 };
 
-/** A co-contributor, with their own claim once a +1 included them (slice 11). */
-export type ProjectContributor = MissionPerson & { proof?: ProjectProof };
+/** A co-contributor. */
+export type ProjectContributor = MissionPerson & {
+  /** Their own claim, once a +1 included them (slice 11). */
+  proof?: ProjectProof;
+  /** Their own link with the repository, confirmed by GitHub (slice 15). */
+  repoProof?: RepoProof;
+};
 
 /**
  * A claim on Intuition (ADR 0011 §2c), created at the project's first +1 for

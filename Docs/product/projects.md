@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified GitHub repository: slice 14 (connect GitHub) is built, slice 15 (co-contributors) is specified, not built ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). A verified GitHub repository: slice 14 (connect GitHub) is built, slice 15 (co-contributors) is specified, not built ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)).
 
 ---
 
@@ -720,7 +720,7 @@ Commits have an author that anyone can type. It does not help a cheater: to have
 | The owner clicks "Check again", or comes back from GitHub to a project | At once, 10 times per member in a rolling hour |
 | Every week | In the background |
 
-- **A failed check** is a clear answer from GitHub: repository gone, or no link with the member any more. The next check comes one day later; a second failure removes the badge. A success resets the count. "Check again" never counts as the second failure: two clicks in a row are not two checks a day apart.
+- **A failed check** is a clear answer from GitHub: repository gone, or no link with the member any more. The next check comes one day later; a second failure removes the badge. A success resets the count. A check made less than a day after the first failure never counts as the second one, whoever or whatever started it: two clicks on "Check again" are not two checks a day apart, and neither is a new co-contributor joining.
 - **GitHub not answering**, or its rate limit, is not a failure. The check is tried again an hour later and the badge stays.
 - **At once, without a second check**: the owner changes the repository, disconnects GitHub, or another repository now answers at this address (its id is different). A freed name can be taken by anyone.
 - A renamed or transferred repository keeps its id: the project's link follows it to the new address, and the proof is checked again.
@@ -737,13 +737,15 @@ Commits have an author that anyone can type. It does not help a cheater: to have
 - The owner alone sees "Connect GitHub", "Check again" and the reasons.
 - `/admin/project-reports`: the badge, or its absence, next to the project. It helps to judge "This is not their work".
 
-### Slice 15 — Co-contributors
+### Slice 15 — Co-contributors (built)
 
-- The same check for each co-contributor who connected GitHub. On the project page, next to their name: "12 verified commits", or "Repository owner" when it is on their account.
-- Accepting an invitation offers to connect GitHub, without asking for it.
+- The same check for each co-contributor who connected GitHub. On the project page, in brackets after their name: "12 verified commits", or "repository owner" when it is on their account.
+- One check covers the whole team. It starts within minutes when a co-contributor connects GitHub, or accepts an invitation once connected.
+- Accepting an invitation offers to connect GitHub, without asking for it: a panel at the top of the project page, with "Later". The offer stays under the repository. Someone already connected, or a project without a repository, sees no panel.
+- A co-contributor reads under the repository, for them alone, where their own check stands and why it found nothing, as the owner does for the badge. Most often, the e-mail address of their commits is not on their GitHub account. They can "Check again", 10 times in a rolling hour.
 - A co-contributor who leaves or is removed loses their proof on the project.
 - The project's badge in the lists stays the one of its owner. A repository on a co-contributor's account does not verify the project for the owner, who still needs commits.
-- Someone who left before connecting, or who never connects, shows nothing. The team never sees "not verified".
+- Someone who left before connecting, or who never connects, shows nothing. The rest of the team, the owner included, never sees "not verified".
 
 ### Data model
 
@@ -771,11 +773,11 @@ A separate table for repositories keeps `projects` readable, and the missions th
 | `GET /me/github/callback` | 14 | Redirects to `returnTo` with `github=linked`, `denied`, `already_linked` or `failed` |
 | `PATCH /me/github` | 14 | `{ showOnProfile }` |
 | `DELETE /me/github` | 14 | **204**. Deletes the account and its proofs |
-| `POST /projects/:id/repository/check` | 14 | Owner. Returns the project. **404** `repository_not_linked`; **429** `rate_limited`; **502** `github_unavailable` |
+| `POST /projects/:id/repository/check` | 14 | Owner; co-contributors too since slice 15. Returns the project. **404** `repository_not_linked`; **429** `rate_limited`; **502** `github_unavailable` |
 | `GET /projects`, `GET /projects/:id`, `GET /users/:id/projects` | 14 | `Project` gains `repository?` (information) and `repoProof?: { kind, commitCount?, verifiedAt }`. For the owner, `repoCheck` on `GET /projects/:id`: state and reason |
 | `GET /users/:id` | 14 | `githubLogin?`, when the member shows it |
 | `GET /admin/project-reports` | 14 | `project.repoProof?` |
-| Contributors in every project read | 15 | `repoProof?` on each |
+| Contributors in every project read | 15 | `repoProof?` on each. `repoCheck` on `GET /projects/:id` for a co-contributor too, about their own proof |
 
 The web app relays the two redirects from its own address (`/api/me/github/connect`, `/api/me/github/callback`), as for Google ([ADR 0007](../adr/0007-oauth-google-sso.md)).
 
@@ -785,11 +787,11 @@ The web app relays the two redirects from its own address (`/api/me/github/conne
 | --- | --- |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth app, one per environment so that dev never holds the production secret |
 | `OAUTH_GITHUB_CALLBACK_URL` | `https://<web host>/api/me/github/callback` |
-| `WEB_APP_URL` | Already set for Google |
+| `WEB_APP_URL` | Origin of the web app |
 
 - An owner of the `AllAboard-THP` organisation creates each OAuth app on GitHub, and adds the variables in Dokploy. Wildcard matching of the callback stays off.
 - Without them, everything stays hidden: no section, no button, no check. The app works as today.
-- The same id and secret read public data at 5,000 requests per hour, against 60 without. The README import uses them too, so **`GITHUB_TOKEN` is no longer needed** (question 2). A check costs three requests at most.
+- The same id and secret read public data at 5,000 requests per hour, against 60 without. The README import uses them too, so **`GITHUB_TOKEN` is no longer needed** (question 2). A check costs one request, plus two at most per team member who connected GitHub.
 
 ### On Intuition
 
@@ -807,7 +809,7 @@ One PR each, in this order. The OAuth app of dev is needed to try slice 14 for r
 ### Tests
 
 - **API, slice 14**, with a fake GitHub: `state` of another member, expired or altered; refused consent; account already linked; authorisation deleted and token never stored or logged; owner, contributor, fork with and without commits, organisation; same name but another id; renamed repository; private repository; one failure, two failures, then a success; GitHub down and rate limited; "Check again" limit; disconnecting removes every proof; nothing about the account for other members when the profile option is off; hidden without settings.
-- **API, slice 15**: each member's own proof, leaving the team, a co-contributor who owns the repository.
+- **API, slice 15**: each member's own proof, and who can read why there is none; a co-contributor who owns the repository; connecting before and after accepting; leaving, being removed and disconnecting; leaving or joining while GitHub is answering; joining while a badge is failing.
 - **Web**: section and button states, each return from GitHub, wording of the two badges, lists with and without a badge.
 - **Browser**: the journey above in French and English, at 390 and 320 px, against a fake GitHub that only answers outside production.
 - **On dev**: a real account, a personal repository, a group repository and a fork.

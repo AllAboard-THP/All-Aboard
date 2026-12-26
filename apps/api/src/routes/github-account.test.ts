@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import pg from "pg";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type {
@@ -21,7 +21,7 @@ import {
   users,
 } from "../db/schema";
 import { createGithubClient, getGithubConfig } from "../lib/github-api";
-import { runDueRepositoryChecks } from "../services/project-repo-check";
+import { RECHECK_AFTER_MS, runDueRepositoryChecks } from "../services/project-repo-check";
 import { ensureMigrated } from "../test/ensure-migrated.js";
 import { createFakeGithub } from "../test/fake-github.js";
 import { REPO_CHECKS_PER_HOUR } from "./github-account";
@@ -137,6 +137,27 @@ describe.skipIf(!process.env.DATABASE_URL)("verified repositories (database)", (
   async function workAgain(id: string) {
     await makeDue(id);
     return work(id);
+  }
+  /** The last check, and the next one, happen a day earlier. */
+  async function aDayPasses(id: string) {
+    const [row] = await db
+      .select()
+      .from(projectRepositories)
+      .where(eq(projectRepositories.projectId, id));
+    const earlier = (date: Date) => new Date(date.getTime() - RECHECK_AFTER_MS);
+    await db
+      .update(projectRepositories)
+      .set({ checkedAt: earlier(row!.checkedAt!), nextCheckAt: earlier(row!.nextCheckAt) })
+      .where(eq(projectRepositories.projectId, id));
+    for (const proof of await db
+      .select()
+      .from(projectRepoProofs)
+      .where(eq(projectRepoProofs.projectId, id))) {
+      await db
+        .update(projectRepoProofs)
+        .set({ checkedAt: earlier(proof.checkedAt) })
+        .where(and(eq(projectRepoProofs.projectId, id), eq(projectRepoProofs.userId, proof.userId)));
+    }
   }
   /** Days before the next check. */
   async function nextCheck(id: string) {
@@ -382,7 +403,8 @@ describe.skipIf(!process.env.DATABASE_URL)("verified repositories (database)", (
 
       github.removeRepo(kept.fullName);
       await workAgain(id);
-      await workAgain(id);
+      await aDayPasses(id);
+      await work(id);
       const second = await read(alice, id);
       expect([second.repoProof, second.repository]).toEqual([undefined, undefined]);
       expect(second.repoCheck).toEqual({ status: "none", reason: "repository_missing" });
@@ -491,6 +513,188 @@ describe.skipIf(!process.env.DATABASE_URL)("verified repositories (database)", (
     });
     expect((await read(null, id)).repoProof?.kind).toBe("owner");
     expect((await read(null, waiting)).repository).toBeUndefined();
+  });
+
+  describe("co-contributors", () => {
+    const invite = async (owner: User, id: string, member: User) =>
+      expect(
+        (await call(owner, "POST", `/projects/${id}/contributors`, { userId: member.id })).statusCode,
+      ).toBe(201);
+    const answer = (member: User, id: string, status: "accepted" | "left") =>
+      call(member, "PATCH", `/projects/${id}/contributors/me`, { status });
+    async function join(owner: User, id: string, member: User) {
+      await invite(owner, id, member);
+      const res = await answer(member, id, "accepted");
+      expect(res.statusCode).toBe(200);
+      return (JSON.parse(res.payload) as ProjectResponse).item;
+    }
+    /** What everyone sees: the owner's badge, then each co-contributor's. */
+    async function proofs(id: string) {
+      const item = await read(null, id);
+      return [item.repoProof, ...item.contributors.map((one) => one.repoProof)].map(
+        (proof) => proof && [proof.kind, ...(proof.commitCount ? [proof.commitCount] : [])],
+      );
+    }
+    const storedFor = (user: User) =>
+      db.select().from(projectRepoProofs).where(eq(projectRepoProofs.userId, user.id));
+
+    it("each has their own proof, and only they read why there is none", async () => {
+      const alice = await createMember("lead");
+      const bob = await createMember("coder");
+      const carol = await createMember("designer");
+      const dan = await createMember("absent");
+      const shared = repo(alice, "team", { commits: { [bob.login]: 12 } });
+      const id = await createProject(alice, shared.fullName);
+      for (const member of [bob, carol, dan]) await join(alice, id, member);
+      for (const member of [alice, bob, carol]) await connect(member);
+      await work(id);
+
+      expect(await proofs(id)).toEqual([["owner"], ["contributor", 12], undefined, undefined]);
+      expect((await read(bob, id)).repoCheck).toEqual({ status: "verified" });
+      expect((await read(carol, id)).repoCheck).toEqual({ status: "none", reason: "no_commits" });
+      expect((await read(dan, id)).repoCheck).toEqual({ status: "not_connected" });
+      // Nobody else learns it, the owner included.
+      expect(JSON.stringify((await read(alice, id)).contributors)).not.toContain("no_commits");
+      expect((await read(await createUser("visitor"), id)).repoCheck).toBeUndefined();
+      const hub = JSON.parse((await call(bob, "GET", "/projects")).payload) as ProjectsResponse;
+      expect(hub.items.find((one) => one.id === id)?.contributors[0]?.repoProof).toMatchObject({
+        kind: "contributor",
+        commitCount: 12,
+      });
+    });
+
+    it("a repository on a co-contributor's account does not verify the owner", async () => {
+      const alice = await createMember("borrower");
+      const bob = await createMember("lender");
+      const shared = repo(bob, "team");
+      const id = await createProject(alice, shared.fullName);
+      await join(alice, id, bob);
+      await connect(alice);
+      await connect(bob);
+      await work(id);
+      expect(await proofs(id)).toEqual([undefined, ["owner"]]);
+      expect((await read(alice, id)).repoCheck).toEqual({ status: "none", reason: "no_commits" });
+    });
+
+    it("connecting, or accepting once connected, puts the project first", async () => {
+      const alice = await createMember("inviter");
+      const bob = await createMember("connected");
+      const carol = await createMember("later");
+      const shared = repo(alice, "team", { commits: { [bob.login]: 2, [carol.login]: 5 } });
+      const id = await createProject(alice, shared.fullName);
+      await connect(bob);
+      await work(id);
+      expect(await nextCheck(id)).toBe(7);
+      await invite(alice, id, bob);
+      await work(id);
+      // Invited is not on the team yet.
+      expect(await storedFor(bob)).toEqual([]);
+      const joined = await answer(bob, id, "accepted");
+      expect((JSON.parse(joined.payload) as ProjectResponse).item.repoCheck).toEqual({
+        status: "pending",
+      });
+      await work(id);
+      expect(await proofs(id)).toEqual([undefined, ["contributor", 2]]);
+
+      // Without a GitHub account, joining changes nothing to check.
+      expect((await join(alice, id, carol)).repoCheck).toEqual({ status: "not_connected" });
+      expect(await nextCheck(id)).toBe(7);
+      await connect(carol);
+      await work(id);
+      expect(await proofs(id)).toEqual([undefined, ["contributor", 2], ["contributor", 5]]);
+    });
+
+    it("leaving, being removed or disconnecting takes the proof away", async () => {
+      const alice = await createMember("stays");
+      const bob = await createMember("leaves");
+      const carol = await createMember("removed");
+      const dan = await createMember("disconnects");
+      const commits = { [bob.login]: 1, [carol.login]: 1, [dan.login]: 1 };
+      const id = await createProject(alice, repo(alice, "team", { commits }).fullName);
+      const own = await createProject(bob, repo(bob, "own").fullName);
+      for (const member of [bob, carol, dan]) {
+        await join(alice, id, member);
+        await connect(member);
+      }
+      await work(id, own);
+      expect((await answer(bob, id, "left")).statusCode).toBe(200);
+      const removed = await call(alice, "DELETE", `/projects/${id}/contributors/${carol.id}`);
+      expect(removed.statusCode).toBe(204);
+      await call(dan, "DELETE", "/me/github");
+      // Bob keeps the one of his own project.
+      expect((await storedFor(bob)).map((one) => one.projectId)).toEqual([own]);
+      expect([await storedFor(carol), await storedFor(dan)]).toEqual([[], []]);
+      expect((await read(bob, id)).repoCheck).toBeUndefined();
+      await workAgain(id);
+      expect((await storedFor(bob)).map((one) => one.projectId)).toEqual([own]);
+    });
+
+    it("who left while GitHub was answering gets nothing, who joined is not forgotten", async () => {
+      const alice = await createMember("slow");
+      const bob = await createMember("gone");
+      const carol = await createMember("new");
+      const shared = repo(alice, "team", { commits: { [bob.login]: 3, [carol.login]: 4 } });
+      const id = await createProject(alice, shared.fullName);
+      await join(alice, id, bob);
+      await connect(bob);
+      await connect(carol);
+      await invite(alice, id, carol);
+      let changed = false;
+      const client = createGithubClient(getGithubConfig()!, async (url, init) => {
+        const response = await github.fetch(url, init);
+        if (url.includes("/commits") && !changed) {
+          changed = true;
+          expect((await answer(bob, id, "left")).statusCode).toBe(200);
+          expect((await answer(carol, id, "accepted")).statusCode).toBe(200);
+        }
+        return response;
+      });
+      await runDueRepositoryChecks(db, client, { onlyProjects: [id] });
+      expect(changed).toBe(true);
+      expect(await storedFor(bob)).toEqual([]);
+      await work(id);
+      expect(await proofs(id)).toEqual([undefined, ["contributor", 4]]);
+    });
+
+    it("someone joining does not cost a failing badge its day", async () => {
+      const alice = await createMember("unlucky");
+      const bob = await createMember("joins");
+      const shared = repo(alice, "team", { commits: { [bob.login]: 3 } });
+      const id = await createProject(alice, shared.fullName);
+      await connect(alice);
+      await work(id);
+      // The repository moves to another account.
+      const moved = { ...shared, ownerId: bob.githubId };
+      github.addRepo(moved);
+      await workAgain(id);
+      expect((await read(alice, id)).repoCheck?.status).toBe("failing");
+      await join(alice, id, bob);
+      await connect(bob);
+      await work(id);
+      expect(await proofs(id)).toEqual([["owner"], ["owner"]]);
+      expect(await nextCheck(id)).toBe(1);
+      await aDayPasses(id);
+      await work(id);
+      expect(await proofs(id)).toEqual([undefined, ["owner"]]);
+      expect(await nextCheck(id)).toBe(7);
+    });
+
+    it("a co-contributor can check again, someone who left cannot", async () => {
+      const alice = await createMember("boss");
+      const bob = await createMember("checker");
+      const shared = repo(alice, "team", { commits: { [bob.login]: 3 } });
+      const id = await createProject(alice, shared.fullName);
+      await invite(alice, id, bob);
+      const check = () => call(bob, "POST", `/projects/${id}/repository/check`);
+      await expectError(await check(), 403, "forbidden");
+      await answer(bob, id, "accepted");
+      await connect(bob);
+      const { item } = JSON.parse((await check()).payload) as ProjectResponse;
+      expect(item.contributors[0]?.repoProof).toMatchObject({ kind: "contributor", commitCount: 3 });
+      expect(item.repoCheck).toEqual({ status: "verified" });
+      await answer(bob, id, "left");
+      await expectError(await check(), 403, "forbidden");
+    });
   });
 
   it("the owner checks again, within a limit", async () => {

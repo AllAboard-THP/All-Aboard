@@ -1,4 +1,4 @@
-/** Read side of the verified repositories (Docs/product/projects.md, slice 14). */
+/** Read side of the verified repositories (Docs/product/projects.md, slices 14 and 15). */
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import type {
   ProjectRepoCheck,
@@ -11,39 +11,39 @@ import {
   githubAccounts,
   projectRepoProofs,
   projectRepositories,
-  projects,
 } from "../db/schema.js";
 import { getGithubConfig } from "./github-api.js";
 
-/** Badge of each project's owner. Empty when the feature is off. */
-export async function loadRepoProofs(
-  db: AppDatabase,
-  projectIds: string[],
-): Promise<Map<string, RepoProof>> {
-  if (projectIds.length === 0 || !getGithubConfig()) return new Map();
-  const rows = await db
-    .select({ proof: projectRepoProofs })
-    .from(projectRepoProofs)
-    .innerJoin(
-      projects,
-      and(
-        eq(projects.id, projectRepoProofs.projectId),
-        eq(projects.ownerId, projectRepoProofs.userId),
-      ),
-    )
-    .where(
-      and(inArray(projectRepoProofs.projectId, projectIds), isNotNull(projectRepoProofs.kind)),
-    );
-  return new Map(
-    rows.map(({ proof }) => [
-      proof.projectId,
-      {
-        kind: proof.kind!,
-        ...(proof.commitCount ? { commitCount: proof.commitCount } : {}),
-        verifiedAt: (proof.verifiedAt ?? proof.checkedAt).toISOString(),
-      },
-    ]),
-  );
+export type RepoProofs = { of(projectId: string, userId: string): { repoProof?: RepoProof } };
+
+/** Proof of each team member, to spread on what shows them. Empty when the feature is off. */
+export async function loadRepoProofs(db: AppDatabase, projectIds: string[]): Promise<RepoProofs> {
+  const rows =
+    projectIds.length === 0 || !getGithubConfig() ?
+      []
+    : await db
+        .select()
+        .from(projectRepoProofs)
+        .where(
+          and(
+            inArray(projectRepoProofs.projectId, projectIds),
+            isNotNull(projectRepoProofs.kind),
+          ),
+        );
+  const byMember = new Map(rows.map((row) => [`${row.projectId} ${row.userId}`, row]));
+  return {
+    of(projectId, userId) {
+      const proof = byMember.get(`${projectId} ${userId}`);
+      if (!proof) return {};
+      return {
+        repoProof: {
+          kind: proof.kind!,
+          ...(proof.commitCount ? { commitCount: proof.commitCount } : {}),
+          verifiedAt: (proof.verifiedAt ?? proof.checkedAt).toISOString(),
+        },
+      };
+    },
+  };
 }
 
 export async function loadRepositories(
@@ -75,25 +75,23 @@ export async function loadRepositories(
   );
 }
 
-/** What the owner reads about their own proof. */
+/** What a member of the team reads about their own proof. */
 export async function loadRepoCheck(
   db: AppDatabase,
-  project: { id: string; ownerId: string },
+  projectId: string,
+  userId: string,
 ): Promise<ProjectRepoCheck | null> {
   if (!getGithubConfig()) return null;
   const [account] = await db
     .select({ id: githubAccounts.githubId })
     .from(githubAccounts)
-    .where(eq(githubAccounts.userId, project.ownerId));
+    .where(eq(githubAccounts.userId, userId));
   if (!account) return { status: "not_connected" };
   const [proof] = await db
     .select()
     .from(projectRepoProofs)
     .where(
-      and(
-        eq(projectRepoProofs.projectId, project.id),
-        eq(projectRepoProofs.userId, project.ownerId),
-      ),
+      and(eq(projectRepoProofs.projectId, projectId), eq(projectRepoProofs.userId, userId)),
     );
   if (!proof) return { status: "pending" };
   if (!proof.failureReason) return { status: "verified" };

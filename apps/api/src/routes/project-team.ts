@@ -35,6 +35,7 @@ import {
 } from "../lib/project-team.js";
 import { inviteContributorBodySchema, updateMyContributionBodySchema } from "../lib/schemas.js";
 import { canSendWith, loadBlockState } from "../services/chat-safety.js";
+import { queueNewContributor } from "../services/project-repo-check.js";
 import { loadUserById } from "../services/user-profile.js";
 import { withdrawVote } from "./projects.js";
 
@@ -253,6 +254,7 @@ export function registerProjectTeamRoutes(app: FastifyInstance, db: AppDatabase 
         // Back on the team: the +1s that still include them get their deposit again
         // (slice 11). Nothing on-chain for someone who joins for the first time.
         await openContributorPositions(tx, row.id);
+        await queueNewContributor(tx, project.id, viewer.id);
       });
       if (!done) return;
       const item = await loadProject(db!, id, viewer.id);

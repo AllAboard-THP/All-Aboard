@@ -255,7 +255,7 @@ export async function loadProjects(
     ...(project.bodyMarkdown ? { bodyMarkdown: project.bodyMarkdown } : {}),
     ...(project.githubRepoUrl ? { githubRepoUrl: project.githubRepoUrl } : {}),
     ...(repositories.has(project.id) ? { repository: repositories.get(project.id)! } : {}),
-    ...(repoProofs.has(project.id) ? { repoProof: repoProofs.get(project.id)! } : {}),
+    ...repoProofs.of(project.id, project.ownerId),
     ...(project.demoUrl ? { demoUrl: project.demoUrl } : {}),
     ...(project.coverVersion
       ? {
@@ -273,7 +273,10 @@ export async function loadProjects(
       : {}),
     skills: skillsByProject.get(project.id) ?? [],
     owner: rowToPerson(owner),
-    contributors: contributors.get(project.id) ?? [],
+    contributors: (contributors.get(project.id) ?? []).map((person) => ({
+      ...person,
+      ...repoProofs.of(project.id, person.id),
+    })),
     voteCount: votes.get(project.id) ?? 0,
     ...(options.viewerId ? { viewerHasVoted: viewerVoted.has(project.id) } : {}),
     ...(signatures.has(project.id) ? { viewerVoteSignature: signatures.get(project.id)! } : {}),
@@ -300,8 +303,8 @@ export async function loadProject(
   if (!item) return null;
   const own = viewerId ? await findContributor(db, id, viewerId) : null;
   const repoCheck =
-    item.githubRepoUrl && viewerId === item.owner.id ?
-      await loadRepoCheck(db, { id, ownerId: item.owner.id })
+    item.githubRepoUrl && viewerId && (viewerId === item.owner.id || own?.status === "accepted") ?
+      await loadRepoCheck(db, id, viewerId)
     : null;
   return {
     ...item,

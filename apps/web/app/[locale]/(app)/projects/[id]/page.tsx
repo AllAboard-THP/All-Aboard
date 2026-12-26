@@ -9,7 +9,10 @@ import { projectShareImage, requestOrigin } from "@/lib/share-image";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ locale: string; id: string }> };
+type Props = {
+  params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<{ joined?: string }>;
+};
 
 /**
  * Share metadata. `noindex` until members get a visibility setting
@@ -47,8 +50,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** Public (slice 5): readable logged out; a session adds the +1 and owner controls. */
-export default async function ProjectPage({ params }: Props) {
+export default async function ProjectPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { joined } = await searchParams;
   const token = (await cookies()).get("access_token")?.value;
 
   const [result, me] = await Promise.all([
@@ -66,6 +70,7 @@ export default async function ProjectPage({ params }: Props) {
       viewerId={me?.ok ? me.data.userId : ""}
       viewerIsAdmin={me?.ok === true && me.data.role === "admin"}
       signedIn={signedIn}
+      justJoined={joined === "1"}
     />
   );
 }

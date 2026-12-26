@@ -12,6 +12,7 @@ import type { AppDatabase } from "../db/client.js";
 import {
   helpRequests,
   projectContributors,
+  projectRepoProofs,
   projects,
   projectVotes,
   users,
@@ -233,10 +234,11 @@ export async function countInvitations(db: Reader, userId: string): Promise<numb
 
 /**
  * Someone leaves the team: their help requests become ordinary ones, so the
- * project does not keep a call its owner cannot close.
+ * project does not keep a call its owner cannot close, and their proof with the
+ * repository goes (slice 15).
  */
 export async function endContribution(
-  tx: Writer,
+  tx: Writer & Pick<AppDatabase, "delete">,
   row: ProjectContributorRow,
   status: "left" | "removed",
 ): Promise<void> {
@@ -250,6 +252,14 @@ export async function endContribution(
     .set({ projectId: null })
     .where(
       and(eq(helpRequests.projectId, row.projectId), eq(helpRequests.authorId, row.userId)),
+    );
+  await tx
+    .delete(projectRepoProofs)
+    .where(
+      and(
+        eq(projectRepoProofs.projectId, row.projectId),
+        eq(projectRepoProofs.userId, row.userId),
+      ),
     );
   // Their claim and the deposits already signed stay on-chain as history (slice 11).
   await cancelContributorDeposits(tx, row.id);
