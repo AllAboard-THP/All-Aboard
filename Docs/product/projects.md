@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slices 16 (spots, applications, confirmation) and 17 (finding one in the hub) are built ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slices 16 (spots, applications, confirmation) and 17 (finding one in the hub) are built ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)). Projects in the community feed are specified: slices 18 (new projects and open spots) and 19 (updates from the team) ([Slices 18 and 19](#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)).
 
 ---
 
@@ -1002,9 +1002,156 @@ One PR each, in this order. Slice 16 is useful alone: spots show on public proje
 
 - Pay, deadlines, working hours: a mission is the place for them.
 - Suggesting spots to members from their skills, or members to owners.
-- Sharing a spot on its own page, or in the feed (idea 8).
+- Sharing a spot on its own page. In the feed: slice 18.
 - Push or e-mail notifications.
 - Applying without a spot ("I would like to join"), and letting co-contributors open spots or answer.
+
+---
+
+## Slices 18 and 19 — Projects in the feed, specified 2026-12-26
+
+**Why.** The feed is the page members land on after signing in, and it only holds help requests. A new project, or a spot looking for someone, is seen only by those who think of opening the hub. And once a project is published nothing moves on its page, so there is no reason to come back. These two slices bring projects to the feed, and let the team tell how the work is going. It is idea 8 of [projects-ideas.md](projects-ideas.md).
+
+**The feed stays about mutual help.** A project takes one line at most, whatever happens in it, so questions are not pushed away. The "Unanswered" panel does not change.
+
+### Decisions (2026-12-26)
+
+| Question | Decision |
+| --- | --- |
+| Where project news shows | **Mixed into the feed**, by date, with a filter "All / Requests / Projects" |
+| What counts as news | **A new project, a spot opened, an update written by the team.** No +1 milestone: it would push the projects people already know |
+| Who writes an update | **The owner and the confirmed co-contributors**, each under their own name. The owner can delete any of them |
+| Who sees it | **Everyone**, as the rest of the feed: project pages are already public |
+
+The other rules below were settled while writing this spec, and can be changed when it is reviewed.
+
+### Journey
+
+1. Alice publishes "Bike map". The feed shows it among the help requests: "New project", its title, its summary, her name.
+2. She opens a spot. The project's line moves up and now reads "Open spot: Design of the home page". There is still one line for Bike map.
+3. Carol reads the feed, without having opened the hub. She opens the project and applies.
+4. A month later, Carol is on the team and confirmed. On the project page she clicks "Post an update" and writes "The map now covers the whole city". The line moves up again, with her text and her name.
+5. Dan, who gave a +1 in the first week, sees it in the feed and opens the page. The update is there too, with the earlier ones.
+6. Bob only wants to answer questions: he clicks "Requests" and the feed is the one he knew.
+
+### Slice 18 — Projects in the feed
+
+**One line per project.** Its news is the most recent of:
+
+| News | Date | Text of the line |
+| --- | --- | --- |
+| New project | The project's creation | Its summary |
+| Open spot | The spot's **creation** | The title of the spot |
+| Update (slice 19) | When it was posted | The update |
+
+- This is computed on read, from what is already stored: no event table, no job. When a spot is filled, closed or expired, or an update deleted, the line goes back to the news before it, at its date. A deleted project leaves the feed.
+- "Open spot" uses the single condition of slice 17: less than 30 days old, with a seat left on the team.
+- Opening a spot **again** does not move the line up: its date is the creation of the spot, not `opened_at`. Otherwise closing and opening would put a project back on top at will.
+- Editing a project does not move it up either.
+- Existing projects appear at the date they were created. Nothing jumps to the top on the day of the deployment.
+
+**The line**
+
+- The kind of news ("New project", "Open spot", "Update"), the project's title as a link to its page, then the text, cut like the preview of a request. Below: who (the owner, or the author of the update) and the date, then the project's skills.
+- On the right, the states of the hub card: "Looking for help", "2 open spots", +1s. A project whose last news is an update still says that it has spots.
+- A project icon stands where requests have their ring, which means "answered or not". No like nor bookmark: a project has its +1, on its page.
+
+**The filter**
+
+- "All" (default), "Requests", "Projects", above the list: `/feed`, `/feed?type=requests`, `/feed?type=projects`. It combines with the search and the pages.
+- **Subject and tag** belong to requests. Choosing one shows requests only, and "Projects" clears them. With one of them on, "All" is not offered.
+- **Search** also looks at the title and the summary of projects.
+- Empty state for "Projects": "No project yet", with a link to add one. The page count says "publications" when both are listed, instead of "requests".
+- The description of the page mentions projects.
+
+**What does not change.** Subject pages, the mentor feed, the "Unanswered" panel and the requests on the dashboard list requests only. A help request opened for a project is still a request, with its own line.
+
+**Fresh enough.** The web keeps the feed for a minute, for everyone. As a new request does today, publishing, editing or deleting a project, opening, changing or closing a spot, accepting an application or an invitation, and posting or deleting an update clear that copy, so that members see their own change at once. A +1 can take a minute to show.
+
+**Search engines.** Project pages are `noindex` until members get a visibility setting (decided 2026-12-20), because some of them may be minors. That promise is also made to co-contributors. Two public pages would get around it, and are changed in this slice:
+
+- `/feed` becomes `noindex, follow`: it would list the title of projects and the name of their owners. Search engines still follow its links, so each help request can be found as today.
+- `/users/[id]` becomes `noindex, nofollow`. The reason given on 2026-12-20 names profiles too, but only project pages were changed: profiles, and the projects they list, can be indexed today.
+
+### Slice 19 — Updates from the team
+
+**Posting**
+
+- "Post an update" on the project page, for the owner and the **confirmed** co-contributors. Someone who joined through a spot can post once the owner has confirmed that they contributed; an invited member can as soon as they accept.
+- Plain text, 10 to 500 characters, line breaks kept, no Markdown and no clickable link: the project already has its repository and demo links. Moderated like the rest (`content_rejected`).
+- 3 updates per member in a rolling 24 hours, all projects together, deleted ones included.
+- The author can correct the text, which is moderated again and marked "Edited". The date does not change, and the line does not move up.
+
+**Reading**
+
+- An "Updates" section on the project page, public, **above** the Markdown text, which can be long: the latest update, then "Earlier updates", which unfolds the others. Each with its author and date, newest first, 20 at most.
+- No section when there is none; the team sees the button alone.
+- The latest one can be the project's line in the feed.
+
+**Deleting**
+
+- The author deletes their own, even after leaving the team. The owner and an admin delete any. The text is erased at once; the row stays for the daily limit.
+- Updates stay when their author leaves or is removed: they tell what happened. They go with the account of their author, or with the project.
+- "Report this project" covers its updates: the copy kept with the report gains the 5 latest, since they can be deleted before an admin looks.
+
+### Data model
+
+Slice 18: nothing new. The feed reads `help_requests`, `projects` and `project_spots`.
+
+**`project_updates`** (slice 19)
+
+| Column | Notes |
+| --- | --- |
+| `id`, `project_id` | uuid. Cascade on the project |
+| `author_id` | Cascade on the member |
+| `body` | Nullable: erased when the update is deleted |
+| `created_at` | Order, line in the feed, daily limit |
+| `edited_at` | Nullable |
+| `deleted_at` | Nullable |
+
+Indexes on `(project_id, created_at)` where `deleted_at is null`, and on `(author_id, created_at)`. `project_reports` gains `snapshot_updates` (jsonb, nullable).
+
+### API
+
+| Route | Slice | Change |
+| --- | --- | --- |
+| `GET /feed` | 18 | `type=all`, `requests` (default) or `projects`. The answer gains `projects: FeedProject[]`. `subject` and `tag` give requests only, whatever the type |
+| `GET /projects/:id` | 19 | Gains `updates`: 20 at most, newest first, public |
+| `POST /projects/:id/updates` | 19 | Team, confirmed: `{ body }`. **403** `forbidden`; **404** `project_not_found`; **422** `content_rejected`; **429** `rate_limited` |
+| `PATCH /projects/:id/updates/:updateId` | 19 | Its author, while on the team: `{ body }`. **403** `forbidden`; **404** `update_not_found`; **422** `content_rejected` |
+| `DELETE /projects/:id/updates/:updateId` | 19 | Its author, the owner or an admin. **204**; **403** `forbidden`; **404** `update_not_found` |
+
+`FeedProject` is `{ project: { id, title, skills, voteCount, lookingForHelp, openSpots }, news: { kind, text, date, person } }`, with `kind` = `created`, `spot` or `update`.
+
+**Two lists, one page.** A page of the feed is cut from requests and projects sorted together. `items` keeps the requests of that page and `projects` holds its projects; the site puts them back in order by date. `items` keeps its shape and `type` defaults to `requests`, so an older site, and anything else that reads the feed, sees no change. A site ahead of the API shows requests only for a few minutes.
+
+### On Intuition
+
+Nothing. News and updates are not published.
+
+### Delivery
+
+| Slice | Scope | Migration | Web3 |
+| --- | --- | --- | --- |
+| 18 — Projects in the feed | New projects and open spots in the feed, filter, search, `noindex` on the feed and profiles | None | None |
+| 19 — Updates from the team | Table, project page, feed, reports | Yes | None |
+
+One PR each, in this order. Slice 18 is useful alone, with what projects already hold.
+
+### Tests
+
+- **API, slice 18**: one line per project; the most recent news wins; a spot filled, closed, expired or hidden by a full team gives the line back; opening again and editing do not move it; deleted projects; each `type` with search, pages and totals, no line lost or repeated between two pages; `subject` and `tag`; without `type`, the answer is the one of today.
+- **API, slice 19**: who can post, correct and delete, before and after confirmation, and after leaving; daily limit with deleted updates; moderation; the text of a deleted update is nowhere; the copy in a report.
+- **Web**: order of the merged list, filter links, empty states, an older API without `projects`, the copy cleared after each change, `robots` of the feed and of profiles.
+- **Browser**: the journey above, in French and English, at 1280, 390 and 320 px, signed in and as a visitor.
+
+### Out of scope
+
+- Following a project, and notifying those who gave it a +1.
+- Comments, likes and images on updates.
+- Automatic updates from GitHub (release, commits).
+- +1 milestones, and a ranked or personal feed.
+- The cover in the feed: lines stay as light as those of requests.
 
 ---
 
@@ -1015,7 +1162,7 @@ One PR each, in this order. Slice 16 is useful alone: spots show on public proje
 3. ~~Co-contributors~~: invited by the owner, each with their own `contributedTo` claim, slices 9 to 11 (specified 2026-12-23). Open spots (places and skills wanted) follow in slices 16 and 17 (specified 2026-12-26).
 4. ~~Contents of `/projects`~~: list with sort and skill filter, slice 6 (specified 2026-12-20).
 5. ~~Skills evidence~~: yes, through the +1 by skill, slice 7 (specified 2026-12-20).
-6. ~~Indexing of public project pages~~: `noindex` until members have a visibility setting (decided 2026-12-20).
+6. ~~Indexing of public project pages~~: `noindex` until members have a visibility setting (decided 2026-12-20). The feed and public profiles follow in slice 18 (specified 2026-12-26).
 7. ~~Who can vouch for a skill~~: anyone but the owner (decided 2026-12-20). Restricting it to members who hold the skill can come later.
 8. ~~Skill vouches on-chain~~: Postgres only for now (decided 2026-12-20). `(project) hasTag (skill)` claims stay an option for later.
 9. **Accepting without Intuition**: should a co-contributor, or an owner, be able to show a project and refuse the on-chain claim? Not in slices 9 to 11: accepting covers both. To decide with the visibility setting (question 6), before mainnet.
