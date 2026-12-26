@@ -1,4 +1,4 @@
-import type { Project, ProjectInvitation } from "@allaboard/types";
+import type { MyProjectApplication, Project, ProjectInvitation } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { Alert, AlertDescription } from "@allaboard/ui/components/alert";
@@ -14,6 +14,7 @@ import { typesetTitle } from "@allaboard/ui/lib/typeset";
 import { ProjectInvitationAnswer } from "@/components/features/project-invitation-answer";
 import { ProjectInvitationTerms } from "@/components/features/project-invitation-terms";
 import { ProjectLeaveButton } from "@/components/features/project-leave-button";
+import { ProjectMyApplications } from "@/components/features/project-my-applications";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format-datetime";
@@ -23,10 +24,11 @@ type Props = {
   /** Null when the list could not be loaded. */
   items: Project[] | null;
   invitations: ProjectInvitation[];
+  applications: MyProjectApplication[];
 };
 
-/** `/dashboard/projects`: invitations, then the projects the viewer owns or contributes to. */
-export async function DashboardProjects({ userId, items, invitations }: Props) {
+/** `/dashboard/projects`: invitations, applications, then the projects the viewer owns or contributes to. */
+export async function DashboardProjects({ userId, items, invitations, applications }: Props) {
   const t = await getTranslations("projects.dashboard");
   const tCard = await getTranslations("profile.public.projects");
   const tHub = await getTranslations("projects.hub");
@@ -100,6 +102,8 @@ export async function DashboardProjects({ userId, items, invitations }: Props) {
           </Rows>
         </Panel>
       : null}
+
+      {applications.length > 0 ? <ProjectMyApplications items={applications} /> : null}
 
       {items === null ?
         <Alert variant="destructive">
@@ -179,6 +183,11 @@ export async function DashboardProjects({ userId, items, invitations }: Props) {
                 }
               >
                 <RowText>{item.summary}</RowText>
+                {item.newContributors.some((person) => person.id === userId) ?
+                  <RowText className="text-muted-foreground" data-testid="project-item-unconfirmed">
+                    {t("unconfirmed", { name: item.owner.displayName })}
+                  </RowText>
+                : null}
               </Row>
             </li>
           ))}

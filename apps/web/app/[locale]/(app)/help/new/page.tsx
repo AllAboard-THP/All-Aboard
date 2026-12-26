@@ -26,7 +26,8 @@ async function teamProject(id: string): Promise<HelpRequestFormProject | undefin
   if (!me.ok || !project.ok) return undefined;
   const item = project.data.item;
   const viewerId = me.data.userId;
-  if (![item.owner, ...item.contributors].some((person) => person.id === viewerId)) return undefined;
+  const team = [item.owner, ...item.contributors, ...item.newContributors];
+  if (!team.some((person) => person.id === viewerId)) return undefined;
   return { id: item.id, title: item.title, tags: item.skills.map((skill) => skill.slug) };
 }
 

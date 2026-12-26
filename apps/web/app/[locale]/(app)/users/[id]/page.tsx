@@ -91,7 +91,9 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
           .filter(
             (project) =>
               project.owner.id === viewerId &&
-              !project.contributors.some((person) => person.id === id),
+              ![...project.contributors, ...project.newContributors].some(
+                (person) => person.id === id,
+              ),
           )
           .map((project) => ({ id: project.id, title: project.title }))
       : [];

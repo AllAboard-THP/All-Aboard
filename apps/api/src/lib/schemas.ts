@@ -411,6 +411,34 @@ export const updateMyContributionBodySchema = z
     body.skillIds ? !body.status || body.status === "accepted" : Boolean(body.status),
   );
 
+/** `PATCH /projects/:id/contributors/:userId` (slice 16) */
+export const confirmContributorBodySchema = z.object({ confirmed: z.literal(true) }).strict();
+
+const projectSpotFields = {
+  title: z.string().trim().min(3).max(80),
+  description: z.string().trim().min(10).max(500),
+  skillIds: z.array(z.string().uuid()).max(5).optional(),
+};
+
+/** `POST /projects/:id/spots` (slice 16) */
+export const createProjectSpotBodySchema = z.object(projectSpotFields).strict();
+
+/** `PATCH /projects/:id/spots/:spotId`: the fields, or the status alone. */
+export const updateProjectSpotBodySchema = z.union([
+  z.object({ status: z.enum(["open", "closed"]) }).strict(),
+  z.object(projectSpotFields).partial().strict(),
+]);
+
+/** `PUT /projects/:id/spots/:spotId/application` */
+export const applyToProjectSpotBodySchema = z
+  .object({ message: z.string().trim().min(10).max(500) })
+  .strict();
+
+/** `PATCH /projects/:id/applications/:applicationId` */
+export const answerProjectApplicationBodySchema = z
+  .object({ status: z.enum(["accepted", "declined"]) })
+  .strict();
+
 /** `GET /projects/readme?repo=` */
 export const projectReadmeQuerySchema = z.object({
   repo: githubRepoUrlSchema,

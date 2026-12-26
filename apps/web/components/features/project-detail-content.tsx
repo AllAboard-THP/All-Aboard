@@ -1,4 +1,4 @@
-import type { Project } from "@allaboard/types";
+import type { Project, ProjectContributor } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { Badge } from "@allaboard/ui/components/badge";
@@ -20,6 +20,7 @@ import { ProjectMyRepoProof } from "@/components/features/project-my-repo-proof"
 import { ProjectMySkills } from "@/components/features/project-my-skills";
 import { ProjectReportDialog } from "@/components/features/project-report-dialog";
 import { ProjectRepositoryInfo } from "@/components/features/project-repository";
+import { ProjectOpenSpots } from "@/components/features/project-open-spots";
 import { ProjectNames } from "@/components/features/project-names";
 import { ProjectVotePanel } from "@/components/features/project-vote-panel";
 import { Link } from "@/i18n/navigation";
@@ -53,7 +54,14 @@ export async function ProjectDetailContent({
   const t = await getTranslations("projects");
   const locale = (await getLocale()) as AppLocale;
   const isOwner = project.owner.id === viewerId;
-  const isContributor = project.contributors.some((person) => person.id === viewerId);
+  const isContributor = [...project.contributors, ...project.newContributors].some(
+    (person) => person.id === viewerId,
+  );
+  const spots = project.spots ?? [];
+  const repoNote = ({ repoProof }: ProjectContributor) =>
+    repoProof ?
+      t(`repo.note.${repoProof.kind}`, { count: repoProof.commitCount ?? 1 })
+    : null;
 
   /** Offered once: at the top right after joining, then under the repository. */
   const offerGithub =
@@ -178,11 +186,7 @@ export async function ProjectDetailContent({
                   <ProjectNames
                     people={project.contributors}
                     locale={locale}
-                    note={({ repoProof }) =>
-                      repoProof ?
-                        t(`repo.note.${repoProof.kind}`, { count: repoProof.commitCount ?? 1 })
-                      : null
-                    }
+                    note={repoNote}
                   />
                 ),
                 owner: () => (
@@ -192,6 +196,17 @@ export async function ProjectDetailContent({
                 ),
               })}
             </span>
+            {project.newContributors.length > 0 ?
+              // Apart from the team: they have not been credited yet (slice 16).
+              <span data-testid="project-just-joined">
+                {t.rich("justJoined", {
+                  count: project.newContributors.length,
+                  people: () => (
+                    <ProjectNames people={project.newContributors} locale={locale} note={repoNote} />
+                  ),
+                })}
+              </span>
+            : null}
             {project.skills.length > 0 ?
               <span>{project.skills.map((skill) => skill.label).join(", ")}</span>
             : null}
@@ -263,6 +278,16 @@ export async function ProjectDetailContent({
         />
       : null}
 
+      {spots.length > 0 ?
+        <ProjectOpenSpots
+          project={project}
+          spots={spots}
+          signedIn={signedIn}
+          isOwner={isOwner}
+          canApply={signedIn && !isOwner && !isContributor && !project.viewerInvitation}
+        />
+      : null}
+
       {hasBody ?
         <PageColumns>
           <aside aria-label={t("supportAria")} className="flex flex-col gap-6 [--gutter:1.25rem]">
@@ -325,7 +350,7 @@ export async function ProjectDetailContent({
             <ProjectDeleteButton
               projectId={project.id}
               ownerId={project.owner.id}
-              contributors={project.contributors.length}
+              contributors={project.contributors.length + project.newContributors.length}
             />
           : null}
           {canReport ? <ProjectReportDialog projectId={project.id} /> : null}

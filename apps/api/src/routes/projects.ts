@@ -657,12 +657,17 @@ export function registerProjectRoutes(
       if (!user) {
         return reply.code(404).send({ error: "user_not_found" });
       }
-      // Owned, or contributed to (slice 9).
+      const viewer = await optionalViewer(request);
+      // Owned, or contributed to (slice 9). Only the member sees those they joined
+      // through a spot and are not credited for yet (slice 16).
       return {
         items: await loadProjects(db, {
           where: or(
             eq(projects.ownerId, user.id),
-            inArray(projects.id, contributedProjectIds(db, user.id)),
+            inArray(
+              projects.id,
+              contributedProjectIds(db, user.id, { confirmed: viewer?.id !== user.id }),
+            ),
           ),
         }),
       };

@@ -21,7 +21,7 @@ describe("project reads while the API is one version behind the site", () => {
   it("reads a missing list as empty", async () => {
     answer({ item: older });
     const one = await fetchProject("p-1");
-    expect(one.ok && one.data.item.contributors).toEqual([]);
+    expect(one.ok && [one.data.item.contributors, one.data.item.newContributors]).toEqual([[], []]);
     answer({ items: [older], page: 1, hasMore: false });
     const hub = await fetchProjects("token", "");
     expect(hub.ok && [hub.data.hasMore, hub.data.items[0]!.contributors]).toEqual([false, []]);

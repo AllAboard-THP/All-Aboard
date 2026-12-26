@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.37.0
+  version: 0.38.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -5685,6 +5685,46 @@ paths:
         schema:
           type: string
           format: uuid
+    patch:
+      operationId: confirmProjectContributor
+      tags: [projects]
+      summary: Say that a member who joined through a spot has contributed
+      description: Owner only, not an admin. From now on, +1s include them. It cannot be undone
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmContributorBody"
+      responses:
+        "200":
+          description: The team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTeamResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `contributor_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     delete:
       operationId: removeProjectContributor
       tags: [projects]
@@ -5709,6 +5749,338 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /projects/{id}/spots:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      operationId: openProjectSpot
+      tags: [projects]
+      summary: Open a spot (slice 16)
+      description: Owner only. It shows for 30 days
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectSpotBody"
+      responses:
+        "201":
+          description: Spots of the project, as its owner sees them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpotsResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `skill_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`too_many_spots` (3 open), `team_full` (no seat left for one more)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited` (10 per day, all projects)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/spots/{spotId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: spotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateProjectSpot
+      tags: [projects]
+      summary: Edit a spot, close it, or open it again for 30 days
+      description: Owner only. Closing it closes the applications to it
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectSpotBody"
+      responses:
+        "200":
+          description: Spots of the project, as its owner sees them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpotsResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `spot_not_found`, `skill_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`spot_filled`, `too_many_spots`, `team_full`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/spots/{spotId}/application:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: spotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: applyToProjectSpot
+      tags: [projects]
+      summary: Apply to a spot
+      description: Only the project's owner reads the message. An application waits 30 days
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyToProjectSpotBody"
+      responses:
+        "200":
+          description: Project, with the viewer's application on the spot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          description: "`invalid_body`, `own_project`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `spot_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`spot_not_open`, `already_contributor`, `already_invited`, `already_applied`, `application_declined`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited` (10 per day)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: withdrawProjectApplication
+      tags: [projects]
+      summary: Withdraw my application
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Withdrawn, and its message erased
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`project_not_found`, `application_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/applications:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: listProjectApplications
+      tags: [projects]
+      summary: Spots that are open, expired or closed for less than 30 days, with the applications waiting
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Spots, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpotsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`: owner only, not even an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/applications/{applicationId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: answerProjectApplication
+      tags: [projects]
+      summary: Accept an application, or not
+      description: Owner only. Accepting adds the member to the team, not credited yet, withdraws their +1, fills the spot and closes the other applications to it
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerProjectApplicationBody"
+      responses:
+        "200":
+          description: Spots of the project, as its owner sees them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpotsResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `application_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`application_not_pending`, `team_full`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/project-applications:
+    get:
+      operationId: listMyProjectApplications
+      tags: [projects]
+      summary: My applications to spots
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Waiting ones, and the answers of the last 30 days, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyProjectApplicationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/project-applications/seen:
+    post:
+      operationId: markProjectAnswersSeen
+      tags: [projects]
+      summary: The answers were read
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: They leave `projectAnswers` in `GET /me/badges`
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /me/project-invitations:
     get:
       operationId: listMyProjectInvitations
@@ -5731,6 +6103,7 @@ paths:
       operationId: listUserProjects
       tags: [projects]
       summary: Projets d'un profil, créés ou en co-contribution (non supprimés)
+      description: With the member's own session, also those they joined through a spot and are not credited for yet
       parameters:
         - name: id
           in: path
@@ -6443,7 +6816,12 @@ components:
 
     MeBadgesResponse:
       type: object
-      required: [unreadMessages, answeredHelpRequests, projectInvitations]
+      required:
+        - unreadMessages
+        - answeredHelpRequests
+        - projectInvitations
+        - projectApplications
+        - projectAnswers
       properties:
         unreadMessages:
           type: integer
@@ -6455,6 +6833,14 @@ components:
           type: integer
           minimum: 0
           description: Invitations à contribuer à un projet, en attente de réponse
+        projectApplications:
+          type: integer
+          minimum: 0
+          description: Applications waiting for the viewer's answer, on their projects
+        projectAnswers:
+          type: integer
+          minimum: 0
+          description: Answers to the viewer's own applications, not seen yet
 
     LoginBody:
       type: object
@@ -9093,6 +9479,189 @@ components:
             type: string
             format: uuid
 
+    ProjectSpot:
+      type: object
+      description: Someone the project looks for (slice 16)
+      required: [id, title, description, skills, openedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        skills:
+          type: array
+          description: Skills wanted, on the project or not
+          items:
+            $ref: "#/components/schemas/Skill"
+        openedAt:
+          type: string
+          format: date-time
+        viewerApplication:
+          type: string
+          enum: [pending, declined]
+          description: The signed-in viewer's own application. Absent when they can apply
+
+    CreateProjectSpotBody:
+      type: object
+      additionalProperties: false
+      required: [title, description]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 80
+        description:
+          type: string
+          minLength: 10
+          maxLength: 500
+        skillIds:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            format: uuid
+
+    UpdateProjectSpotBody:
+      description: Fields of the spot, or its status alone
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [open, closed]
+              description: "`open` restarts the 30 days of a spot that no longer shows"
+        - type: object
+          additionalProperties: false
+          properties:
+            title:
+              type: string
+              minLength: 3
+              maxLength: 80
+            description:
+              type: string
+              minLength: 10
+              maxLength: 500
+            skillIds:
+              type: array
+              maxItems: 5
+              items:
+                type: string
+                format: uuid
+
+    ProjectSpotsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ProjectSpot"
+              - type: object
+                required: [state, applications]
+                properties:
+                  state:
+                    type: string
+                    enum: [open, expired, closed]
+                  applications:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, applicant, message, appliedAt]
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        applicant:
+                          $ref: "#/components/schemas/MissionPerson"
+                        message:
+                          type: string
+                        appliedAt:
+                          type: string
+                          format: date-time
+
+    ApplyToProjectSpotBody:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 10
+          maxLength: 500
+
+    AnswerProjectApplicationBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [accepted, declined]
+
+    ConfirmContributorBody:
+      type: object
+      additionalProperties: false
+      required: [confirmed]
+      properties:
+        confirmed:
+          type: boolean
+          enum: [true]
+
+    MyProjectApplicationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, project, owner, spot, state, appliedAt, unseen]
+            properties:
+              id:
+                type: string
+                format: uuid
+              project:
+                type: object
+                required: [id, title]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+              owner:
+                $ref: "#/components/schemas/MissionPerson"
+              spot:
+                type: object
+                required: [id, title]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+              state:
+                type: string
+                enum: [pending, expired, accepted, declined, filled, closed]
+                description: "`filled`: someone else has the spot"
+              message:
+                type: string
+              appliedAt:
+                type: string
+                format: date-time
+              answeredAt:
+                type: string
+                format: date-time
+              unseen:
+                type: boolean
+                description: An answer the member has not seen yet
+
     ProjectTeamMember:
       type: object
       required: [person, status, invitedAt]
@@ -9106,6 +9675,20 @@ components:
         invitedAt:
           type: string
           format: date-time
+        confirmed:
+          type: boolean
+          description: "`accepted` only. False: joined through a spot, waits for the owner to say they contributed"
+        application:
+          type: object
+          description: What they wrote to join, for the owner only
+          required: [spotTitle, message]
+          properties:
+            spotTitle:
+              type: string
+            message:
+              type: string
+        repoProof:
+          $ref: "#/components/schemas/RepoProof"
 
     ProjectTeamResponse:
       type: object
@@ -9284,9 +9867,19 @@ components:
       properties:
         contributors:
           type: array
-          description: Co-contributeurs qui ont accepté, par ordre d'arrivée (tranche 9)
+          description: Co-contributors whose contribution is confirmed, in the order they joined (slice 9)
           items:
             $ref: "#/components/schemas/ProjectContributor"
+        newContributors:
+          type: array
+          description: On the team through a spot, not credited yet (slice 16)
+          items:
+            $ref: "#/components/schemas/ProjectContributor"
+        spots:
+          type: array
+          description: On `GET /projects/{id}`, spots open now. None when the team is full
+          items:
+            $ref: "#/components/schemas/ProjectSpot"
         viewerInvitation:
           type: object
           description: Sur `GET /projects/{id}`, invitation en attente de la personne connectée

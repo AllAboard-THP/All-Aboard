@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project, are specified: slices 16 and 17 ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slice 16 (spots, applications, confirmation) is built, slice 17 (finding one in the hub) is specified ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)).
 
 ---
 
@@ -853,7 +853,7 @@ The other rules below were settled while writing this spec, and can be changed w
 6. Two weeks later, the team page shows "Carol, 8 verified commits". Alice clicks "Has contributed". The page now says "with Bob and Carol", the project shows on Carol's profile, and the next +1s include her.
 7. Dan gave a +1 before that. He sees "Your +1 does not include Carol" and can include her, as in slice 10.
 
-### Slice 16 — Spots, applications and confirmation
+### Slice 16 — Spots, applications and confirmation (built)
 
 **Opening a spot**
 
@@ -881,7 +881,7 @@ The other rules below were settled while writing this spec, and can be changed w
 - **Accepting**, in one transaction on a locked project row:
   - the member joins the team, not confirmed yet;
   - the spot is filled. The other applications to it are closed, and their authors read "Spot filled";
-  - the member's other applications and any pending invitation for this project are closed;
+  - the member's other applications for this project are withdrawn, and an invitation they had not answered is used;
   - their +1 on the project, if any, is withdrawn, as when accepting an invitation;
   - the skills of the spot that are also on the project are ticked for them. They can change them;
   - if they connected GitHub, the repository check of slice 15 starts.
@@ -964,14 +964,15 @@ Index on `(applicant_id, status)`.
 | `PATCH /projects/:id/spots/:spotId` | 16 | Owner: the same fields, or `{ status: "open" \| "closed" }`. A filled spot does not change: **409** `spot_filled` |
 | `PUT /projects/:id/spots/:spotId/application` | 16 | The member: `{ message }`. **400** `own_project`; **403** `blocked`; **409** `spot_not_open`, `already_contributor`, `already_invited`, `already_applied`, `application_declined`; **422** `content_rejected`; **429** `rate_limited` |
 | `DELETE /projects/:id/spots/:spotId/application` | 16 | The member withdraws. **404** `application_not_found` |
-| `GET /projects/:id/applications` | 16 | Owner only: spots in every state, with their pending applications |
+| `GET /projects/:id/applications` | 16 | Owner only: spots open, expired, or closed for less than 30 days, with the applications waiting. A filled spot is left out: the person is on the team |
 | `PATCH /projects/:id/applications/:applicationId` | 16 | Owner: `{ status: "accepted" \| "declined" }`. **409** `application_not_pending`, `team_full` |
 | `PATCH /projects/:id/contributors/:userId` | 16 | Owner: `{ confirmed: true }`. **404** `contributor_not_found`. Again changes nothing |
 | `GET /me/project-applications`, `POST /me/project-applications/seen` | 16 | The member's applications; marks the answers as seen |
 | `GET /me/badges` | 16 | Gains `projectApplications` (waiting for the owner) and `projectAnswers` (not seen by the applicant) |
 | `GET /projects/:id` | 16 | Gains `spots` (open ones: id, title, description, skills, date), public. With a session, the viewer's own application on each |
 | Every project read | 16 | `contributors` lists confirmed members only; `newContributors` the others |
-| `GET /projects/:id/contributors` | 16 | Each member gains `confirmed` and `repoProof?` |
+| `GET /projects/:id/contributors` | 16 | Each member gains `confirmed`, `repoProof?` and, for the owner, what they wrote to join |
+| `GET /users/:id/projects` | 16 | With the member's own session, also the projects they joined and are not credited for yet |
 | `GET /projects` | 17 | `spots=1` filter; `Project` gains `openSpots: { id, title, skills }[]` |
 
 An older web app keeps working during a deployment: it does not know `newContributors`, and shows those members nowhere.

@@ -632,7 +632,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       const projectId = project!.id;
       await db
         .insert(projectContributors)
-        .values(others.map((contributor) => ({ projectId, userId: contributor, status: "accepted" as const })));
+        .values(others.map((contributor) => ({ projectId, userId: contributor, status: "accepted" as const, confirmedAt: new Date() })));
       const claims = people.map((person) =>
         projectTerms({ profileOrigin: PROFILE_ORIGIN, projectId, ownerId: person }).claim.id.toLowerCase(),
       );
