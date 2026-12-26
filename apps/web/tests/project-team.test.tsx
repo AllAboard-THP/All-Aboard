@@ -47,6 +47,7 @@ beforeEach(() => {
   for (const fn of [inviteContributor, updateMyContribution, removeContributor]) {
     fn.mockReset().mockResolvedValue(undefined);
   }
+  updateMyContribution.mockResolvedValue({ item: {} });
   push.mockReset();
   refresh.mockReset();
 });
@@ -71,6 +72,19 @@ describe("ProjectInvitationAnswer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/projects/p-1"));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: MEMBER_SIGNING_QUERY_KEY });
+  });
+
+  it.each([
+    ["not_connected", false, "/projects/p-1?joined=1"],
+    ["not_connected", true, "/projects/p-1?joined=1"],
+    ["pending", true, "/projects/p-1"],
+    ["pending", false, null],
+  ] as const)("GitHub %s, +1 %s: leads to %s", async (status, hasVoted, path) => {
+    updateMyContribution.mockResolvedValue({ item: { repoCheck: { status } } });
+    show(<ProjectInvitationAnswer projectId="p-1" skills={[]} hasVoted={hasVoted} />);
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(push.mock.calls).toEqual(path ? [[path]] : []);
   });
 
   it("declines, and explains an invitation cancelled meanwhile", async () => {
@@ -211,5 +225,19 @@ describe("ProjectNames", () => {
     show(<p data-testid="names"><ProjectNames people={people} locale="fr" /></p>);
     expect(screen.getByTestId("names").textContent).toBe("Bob, Carol et Dan");
     expect(screen.getByRole("link", { name: "Carol" }).getAttribute("href")).toBe("/users/c");
+  });
+
+  it("adds a note after a name, outside its link", () => {
+    const people = [
+      { id: "b", displayName: "Bob" },
+      { id: "c", displayName: "Carol" },
+    ];
+    show(
+      <p data-testid="names">
+        <ProjectNames people={people} locale="en" note={({ id }) => (id === "b" ? "12" : null)} />
+      </p>,
+    );
+    expect(screen.getByTestId("names").textContent).toBe("Bob (12) and Carol");
+    expect(screen.getByRole("link", { name: "Bob" })).toBeTruthy();
   });
 });

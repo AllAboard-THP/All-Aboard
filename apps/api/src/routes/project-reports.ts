@@ -114,7 +114,7 @@ async function loadAdminProjectReports(
         title: project.title,
         owner: people.get(project.ownerId)!,
         deleted: project.deletedAt !== null,
-        ...(proofs.has(project.id) ? { repoProof: proofs.get(project.id)! } : {}),
+        ...proofs.of(project.id, project.ownerId),
       },
       reported: {
         title: report.snapshotTitle,

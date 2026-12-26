@@ -112,7 +112,15 @@ describe("state of the connection", () => {
 describe("nextProof", () => {
   const start = new Date("2026-12-01T00:00:00Z");
   const now = new Date("2026-12-08T00:00:00Z");
-  const badge = { kind: "contributor" as const, commitCount: 3, verifiedAt: start, failures: 0 };
+  const later = new Date("2026-12-09T00:00:00Z");
+  const badge = {
+    kind: "contributor" as const,
+    commitCount: 3,
+    verifiedAt: start,
+    failures: 0,
+    failureReason: null,
+    checkedAt: start,
+  };
 
   it("keeps the date of a badge, and restarts it when the badge changes", () => {
     const more = nextProof(badge, { kind: "contributor", commitCount: 9 }, now);
@@ -121,11 +129,13 @@ describe("nextProof", () => {
     expect(owner).toMatchObject({ kind: "owner", commitCount: null, verifiedAt: now });
   });
 
-  it("removes a badge at the second failure in a row, not the first", () => {
+  it("removes a badge at the second failure in a row, a day after the first", () => {
     const lost = { kind: null, reason: "no_commits" as const };
     const first = nextProof(badge, lost, now);
     expect(first).toMatchObject({ kind: "contributor", commitCount: 3, failures: 1 });
-    expect(nextProof(first, lost, now)).toMatchObject({ kind: null, commitCount: null });
+    // Sooner, it changes nothing: the day still counts from the first one.
+    expect(nextProof(first, lost, new Date(later.getTime() - 1))).toEqual(first);
+    expect(nextProof(first, lost, later)).toMatchObject({ kind: null, commitCount: null });
     const back = nextProof(first, { kind: "contributor", commitCount: 3 }, now);
     expect(back).toMatchObject({ failures: 0, failureReason: null, verifiedAt: start });
     expect(nextProof(null, lost, now)).toMatchObject({ kind: null, failureReason: "no_commits" });

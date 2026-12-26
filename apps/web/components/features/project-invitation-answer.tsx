@@ -35,11 +35,15 @@ export function ProjectInvitationAnswer({ projectId, skills, hasVoted, main = fa
         status,
         ...(status === "accepted" && skills.length > 0 ? { skillIds: ticked } : {}),
       }),
-    onSuccess: (_, status) => {
-      if (status === "accepted" && hasVoted) {
-        // The withdrawn +1 may have a deposit to take back: the project page has the prompt.
-        void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
-        router.push(`/projects/${projectId}`);
+    onSuccess: (result, status) => {
+      if (status === "accepted") {
+        const offerGithub = result.item.repoCheck?.status === "not_connected";
+        if (hasVoted) void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
+        // The project page offers GitHub (slice 15), and has the prompt to take back
+        // the deposit of the withdrawn +1.
+        if (offerGithub || hasVoted) {
+          router.push(`/projects/${projectId}${offerGithub ? "?joined=1" : ""}`);
+        }
       }
       router.refresh();
     },

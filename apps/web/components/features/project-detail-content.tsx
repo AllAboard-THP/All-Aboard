@@ -13,10 +13,11 @@ import { ProjectCoverRemoveButton } from "@/components/features/project-cover-re
 import { ProjectDeleteButton } from "@/components/features/project-delete-button";
 import { ProjectInvitationAnswer } from "@/components/features/project-invitation-answer";
 import { ProjectInvitationTerms } from "@/components/features/project-invitation-terms";
+import { ProjectJoinedPanel } from "@/components/features/project-joined-panel";
 import { ProjectLeaveButton } from "@/components/features/project-leave-button";
 import { ProjectMarkdown } from "@/components/features/project-markdown";
+import { ProjectMyRepoProof } from "@/components/features/project-my-repo-proof";
 import { ProjectMySkills } from "@/components/features/project-my-skills";
-import { ProjectRepoOwner } from "@/components/features/project-repo-owner";
 import { ProjectReportDialog } from "@/components/features/project-report-dialog";
 import { ProjectRepositoryInfo } from "@/components/features/project-repository";
 import { ProjectNames } from "@/components/features/project-names";
@@ -37,6 +38,8 @@ type Props = {
   viewerIsAdmin: boolean;
   /** Logged-out visitors read the page and get "Sign in to give a +1". */
   signedIn: boolean;
+  /** The viewer comes from accepting the invitation. */
+  justJoined?: boolean;
 };
 
 /** `/projects/[id]`: reads like a README, then "Continue on GitHub". */
@@ -45,11 +48,16 @@ export async function ProjectDetailContent({
   viewerId,
   viewerIsAdmin,
   signedIn,
+  justJoined = false,
 }: Props) {
   const t = await getTranslations("projects");
   const locale = (await getLocale()) as AppLocale;
   const isOwner = project.owner.id === viewerId;
   const isContributor = project.contributors.some((person) => person.id === viewerId);
+
+  /** Offered once: at the top right after joining, then under the repository. */
+  const offerGithub =
+    justJoined && isContributor && project.repoCheck?.status === "not_connected";
 
   const canReport = signedIn && !isOwner && !isContributor;
 
@@ -166,7 +174,17 @@ export async function ProjectDetailContent({
             <span>
               {t.rich(project.contributors.length > 0 ? "byTeam" : "byOwner", {
                 date: formatDate(project.createdAt, locale),
-                team: () => <ProjectNames people={project.contributors} locale={locale} />,
+                team: () => (
+                  <ProjectNames
+                    people={project.contributors}
+                    locale={locale}
+                    note={({ repoProof }) =>
+                      repoProof ?
+                        t(`repo.note.${repoProof.kind}`, { count: repoProof.commitCount ?? 1 })
+                      : null
+                    }
+                  />
+                ),
                 owner: () => (
                   <Link href={`/users/${project.owner.id}`} className="link-quiet">
                     {project.owner.displayName}
@@ -230,6 +248,8 @@ export async function ProjectDetailContent({
         </Panel>
       : null}
 
+      {offerGithub ? <ProjectJoinedPanel projectId={project.id} /> : null}
+
       {project.cover ?
         // eslint-disable-next-line @next/next/no-img-element -- already sized by the API
         <img
@@ -276,8 +296,12 @@ export async function ProjectDetailContent({
                     {project.githubRepoUrl.replace(/^https:\/\/github\.com\//, "")}
                   </p>
                   <ProjectRepositoryInfo project={project} locale={locale} />
-                  {project.repoCheck ?
-                    <ProjectRepoOwner projectId={project.id} check={project.repoCheck} />
+                  {project.repoCheck && !offerGithub ?
+                    <ProjectMyRepoProof
+                      projectId={project.id}
+                      check={project.repoCheck}
+                      isOwner={isOwner}
+                    />
                   : null}
                 </div>
               : null}

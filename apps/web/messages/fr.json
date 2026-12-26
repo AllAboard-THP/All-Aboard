@@ -1542,26 +1542,38 @@
       "reason": {
         "repository_missing": "GitHub ne trouve pas ce dépôt. Il est privé, supprimé, ou son adresse est fausse.",
         "no_commits": "Ce dépôt est sur un autre compte, et GitHub n’y voit aucun commit de toi. Si tu y as travaillé, ajoute l’adresse e-mail de tes commits à ton compte GitHub, puis vérifie à nouveau.",
-        "fork_without_commits": "Ce dépôt est une copie (fork) sans commit de toi. Le badge viendra avec tes premiers commits sur sa branche principale.",
+        "fork_without_commits": "Ce dépôt est une copie (fork) sans commit de toi. Il sera vérifié avec tes premiers commits sur sa branche principale.",
         "account_missing": "Ton compte GitHub n’existe plus. Déconnecte-le depuis ton profil, puis connecte le nouveau."
-      }
+      },
+      "note": {
+        "owner": "propriétaire du dépôt",
+        "contributor": "{count, plural, one {# commit vérifié} other {# commits vérifiés}}"
+      },
+      "proveTeam": "Montre ta part du travail : GitHub compte tes commits dans ce dépôt, et leur nombre s’affiche à côté de ton nom.",
+      "verifiedTeam": "GitHub confirme ton lien avec ce dépôt : c’est affiché à côté de ton nom, en haut de la page.",
+      "failingTeam": "Nous vérifierons encore dans un jour : sans changement, la mention à côté de ton nom partira."
+    },
+    "joined": {
+      "title": "Tu fais partie de l’équipe",
+      "offer": "GitHub peut confirmer ta part du travail : le nombre de tes commits dans ce dépôt s’affichera à côté de ton nom. C’est facultatif, et tu pourras aussi le faire plus tard, sous le lien du dépôt.",
+      "later": "Plus tard"
     }
   },
   "githubAccount": {
     "title": "GitHub",
-    "description": "Prouve que le dépôt d’un de vos projets est bien le vôtre. Ce n’est pas un moyen de connexion à All-Aboard.",
+    "description": "Prouve votre lien avec les dépôts de vos projets. Ce n’est pas un moyen de connexion à All-Aboard.",
     "connect": "Connecter GitHub",
     "dialogTitle": "Connecter GitHub",
     "dialogDescription": "GitHub demande une confirmation, puis renvoie sur cette page.",
     "reads": "All-Aboard lit l’identifiant et le pseudo du compte, et ce que ses dépôts montrent déjà à tout le monde. Ni le code privé, ni l’adresse e-mail.",
     "keeps": "Seuls l’identifiant et le pseudo sont gardés. L’accès est rendu aussitôt, et tout est effacé à la déconnexion.",
-    "public": "« Dépôt vérifié » sur un projet montre à tout le monde à qui est le compte GitHub du dépôt.",
+    "public": "« Dépôt vérifié » sur un projet, ou « propriétaire du dépôt » à côté de votre nom, montre à tout le monde que le compte GitHub du dépôt est le vôtre.",
     "continue": "Continuer sur GitHub",
     "cancel": "Annuler",
     "connected": "Compte connecté : <account></account>",
     "showOnProfile": "Afficher mon GitHub sur mon profil public",
     "disconnect": "Déconnecter GitHub",
-    "disconnectConfirm": "Déconnecter GitHub ? Vos projets perdent tout de suite leurs badges « Dépôt vérifié » et « Contribution vérifiée ».",
+    "disconnectConfirm": "Déconnecter GitHub ? Vos badges et vos commits vérifiés disparaissent tout de suite des projets.",
     "result": {
       "linked": "GitHub est connecté. Les projets liés à un dépôt sont vérifiés dans les minutes qui viennent.",
       "denied": "Pas de confirmation sur GitHub : rien n’a changé.",

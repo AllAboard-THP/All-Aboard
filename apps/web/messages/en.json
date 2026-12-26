@@ -1542,26 +1542,38 @@
       "reason": {
         "repository_missing": "GitHub cannot find this repository. It is private, deleted, or its address is wrong.",
         "no_commits": "This repository is on another account, and GitHub sees no commit of yours in it. If you worked on it, add the e-mail address of your commits to your GitHub account, then check again.",
-        "fork_without_commits": "This repository is a fork without commits of yours. The badge will come with your first commits on its main branch.",
+        "fork_without_commits": "This repository is a fork without commits of yours. It will be verified with your first commits on its main branch.",
         "account_missing": "Your GitHub account no longer exists. Disconnect it from your profile, then connect the new one."
-      }
+      },
+      "note": {
+        "owner": "repository owner",
+        "contributor": "{count, plural, one {# verified commit} other {# verified commits}}"
+      },
+      "proveTeam": "Show your part of the work: GitHub counts your commits in this repository, and their number shows next to your name.",
+      "verifiedTeam": "GitHub confirms your link with this repository: it shows next to your name, at the top of the page.",
+      "failingTeam": "We will check again in a day: if nothing changes, the mention next to your name will go."
+    },
+    "joined": {
+      "title": "You are on the team",
+      "offer": "GitHub can confirm your part of the work: the number of your commits in this repository will show next to your name. It is optional, and you can also do it later, under the link to the repository.",
+      "later": "Later"
     }
   },
   "githubAccount": {
     "title": "GitHub",
-    "description": "Proves that the repository of one of your projects is yours. It is not a way to sign in to All-Aboard.",
+    "description": "Proves your link with the repositories of your projects. It is not a way to sign in to All-Aboard.",
     "connect": "Connect GitHub",
     "dialogTitle": "Connect GitHub",
     "dialogDescription": "GitHub will ask you to confirm, then you will come back here.",
     "reads": "All-Aboard reads your GitHub id and user name, and what your repositories already show to everyone. Not your private code, nor your e-mail address.",
     "keeps": "Only the id and the user name are kept. The access is given back at once, and everything is deleted when you disconnect.",
-    "public": "“Verified repository” on a project shows everyone that the GitHub account of the repository is yours.",
+    "public": "“Verified repository” on a project, or “repository owner” next to your name, shows everyone that the GitHub account of the repository is yours.",
     "continue": "Continue on GitHub",
     "cancel": "Cancel",
     "connected": "Connected account: <account></account>",
     "showOnProfile": "Show my GitHub on my public profile",
     "disconnect": "Disconnect GitHub",
-    "disconnectConfirm": "Disconnect GitHub? Your projects lose their “Verified repository” and “Verified contribution” badges at once.",
+    "disconnectConfirm": "Disconnect GitHub? Your badges and verified commits leave the projects at once.",
     "result": {
       "linked": "GitHub is connected. Your projects will be checked in the next minutes.",
       "denied": "You did not confirm on GitHub: nothing changed.",

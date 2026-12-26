@@ -112,7 +112,7 @@ export async function removeContributor(id: string, userId: string): Promise<voi
   }
 }
 
-/** Owner: asks GitHub about the repository now (projects.md, slice 14). */
+/** A member of the team: asks GitHub about the repository now (projects.md, slice 14). */
 export function checkProjectRepository(id: string): Promise<ProjectResponse> {
   return sendJson(`${projectPath(id)}/repository/check`, "POST", {});
 }

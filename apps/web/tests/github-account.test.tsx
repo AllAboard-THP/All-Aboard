@@ -6,13 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as callback } from "@/app/api/me/github/callback/route";
 import { GET as connect } from "@/app/api/me/github/connect/route";
 import { GithubAccountCard } from "@/components/features/github-account-card";
-import { ProjectRepoOwner } from "@/components/features/project-repo-owner";
+import { ProjectJoinedPanel } from "@/components/features/project-joined-panel";
+import { ProjectMyRepoProof } from "@/components/features/project-my-repo-proof";
 import { githubReturnPath, githubResultOf, withGithubResult } from "@/lib/github-link";
 import { ApiRequestError } from "@/lib/map-api-error";
 import { renderWithI18n } from "./i18n-test-utils";
 
 const checkProjectRepository = vi.fn();
 const refresh = vi.fn();
+const replace = vi.fn();
 const token = vi.fn<() => string | undefined>();
 const fetchMock = vi.fn();
 let query = "";
@@ -20,7 +22,7 @@ let query = "";
 vi.mock("@/lib/project-client", () => ({
   checkProjectRepository: (...args: unknown[]) => checkProjectRepository(...args),
 }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh, replace }) }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en/projects/p-1",
   useSearchParams: () => new URLSearchParams(query),
@@ -41,7 +43,7 @@ const click = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 
 beforeEach(() => {
   query = "";
-  for (const fn of [checkProjectRepository, refresh, fetchMock]) fn.mockReset();
+  for (const fn of [checkProjectRepository, refresh, replace, fetchMock]) fn.mockReset();
   checkProjectRepository.mockResolvedValue({});
   token.mockReset().mockReturnValue("jwt");
   vi.stubGlobal("fetch", fetchMock);
@@ -114,9 +116,11 @@ describe("GithubAccountCard", () => {
   });
 });
 
-describe("ProjectRepoOwner", () => {
+describe("ProjectMyRepoProof", () => {
   const owner = (check: ProjectRepoCheck) =>
-    show(<ProjectRepoOwner projectId="p-1" check={check} />);
+    show(<ProjectMyRepoProof projectId="p-1" check={check} isOwner />);
+  const contributor = (check: ProjectRepoCheck) =>
+    show(<ProjectMyRepoProof projectId="p-1" check={check} isOwner={false} />);
 
   it("invites to connect, and says why it did not work", () => {
     query = "github=already_linked";
@@ -148,6 +152,32 @@ describe("ProjectRepoOwner", () => {
     const reason = screen.getByTestId("project-repo-reason").textContent;
     expect(reason).toMatch(text);
     expect(/the badge will go/.test(reason ?? "")).toBe(warned);
+  });
+
+  it("tells a co-contributor about their name, not about a badge", () => {
+    contributor({ status: "not_connected" });
+    expect(screen.getByText(/their number shows next to your name/)).toBeTruthy();
+    cleanup();
+    contributor({ status: "verified" });
+    expect(screen.getByText(/it shows next to your name/)).toBeTruthy();
+    expect(screen.getByTestId("project-repo-check")).toBeTruthy();
+    cleanup();
+    contributor({ status: "failing", reason: "no_commits" });
+    const reason = screen.getByTestId("project-repo-reason").textContent;
+    expect(reason).toMatch(/add the e-mail address.*the mention next to your name will go/);
+    expect(reason).not.toMatch(/badge/);
+  });
+
+  it("offers GitHub right after joining, and takes no for an answer", () => {
+    show(<ProjectJoinedPanel projectId="p-1" />);
+    click("Connect GitHub");
+    // Without `?joined=1`: the offer is not made again on the way back.
+    expect(screen.getByTestId("github-connect-go").getAttribute("href")).toBe(
+      "/api/me/github/connect?returnTo=%2Fen%2Fprojects%2Fp-1",
+    );
+    click("Cancel");
+    click("Later");
+    expect(replace).toHaveBeenCalledWith("/projects/p-1", { scroll: false });
   });
 
   it("says when GitHub or the limit refuses a new check", async () => {

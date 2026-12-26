@@ -1,5 +1,5 @@
 /**
- * GitHub account of a member (Docs/product/projects.md, slice 14). It proves
+ * GitHub account of a member (Docs/product/projects.md, slices 14 and 15). It proves
  * their link with a repository and is not a way to sign in.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -18,9 +18,10 @@ import { githubAccounts, projectRepoProofs, projects } from "../db/schema.js";
 import { getJwtUser, resolveAuthenticatedUser } from "../lib/auth-helpers.js";
 import { createGithubClient, getGithubConfig } from "../lib/github-api.js";
 import type { GithubFetch } from "../lib/github-readme.js";
+import { isProjectContributor } from "../lib/project-team.js";
 import { loadProject } from "../lib/projects-query.js";
 import { createRollingLimit } from "../lib/rolling-limit.js";
-import { checkProjectRepository, queueMemberProjects } from "../services/project-repo-check.js";
+import { checkProjectNow, queueMemberProjects } from "../services/project-repo-check.js";
 
 /** "Check again" and connections of one member in a rolling hour. */
 export const REPO_CHECKS_PER_HOUR = 10;
@@ -190,7 +191,7 @@ export function registerGithubAccountRoutes(
     return reply.code(204).send();
   });
 
-  /** "Check again": the owner does not wait for the weekly check. */
+  /** "Check again", for the owner and the co-contributors: it checks the whole team. */
   app.post(
     "/projects/:id/repository/check",
     { preHandler: [app.authenticate] },
@@ -208,13 +209,14 @@ export function registerGithubAccountRoutes(
             .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
         : [];
       if (!project) return reply.code(404).send({ error: "project_not_found" });
-      if (project.ownerId !== viewer.id) return reply.code(403).send({ error: "forbidden" });
+      if (project.ownerId !== viewer.id && !(await isProjectContributor(db!, id, viewer.id))) {
+        return reply.code(403).send({ error: "forbidden" });
+      }
       if (!checkAllowed(viewer.id)) return reply.code(429).send({ error: "rate_limited" });
-      const outcome = await checkProjectRepository(
+      const outcome = await checkProjectNow(
         db!,
         createGithubClient(config, options.githubFetch),
         id,
-        { byOwner: true },
       );
       if (outcome === "not_linked") {
         return reply.code(404).send({ error: "repository_not_linked" });
