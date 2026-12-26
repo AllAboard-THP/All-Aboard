@@ -178,7 +178,7 @@ Today a project is a static card with a counter, and its stable URL `/p/<id>`, p
 - `/p/<id>` keeps redirecting (308) to `/projects/<id>`, which now resolves for everyone.
 - Deleted project: 404 for everyone, as today.
 - Share metadata (`generateMetadata`): page title = project title, description = summary, Open Graph `type: article`, the default All-Aboard image. A generated image per project is out of scope.
-- **Decided 2026-12-20:** `noindex` on project pages for now. Profiles and projects of students (some may be minors in schools) should not appear in search engines until members get a visibility setting. Sharing a link still works.
+- **Decided 2026-12-20:** `noindex` on project pages for now. Profiles and projects of students (some may be minors in schools) should not appear in search engines until members get a visibility setting. Sharing a link still works. **Changed 2026-12-27:** profiles stay indexable, only project pages and the feed are closed.
 - Images inside the Markdown keep loading with `referrerPolicy="no-referrer"`, https only (slice 1).
 
 **Changes:** API route without `preHandler: authenticate` and an optional viewer (pattern of `GET /resources/:id/votes`); web page without the login redirect; `generateMetadata`; strings. No migration.
@@ -1068,10 +1068,10 @@ The other rules below were settled while writing this spec, and can be changed w
 
 **Fresh enough.** The web keeps the feed for a minute, for everyone. As a new request does today, publishing, editing or deleting a project, opening, changing or closing a spot, accepting an application or an invitation, and posting or deleting an update clear that copy, so that members see their own change at once. A +1 can take a minute to show.
 
-**Search engines.** Project pages are `noindex` until members get a visibility setting (decided 2026-12-20), because some of them may be minors. That promise is also made to co-contributors. Two public pages would get around it, and are changed in this slice:
+**Search engines.** Project pages are `noindex` until members get a visibility setting (decided 2026-12-20), because some of them may be minors. That promise is also made to co-contributors.
 
 - `/feed` becomes `noindex, follow`: it would list the title of projects and the name of their owners. Search engines still follow its links, so each help request can be found as today.
-- `/users/[id]` becomes `noindex, nofollow`. The reason given on 2026-12-20 names profiles too, but only project pages were changed: profiles, and the projects they list, can be indexed today.
+- **Public profiles stay as they are** (decided 2026-12-27): search engines can index `/users/[id]`, with the titles and summaries of the projects it lists. The visibility setting can let each member choose later.
 
 ### Slice 19 — Updates from the team
 
@@ -1133,7 +1133,7 @@ Nothing. News and updates are not published.
 
 | Slice | Scope | Migration | Web3 |
 | --- | --- | --- | --- |
-| 18 — Projects in the feed | New projects and open spots in the feed, filter, search, `noindex` on the feed and profiles | None | None |
+| 18 — Projects in the feed | New projects and open spots in the feed, filter, search, `noindex` on the feed | None | None |
 | 19 — Updates from the team | Table, project page, feed, reports | Yes | None |
 
 One PR each, in this order. Slice 18 is useful alone, with what projects already hold.
@@ -1142,7 +1142,7 @@ One PR each, in this order. Slice 18 is useful alone, with what projects already
 
 - **API, slice 18**: one line per project; the most recent news wins; a spot filled, closed, expired or hidden by a full team gives the line back; opening again and editing do not move it; deleted projects; each `type` with search, pages and totals, no line lost or repeated between two pages; `subject` and `tag`; without `type`, the answer is the one of today.
 - **API, slice 19**: who can post, correct and delete, before and after confirmation, and after leaving; daily limit with deleted updates; moderation; the text of a deleted update is nowhere; the copy in a report.
-- **Web**: order of the merged list, filter links, empty states, an older API without `projects`, the copy cleared after each change, `robots` of the feed and of profiles.
+- **Web**: order of the merged list, filter links, empty states, an older API without `projects`, the copy cleared after each change, `robots` of the feed.
 - **Browser**: the journey above, in French and English, at 1280, 390 and 320 px, signed in and as a visitor.
 
 ### Out of scope
@@ -1162,7 +1162,7 @@ One PR each, in this order. Slice 18 is useful alone, with what projects already
 3. ~~Co-contributors~~: invited by the owner, each with their own `contributedTo` claim, slices 9 to 11 (specified 2026-12-23). Open spots (places and skills wanted) follow in slices 16 and 17 (specified 2026-12-26).
 4. ~~Contents of `/projects`~~: list with sort and skill filter, slice 6 (specified 2026-12-20).
 5. ~~Skills evidence~~: yes, through the +1 by skill, slice 7 (specified 2026-12-20).
-6. ~~Indexing of public project pages~~: `noindex` until members have a visibility setting (decided 2026-12-20). The feed and public profiles follow in slice 18 (specified 2026-12-26).
+6. ~~Indexing of public project pages~~: `noindex` until members have a visibility setting (decided 2026-12-20). The feed follows in slice 18 (specified 2026-12-26); public profiles stay indexable (decided 2026-12-27).
 7. ~~Who can vouch for a skill~~: anyone but the owner (decided 2026-12-20). Restricting it to members who hold the skill can come later.
 8. ~~Skill vouches on-chain~~: Postgres only for now (decided 2026-12-20). `(project) hasTag (skill)` claims stay an option for later.
 9. **Accepting without Intuition**: should a co-contributor, or an owner, be able to show a project and refuse the on-chain claim? Not in slices 9 to 11: accepting covers both. To decide with the visibility setting (question 6), before mainnet.
