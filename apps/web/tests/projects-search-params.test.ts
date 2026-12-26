@@ -33,4 +33,11 @@ describe("projects search params", () => {
     expect(projectsHref(params)).toBe("/projects?sort=top&skill=react&help=1");
     expect(parseProjectsSearchParams({ help: "yes" })).toEqual({ sort: "recent", page: 1 });
   });
+
+  it("keeps the open spots filter with the others", () => {
+    const params = parseProjectsSearchParams({ spots: "1", help: "1", skill: "react", page: "2" });
+    expect(params).toEqual({ sort: "recent", skill: "react", help: true, spots: true, page: 2 });
+    expect(projectsHref(params)).toBe("/projects?skill=react&help=1&spots=1&page=2");
+    expect(parseProjectsSearchParams({ spots: "yes" })).toEqual({ sort: "recent", page: 1 });
+  });
 });

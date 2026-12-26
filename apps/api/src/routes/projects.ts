@@ -53,6 +53,7 @@ import { releaseCovers } from "../lib/project-covers.js";
 import { softDeleteProject } from "../lib/project-deletion.js";
 import { activeCall } from "../lib/project-help.js";
 import { areProjectSkills } from "../lib/project-skills.js";
+import { projectIdsWithOpenSpot } from "../lib/project-spots.js";
 import { contributedProjectIds, isProjectContributor } from "../lib/project-team.js";
 import {
   countMemberVouches,
@@ -218,8 +219,9 @@ export function registerProjectRoutes(
       if (!parsed.success) {
         return reply.code(400).send({ error: "invalid_query" });
       }
-      const { sort, skill, help, page } = parsed.data;
-      let bySkill;
+      const { sort, skill, help, spots, page } = parsed.data;
+      let bySkillOrSpot;
+      let skillId: string | undefined;
       if (skill) {
         const [skillRow] = await db!
           .select({ id: skills.id })
@@ -227,12 +229,18 @@ export function registerProjectRoutes(
           .where(isUuid(skill) ? eq(skills.id, skill) : eq(skills.slug, skill.toLowerCase()))
           .limit(1);
         if (!skillRow) return { items: [], page, hasMore: false };
-        bySkill = inArray(
+        skillId = skillRow.id;
+      }
+      if (spots) {
+        // The skill someone brings, whether the project uses it already or not.
+        bySkillOrSpot = inArray(projects.id, projectIdsWithOpenSpot(db!, skillId));
+      } else if (skillId) {
+        bySkillOrSpot = inArray(
           projects.id,
           db!
             .select({ id: projectSkills.projectId })
             .from(projectSkills)
-            .where(eq(projectSkills.skillId, skillRow.id)),
+            .where(eq(projectSkills.skillId, skillId)),
         );
       }
       const byHelp = help
@@ -244,7 +252,7 @@ export function registerProjectRoutes(
           )
         : undefined;
       const rows = await loadProjects(db!, {
-        where: and(bySkill, byHelp),
+        where: and(bySkillOrSpot, byHelp),
         sort,
         limit: PROJECTS_PAGE_SIZE + 1,
         offset: (page - 1) * PROJECTS_PAGE_SIZE,

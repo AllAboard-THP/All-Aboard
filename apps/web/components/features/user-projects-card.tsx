@@ -4,10 +4,10 @@ import { getTranslations } from "next-intl/server";
 import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
 import { Panel, PanelNote } from "@allaboard/ui/components/panel";
-import { PlusOnes } from "@allaboard/ui/components/plus-ones";
 import { Row, RowMeta, Rows, RowText, RowTitle } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { hasProjectStates, ProjectStates } from "@/components/features/project-states";
 import { Link } from "@/i18n/navigation";
 
 type Props = {
@@ -21,7 +21,6 @@ type Props = {
 export async function UserProjectsCard({ userId, items, isOwnProfile }: Props) {
   const t = await getTranslations("profile.public.projects");
   const tRepo = await getTranslations("projects.repo");
-  const tHub = await getTranslations("projects.hub");
 
   return (
     <Panel
@@ -46,20 +45,7 @@ export async function UserProjectsCard({ userId, items, isOwnProfile }: Props) {
               <Row
                 data-testid="project-item"
                 status={
-                  item.voteCount > 0 || item.lookingForHelp ?
-                    <>
-                      {item.lookingForHelp ?
-                        <Badge data-testid="project-looking-for-help">{tHub("lookingForHelp")}</Badge>
-                      : null}
-                      {item.voteCount > 0 ?
-                        <PlusOnes
-                          className="text-[1.35rem]"
-                          data-testid="project-item-votes"
-                          text={t("votes", { count: item.voteCount })}
-                        />
-                      : null}
-                    </>
-                  : undefined
+                  hasProjectStates(item) ? <ProjectStates project={item} /> : undefined
                 }
                 head={
                   <RowTitle as="h3">

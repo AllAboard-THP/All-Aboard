@@ -7,6 +7,7 @@ import type {
   MeBadgesResponse,
   MyProjectApplicationsResponse,
   ProjectResponse,
+  ProjectsResponse,
   ProjectSpotsResponse,
   ProjectTeamResponse,
   ProjectVoteResponse,
@@ -16,11 +17,13 @@ import type {
 import { buildApp } from "../app";
 import {
   denylistPatterns,
+  helpRequests,
   projectApplications,
   projectContributors,
   projects,
   projectSkills,
   projectSpots,
+  projectSpotSkills,
   skills,
   users,
 } from "../db/schema";
@@ -621,6 +624,146 @@ describe.skipIf(!process.env.DATABASE_URL)("open spots of a project (database)",
       expect(res.payload).not.toContain(MESSAGE);
       await refused(confirm(admin, id, bob), 403, "forbidden");
       await refused(call(admin, "GET", `/projects/${id}/applications`), 403, "forbidden");
+    });
+  });
+
+  describe("in the hub", () => {
+    /** Hub lists narrowed to a skill of this run: other suites fill the hub too. */
+    const list = (viewer: User, query: string) =>
+      ok<ProjectsResponse>(call(viewer, "GET", `/projects?${query}`));
+    const ids = async (viewer: User, query: string) =>
+      (await list(viewer, query)).items.map((one) => one.id);
+    async function newSkill(name: string) {
+      const [row] = await db
+        .insert(skills)
+        .values({ slug: `${name}-${run}`, label: `${name} ${run}` })
+        .returning({ id: skills.id, slug: skills.slug });
+      return row!;
+    }
+    const insertSpots = (projectId: string, count: number) =>
+      db
+        .insert(projectSpots)
+        .values(
+          Array.from({ length: count }, (_, n) => ({
+            projectId,
+            title: `Spot ${n}`,
+            description: DESCRIPTION,
+          })),
+        )
+        .returning({ id: projectSpots.id });
+
+    it("finds projects by the skill their spots want, with sort, help and page", async () => {
+      const [alice, bob, voter] = (await createUsers("p-owner", "p-bob", "p-voter")) as [
+        User,
+        User,
+        User,
+      ];
+      const [used, wanted] = [await newSkill("hub-used"), await newSkill("hub-wanted")];
+      // Uses the skill but wants another one, wants it twice, wants it.
+      const uses = await createProject(alice, [wanted.id]);
+      const twice = await createProject(alice, [used.id]);
+      const once = await createProject(bob);
+      await spotOf(alice, uses, { title: "Tests", skillIds: [used.id] });
+      await spotOf(alice, twice, { title: "Design", skillIds: [wanted.id] });
+      await spotOf(alice, twice, { title: "Logo", skillIds: [wanted.id, used.id] });
+      await spotOf(alice, twice, { title: "Words" });
+      await spotOf(bob, once, { title: "Icons", skillIds: [wanted.id] });
+      for (const [n, id] of [once, twice, uses].entries()) {
+        await db
+          .update(projects)
+          .set({ createdAt: new Date(Date.now() - n * 60_000) })
+          .where(eq(projects.id, id));
+      }
+      await vote(voter, twice);
+
+      // Without the filter, `skill` is still a skill of the project.
+      expect(await ids(voter, `skill=${wanted.slug}`)).toEqual([uses]);
+      const found = await list(voter, `spots=1&skill=${wanted.slug}`);
+      expect(found.items.map((one) => one.id)).toEqual([once, twice]);
+      expect(found.items[1]!.openSpots).toEqual([
+        { id: expect.any(String), title: "Design", skills: [expect.objectContaining(wanted)] },
+        {
+          id: expect.any(String),
+          title: "Logo",
+          skills: [expect.objectContaining(used), expect.objectContaining(wanted)],
+        },
+        { id: expect.any(String), title: "Words", skills: [] },
+      ]);
+      expect(JSON.stringify(found)).not.toContain(DESCRIPTION);
+      expect(await ids(voter, `spots=1&skill=${wanted.id}&sort=top`)).toEqual([twice, once]);
+      expect(await ids(voter, `spots=1&skill=${wanted.slug}&page=2`)).toEqual([]);
+      expect(await ids(voter, `spots=1&skill=unknown-${run}`)).toEqual([]);
+      expect((await call(voter, "GET", "/projects?spots=yes")).statusCode).toBe(400);
+
+      expect(await ids(voter, `spots=1&help=1&skill=${wanted.slug}`)).toEqual([]);
+      await db.insert(helpRequests).values({
+        authorId: alice.id,
+        projectId: twice,
+        title: `Call ${run}`,
+        body: DESCRIPTION,
+      });
+      expect(await ids(voter, `spots=1&help=1&skill=${wanted.slug}`)).toEqual([twice]);
+
+      // Any skill: every project listed has a spot to show.
+      const any = await list(voter, "spots=1");
+      expect(any.items.length).toBeGreaterThan(0);
+      expect(any.items.every((one) => one.openSpots.length > 0)).toBe(true);
+    });
+
+    it("leaves out spots nobody can take, on every read", async () => {
+      const [alice, ...members] = (await createUsers(
+        "q-owner",
+        ...Array.from({ length: PROJECT_CONTRIBUTORS_MAX }, (_, n) => `q-${n}`),
+      )) as [User, ...User[]];
+      const skill = await newSkill("hub-seat");
+      const id = await createProject(alice, [skill.id]);
+      const [first, second, third] = await insertSpots(id, 3);
+      /** Titles on the card, on the profile and on the page; the filter must agree. */
+      async function shown() {
+        const [card] = (await list(alice, `skill=${skill.slug}`)).items;
+        const profile = await ok<UserProjectsResponse>(
+          call(null, "GET", `/users/${alice.id}/projects`),
+        );
+        const page = await read(null, id);
+        const titles = card!.openSpots.map((one) => one.title).sort();
+        expect(profile.items[0]!.openSpots).toEqual(card!.openSpots);
+        expect(page.openSpots).toEqual(card!.openSpots);
+        expect(page.spots!.map((one) => one.title).sort()).toEqual(titles);
+        await db
+          .insert(projectSpotSkills)
+          .values([first, second, third].map((spot) => ({ spotId: spot!.id, skillId: skill.id })))
+          .onConflictDoNothing();
+        expect(await ids(alice, `spots=1&skill=${skill.slug}`)).toEqual(titles.length ? [id] : []);
+        return titles;
+      }
+      expect(await shown()).toEqual(["Spot 0", "Spot 1", "Spot 2"]);
+      await age(first!.id, 31);
+      await db.update(projectSpots).set({ status: "filled" }).where(eq(projectSpots.id, second!.id));
+      expect(await shown()).toEqual(["Spot 2"]);
+
+      // Invitations waiting take seats, until they expire.
+      await db
+        .insert(projectContributors)
+        .values(members.map((member) => ({ projectId: id, userId: member.id })));
+      expect(await shown()).toEqual([]);
+      await db
+        .update(projectContributors)
+        .set({ invitedAt: daysAgo(31) })
+        .where(eq(projectContributors.userId, members[0]!.id));
+      expect(await shown()).toEqual(["Spot 2"]);
+
+      await db.update(projectSpots).set({ status: "closed" }).where(eq(projectSpots.id, third!.id));
+      expect(await shown()).toEqual([]);
+    });
+
+    it("forgets a deleted project", async () => {
+      const [alice] = (await createUsers("r-owner")) as [User];
+      const skill = await newSkill("hub-deleted");
+      const id = await createProject(alice);
+      await spotOf(alice, id, { skillIds: [skill.id] });
+      expect(await ids(alice, `spots=1&skill=${skill.slug}`)).toEqual([id]);
+      await ok(call(alice, "DELETE", `/projects/${id}`));
+      expect(await ids(alice, `spots=1&skill=${skill.slug}`)).toEqual([]);
     });
   });
 });

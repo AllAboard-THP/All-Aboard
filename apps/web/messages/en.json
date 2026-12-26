@@ -1431,6 +1431,13 @@
       "lookingForHelp": "Looking for help",
       "emptyHelpTitle": "No project is looking for help right now",
       "emptyHelpDescription": "Need help on your own project? Open it and choose “Ask for help”.",
+      "openSpots": "{count, plural, one {# open spot} other {# open spots}}",
+      "spotsFilter": "Open spots",
+      "spotName": "“{title}”",
+      "spotNames": "{count, plural, one {Open spot: {titles}} other {Open spots: {titles}}}",
+      "emptySpotsTitle": "No project has an open spot right now",
+      "emptySpotsSkillTitle": "No open spot for {skill} right now",
+      "emptySpotsDescription": "Looking for someone on your project? Open a spot from its “Team” page.",
       "skill": "Skill",
       "contributors": "{count, plural, one {and one other} other {and # others}}"
     },

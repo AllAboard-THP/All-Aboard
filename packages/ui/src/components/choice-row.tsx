@@ -9,7 +9,8 @@ const SELECTED = '[aria-pressed="true"], [aria-selected="true"], [aria-current]'
 /**
  * `choice` buttons side by side. They wrap when there is room and slide on a
  * phone, so a long list of filters never pushes the content off the screen.
- * The selected choice is brought into view.
+ * The selected choice is brought into view: the last one, when a sort and its
+ * filters share the row, because the sort always has a value.
  */
 function ChoiceRow({
   as: Comp = "div",
@@ -21,7 +22,7 @@ function ChoiceRow({
 
   React.useEffect(() => {
     const element = row.current
-    const selected = element?.querySelector<HTMLElement>(SELECTED) ?? null
+    const selected = [...(element?.querySelectorAll<HTMLElement>(SELECTED) ?? [])].at(-1) ?? null
     if (element && selected && selected !== shown.current) {
       element.scrollLeft = selected.offsetLeft - (element.clientWidth - selected.offsetWidth) / 2
     }

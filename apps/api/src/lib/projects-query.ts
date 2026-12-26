@@ -26,7 +26,7 @@ import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
 import { projectProof } from "./project-proof.js";
 import { loadSkillsByProject } from "./project-skills.js";
 import { expiresAt, findContributor, isLiveInvitation, loadContributors } from "./project-team.js";
-import { loadOpenSpots } from "./project-spots.js";
+import { loadOpenSpots, loadOpenSpotsByProject } from "./project-spots.js";
 import { loadRepoCheck, loadRepoProofs, loadRepositories } from "./repo-proofs.js";
 import { contributorSkillIds, missingFromVote } from "./project-team-votes.js";
 
@@ -229,6 +229,7 @@ export async function loadProjects(
   }
   const vouches = await countSkillVouches(db, ids);
   const lookingForHelp = await projectsLookingForHelp(db, ids);
+  const openSpots = await loadOpenSpotsByProject(db, ids);
   const contributors = await loadContributors(db, ids);
   const repositories = await loadRepositories(db, ids);
   const repoProofs = await loadRepoProofs(db, ids);
@@ -293,6 +294,7 @@ export async function loadProjects(
       : {}),
     ...(projectProof(project) ? { proof: projectProof(project)! } : {}),
     lookingForHelp: lookingForHelp.has(project.id),
+    openSpots: openSpots.get(project.id) ?? [],
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
   }));

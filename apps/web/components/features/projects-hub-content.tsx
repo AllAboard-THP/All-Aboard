@@ -22,10 +22,16 @@ type Props = {
   skills: Skill[];
 };
 
-/** `/projects` (projects.md, slices 6 and 8): sort, "looking for help", skill filter, pages. */
+/** `/projects` (projects.md, slices 6, 8 and 17): sort, "looking for help", "open spots", skill, pages. */
 export async function ProjectsHubContent({ items, hasMore, error, params, skills }: Props) {
   const t = await getTranslations("projects.hub");
-  const activeSkill = skills.find((skill) => skill.slug === params.skill);
+  const skillLabel = skills.find((skill) => skill.slug === params.skill)?.label ?? params.skill ?? "";
+  /** The spots that made the project match: with a skill, those that want it. */
+  const matchingSpots = (project: Project) =>
+    !params.spots ? []
+    : params.skill ?
+      project.openSpots.filter((spot) => spot.skills.some((skill) => skill.slug === params.skill))
+    : project.openSpots;
 
   const sorts = (["recent", "top"] as const).map((sort) => ({
     sort,
@@ -78,6 +84,15 @@ export async function ProjectsHubContent({ items, hasMore, error, params, skills
               {t("lookingForHelp")}
             </Link>
           </Button>
+          <Button size="sm" variant="choice" asChild>
+            <Link
+              href={projectsHref({ ...params, spots: params.spots ? undefined : true, page: 1 })}
+              aria-current={params.spots ? "true" : undefined}
+              data-testid="projects-spots-filter"
+            >
+              {t("spotsFilter")}
+            </Link>
+          </Button>
         </ChoiceRow>
         {skills.length > 0 ?
           <FilterMenu
@@ -100,11 +115,17 @@ export async function ProjectsHubContent({ items, hasMore, error, params, skills
         <EmptyState
           data-testid="projects-empty"
           title={
-            params.help ? t("emptyHelpTitle")
-            : params.skill ? t("emptySkillTitle", { skill: activeSkill?.label ?? params.skill })
+            params.spots && params.skill ? t("emptySpotsSkillTitle", { skill: skillLabel })
+            : params.spots ? t("emptySpotsTitle")
+            : params.help ? t("emptyHelpTitle")
+            : params.skill ? t("emptySkillTitle", { skill: skillLabel })
             : t("emptyTitle")
           }
-          description={params.help ? t("emptyHelpDescription") : t("emptyDescription")}
+          description={
+            params.spots ? t("emptySpotsDescription")
+            : params.help ? t("emptyHelpDescription")
+            : t("emptyDescription")
+          }
         />
       : null}
 
@@ -112,7 +133,7 @@ export async function ProjectsHubContent({ items, hasMore, error, params, skills
         <Rows data-testid="projects-list">
           {items.map((project) => (
             <li key={project.id}>
-              <ProjectHubCard project={project} />
+              <ProjectHubCard project={project} spots={matchingSpots(project)} />
             </li>
           ))}
         </Rows>

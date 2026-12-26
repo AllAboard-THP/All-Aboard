@@ -1745,6 +1745,8 @@ export type Project = {
   newContributors: ProjectContributor[];
   /** Spots open now, on `GET /projects/:id` (slice 16). */
   spots?: ProjectSpot[];
+  /** The same ones in short, in every project read (slice 17). None when the team is full. */
+  openSpots: ProjectOpenSpot[];
   /** The signed-in viewer is invited to contribute, on `GET /projects/:id`. */
   viewerInvitation?: { invitedAt: string; expiresAt: string };
   /** Active +1s (withdrawn ones excluded). */
@@ -1834,6 +1836,9 @@ export type ProjectSpot = {
   /** The signed-in viewer's own application. Absent: they can apply. */
   viewerApplication?: "pending" | "declined";
 };
+
+/** What a list says of an open spot. */
+export type ProjectOpenSpot = Pick<ProjectSpot, "id" | "title" | "skills">;
 
 export type CreateProjectSpotBody = { title: string; description: string; skillIds?: string[] };
 

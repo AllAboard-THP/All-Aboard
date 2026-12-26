@@ -1,11 +1,12 @@
 /**
  * Open spots of a project and the applications to them (Docs/product/projects.md,
- * slice 16). Expiry is computed on read: no job.
+ * slices 16 and 17). Expiry is computed on read: no job.
  */
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type {
   MyProjectApplication,
   OwnedProjectSpot,
+  ProjectOpenSpot,
   ProjectSpot,
   ProjectSpotApplication,
   Skill,
@@ -13,6 +14,7 @@ import type {
 import type { AppDatabase } from "../db/client.js";
 import {
   projectApplications,
+  projectContributors,
   projects,
   projectSpots,
   projectSpotSkills,
@@ -20,7 +22,7 @@ import {
   users,
 } from "../db/schema.js";
 import { rowToPerson } from "./missions-query.js";
-import { countTakenSeats, PROJECT_CONTRIBUTORS_MAX } from "./project-team.js";
+import { PROJECT_CONTRIBUTORS_MAX, takenSeat } from "./project-team.js";
 
 /** Spots a project can have open at once. */
 export const PROJECT_SPOTS_MAX = 3;
@@ -45,10 +47,22 @@ export type ProjectApplicationRow = typeof projectApplications.$inferSelect;
 const since = (days: number) => sql`now() - make_interval(days => ${days})`;
 const isRecent = (date: Date, days: number) => date.getTime() + days * DAY_MS > Date.now();
 
-/** A spot people can see, when the team has a seat left. */
+/** Open and recent. It counts for its owner, even while the team is full. */
 const liveSpot = and(
   eq(projectSpots.status, "open"),
   sql`${projectSpots.openedAt} > ${since(PROJECT_SPOT_DAYS)}`,
+)!;
+
+/**
+ * The one definition of a spot people can see: live, with a seat left on the
+ * team. The project page, the state on cards and the hub filter all read it.
+ */
+const openSpot = and(
+  liveSpot,
+  sql`(
+    select count(*) from ${projectContributors}
+    where ${projectContributors.projectId} = ${projectSpots.projectId} and ${takenSeat}
+  ) < ${PROJECT_CONTRIBUTORS_MAX}`,
 )!;
 
 /** An application waiting for an answer. */
@@ -144,6 +158,51 @@ const toSpot = (row: ProjectSpotRow, wanted: Map<string, Skill[]>) => ({
   openedAt: row.openedAt.toISOString(),
 });
 
+/** Projects with an open spot, wanting this skill if given, for a `where` on `projects.id`. */
+export function projectIdsWithOpenSpot(db: Reader, skillId?: string) {
+  return db
+    .select({ id: projectSpots.projectId })
+    .from(projectSpots)
+    .where(
+      and(
+        openSpot,
+        skillId ?
+          inArray(
+            projectSpots.id,
+            db
+              .select({ id: projectSpotSkills.spotId })
+              .from(projectSpotSkills)
+              .where(eq(projectSpotSkills.skillId, skillId)),
+          )
+        : undefined,
+      ),
+    );
+}
+
+/** The open spots of each project, in short: what its card says. */
+export async function loadOpenSpotsByProject(
+  db: Reader,
+  projectIds: string[],
+): Promise<Map<string, ProjectOpenSpot[]>> {
+  const byProject = new Map<string, ProjectOpenSpot[]>();
+  if (projectIds.length === 0) return byProject;
+  const rows = await db
+    .select({ id: projectSpots.id, title: projectSpots.title, projectId: projectSpots.projectId })
+    .from(projectSpots)
+    .where(and(inArray(projectSpots.projectId, projectIds), openSpot))
+    .orderBy(asc(projectSpots.createdAt), asc(projectSpots.id));
+  const wanted = await loadSpotSkills(
+    db,
+    rows.map((row) => row.id),
+  );
+  for (const { id, title, projectId } of rows) {
+    const list = byProject.get(projectId) ?? [];
+    list.push({ id, title, skills: wanted.get(id) ?? [] });
+    byProject.set(projectId, list);
+  }
+  return byProject;
+}
+
 /** Public: the spots open now. None when the team is full. */
 export async function loadOpenSpots(
   db: Reader,
@@ -153,10 +212,9 @@ export async function loadOpenSpots(
   const rows = await db
     .select()
     .from(projectSpots)
-    .where(and(eq(projectSpots.projectId, projectId), liveSpot))
+    .where(and(eq(projectSpots.projectId, projectId), openSpot))
     .orderBy(asc(projectSpots.createdAt), asc(projectSpots.id));
   if (rows.length === 0) return [];
-  if ((await countTakenSeats(db, projectId)) >= PROJECT_CONTRIBUTORS_MAX) return [];
   const ids = rows.map((row) => row.id);
   const wanted = await loadSpotSkills(db, ids);
   const own =

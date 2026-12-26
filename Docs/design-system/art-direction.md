@@ -97,7 +97,7 @@ The main action, when it cannot be used yet, is the same button unlit: deep gree
 | What a member wrote | `MemberText`: `code` and fenced blocks, nothing else interpreted. In a list, `excerpt()` (web) |
 | Table | `DataTable` in a `Panel` |
 | Search | `SearchField`: one frame, with the button that sends (`submitLabel`) or clears (`children`) |
-| Filters, tabs | `ChoiceRow` with `<Button variant="choice">` for a handful of choices. `FilterMenu` (web) when there are many: one button that shows the chosen value. The selected look follows `aria-pressed`, `aria-selected` or `aria-current` |
+| Filters, tabs | `ChoiceRow` with `<Button variant="choice">` for a handful of choices. `FilterMenu` (web) when there are many: one button that shows the chosen value. The selected look follows `aria-pressed`, `aria-selected` or `aria-current`. On a phone the row slides to its last selected choice: put filters after the sort |
 | Subject | `SubjectTag` (the name, in mint in the corner of a discussion), `SubjectCell` on the page of a subject. In Explore, a `HoneycombCell` holds the number of requests and `level` lights it |
 | Nothing to show | `EmptyState`, or `PanelNote` inside a panel |
 | Native controls | `NativeSelect`, `NativeCheck` |

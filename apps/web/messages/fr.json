@@ -1431,6 +1431,13 @@
       "lookingForHelp": "Cherche de l’aide",
       "emptyHelpTitle": "Aucun projet ne cherche de l’aide en ce moment",
       "emptyHelpDescription": "Besoin d’aide sur ton projet ? Ouvre-le et choisis « Demander de l’aide ».",
+      "openSpots": "{count, plural, one {# place à pourvoir} other {# places à pourvoir}}",
+      "spotsFilter": "Places à pourvoir",
+      "spotName": "« {title} »",
+      "spotNames": "{count, plural, one {Place à pourvoir : {titles}} other {Places à pourvoir : {titles}}}",
+      "emptySpotsTitle": "Aucun projet n’a de place à pourvoir en ce moment",
+      "emptySpotsSkillTitle": "Aucune place à pourvoir en {skill} pour l’instant",
+      "emptySpotsDescription": "Tu cherches quelqu’un pour ton projet ? Ouvre une place depuis sa page « Équipe ».",
       "skill": "Compétence",
       "contributors": "{count, plural, one {et une autre personne} other {et # autres personnes}}"
     },
