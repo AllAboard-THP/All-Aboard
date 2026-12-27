@@ -11,7 +11,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.39.0
+  version: 0.40.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -76,8 +76,19 @@ paths:
     get:
       operationId: getFeed
       tags: [feed]
-      summary: Liste des demandes d'aide (public, filtrable)
+      summary: Demandes d'aide et projets (public, filtrable)
+      description: |
+        `items` : demandes d'aide. Avec `type=all` ou `type=projects`, `projects` contient en plus
+        les projets de la page (tranche 18). Une page est découpée dans les deux listes triées ensemble,
+        plus récent d'abord : les remettre en ordre avec `items[].createdAt` et `projects[].news.date`.
       parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [all, requests, projects]
+            default: requests
+          description: "Ce que liste le fil. Avec `subject` ou `tag`, toujours les demandes seules"
         - name: subject
           in: query
           schema:
@@ -92,7 +103,7 @@ paths:
           in: query
           schema:
             type: string
-          description: Recherche titre/corps (ILIKE)
+          description: Recherche titre/corps (ILIKE). Pour les projets, titre et résumé
         - name: page
           in: query
           schema:
@@ -6377,6 +6388,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HelpRequest"
+        projects:
+          type: array
+          description: With `type=all` or `projects`, the projects of this page (slice 18)
+          items:
+            $ref: "#/components/schemas/FeedProject"
         pagination:
           type: object
           required: [page, limit, total]
@@ -6397,6 +6413,49 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/HelpRequest"
+
+    FeedProject:
+      type: object
+      description: The line of a project in the feed, for its latest news (slice 18)
+      required: [project, news]
+      properties:
+        project:
+          type: object
+          required: [id, title, skills, voteCount, lookingForHelp, openSpots]
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            skills:
+              type: array
+              items:
+                $ref: "#/components/schemas/Skill"
+            voteCount:
+              type: integer
+            lookingForHelp:
+              type: boolean
+            openSpots:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProjectOpenSpot"
+        news:
+          type: object
+          required: [kind, text, date, person]
+          properties:
+            kind:
+              type: string
+              enum: [created, spot]
+            text:
+              type: string
+              description: "`created`: the summary of the project. `spot`: the title of its newest open spot"
+            date:
+              type: string
+              format: date-time
+              description: Creation of the project or of the spot. Opening a spot again does not change it
+            person:
+              $ref: "#/components/schemas/MissionPerson"
 
     MentorFeedResponse:
       type: object

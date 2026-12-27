@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FeedType } from "@allaboard/types";
 import {
   AVATAR_MAX_BASE64_LENGTH,
   AVATAR_MIME_TYPES,
@@ -49,6 +50,8 @@ export const updateResponseBodySchema = z
   });
 
 export type FeedQueryParams = {
+  /** `requests` unless asked otherwise, and whenever a subject or a tag is on (slice 18). */
+  type: FeedType;
   page: number;
   limit: number;
   offset: number;
@@ -215,6 +218,11 @@ export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams 
     Math.max(1, Number.parseInt(String(query.limit ?? "100"), 10) || 100),
   );
   const includeRaw = String(query.include ?? "");
+  const text = (value: unknown) =>
+    typeof value === "string" && value.trim() ? value.trim() : undefined;
+  const subjectSlug = text(query.subject)?.toLowerCase();
+  const tag = text(query.tag)?.toLowerCase();
+  const mixed = !subjectSlug && !tag && (query.type === "all" || query.type === "projects");
   const includeWidgets =
     includeRaw === "widgets" || includeRaw.split(",").includes("widgets");
 
@@ -222,18 +230,10 @@ export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams 
     page,
     limit,
     offset: (page - 1) * limit,
-    subjectSlug:
-      typeof query.subject === "string" && query.subject.trim()
-        ? query.subject.trim().toLowerCase()
-        : undefined,
-    tag:
-      typeof query.tag === "string" && query.tag.trim()
-        ? query.tag.trim().toLowerCase()
-        : undefined,
-    q:
-      typeof query.q === "string" && query.q.trim()
-        ? query.q.trim()
-        : undefined,
+    type: mixed ? (query.type as FeedType) : "requests",
+    subjectSlug,
+    tag,
+    q: text(query.q),
     includeWidgets,
   };
 }

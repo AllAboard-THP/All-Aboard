@@ -345,7 +345,7 @@
   },
   "feed": {
     "title": "Community feed",
-    "description": "Browse the community’s help requests, or ask your own.",
+    "description": "The community’s help requests and projects. Answer one, or ask your question.",
     "sectionAria": "Help requests feed",
     "loadErrorTitle": "Unable to load feed",
     "emptyTitle": "No requests yet",
@@ -362,13 +362,31 @@
     "clearTagFilter": "Remove tag filter",
     "filterPending": "Updating feed…",
     "paginationAria": "Feed pagination",
-    "paginationSummary": "Page {page} of {totalPages} · {total, plural, one {# request} other {# requests}}",
+    "paginationSummary": "Page {page} of {totalPages} · {counts, select, all {{total, plural, one {# publication} other {# publications}}} projects {{total, plural, one {# project} other {# projects}}} other {{total, plural, one {# request} other {# requests}}}}",
     "paginationPrev": "Previous page",
     "paginationNext": "Next page",
     "unansweredAria": "Unanswered requests",
     "unansweredTitle": "Unanswered",
     "unansweredDescription": "Open requests waiting for a first reply.",
-    "subject": "Subject"
+    "subject": "Subject",
+    "mixedAria": "Help requests and projects",
+    "typeAria": "Choose what the feed shows",
+    "type": {
+      "all": "All",
+      "requests": "Requests",
+      "projects": "Projects"
+    },
+    "emptySearchTitle": "Nothing matches this search",
+    "emptyProjectsTitle": "No project yet",
+    "emptyProjectsDescription": "Show what you build: a GitHub repository, a school project or a side project.",
+    "addProjectCta": "Add a project",
+    "project": {
+      "kind": {
+        "created": "New project",
+        "spot": "Open spot"
+      },
+      "spotTitle": "“{title}”"
+    }
   },
   "postCard": {
     "author": "By {authorId}",

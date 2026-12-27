@@ -1,4 +1,5 @@
 import { relayAuthenticatedFetch } from "@/lib/bff-relay";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 type RouteContext = { params: Promise<{ id: string; spotId: string }> };
 
@@ -12,5 +13,6 @@ export async function PATCH(request: Request, context: RouteContext) {
       headers: { "content-type": "application/json" },
       body: (await request.text()) || "{}",
     },
+    [CACHE_TAGS.projects],
   );
 }

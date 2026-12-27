@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   ilike,
+  inArray,
   isNull,
   or,
   sql,
@@ -120,3 +121,14 @@ export const mentorFeedWhere = sql`(
   cardinality(${helpRequests.tags}) > 0
   OR ${helpRequests.mentorHelpRequested} = true
 )`;
+
+/** These requests with their subject, newest first. */
+export async function fetchFeedRowsById(db: AppDatabase, ids: string[]) {
+  if (ids.length === 0) return [];
+  return db
+    .select({ helpRequest: helpRequests, subject: subjects })
+    .from(helpRequests)
+    .leftJoin(subjects, eq(helpRequests.subjectId, subjects.id))
+    .where(inArray(helpRequests.id, ids))
+    .orderBy(desc(helpRequests.createdAt));
+}

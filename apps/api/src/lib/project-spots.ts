@@ -1,6 +1,6 @@
 /**
  * Open spots of a project and the applications to them (Docs/product/projects.md,
- * slices 16 and 17). Expiry is computed on read: no job.
+ * slices 16 to 18). Expiry is computed on read: no job.
  */
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import type {
@@ -201,6 +201,30 @@ export async function loadOpenSpotsByProject(
     byProject.set(projectId, list);
   }
   return byProject;
+}
+
+/** When the newest open spot of the project in the current row was created. Null: none. */
+export const newestOpenSpotDate = sql`(
+  select max(${projectSpots.createdAt}) from ${projectSpots}
+  where ${projectSpots.projectId} = ${projects.id} and ${openSpot}
+)`;
+
+/** That spot, per project. Its creation counts, not its last opening: see slice 18. */
+export async function loadNewestOpenSpots(
+  db: Reader,
+  projectIds: string[],
+): Promise<Map<string, { title: string; createdAt: Date }>> {
+  const rows = await db
+    .select({
+      projectId: projectSpots.projectId,
+      title: projectSpots.title,
+      createdAt: projectSpots.createdAt,
+    })
+    .from(projectSpots)
+    .where(and(inArray(projectSpots.projectId, projectIds), openSpot))
+    .orderBy(asc(projectSpots.createdAt), asc(projectSpots.id));
+  // The last one of each project stays.
+  return new Map(rows.map(({ projectId, ...spot }) => [projectId, spot]));
 }
 
 /** Public: the spots open now. None when the team is full. */

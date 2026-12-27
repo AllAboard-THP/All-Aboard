@@ -6,6 +6,8 @@
 export const CACHE_TAGS = {
   /** Feed, subject feeds and help request pages. */
   helpRequests: "help-requests",
+  /** Projects in the feed (projects.md, slice 18). */
+  projects: "projects",
   /** Published resources: list and pages. */
   resources: "resources",
   /** Subjects, with their number of help requests. */

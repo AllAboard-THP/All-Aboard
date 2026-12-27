@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -53,5 +53,38 @@ describe("FeedFilters", () => {
     expect(href).toContain("subject=rails");
     expect(href).toContain("q=n%2B1");
     expect(href).not.toContain("page=3");
+  });
+
+  it("chooses between everything, requests and projects, and keeps the search", () => {
+    renderWithI18n(<FeedFilters subjects={subjects} params={{ page: 2, limit: 15, q: "map" }} />);
+    const links = within(screen.getByRole("navigation")).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Tout", "/feed?q=map"],
+      ["Demandes", "/feed?type=requests&q=map"],
+      ["Projets", "/feed?type=projects&q=map"],
+    ]);
+    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(["page", null, null]);
+  });
+
+  it("with a subject or a tag, lists requests, and projects let go of it", async () => {
+    renderWithI18n(
+      <FeedFilters
+        subjects={subjects}
+        params={{ page: 1, limit: 15, subject: "rails", tag: "async" }}
+      />,
+    );
+    const links = within(screen.getByRole("navigation")).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Demandes", "/feed?subject=rails&tag=async"],
+      ["Projets", "/feed?type=projects"],
+    ]);
+    expect(links[0]!.getAttribute("aria-current")).toBe("page");
+    cleanup();
+
+    renderWithI18n(
+      <FeedFilters subjects={subjects} params={{ page: 1, limit: 15, type: "projects" }} />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Filtrer par matière/ }));
+    expect(screen.getAllByRole("menuitem")[1]!.getAttribute("href")).toBe("/feed?subject=react");
   });
 });

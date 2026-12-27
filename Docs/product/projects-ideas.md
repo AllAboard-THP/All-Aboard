@@ -13,7 +13,7 @@ Related: [projects.md](projects.md) (source of truth for what is specified and b
 | 5 | Verified GitHub repository | M | Built ([slices 14 and 15](projects.md#slices-14-and-15--a-verified-repository-specified-2026-12-25)): the member connects GitHub, instead of a link in the README |
 | 6 | "This project is looking for help" | M | Built ([slice 8](projects.md#slice-8--looking-for-help-specified-2026-12-22)): linked help request. Open spots: applications and hub filter built ([slices 16 and 17](projects.md#slices-16-and-17--open-spots-specified-2026-12-26)) |
 | 7 | Co-contributors | M | Built: the team, +1 for the team, their claims on Intuition ([slices 9 to 11](projects.md#slices-9-to-11--co-contributors-specified-2026-12-23)) |
-| 8 | Project news in the feed | M | Specified ([slices 18 and 19](projects.md#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)): new projects, open spots, updates written by the team. No +1 milestone |
+| 8 | Project news in the feed | M | New projects and open spots built (slice 18), updates specified (slice 19) ([slices 18 and 19](projects.md#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)). No +1 milestone |
 | 9 | AI help when filling in a project | S | To do |
 
 Effort: S (small), M (medium), L (large).

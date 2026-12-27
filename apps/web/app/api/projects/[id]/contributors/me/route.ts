@@ -14,7 +14,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       headers: { "content-type": "application/json" },
       body: body.trim().length > 0 ? body : "{}",
     },
-    // The help requests of a member who leaves are taken off the project.
-    [CACHE_TAGS.helpRequests],
+    // The help requests of a member who leaves are taken off the project, and
+    // their seat shows the open spots again.
+    [CACHE_TAGS.helpRequests, CACHE_TAGS.projects],
   );
 }

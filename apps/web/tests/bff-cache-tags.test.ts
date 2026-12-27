@@ -19,12 +19,18 @@ import {
 import { POST as helpRequestCreate } from "@/app/api/help-requests/route";
 import { POST as resourceApprove } from "@/app/api/mentor/resources/[id]/approve/route";
 import { POST as resourceReject } from "@/app/api/mentor/resources/[id]/reject/route";
+import { PATCH as reportHandle } from "@/app/api/admin/project-reports/[id]/route";
+import { PATCH as applicationAnswer } from "@/app/api/projects/[id]/applications/[applicationId]/route";
 import { DELETE as contributorRemove } from "@/app/api/projects/[id]/contributors/[userId]/route";
 import { PATCH as contributionPatch } from "@/app/api/projects/[id]/contributors/me/route";
+import { POST as contributorInvite } from "@/app/api/projects/[id]/contributors/route";
 import {
   DELETE as projectDelete,
   PATCH as projectPatch,
 } from "@/app/api/projects/[id]/route";
+import { PATCH as spotPatch } from "@/app/api/projects/[id]/spots/[spotId]/route";
+import { POST as spotCreate } from "@/app/api/projects/[id]/spots/route";
+import { POST as projectCreate } from "@/app/api/projects/route";
 import {
   DELETE as resourceDelete,
   PATCH as resourcePatch,
@@ -46,7 +52,13 @@ vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 type Handler = (
   request: Request,
   context: {
-    params: Promise<{ id: string; responseId: string; userId: string }>;
+    params: Promise<{
+      id: string;
+      responseId: string;
+      userId: string;
+      spotId: string;
+      applicationId: string;
+    }>;
   },
 ) => Promise<Response>;
 
@@ -68,10 +80,16 @@ const changes: Array<[name: string, handler: Handler, tags: string[]]> = [
   ["delete a resource", resourceDelete, ["resources"]],
   ["approve a resource", resourceApprove, ["resources"]],
   ["reject a resource", resourceReject, ["resources"]],
-  ["edit a project", projectPatch, ["help-requests"]],
-  ["delete a project", projectDelete, ["help-requests"]],
-  ["leave a project team", contributionPatch, ["help-requests"]],
-  ["remove a co-contributor", contributorRemove, ["help-requests"]],
+  ["publish a project", projectCreate, ["projects"]],
+  ["edit a project", projectPatch, ["help-requests", "projects"]],
+  ["delete a project", projectDelete, ["help-requests", "projects"]],
+  ["open a spot", spotCreate, ["projects"]],
+  ["edit, close or reopen a spot", spotPatch, ["projects"]],
+  ["answer an application", applicationAnswer, ["projects"]],
+  ["invite a co-contributor", contributorInvite, ["projects"]],
+  ["join or leave a project team", contributionPatch, ["help-requests", "projects"]],
+  ["remove a co-contributor", contributorRemove, ["help-requests", "projects"]],
+  ["handle a report, which can delete the project", reportHandle, ["help-requests", "projects"]],
   ["edit a profile", profilePatch, ["help-requests", "resources"]],
 ];
 
@@ -98,6 +116,8 @@ function send(handler: Handler): Promise<Response> {
         id: "id-1",
         responseId: "resp-1",
         userId: "user-1",
+        spotId: "spot-1",
+        applicationId: "application-1",
       }),
     },
   );
@@ -119,18 +139,32 @@ describe("changes clear the cached reads they make out of date", () => {
 
 describe("cached reads", () => {
   it.each([
-    ["feed", () => fetchFeed(), 60, "help-requests"],
+    ["feed", () => fetchFeed(), 60, "help-requests", "projects"],
     ["help request", () => fetchHelpRequest("id-1"), 60, "help-requests"],
     ["resources", () => fetchResources(), 60, "resources"],
     ["resource, for a visitor", () => fetchResource("id-1"), 60, "resources"],
     ["subjects", () => fetchSubjects(), 300, "subjects"],
     ["subject", () => fetchSubjectBySlug("react"), 300, "subjects"],
-  ])("%s", async (_name, read, revalidate, tag) => {
+  ])("%s", async (_name, read, revalidate, ...tags) => {
     fetchMock.mockResolvedValueOnce(new Response("{}", { status: 200 }));
     await read();
     expect(fetchMock).toHaveBeenCalledWith(expect.any(String), {
-      next: { revalidate, tags: [tag] },
+      next: { revalidate, tags },
     });
+  });
+
+  it("asks the API for the page length of the site, not its default of 100", async () => {
+    const urlOf = async (...args: Parameters<typeof fetchFeed>) => {
+      fetchMock.mockReset().mockResolvedValueOnce(new Response("{}", { status: 200 }));
+      await fetchFeed(...args);
+      return new URL(fetchMock.mock.calls[0]![0] as string).search;
+    };
+    expect(await urlOf({ page: 1, limit: 15 }, { withProjects: true })).toBe(
+      "?type=all&limit=15&include=widgets",
+    );
+    expect(await urlOf({ page: 2, limit: 15, subject: "rails" })).toBe(
+      "?subject=rails&page=2&limit=15&include=widgets",
+    );
   });
 
   it("reads a resource live for a member", async () => {

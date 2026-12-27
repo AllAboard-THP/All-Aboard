@@ -92,4 +92,33 @@ test.describe("members see their changes on the next page", () => {
     await expect(list).toBeVisible({ timeout: 30_000 });
     await expect(resourceLink).toHaveCount(0);
   });
+
+  test("a new project, then its open spot, show in the feed", async ({ page }) => {
+    await login(page, "bob@dev.local");
+    const title = `Projet E2E ${Date.now()}`;
+    await page.goto("/feed");
+    await expect(page.getByTestId("feed-ssr-list")).toBeVisible({ timeout: 30_000 });
+
+    const created = await page.request.post("/api/projects", {
+      data: { title, summary: "Une carte des pistes cyclables." },
+    });
+    expect(created.ok()).toBeTruthy();
+    const { item } = (await created.json()) as { item: { id: string } };
+    const line = page.getByTestId("feed-project").filter({ hasText: title });
+    await page.goto("/feed");
+    await expect(line).toContainText("Nouveau projet", { timeout: 30_000 });
+
+    const opened = await page.request.post(`/api/projects/${item.id}/spots`, {
+      data: { title: "Design de la carte", description: "Dessiner la légende de la carte." },
+    });
+    expect(opened.ok()).toBeTruthy();
+    await page.goto("/feed");
+    await expect(line).toHaveCount(1, { timeout: 30_000 });
+    await expect(line).toContainText("Design de la carte");
+
+    await page.request.delete(`/api/projects/${item.id}`);
+    await page.goto("/feed");
+    await expect(page.getByTestId("feed-ssr-list")).toBeVisible({ timeout: 30_000 });
+    await expect(line).toHaveCount(0);
+  });
 });

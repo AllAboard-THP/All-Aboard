@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as client from "@/lib/project-client";
 
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => ({ value: "jwt" }) }),
 }));

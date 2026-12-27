@@ -345,7 +345,7 @@
   },
   "feed": {
     "title": "Feed communautaire",
-    "description": "Parcourez les demandes d’aide de la communauté, ou posez la vôtre.",
+    "description": "Les demandes d’aide et les projets de la communauté. Répondez, ou posez votre question.",
     "sectionAria": "Feed des demandes d’aide",
     "loadErrorTitle": "Impossible de charger le feed",
     "emptyTitle": "Aucune demande pour l’instant",
@@ -362,13 +362,31 @@
     "clearTagFilter": "Retirer le filtre tag",
     "filterPending": "Mise à jour du feed…",
     "paginationAria": "Pagination du feed",
-    "paginationSummary": "Page {page} sur {totalPages} · {total, plural, one {# demande} other {# demandes}}",
+    "paginationSummary": "Page {page} sur {totalPages} · {counts, select, all {{total, plural, one {# publication} other {# publications}}} projects {{total, plural, one {# projet} other {# projets}}} other {{total, plural, one {# demande} other {# demandes}}}}",
     "paginationPrev": "Page précédente",
     "paginationNext": "Page suivante",
     "unansweredAria": "Demandes sans réponse",
     "unansweredTitle": "Sans réponse",
     "unansweredDescription": "Demandes ouvertes qui attendent une première réponse.",
-    "subject": "Matière"
+    "subject": "Matière",
+    "mixedAria": "Demandes d’aide et projets",
+    "typeAria": "Choisir ce que montre le feed",
+    "type": {
+      "all": "Tout",
+      "requests": "Demandes",
+      "projects": "Projets"
+    },
+    "emptySearchTitle": "Aucun résultat pour cette recherche",
+    "emptyProjectsTitle": "Aucun projet pour l’instant",
+    "emptyProjectsDescription": "Montrez ce que vous construisez : un dépôt GitHub, un projet d’école ou un side project.",
+    "addProjectCta": "Ajouter un projet",
+    "project": {
+      "kind": {
+        "created": "Nouveau projet",
+        "spot": "Place à pourvoir"
+      },
+      "spotTitle": "« {title} »"
+    }
   },
   "postCard": {
     "author": "Par {authorId}",
