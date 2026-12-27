@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slices 16 (spots, applications, confirmation) and 17 (finding one in the hub) are built ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)). Projects in the community feed are built: slices 18 (new projects and open spots) and 19 (updates from the team) ([Slices 18 and 19](#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slices 16 (spots, applications, confirmation) and 17 (finding one in the hub) are built ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)). Projects in the community feed are built: slices 18 (new projects and open spots) and 19 (updates from the team) ([Slices 18 and 19](#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)). AI help for the form, which proposes the summary and the skills, is specified: slice 20 ([Slice 20](#slice-20--ai-help-for-the-form-specified-2026-12-27)).
 
 ---
 
@@ -1152,6 +1152,111 @@ One PR each, in this order. Slice 18 is useful alone, with what projects already
 - Automatic updates from GitHub (release, commits).
 - +1 milestones, and a ranked or personal feed.
 - The cover in the feed: lines stay as light as those of requests.
+
+---
+
+## Slice 20 — AI help for the form, specified 2026-12-27
+
+**Why.** Adding a project asks for a title, a summary, a page and skills. The page can come from the README, but the summary is written by hand, and ten skills are easy to overlook at the bottom of a long form. A member who already wrote a README has said all of it once. This slice reads their text and proposes the summary and the skills. It is idea 9 of [projects-ideas.md](projects-ideas.md).
+
+**Through the Agent.** `apps/agent` is the internal service meant for this ([ADR 0004](../adr/0004-agent-indexer-architecture.md)). It exists since June, but has not run anywhere since the hosting moved in October 2026, and only its moderation route calls Claude. This slice gives it its first real use, and puts it back on **dev**.
+
+### Decisions (2026-12-27)
+
+| Question | Decision |
+| --- | --- |
+| With or without AI | **With the Agent**, rather than keywords found in the text |
+| Model | **Claude Haiku 5.5** (`claude-haiku-5-5`): made for short tasks like this one, about $1 for 1,000 requests ([prices](https://platform.claude.com/docs/en/about-claude/pricing) of 2026-12-27, estimated) |
+| What it proposes | **The summary and the skills.** Not the title: the member names their project |
+| When the Agent is off | **No button.** If it fails along the way, a message says so and the form works as before |
+| Second opinion of the moderation | **Not now.** Turning the Agent on changes nothing to the moderation |
+
+The other rules below were settled while writing this spec, and can be changed when it is reviewed.
+
+### Journey
+
+1. Alice adds a project and imports her README, as today. The description fills.
+2. Under the description she reads "Suggest a summary and skills", and that an AI will read this text. She clicks.
+3. A few seconds later the summary holds two sentences, and React and TypeScript are ticked. A line says "Suggested: a summary and 2 skills. Read them before publishing", with "Undo".
+4. She rewrites half a sentence, unticks nothing, and publishes. Nothing was published before that.
+
+### Rules
+
+**The button**
+
+- Under the description, when adding and when editing a project. It reads the text of that field, imported or typed, from 100 characters up; below that it is disabled, with the reason.
+- **Only on a click.** Importing a README sends nothing to the AI.
+- Next to it, always visible: "Your description is sent to an AI (Claude, by Anthropic), which writes a suggestion. It can be wrong." Anthropic asks products that may be used by minors to [say that an AI is at work](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors).
+
+**What it fills**
+
+- **Summary**: one or two sentences, 280 characters at most, in the language of the site at that moment. When the field already has a text, the form asks before replacing it, as the README import does.
+- **Skills**: from the active skills of the catalogue only, those the text shows were used. They are **added** to the ticked ones, up to 10 in all; none is unticked.
+- "Undo" puts back the summary and the skills as they were.
+- When the text says too little, it can propose no skill, or nothing: the message says so.
+- The project carries no "written by AI" mark: the member has read it, and publishes it under their name. On saving, the moderation applies as to any text.
+
+**Limits**
+
+- 10 requests per member in a rolling 24 hours, and 500 for the whole site, in memory like the README import. At 500 a day the cost stays around half a dollar.
+- 15 seconds at most, then the form gives up and says so.
+- On top of that, a **monthly spend limit** set in the Anthropic Console for this key.
+
+**The text is not to be trusted.** A README can come from any public repository, and can hold instructions meant for an AI. The Agent gives Claude no tool and no other data, passes the text as data, and accepts only a summary and skills of the catalogue. A summary with a web address is refused. What is left is a sentence the member reads before publishing.
+
+**Privacy**
+
+- Sent to Anthropic: the text of the description, the language, and the list of skills. All-Aboard adds nothing about the member: no name, e-mail or id. The text itself can hold some, such as an e-mail or the links of the repository in a README: the line next to the button says that the text is sent.
+- Kept by All-Aboard: nothing before the member saves. The logs hold the duration, the size and the outcome, never the text.
+- Kept by Anthropic: [deleted within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) by default, longer when a text is flagged for breaking their rules, and [not used for training](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) without our permission.
+- The privacy page gains a paragraph on this help. Its text is to be reviewed by the team before staging.
+
+### The Agent
+
+- New route `POST /projects/suggest`: `{ text, locale, skills: { slug, label }[] }` → `{ summary, skills: slug[] }`. The API sends the catalogue; the Agent stores nothing and does not know the database.
+- It calls Claude through the official SDK (`@anthropic-ai/sdk`), with a structured output whose skills are limited to the slugs it received, and a low effort. An answer that is cut, refused by Claude's safeguards or out of shape counts as a failure: nothing is shown half done.
+- `GET /health` also says whether the Agent has a key: `{ status: "ok", ai: boolean }`.
+- **The moderation stays as it is.** Today, giving the API the address of the Agent (`AGENT_URL`) would turn everything on at once. The second opinion now needs its own setting, `AGENT_MODERATION_ENABLED=true`, off by default. Tag suggestions and answer summaries go through the Agent again. They still follow simple word rules there, without AI, so a suggested tag may differ slightly.
+
+### API
+
+| Route | Change |
+| --- | --- |
+| `GET /projects/suggestions` | Signed in: `{ available }`. True when the Agent answers and has a key, checked at most once a minute |
+| `POST /projects/suggestions` | Signed in: `{ text, locale }`, 100 to 20,000 characters. **200** `{ summary, skillIds }`, `summary` null when the text says too little. **400** `invalid_body`; **429** `rate_limited`; **503** `suggestions_unavailable` |
+
+The API checks the answer again: length, no web address, skills of the active catalogue.
+
+### Settings
+
+| Variable | Service | |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | Agent | **Secret.** Never in the API, the site or the logs |
+| `AGENT_URL` | API | Internal address of the Agent, for example `http://<agent-service>:4100`. Absent: no button |
+| `AGENT_MODERATION_ENABLED` | API | `true` for the second opinion. Off by default |
+
+**On Dokploy, by hand, on dev only**: create the Agent application from `infra/docker/Dockerfile.agent` on the branch `Dev`, port 4100, **without a public domain**; set the key; then set `AGENT_URL` on the API. The slice writes these steps in `dokploy-instance.md`, which says today that the Agent must not be recreated. Staging and production follow once the quality has been checked and the privacy text reviewed.
+
+The slice can be merged before any of this is done: without `AGENT_URL`, nothing shows.
+
+### Data model, Intuition
+
+No migration. Nothing is published on Intuition.
+
+### Tests
+
+- **Agent**: the request sent to Claude (model, skills allowed, no tool), with a fake client; an answer cut, refused, out of shape or too slow; no key; no text in the logs.
+- **API**: signed in only; limits per member and for the site; unknown and inactive skills dropped; summary too long or with an address; Agent absent, slow or in error; the moderation calls the Agent only with its own setting.
+- **Web**: no button when unavailable; nothing sent before the click; summary replaced only after a yes; skills added, 10 at most; "Undo"; messages.
+- **Browser**: the journey with a fake Agent, in French and English, at 1280, 390 and 320 px.
+- **Quality, on dev**: 10 real READMEs, in French and English, long, short, off topic, and one that tries to give orders to the AI. Read by a person before staging.
+
+### Out of scope
+
+- The title, the description itself, the cover or its text.
+- Suggesting on its own after an import, or for projects already published.
+- Real AI for tags and answer summaries, and the second opinion of the moderation: each can follow, on the same Agent.
+- Suggesting skills the catalogue does not have.
 
 ---
 
