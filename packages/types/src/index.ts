@@ -76,8 +76,11 @@ export type FeedProject = {
     "id" | "title" | "skills" | "voteCount" | "lookingForHelp" | "openSpots"
   >;
   news: {
-    /** `created`: the text is the summary. `spot`: the title of the newest open spot. */
-    kind: "created" | "spot";
+    /**
+     * `created`: the text is the summary. `spot`: the title of the newest open
+     * spot. `update`: the latest update, by its author (slice 19).
+     */
+    kind: "created" | "spot" | "update";
     text: string;
     date: string;
     person: MissionPerson;
@@ -1767,6 +1770,8 @@ export type Project = {
   spots?: ProjectSpot[];
   /** The same ones in short, in every project read (slice 17). None when the team is full. */
   openSpots: ProjectOpenSpot[];
+  /** On `GET /projects/:id`: newest first, 20 at most (slice 19). */
+  updates?: ProjectUpdate[];
   /** The signed-in viewer is invited to contribute, on `GET /projects/:id`. */
   viewerInvitation?: { invitedAt: string; expiresAt: string };
   /** Active +1s (withdrawn ones excluded). */
@@ -1856,6 +1861,19 @@ export type ProjectSpot = {
   /** The signed-in viewer's own application. Absent: they can apply. */
   viewerApplication?: "pending" | "declined";
 };
+
+/** What someone of the team wrote on how the project is going (projects.md, slice 19). */
+export type ProjectUpdate = {
+  id: string;
+  /** Plain text, with line breaks. */
+  body: string;
+  author: MissionPerson;
+  createdAt: string;
+  editedAt?: string;
+};
+
+/** `POST /projects/:id/updates` and `PATCH /projects/:id/updates/:updateId`. */
+export type ProjectUpdateBody = { body: string };
 
 /** What a list says of an open spot. */
 export type ProjectOpenSpot = Pick<ProjectSpot, "id" | "title" | "skills">;
@@ -2055,6 +2073,8 @@ export type AdminProjectReport = {
     demoUrl?: string;
     /** `current`: the project still shows it. Absent once its files are deleted. */
     cover?: { version: string; current: boolean };
+    /** Newest first, 5 at most, even those deleted since (slice 19). No author: account deleted. */
+    updates: { body: string; createdAt: string; author?: AdminProjectReportUser }[];
   };
 };
 

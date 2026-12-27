@@ -119,6 +119,14 @@ describe("projects in the feed", () => {
     // The news says it already.
     expect(within(one!).queryByTestId("project-spots-state")).toBeNull();
     expect(within(two!).getByTestId("project-spots-state").textContent).toBe("2 open spots");
+    cleanup();
+
+    const news = { kind: "update" as const, text: "Version 2\nis online." };
+    await show({ projects: [line("Bike map", 12, news, { openSpots: [spot("Design")] })] });
+    const update = screen.getByTestId("feed-project");
+    expect(textOf(update)).toContain("Update");
+    expect(textOf(update)).toContain("Version 2 is online.");
+    expect(within(update).getByTestId("project-spots-state").textContent).toBe("1 open spot");
   });
 
   it("keeps the unanswered requests that the first lines do not show", async () => {
@@ -164,7 +172,7 @@ describe("projects in the feed", () => {
   it("reads an older API, and leaves out news it does not know", () => {
     expect(parseFeedResponse({ items: [] })).toEqual({ items: [] });
     const known = line("Bike map", 12);
-    const later = { ...line("Tram map", 11), news: { ...known.news, kind: "update" } };
+    const later = { ...line("Tram map", 11), news: { ...known.news, kind: "milestone" } };
     expect(parseFeedResponse({ items: [], projects: [known, later, null] }).projects).toEqual([
       known,
     ]);

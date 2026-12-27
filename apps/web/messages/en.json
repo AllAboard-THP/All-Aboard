@@ -383,7 +383,8 @@
     "project": {
       "kind": {
         "created": "New project",
-        "spot": "Open spot"
+        "spot": "Open spot",
+        "update": "Update"
       },
       "spotTitle": "“{title}”"
     }
@@ -1204,7 +1205,9 @@
       "coverReplaced": "The project no longer shows this cover.",
       "removeCover": "Remove the cover",
       "removeCoverConfirm": "Remove this cover? The project stays online, and the member who published it will read that moderation removed it.",
-      "reopenConflict": "This person sent a new report about this project: handle that one instead."
+      "reopenConflict": "This person sent a new report about this project: handle that one instead.",
+      "update": "Update of {date}",
+      "updateBy": "Update by {name}, {date}"
     }
   },
   "missions": {
@@ -1672,7 +1675,32 @@
         "limit_applications": "You sent 10 applications in 24 hours. Try again later."
       }
     },
-    "justJoined": "Just joined: <people></people>"
+    "justJoined": "Just joined: <people></people>",
+    "updates": {
+      "title": "Updates",
+      "postCta": "Post an update",
+      "editCta": "Edit",
+      "editTitle": "Edit the update",
+      "postDescription": "Everyone can read it, on the project page and in the feed, with your name.",
+      "editDescription": "It keeps its date and is marked “Edited”.",
+      "bodyLabel": "How is the project going?",
+      "bodyPlaceholder": "E.g. The map now covers the whole city. Next step: bike parking.",
+      "lengthHint": "{min} to {max} characters, without formatting.",
+      "publish": "Publish",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edited": "Edited",
+      "earlier": "{count, plural, one {Show the earlier update} other {Show the # earlier updates}}",
+      "deleteCta": "Delete",
+      "deleteConfirm": "Delete this update? Its text will be erased.",
+      "error": {
+        "content_rejected": "Moderation refused this text. Rephrase it.",
+        "forbidden": "You can no longer write in this project. Reload the page.",
+        "rate_limited": "You posted 3 updates in 24 hours. Try again later.",
+        "update_not_found": "This update no longer exists."
+      },
+      "hideEarlier": "Hide earlier updates"
+    }
   },
   "githubAccount": {
     "title": "GitHub",

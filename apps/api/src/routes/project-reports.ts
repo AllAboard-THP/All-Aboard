@@ -24,6 +24,7 @@ import {
 import { clearProjectCover, releaseCovers } from "../lib/project-covers.js";
 import { softDeleteProject } from "../lib/project-deletion.js";
 import { isProjectContributor } from "../lib/project-team.js";
+import { updatesToReport } from "../lib/project-updates.js";
 import { loadRepoProofs } from "../lib/repo-proofs.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
 
@@ -89,6 +90,7 @@ async function loadAdminProjectReports(
       report.reporterId,
       project.ownerId,
       ...(report.handledBy ? [report.handledBy] : []),
+      ...(report.snapshotUpdates ?? []).map((update) => update.authorId),
     ]),
   );
   const userRows = await db
@@ -128,6 +130,10 @@ async function loadAdminProjectReports(
               },
             }
           : {}),
+        updates: (report.snapshotUpdates ?? []).map(({ authorId, body, createdAt }) => {
+          const author = people.get(authorId);
+          return { body, createdAt, ...(author ? { author } : {}) };
+        }),
       },
     };
   });
@@ -227,6 +233,7 @@ export function registerProjectReportRoutes(app: FastifyInstance, db: AppDatabas
             snapshotSummary: project.summary,
             snapshotDemoUrl: project.demoUrl,
             snapshotCoverVersion: project.coverVersion,
+            snapshotUpdates: await updatesToReport(tx, project.id),
           })
           // Two clicks at once: the unique index keeps one.
           .onConflictDoNothing()

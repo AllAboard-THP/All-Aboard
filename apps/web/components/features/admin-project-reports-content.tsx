@@ -181,6 +181,23 @@ export async function AdminProjectReportsContent({ status, reports, error }: Pro
                       {report.reported.demoUrl}
                     </a>
                   : null}
+                  {(report.reported.updates ?? []).map((update) => (
+                    <div
+                      key={update.createdAt}
+                      className="mt-1 border-t border-border pt-2"
+                      data-testid="admin-project-report-update"
+                    >
+                      <p className="m-0 text-meta text-muted-foreground">
+                        {t(update.author ? "updateBy" : "update", {
+                          name: update.author?.displayName ?? "",
+                          date: formatDateTime(update.createdAt, locale),
+                        })}
+                      </p>
+                      <p className="m-0 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-line text-copy">
+                        {update.body}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </Row>
             </li>

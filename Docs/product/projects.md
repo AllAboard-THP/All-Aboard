@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slices 16 (spots, applications, confirmation) and 17 (finding one in the hub) are built ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)). Projects in the community feed: slice 18 (new projects and open spots) is built, slice 19 (updates from the team) is specified ([Slices 18 and 19](#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slices 16 (spots, applications, confirmation) and 17 (finding one in the hub) are built ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)). Projects in the community feed are built: slices 18 (new projects and open spots) and 19 (updates from the team) ([Slices 18 and 19](#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)).
 
 ---
 
@@ -1073,7 +1073,7 @@ The other rules below were settled while writing this spec, and can be changed w
 - `/feed` becomes `noindex, follow`: it would list the title of projects and the name of their owners. Search engines still follow its links, so each help request can be found as today.
 - **Public profiles stay as they are** (decided 2026-12-27): search engines can index `/users/[id]`, with the titles and summaries of the projects it lists. The visibility setting can let each member choose later.
 
-### Slice 19 — Updates from the team
+### Slice 19 — Updates from the team (built)
 
 **Posting**
 
