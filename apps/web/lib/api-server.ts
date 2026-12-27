@@ -120,7 +120,7 @@ function isFeedProject(value: unknown): value is FeedProject {
     typeof project.title === "string" &&
     Array.isArray(project.skills) &&
     Array.isArray(project.openSpots) &&
-    (news?.kind === "created" || news?.kind === "spot") &&
+    (news?.kind === "created" || news?.kind === "spot" || news?.kind === "update") &&
     typeof news.text === "string" &&
     typeof news.date === "string" &&
     typeof news.person?.displayName === "string"

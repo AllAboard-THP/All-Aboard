@@ -22,6 +22,7 @@ function routeOf(path: string) {
       !id ? ""
       : last === "contributors" ? "userId"
       : last === "applications" ? "applicationId"
+      : last === "updates" ? "updateId"
       : names[Object.keys(params).length]!;
     last = segment;
     if (!id) return segment;
@@ -59,10 +60,13 @@ const calls: [string, () => Promise<unknown>, string][] = [
     "/projects/x-1/applications/x-3",
   ],
   ["POST", () => client.markProjectAnswersSeen(), "/me/project-applications/seen"],
+  ["POST", () => client.postProjectUpdate("x-1", "Version 2."), "/projects/x-1/updates"],
+  ["PATCH", () => client.editProjectUpdate("x-1", "x-4", "V2."), "/projects/x-1/updates/x-4"],
+  ["DELETE", () => client.deleteProjectUpdate("x-1", "x-4"), "/projects/x-1/updates/x-4"],
 ];
 
 /** From the browser call to the API, through the route of the site. */
-describe("open spots, from the browser to the API", () => {
+describe("open spots and updates, from the browser to the API", () => {
   const upstream = vi.fn();
   beforeEach(() => {
     vi.stubEnv("API_URL", "http://api.test:4000");

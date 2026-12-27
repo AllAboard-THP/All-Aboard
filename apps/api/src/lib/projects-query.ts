@@ -29,6 +29,7 @@ import { expiresAt, findContributor, isLiveInvitation, loadContributors } from "
 import { loadOpenSpots, loadOpenSpotsByProject } from "./project-spots.js";
 import { loadRepoCheck, loadRepoProofs, loadRepositories } from "./repo-proofs.js";
 import { contributorSkillIds, missingFromVote } from "./project-team-votes.js";
+import { loadUpdates } from "./project-updates.js";
 
 export type ProjectRow = typeof projects.$inferSelect;
 
@@ -317,6 +318,7 @@ export async function loadProject(
     ...(repoCheck ? { repoCheck } : {}),
     helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [],
     spots: await loadOpenSpots(db, id, viewerId),
+    updates: await loadUpdates(db, id),
     ...(own && isLiveInvitation(own) ?
       {
         viewerInvitation: {

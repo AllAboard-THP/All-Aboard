@@ -1284,6 +1284,9 @@ export const projectReportReasonEnum = pgEnum("project_report_reason", [
   "other",
 ]);
 
+/** An update of the project, as a report keeps it. */
+export type ReportedUpdate = { authorId: string; body: string; createdAt: string };
+
 /**
  * A member reports a project (projects.md, slice 12). The snapshot keeps what
  * they saw: the owner may change the page before an admin looks.
@@ -1305,6 +1308,8 @@ export const projectReports = pgTable(
     snapshotDemoUrl: text("snapshot_demo_url"),
     /** Its files are kept while the report is open. Null once they are deleted. */
     snapshotCoverVersion: uuid("snapshot_cover_version"),
+    /** The latest updates, newest first (slice 19). Null on older reports. */
+    snapshotUpdates: jsonb("snapshot_updates").$type<ReportedUpdate[]>(),
     status: chatReportStatusEnum("status").notNull().default("open"),
     handledBy: uuid("handled_by").references(() => users.id, { onDelete: "set null" }),
     handledAt: timestamp("handled_at", { withTimezone: true }),
@@ -1394,6 +1399,31 @@ export const projectSpots = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("project_spots_project_status_idx").on(table.projectId, table.status)],
+);
+
+/** Updates written by the team (projects.md, slice 19). Deleted ones count for the daily limit. */
+export const projectUpdates = pgTable(
+  "project_updates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Null once deleted. */
+    body: text("body"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("project_updates_project_created_idx")
+      .on(table.projectId, table.createdAt)
+      .where(sql`${table.deletedAt} is null`),
+    index("project_updates_author_created_idx").on(table.authorId, table.createdAt),
+  ],
 );
 
 /** Skills a spot wants, on the project or not. */

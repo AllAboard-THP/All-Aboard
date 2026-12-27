@@ -30,6 +30,11 @@ import {
 } from "@/app/api/projects/[id]/route";
 import { PATCH as spotPatch } from "@/app/api/projects/[id]/spots/[spotId]/route";
 import { POST as spotCreate } from "@/app/api/projects/[id]/spots/route";
+import {
+  DELETE as updateDelete,
+  PATCH as updatePatch,
+} from "@/app/api/projects/[id]/updates/[updateId]/route";
+import { POST as updatePost } from "@/app/api/projects/[id]/updates/route";
 import { POST as projectCreate } from "@/app/api/projects/route";
 import {
   DELETE as resourceDelete,
@@ -58,6 +63,7 @@ type Handler = (
       userId: string;
       spotId: string;
       applicationId: string;
+      updateId: string;
     }>;
   },
 ) => Promise<Response>;
@@ -87,6 +93,9 @@ const changes: Array<[name: string, handler: Handler, tags: string[]]> = [
   ["edit, close or reopen a spot", spotPatch, ["projects"]],
   ["answer an application", applicationAnswer, ["projects"]],
   ["invite a co-contributor", contributorInvite, ["projects"]],
+  ["post an update", updatePost, ["projects"]],
+  ["edit an update", updatePatch, ["projects"]],
+  ["delete an update", updateDelete, ["projects"]],
   ["join or leave a project team", contributionPatch, ["help-requests", "projects"]],
   ["remove a co-contributor", contributorRemove, ["help-requests", "projects"]],
   ["handle a report, which can delete the project", reportHandle, ["help-requests", "projects"]],
@@ -118,6 +127,7 @@ function send(handler: Handler): Promise<Response> {
         userId: "user-1",
         spotId: "spot-1",
         applicationId: "application-1",
+        updateId: "update-1",
       }),
     },
   );

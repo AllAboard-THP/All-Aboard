@@ -441,6 +441,17 @@ export const answerProjectApplicationBodySchema = z
   .object({ status: z.enum(["accepted", "declined"]) })
   .strict();
 
+/** `POST` and `PATCH /projects/:id/updates` (slice 19). Line breaks are kept, one blank line at most. */
+export const projectUpdateBodySchema = z
+  .object({
+    body: z
+      .string()
+      .max(5000)
+      .transform((text) => text.replace(/\r\n?/g, "\n").replace(/\n\s*\n/g, "\n\n").trim())
+      .pipe(z.string().min(10).max(500)),
+  })
+  .strict();
+
 /** `GET /projects/readme?repo=` */
 export const projectReadmeQuerySchema = z.object({
   repo: githubRepoUrlSchema,

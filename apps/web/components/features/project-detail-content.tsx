@@ -22,6 +22,7 @@ import { ProjectReportDialog } from "@/components/features/project-report-dialog
 import { ProjectRepositoryInfo } from "@/components/features/project-repository";
 import { ProjectOpenSpots } from "@/components/features/project-open-spots";
 import { ProjectNames } from "@/components/features/project-names";
+import { ProjectUpdates } from "@/components/features/project-updates";
 import { ProjectVotePanel } from "@/components/features/project-vote-panel";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -287,6 +288,15 @@ export async function ProjectDetailContent({
           canApply={signedIn && !isOwner && !isContributor && !project.viewerInvitation}
         />
       : null}
+
+      <ProjectUpdates
+        projectId={project.id}
+        updates={project.updates ?? []}
+        viewerId={viewerId}
+        // Someone who just joined writes once the owner has credited them.
+        canPost={isOwner || project.contributors.some((person) => person.id === viewerId)}
+        canDeleteAll={isOwner || viewerIsAdmin}
+      />
 
       {hasBody ?
         <PageColumns>

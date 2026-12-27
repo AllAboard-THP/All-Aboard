@@ -383,7 +383,8 @@
     "project": {
       "kind": {
         "created": "Nouveau projet",
-        "spot": "Place à pourvoir"
+        "spot": "Place à pourvoir",
+        "update": "Des nouvelles du projet"
       },
       "spotTitle": "« {title} »"
     }
@@ -1204,7 +1205,9 @@
       "coverReplaced": "Le projet ne montre plus cette couverture.",
       "removeCover": "Retirer la couverture",
       "removeCoverConfirm": "Retirer cette couverture ? Le projet reste en ligne, et la personne qui l’a publiée lira que la modération l’a retirée.",
-      "reopenConflict": "Cette personne a envoyé un nouveau signalement sur ce projet : traitez plutôt celui-là."
+      "reopenConflict": "Cette personne a envoyé un nouveau signalement sur ce projet : traitez plutôt celui-là.",
+      "update": "Nouvelle du {date}",
+      "updateBy": "Nouvelle de {name}, le {date}"
     }
   },
   "missions": {
@@ -1672,7 +1675,32 @@
         "limit_applications": "Tu as envoyé 10 candidatures en 24 heures. Réessaie plus tard."
       }
     },
-    "justJoined": "{count, plural, one {Vient d’arriver} other {Viennent d’arriver}} : <people></people>"
+    "justJoined": "{count, plural, one {Vient d’arriver} other {Viennent d’arriver}} : <people></people>",
+    "updates": {
+      "title": "Nouvelles",
+      "postCta": "Donner des nouvelles",
+      "editCta": "Modifier",
+      "editTitle": "Modifier la nouvelle",
+      "postDescription": "Tout le monde peut les lire, sur la page du projet et dans le feed, avec ton nom.",
+      "editDescription": "Elle garde sa date et porte la mention « Modifiée ».",
+      "bodyLabel": "Où en est le projet ?",
+      "bodyPlaceholder": "Ex. : La carte couvre maintenant toute la ville. Prochaine étape : les parkings à vélos.",
+      "lengthHint": "De {min} à {max} caractères, sans mise en forme.",
+      "publish": "Publier",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "edited": "Modifiée",
+      "earlier": "{count, plural, one {Voir la nouvelle précédente} other {Voir les # nouvelles précédentes}}",
+      "deleteCta": "Supprimer",
+      "deleteConfirm": "Supprimer cette nouvelle ? Son texte sera effacé.",
+      "error": {
+        "content_rejected": "Ce texte a été refusé par la modération. Reformule-le.",
+        "forbidden": "Tu ne peux plus écrire dans ce projet. Recharge la page.",
+        "rate_limited": "Tu as publié 3 nouvelles en 24 heures. Réessaie plus tard.",
+        "update_not_found": "Cette nouvelle n’existe plus."
+      },
+      "hideEarlier": "Masquer les nouvelles précédentes"
+    }
   },
   "githubAccount": {
     "title": "GitHub",

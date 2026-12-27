@@ -15,7 +15,7 @@ type Props = {
   labels: Pick<PostCardLabels, "author" | "formatDate">;
 };
 
-/** The line of a project in the feed (projects.md, slice 18), built like the one of a request. */
+/** The line of a project in the feed (projects.md, slices 18 and 19), built like the one of a request. */
 export function FeedProjectCard({ item: { project, news }, labels }: Props) {
   const t = useTranslations("feed.project");
   // One open spot, which is the news: the state would say it a second time.

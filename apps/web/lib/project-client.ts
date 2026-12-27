@@ -12,6 +12,7 @@ import type {
   ProjectResponse,
   ProjectSpotsResponse,
   ProjectTeamResponse,
+  ProjectUpdateBody,
   ProjectVoteBody,
   ProjectVoteResponse,
   UpdateAdminProjectReportBody,
@@ -160,6 +161,30 @@ export async function markProjectAnswersSeen(): Promise<void> {
     method: "POST",
     credentials: "include",
   });
+  if (!res.ok) throwFromApiResponse(res.status, await res.text());
+}
+
+function updatePath(id: string, updateId: string): string {
+  return `${projectPath(id)}/updates/${encodeURIComponent(updateId)}`;
+}
+
+/** The team says how the project is going (projects.md, slice 19). */
+export function postProjectUpdate(id: string, text: string): Promise<ProjectResponse> {
+  const body: ProjectUpdateBody = { body: text };
+  return sendJson(`${projectPath(id)}/updates`, "POST", body);
+}
+
+export function editProjectUpdate(
+  id: string,
+  updateId: string,
+  text: string,
+): Promise<ProjectResponse> {
+  const body: ProjectUpdateBody = { body: text };
+  return sendJson(updatePath(id, updateId), "PATCH", body);
+}
+
+export async function deleteProjectUpdate(id: string, updateId: string): Promise<void> {
+  const res = await fetch(updatePath(id, updateId), { method: "DELETE", credentials: "include" });
   if (!res.ok) throwFromApiResponse(res.status, await res.text());
 }
 
