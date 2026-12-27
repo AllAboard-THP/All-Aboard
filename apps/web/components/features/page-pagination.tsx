@@ -37,7 +37,7 @@ export function PagePagination({ ariaLabel, testId, summary, previous, next }: P
       data-testid={testId}
     >
       <p className="m-0 text-sm text-muted-foreground">{summary}</p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <PageLink {...previous} />
         <PageLink {...next} />
       </div>

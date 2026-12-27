@@ -20,6 +20,7 @@ import type {
   CreateConversationResponse,
   CreateMessageResponse,
   DenylistPattern,
+  FeedProject,
   FeedResponse,
   HelpRequest,
   HelpRequestDetailResponse,
@@ -107,6 +108,25 @@ function isResponse(value: unknown): value is Response {
   );
 }
 
+/**
+ * A line this version can show. News of a kind it does not know yet, from an
+ * API one version ahead, is left out instead of taking the feed down.
+ */
+function isFeedProject(value: unknown): value is FeedProject {
+  if (typeof value !== "object" || value === null) return false;
+  const { project, news } = value as Partial<FeedProject>;
+  return (
+    typeof project?.id === "string" &&
+    typeof project.title === "string" &&
+    Array.isArray(project.skills) &&
+    Array.isArray(project.openSpots) &&
+    (news?.kind === "created" || news?.kind === "spot") &&
+    typeof news.text === "string" &&
+    typeof news.date === "string" &&
+    typeof news.person?.displayName === "string"
+  );
+}
+
 export function parseFeedResponse(data: unknown): FeedResponse {
   if (typeof data !== "object" || data === null) {
     throw new Error("Invalid feed: expected object");
@@ -119,6 +139,9 @@ export function parseFeedResponse(data: unknown): FeedResponse {
     throw new Error("Invalid feed: item shape");
   }
   const result: FeedResponse = { items: o.items };
+  if (Array.isArray(o.projects)) {
+    result.projects = o.projects.filter(isFeedProject);
+  }
   if (o.pagination !== undefined) {
     if (typeof o.pagination !== "object" || o.pagination === null) {
       throw new Error("Invalid feed: pagination shape");
@@ -966,13 +989,15 @@ async function fetchJson(url: string, init?: RequestInit): Promise<{
 
 export async function fetchFeed(
   params?: FeedPageParams,
+  /** `withProjects`: the feed page, which mixes them with requests (projects.md, slice 18). */
+  options: { withProjects?: boolean } = {},
 ): Promise<FetchFeedResult> {
   const resolved = params ?? { page: 1, limit: FEED_DEFAULT_LIMIT };
-  const query = buildFeedQueryString(resolved, { includeWidgets: true });
+  const query = buildFeedQueryString(resolved, { includeWidgets: true, ...options });
   const url = `${getApiBaseUrl()}/feed${query}`;
   try {
     const res = await fetch(url, {
-      next: { revalidate: 60, tags: [CACHE_TAGS.helpRequests] },
+      next: { revalidate: 60, tags: [CACHE_TAGS.helpRequests, CACHE_TAGS.projects] },
     });
     if (!res.ok) {
       return {

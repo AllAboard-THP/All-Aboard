@@ -22,7 +22,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
   return relayAuthenticatedFetch(
     `/projects/${encodeURIComponent(id)}/contributors/${encodeURIComponent(userId)}`,
     { method: "DELETE" },
-    // The help requests of a removed member leave the project.
-    [CACHE_TAGS.helpRequests],
+    // The help requests of a removed member leave the project, and their seat is free.
+    [CACHE_TAGS.helpRequests, CACHE_TAGS.projects],
   );
 }

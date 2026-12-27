@@ -5,10 +5,11 @@ import type { Subject } from "@allaboard/types";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@allaboard/ui/components/button";
+import { ChoiceRow } from "@allaboard/ui/components/choice-row";
 import { SearchField } from "@allaboard/ui/components/search-field";
 
 import { FilterMenu } from "@/components/features/filter-menu";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import {
   feedHref,
   type FeedPageParams,
@@ -48,12 +49,29 @@ export function FeedFilters({ subjects, params }: Props) {
   function clearFilters() {
     setSearch("");
     navigate({
+      type: params.type,
       page: 1,
       limit: params.limit,
     });
   }
 
   const hasActiveFilters = Boolean(params.subject || params.tag || params.q);
+  // A subject and a tag belong to requests: "All" would list the same, and
+  // "Projects" lets go of them.
+  const requestsOnly = Boolean(params.subject || params.tag);
+  const current = requestsOnly ? "requests" : (params.type ?? "all");
+  const types = (["all", "requests", "projects"] as const).filter(
+    (type) => type !== "all" || !requestsOnly,
+  );
+  const typeHref = (type: (typeof types)[number]) =>
+    type === "requests" && requestsOnly ? feedHref({ ...params, page: 1 })
+    : feedHref({
+        ...params,
+        page: 1,
+        subject: undefined,
+        tag: undefined,
+        type: type === "all" ? undefined : type,
+      });
   const subjectOptions = [
     {
       key: "all",
@@ -64,7 +82,7 @@ export function FeedFilters({ subjects, params }: Props) {
     ...subjects.map((subject) => ({
       key: subject.id,
       label: subject.name,
-      href: feedHref({ ...params, page: 1, subject: subject.slug }),
+      href: feedHref({ ...params, page: 1, type: undefined, subject: subject.slug }),
       active: params.subject === subject.slug,
     })),
   ];
@@ -100,6 +118,20 @@ export function FeedFilters({ subjects, params }: Props) {
           </Button>
         ) : null}
       </form>
+
+      <ChoiceRow as="nav" aria-label={t("typeAria")}>
+        {types.map((type) => (
+          <Button key={type} size="sm" variant="choice" asChild>
+            <Link
+              href={typeHref(type)}
+              aria-current={type === current ? "page" : undefined}
+              data-testid={`feed-type-${type}`}
+            >
+              {t(`type.${type}`)}
+            </Link>
+          </Button>
+        ))}
+      </ChoiceRow>
 
       {params.tag ? (
         <p className="m-0 text-sm text-muted-foreground">

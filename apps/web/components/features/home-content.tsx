@@ -13,10 +13,12 @@ import { Rows } from "@allaboard/ui/components/rows";
 
 import { FeedFilters } from "@/components/features/feed-filters";
 import { FeedPagination } from "@/components/features/feed-pagination";
+import { FeedProjectCard } from "@/components/features/feed-project-card";
 import { PostCard } from "@/components/features/post-card";
 import { UnansweredWidget } from "@/components/features/unanswered-widget";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
+import { feedEntries } from "@/lib/feed-entries";
 import type { FeedPageParams } from "@/lib/feed-search-params";
 import { getPostCardLabels } from "@/lib/post-card-labels";
 
@@ -36,9 +38,13 @@ export async function HomeContent({
   const t = await getTranslations("feed");
   const tNav = await getTranslations("nav");
   const locale = (await getLocale()) as AppLocale;
-  const hasItems = Boolean(feed && feed.items.length > 0);
+  const entries = feed ? feedEntries(feed) : [];
+  // A subject and a tag leave requests only.
+  const listed = params.subject || params.tag ? "requests" : (params.type ?? "all");
   // The aside is for what the first screen of the list does not show.
-  const firstRows = new Set(feed?.items.slice(0, 4).map((item) => item.id));
+  const firstRows = new Set(
+    entries.slice(0, 4).map((entry) => (entry.kind === "request" ? entry.request.id : null)),
+  );
   const unanswered = (feed?.widgets?.unanswered ?? []).filter((item) => !firstRows.has(item.id));
 
   const postCardLabels = await getPostCardLabels(locale);
@@ -59,7 +65,7 @@ export async function HomeContent({
       <FeedFilters subjects={subjects} params={params} />
 
       <PageColumns>
-        <section aria-label={t("sectionAria")} className="min-w-0">
+        <section aria-label={t("mixedAria")} className="min-w-0">
           {feedError ? (
             <Alert variant="destructive" data-testid="feed-ssr-error">
               <AlertTitle>{t("loadErrorTitle")}</AlertTitle>
@@ -67,31 +73,45 @@ export async function HomeContent({
             </Alert>
           ) : null}
 
-          {!feedError && feed && feed.items.length === 0 ? (
+          {!feedError && feed && entries.length === 0 ? (
             <EmptyState
               data-testid="feed-empty"
-              title={t("emptyTitle")}
-              description={t("emptyDescription")}
+              title={
+                params.q ? t("emptySearchTitle")
+                : listed === "projects" ? t("emptyProjectsTitle")
+                : t("emptyTitle")
+              }
+              description={
+                params.q ? undefined
+                : listed === "projects" ? t("emptyProjectsDescription")
+                : t("emptyDescription")
+              }
               action={
                 <Button variant="outline" asChild>
-                  <Link href="/help/new">{t("publishCta")}</Link>
+                  {listed === "projects" ?
+                    <Link href="/projects/new">{t("addProjectCta")}</Link>
+                  : <Link href="/help/new">{t("publishCta")}</Link>}
                 </Button>
               }
             />
           ) : null}
 
-          {!feedError && hasItems ? (
+          {!feedError && entries.length > 0 ? (
             <Rows data-testid="feed-ssr-list">
-              {feed!.items.map((item) => (
-                <li key={item.id}>
-                  <PostCard
-                    item={item}
-                    labels={postCardLabels}
-                    showSocialActions
-                    socialLoginReturnPath="/"
-                  />
-                </li>
-              ))}
+              {entries.map((entry) =>
+                entry.kind === "project" ?
+                  <li key={entry.project.project.id}>
+                    <FeedProjectCard item={entry.project} labels={postCardLabels} />
+                  </li>
+                : <li key={entry.request.id}>
+                    <PostCard
+                      item={entry.request}
+                      labels={postCardLabels}
+                      showSocialActions
+                      socialLoginReturnPath="/"
+                    />
+                  </li>,
+              )}
             </Rows>
           ) : null}
 
@@ -101,6 +121,7 @@ export async function HomeContent({
               page={feed.pagination.page}
               limit={feed.pagination.limit}
               total={feed.pagination.total}
+              counts={listed}
             />
           ) : null}
         </section>

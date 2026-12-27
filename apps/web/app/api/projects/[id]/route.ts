@@ -23,7 +23,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       headers: { "content-type": "application/json" },
       body: body.trim().length > 0 ? body : "{}",
     },
-    [CACHE_TAGS.helpRequests],
+    [CACHE_TAGS.helpRequests, CACHE_TAGS.projects],
   );
 }
 
@@ -31,5 +31,6 @@ export async function DELETE(_request: Request, context: RouteContext) {
   const { id } = await context.params;
   return relayAuthenticatedFetch(projectPath(id), { method: "DELETE" }, [
     CACHE_TAGS.helpRequests,
+    CACHE_TAGS.projects,
   ]);
 }

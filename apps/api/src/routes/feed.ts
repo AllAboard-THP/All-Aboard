@@ -2,15 +2,46 @@ import type { FastifyInstance } from "fastify";
 import type { FeedResponse } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import {
+  countFeedProjects,
+  fetchFeedEntries,
+  loadFeedProjects,
+  type FeedEntry,
+} from "../lib/feed-projects.js";
+import {
   countFeedItems,
   fetchFeedRows,
+  fetchFeedRowsById,
   fetchUnansweredRows,
   resolveSubjectIdBySlug,
 } from "../lib/feed-query.js";
 import { rowToHelpRequest } from "../lib/mappers.js";
 import { loadRequestProjects } from "../lib/project-help.js";
-import { parseFeedQuery } from "../lib/schemas.js";
+import { parseFeedQuery, type FeedQueryParams } from "../lib/schemas.js";
 import { authorProfileFor, loadAuthorProfiles } from "../services/user-profile.js";
+
+async function requestsPage(db: AppDatabase, params: FeedQueryParams, subjectId?: string | null) {
+  const [rows, total] = await Promise.all([
+    fetchFeedRows(db, params, subjectId),
+    countFeedItems(db, params, subjectId),
+  ]);
+  return { rows, total, projects: undefined };
+}
+
+/** With the projects (slice 18): the page is cut from both, sorted together. */
+async function mixedPage(db: AppDatabase, params: FeedQueryParams) {
+  const [entries, requests, projects] = await Promise.all([
+    fetchFeedEntries(db, params),
+    params.type === "all" ? countFeedItems(db, params) : 0,
+    countFeedProjects(db, params),
+  ]);
+  const ids = (kind: FeedEntry["kind"]) =>
+    entries.filter((entry) => entry.kind === kind).map((entry) => entry.id);
+  const [rows, items] = await Promise.all([
+    fetchFeedRowsById(db, ids("request")),
+    loadFeedProjects(db, ids("project")),
+  ]);
+  return { rows, total: requests + projects, projects: items };
+}
 
 export function registerFeedRoutes(
   app: FastifyInstance,
@@ -34,10 +65,10 @@ export function registerFeedRoutes(
       }
     }
 
-    const [rows, total] = await Promise.all([
-      fetchFeedRows(db, params, subjectId ?? undefined),
-      countFeedItems(db, params, subjectId ?? undefined),
-    ]);
+    const { rows, total, projects } =
+      params.type === "requests" ?
+        await requestsPage(db, params, subjectId)
+      : await mixedPage(db, params);
 
     const authorProfiles = await loadAuthorProfiles(
       db,
@@ -62,6 +93,7 @@ export function registerFeedRoutes(
         limit: params.limit,
         total,
       },
+      ...(projects ? { projects } : {}),
     };
 
     if (params.includeWidgets) {

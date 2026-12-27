@@ -1,6 +1,8 @@
 export const FEED_DEFAULT_LIMIT = 15;
 
 export type FeedPageParams = {
+  /** Requests or projects alone (projects.md, slice 18). Absent: both. */
+  type?: "requests" | "projects";
   subject?: string;
   tag?: string;
   q?: string;
@@ -30,9 +32,14 @@ export function parseFeedPageSearchParams(
       )
     : FEED_DEFAULT_LIMIT;
 
+  const subject = pick("subject")?.toLowerCase();
+  const tag = pick("tag")?.toLowerCase();
+  const type = pick("type");
   return {
-    subject: pick("subject")?.toLowerCase(),
-    tag: pick("tag")?.toLowerCase(),
+    // A subject and a tag belong to requests: there is nothing left to choose.
+    ...(!subject && !tag && (type === "requests" || type === "projects") ? { type } : {}),
+    subject,
+    tag,
     q: pick("q"),
     page,
     limit,
@@ -41,9 +48,12 @@ export function parseFeedPageSearchParams(
 
 export function buildFeedQueryString(
   params: FeedPageParams,
-  options?: { includeWidgets?: boolean },
+  options?: { includeWidgets?: boolean; withProjects?: boolean },
 ): string {
   const searchParams = new URLSearchParams();
+  // The API lists requests alone unless asked: `all` is said to it, not in the address.
+  if (params.type) searchParams.set("type", params.type);
+  else if (options?.withProjects && !params.subject && !params.tag) searchParams.set("type", "all");
   if (params.subject) searchParams.set("subject", params.subject);
   if (params.tag) searchParams.set("tag", params.tag);
   if (params.q) searchParams.set("q", params.q);

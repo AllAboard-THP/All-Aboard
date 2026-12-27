@@ -66,9 +66,29 @@ export type FeedWidgets = {
   unanswered?: HelpRequest[];
 };
 
+/** What `GET /feed` lists. `requests` when absent; `subject` and `tag` give requests only. */
+export type FeedType = "all" | "requests" | "projects";
+
+/** The line of a project in the feed (projects.md, slice 18): its latest news. */
+export type FeedProject = {
+  project: Pick<
+    Project,
+    "id" | "title" | "skills" | "voteCount" | "lookingForHelp" | "openSpots"
+  >;
+  news: {
+    /** `created`: the text is the summary. `spot`: the title of the newest open spot. */
+    kind: "created" | "spot";
+    text: string;
+    date: string;
+    person: MissionPerson;
+  };
+};
+
 /** JSON body of `GET /feed` from `apps/api`. */
 export type FeedResponse = {
   items: HelpRequest[];
+  /** With `type=all` or `projects`: those of this page. To sort with `items` by date. */
+  projects?: FeedProject[];
   pagination?: FeedPagination;
   widgets?: FeedWidgets;
 };
