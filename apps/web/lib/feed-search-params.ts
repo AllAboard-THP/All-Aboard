@@ -48,7 +48,12 @@ export function parseFeedPageSearchParams(
 
 export function buildFeedQueryString(
   params: FeedPageParams,
-  options?: { includeWidgets?: boolean; withProjects?: boolean },
+  options?: {
+    includeWidgets?: boolean;
+    withProjects?: boolean;
+    /** For the API, whose own default is 100. An address leaves out the default of the site. */
+    withLimit?: boolean;
+  },
 ): string {
   const searchParams = new URLSearchParams();
   // The API lists requests alone unless asked: `all` is said to it, not in the address.
@@ -58,7 +63,7 @@ export function buildFeedQueryString(
   if (params.tag) searchParams.set("tag", params.tag);
   if (params.q) searchParams.set("q", params.q);
   if (params.page > 1) searchParams.set("page", String(params.page));
-  if (params.limit !== FEED_DEFAULT_LIMIT) {
+  if (options?.withLimit || params.limit !== FEED_DEFAULT_LIMIT) {
     searchParams.set("limit", String(params.limit));
   }
   if (options?.includeWidgets) {

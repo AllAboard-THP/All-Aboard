@@ -153,6 +153,20 @@ describe("cached reads", () => {
     });
   });
 
+  it("asks the API for the page length of the site, not its default of 100", async () => {
+    const urlOf = async (...args: Parameters<typeof fetchFeed>) => {
+      fetchMock.mockReset().mockResolvedValueOnce(new Response("{}", { status: 200 }));
+      await fetchFeed(...args);
+      return new URL(fetchMock.mock.calls[0]![0] as string).search;
+    };
+    expect(await urlOf({ page: 1, limit: 15 }, { withProjects: true })).toBe(
+      "?type=all&limit=15&include=widgets",
+    );
+    expect(await urlOf({ page: 2, limit: 15, subject: "rails" })).toBe(
+      "?subject=rails&page=2&limit=15&include=widgets",
+    );
+  });
+
   it("reads a resource live for a member", async () => {
     fetchMock.mockResolvedValueOnce(new Response("{}", { status: 200 }));
     await fetchResource("id-1", "jwt");

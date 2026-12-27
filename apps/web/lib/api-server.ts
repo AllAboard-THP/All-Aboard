@@ -993,7 +993,11 @@ export async function fetchFeed(
   options: { withProjects?: boolean } = {},
 ): Promise<FetchFeedResult> {
   const resolved = params ?? { page: 1, limit: FEED_DEFAULT_LIMIT };
-  const query = buildFeedQueryString(resolved, { includeWidgets: true, ...options });
+  const query = buildFeedQueryString(resolved, {
+    includeWidgets: true,
+    withLimit: true,
+    ...options,
+  });
   const url = `${getApiBaseUrl()}/feed${query}`;
   try {
     const res = await fetch(url, {
