@@ -4,7 +4,7 @@
 **Builds on:** [missions.md](missions.md) (experience from a mission), [certifications.md](certifications.md) (skill +1), [resource-votes.md](resource-votes.md) and [ADR 0011](../adr/0011-member-smart-accounts.md) (members sign their own deposits).  
 **On-chain shape:** [ADR 0011 §2c](../adr/0011-member-smart-accounts.md#2c-project-terms-decided-2026-12-19) (2026-12-19).
 
-This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slices 16 (spots, applications, confirmation) and 17 (finding one in the hub) are built ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)). Projects in the community feed are built: slices 18 (new projects and open spots) and 19 (updates from the team) ([Slices 18 and 19](#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)). AI help for the form, which proposes the summary and the skills, is specified: slice 20 ([Slice 20](#slice-20--ai-help-for-the-form-specified-2026-12-27)).
+This page is the product source of truth for projects: work a member shows on their profile, outside of any mission. Slices 5 (public page), 6 (hub) and 7 (+1 by skill) are built ([Next slices](#next-slices-5-to-7-specified-2026-12-20)). Slice 8 ("looking for help") is built too ([Slice 8](#slice-8--looking-for-help-specified-2026-12-22)). Co-contributors are built too: slices 9 (the team), 10 (+1 for the team) and 11 (their claims on Intuition) ([Slices 9 to 11](#slices-9-to-11--co-contributors-specified-2026-12-23)). A more visual page is built: slices 12 (demo link and reports) and 13 (cover and share image) ([Slices 12 and 13](#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). A verified repository is built: slices 14 (GitHub connection and badges) and 15 (co-contributors) ([Slices 14 and 15](#slices-14-and-15--a-verified-repository-specified-2026-12-25)). Open spots, to find people for a project: slices 16 (spots, applications, confirmation) and 17 (finding one in the hub) are built ([Slices 16 and 17](#slices-16-and-17--open-spots-specified-2026-12-26)). Projects in the community feed are built: slices 18 (new projects and open spots) and 19 (updates from the team) ([Slices 18 and 19](#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)). AI help for the form, which proposes the summary and the skills, is built: slice 20 ([Slice 20](#slice-20--ai-help-for-the-form-specified-2026-12-27)).
 
 ---
 
@@ -1157,6 +1157,8 @@ One PR each, in this order. Slice 18 is useful alone, with what projects already
 
 ## Slice 20 — AI help for the form, specified 2026-12-27
 
+**Built 2026-12-27**, not deployed yet: it shows once the Agent runs on dev ([steps](../deployment/dokploy-instance.md#agent-dev-only)). The quality check on 10 real READMEs is still to be done there.
+
 **Why.** Adding a project asks for a title, a summary, a page and skills. The page can come from the README, but the summary is written by hand, and ten skills are easy to overlook at the bottom of a long form. A member who already wrote a README has said all of it once. This slice reads their text and proposes the summary and the skills. It is idea 9 of [projects-ideas.md](projects-ideas.md).
 
 **Through the Agent.** `apps/agent` is the internal service meant for this ([ADR 0004](../adr/0004-agent-indexer-architecture.md)). It exists since June, but has not run anywhere since the hosting moved in October 2026, and only its moderation route calls Claude. This slice gives it its first real use, and puts it back on **dev**.
@@ -1199,8 +1201,8 @@ The other rules below were settled while writing this spec, and can be changed w
 **Limits**
 
 - 10 requests per member in a rolling 24 hours, and 500 for the whole site, in memory like the README import. At 500 a day the cost stays around half a dollar.
-- 15 seconds at most, then the form gives up and says so.
-- On top of that, a **monthly spend limit** set in the Anthropic Console for this key.
+- 15 seconds at most, then the form gives up and says so. The Agent stops after 13, the API after 14.
+- On top of that, a **monthly spend limit** set in the Claude Console. It applies to a workspace, not to a key: the key gets a workspace of its own.
 
 **The text is not to be trusted.** A README can come from any public repository, and can hold instructions meant for an AI. The Agent gives Claude no tool and no other data, passes the text as data, and accepts only a summary and skills of the catalogue. A summary with a web address is refused. What is left is a sentence the member reads before publishing.
 
@@ -1216,7 +1218,7 @@ The other rules below were settled while writing this spec, and can be changed w
 - New route `POST /projects/suggest`: `{ text, locale, skills: { slug, label }[] }` → `{ summary, skills: slug[] }`. The API sends the catalogue; the Agent stores nothing and does not know the database.
 - It calls Claude through the official SDK (`@anthropic-ai/sdk`), with a structured output whose skills are limited to the slugs it received, and a low effort. An answer that is cut, refused by Claude's safeguards or out of shape counts as a failure: nothing is shown half done.
 - `GET /health` also says whether the Agent has a key: `{ status: "ok", ai: boolean }`.
-- **The moderation stays as it is.** Today, giving the API the address of the Agent (`AGENT_URL`) would turn everything on at once. The second opinion now needs its own setting, `AGENT_MODERATION_ENABLED=true`, off by default. Tag suggestions and answer summaries go through the Agent again. They still follow simple word rules there, without AI, so a suggested tag may differ slightly.
+- **The moderation stays as it is.** Today, giving the API the address of the Agent (`AGENT_URL`) would turn everything on at once. The second opinion now needs its own setting, `AGENT_MODERATION_ENABLED=true`, off by default. It replaces `MODERATION_CLAUDE_ENABLED`. Tag suggestions and answer summaries go through the Agent again. They still follow simple word rules there, without AI, so a suggested tag may differ slightly.
 
 ### API
 

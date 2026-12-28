@@ -8,15 +8,16 @@ Service HTTP **interne** : l’**agent All-Aboard** évalue les demandes et déc
 
 | Route | Description |
 |-------|-------------|
-| `GET /health` | Healthcheck Dokploy / CI (`{ "status": "ok" }`) |
+| `GET /health` | Healthcheck Dokploy / CI (`{ "status": "ok", "ai": boolean }`, `ai` : une clé Claude est présente) |
 | `POST /routing/evaluate` | Stub de routage : `{ suggestRubberduckRedirect, reason? }` (titre ≤ 6 mots, aligné heuristique API Phase 2) |
 | `POST /tags/suggest` | Suggestion de tags (heuristique ; LLM si `ANTHROPIC_API_KEY`) |
 | `POST /summary/generate` | Résumé « Problème / Solution » (stub ; LLM futur) |
 | `POST /moderation/evaluate` | Second avis Claude après hit regex/denylist API — `{ flagged }` (stub conservateur sans clé) |
+| `POST /projects/suggest` | Aide IA du formulaire de projet : `{ text, locale, skills }` → `{ summary, skills }`. Claude Haiku 5.5, sans outil ; **503** `ai_unavailable` sans clé, **502** `suggestion_failed` si la réponse est inutilisable ([spec](../../Docs/product/projects.md#slice-20--ai-help-for-the-form-specified-2026-12-27)) |
 
 Types partagés : `@allaboard/types` (`AgentRoutingEvaluate*`, `AgentModerationEvaluate*`, etc.).
 
-**Modération** : l’API n’appelle cet endpoint que si regex/denylist a déjà matché. Sans `ANTHROPIC_API_KEY`, réponse `flagged: true` (aligné Rails quand Claude ne répond pas).
+**Modération** : l’API n’appelle cet endpoint que si `AGENT_MODERATION_ENABLED=true` et si regex/denylist a déjà matché. Sans `ANTHROPIC_API_KEY`, réponse `flagged: true` (aligné Rails quand Claude ne répond pas).
 
 Pas de route « respond » : répondre à l’utilisateur sur Rubberduck relève du **produit externe**.
 
@@ -28,6 +29,8 @@ pnpm --filter agent dev
 ```
 
 Port par défaut : **4100** (`PORT`, `HOST`).
+
+Pour l’aide IA en local : `ANTHROPIC_API_KEY` dans l’environnement de l’agent, et `AGENT_URL=http://127.0.0.1:4100` dans celui de l’API. Sans clé, le formulaire n’a pas de bouton. Les logs donnent la durée, la taille et le résultat, jamais le texte.
 
 ## Build & tests
 

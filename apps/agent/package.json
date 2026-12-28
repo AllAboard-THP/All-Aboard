@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@allaboard/types": "workspace:*",
+    "@anthropic-ai/sdk": "^1.25.0",
     "fastify": "^5.2.0",
     "zod": "^4.4.3"
   },

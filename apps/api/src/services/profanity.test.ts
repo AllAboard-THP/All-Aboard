@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import type { AppDatabase } from "../db/client.js";
 import {
   contentShouldBeFlagged,
-  isModerationClaudeEnabled,
   isValidRegexPattern,
   matchesBannedRegex,
   matchesLocalModerationRules,
@@ -29,21 +28,6 @@ describe("profanity", () => {
     expect(isValidRegexPattern("spam+")).toBe(true);
   });
 
-  it("isModerationClaudeEnabled respects MODERATION_CLAUDE_ENABLED", () => {
-    const prev = process.env.MODERATION_CLAUDE_ENABLED;
-    delete process.env.MODERATION_CLAUDE_ENABLED;
-    expect(isModerationClaudeEnabled()).toBe(true);
-
-    process.env.MODERATION_CLAUDE_ENABLED = "false";
-    expect(isModerationClaudeEnabled()).toBe(false);
-
-    if (prev !== undefined) {
-      process.env.MODERATION_CLAUDE_ENABLED = prev;
-    } else {
-      delete process.env.MODERATION_CLAUDE_ENABLED;
-    }
-  });
-
   it("matchesLocalModerationRules checks regex before denylist", async () => {
     const db = mockDbWithDenylist([{ pattern: "unique-denylist-token" }]);
     await expect(
@@ -66,41 +50,12 @@ describe("profanity", () => {
     expect(evaluateModeration).not.toHaveBeenCalled();
   });
 
-  it("contentShouldBeFlagged flags on regex hit when Claude disabled", async () => {
-    const prev = process.env.MODERATION_CLAUDE_ENABLED;
-    process.env.MODERATION_CLAUDE_ENABLED = "false";
+  it("contentShouldBeFlagged asks for a second opinion after a local hit", async () => {
     const db = mockDbWithDenylist([]);
     const evaluateModeration = vi.fn().mockResolvedValue(false);
-    try {
-      await expect(
-        contentShouldBeFlagged(db, "what the fuck", evaluateModeration),
-      ).resolves.toBe(true);
-      expect(evaluateModeration).not.toHaveBeenCalled();
-    } finally {
-      if (prev !== undefined) {
-        process.env.MODERATION_CLAUDE_ENABLED = prev;
-      } else {
-        delete process.env.MODERATION_CLAUDE_ENABLED;
-      }
-    }
-  });
-
-  it("contentShouldBeFlagged defers to agent after local hit", async () => {
-    const prev = process.env.MODERATION_CLAUDE_ENABLED;
-    delete process.env.MODERATION_CLAUDE_ENABLED;
-    const db = mockDbWithDenylist([]);
-    const evaluateModeration = vi.fn().mockResolvedValue(false);
-    try {
-      await expect(
-        contentShouldBeFlagged(db, "what the fuck", evaluateModeration),
-      ).resolves.toBe(false);
-      expect(evaluateModeration).toHaveBeenCalledWith("what the fuck");
-    } finally {
-      if (prev !== undefined) {
-        process.env.MODERATION_CLAUDE_ENABLED = prev;
-      } else {
-        delete process.env.MODERATION_CLAUDE_ENABLED;
-      }
-    }
+    await expect(
+      contentShouldBeFlagged(db, "what the fuck", evaluateModeration),
+    ).resolves.toBe(false);
+    expect(evaluateModeration).toHaveBeenCalledWith("what the fuck");
   });
 });

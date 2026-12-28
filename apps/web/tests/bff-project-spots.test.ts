@@ -62,11 +62,16 @@ const calls: [string, () => Promise<unknown>, string][] = [
   ["POST", () => client.markProjectAnswersSeen(), "/me/project-applications/seen"],
   ["POST", () => client.postProjectUpdate("x-1", "Version 2."), "/projects/x-1/updates"],
   ["PATCH", () => client.editProjectUpdate("x-1", "x-4", "V2."), "/projects/x-1/updates/x-4"],
+  [
+    "POST",
+    () => client.suggestProject({ text: "A map of bike lanes.", locale: "en" }),
+    "/projects/suggestions",
+  ],
   ["DELETE", () => client.deleteProjectUpdate("x-1", "x-4"), "/projects/x-1/updates/x-4"],
 ];
 
 /** From the browser call to the API, through the route of the site. */
-describe("open spots and updates, from the browser to the API", () => {
+describe("open spots, updates and suggestions, from the browser to the API", () => {
   const upstream = vi.fn();
   beforeEach(() => {
     vi.stubEnv("API_URL", "http://api.test:4000");
@@ -78,7 +83,8 @@ describe("open spots and updates, from the browser to the API", () => {
       const route = (await import(/* @vite-ignore */ join(process.cwd(), file))) as Record<string, Handler>;
       const handler = route[init.method ?? "GET"];
       expect(handler, `${init.method} ${file}`).toBeTypeOf("function");
-      return handler!(new Request(`http://web.test${url}`, init), {
+      // Node's Request refuses the AbortSignal of jsdom.
+      return handler!(new Request(`http://web.test${url}`, { ...init, signal: undefined }), {
         params: Promise.resolve(params),
       });
     });

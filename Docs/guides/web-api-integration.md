@@ -209,13 +209,15 @@ Application messages are only returned to the mission's author and to the applic
 
 ### Projects (slices 1–4)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.41.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.42.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
 
 | Route | Who | Notes |
 | --- | --- | --- |
 | `GET /projects?sort=&skill=&help=&spots=&page=` | Signed in | Hub, 24 per page: `sort=recent` (default) or `top` (most active +1s, then newest); `skill` = slug or id (unknown: empty list); `help=1` = only projects looking for help; `spots=1` = only projects with an open spot, `skill` being then a skill **wanted by these spots** instead of one of the project; returns `{ items, page, hasMore }`. **400** `invalid_query` |
 | `POST /projects` | Signed in | `title` (3–120), `summary` (10–280), optional `bodyMarkdown` (20,000), `githubRepoUrl` (GitHub repository only), `demoUrl` (`https`, 300 characters, public host name; never opened by the API; **400** `invalid_demo_url`), `coverAlt` (140, moderated), `skillIds`, `readmeImported` (sets `readmeImportedAt`); **422** `content_rejected`; **429** after 10 per day |
 | `GET /projects/readme?repo=` | Signed in | README of a public repository, relative links made absolute; nothing saved. **400** `invalid_repo`, **404** `readme_not_found`, **422** `readme_too_large`, **429** `rate_limited` (30 per hour) or `github_rate_limited`, **502** `github_unavailable` |
+| `GET /projects/suggestions` | Signed in | `{ available }`: whether the form can offer the AI help. True when the Agent answers and has a key, checked at most once a minute |
+| `POST /projects/suggestions` | Signed in | `{ text, locale }`, 100–20,000 characters → `{ summary, skillIds }`, `summary` null when the text says too little. The text goes to Claude through the Agent; nothing saved. **400** `invalid_body`; **429** `rate_limited` (10 per member and 500 for the site a day); **503** `suggestions_unavailable` |
 | `GET /projects/:id` | Public | Viewer fields only with a valid session; an invalid token is ignored. `contributors`: who accepted, in every project read, each with their own `proof` once a +1 included them; `newContributors`: who joined through a spot and is not credited yet, in every project read too; `spots`: open spots, with the viewer's own application; `openSpots`: the same ones in short (`id`, `title`, `skills`), in every project read, none when the team is full; `updates`: what the team wrote, newest first, 20 at most; `viewerInvitation` for the invited member. `helpRequests`: open help requests of less than 30 days, 5 at most. **404** `project_not_found` once deleted |
 | `PATCH /projects/:id` | Owner | `null` or empty clears `bodyMarkdown`, `githubRepoUrl`, `demoUrl` and `coverAlt`; `skillIds` replaces the list |
 | `DELETE /projects/:id` | Owner or admin | Soft delete (`deleted_at`); closes the open reports about it and deletes its cover files |
@@ -403,7 +405,7 @@ Progressive alignment with reference app `apps/thp-final` (HTML/Turbo, **not** E
 
 **Parity migrations:** `apps/api/drizzle/0005` … `0011_api_soft_delete_help_requests.sql`.  
 **Routes:** `apps/api/src/routes/{feed,subjects,help-requests,social,me,auth,users,legal,resources,subject-requests,mentor,conversations,conversations-ws,suggest-tags,admin}.ts`; agent `apps/agent/src/{tag-suggest,summary-generate}.ts`.  
-**Env lots 5b/7:** `AGENT_URL`, `AI_SUMMARY_ENABLED` (API); `ANTHROPIC_API_KEY` optional (agent).  
+**Env lots 5b/7:** `AGENT_URL`, `AI_SUMMARY_ENABLED` (API); `ANTHROPIC_API_KEY` (agent), for the AI help of the project form and the second opinion of the moderation. The second opinion also needs `AGENT_MODERATION_ENABLED=true` (API).  
 **Product MOC:** [product/user-journeys.md](../product/user-journeys.md).
 
 ---

@@ -1395,7 +1395,23 @@
       "importing": "Import en cours…",
       "importHint": "Remplit la description avec le README du dépôt (public). Tu peux le modifier avant d’enregistrer.",
       "imported": "{path} importé. Relis-le puis enregistre.",
-      "importReplaceConfirm": "Remplacer la description actuelle par le README du dépôt ?"
+      "importReplaceConfirm": "Remplacer la description actuelle par le README du dépôt ?",
+      "suggest": {
+        "cta": "Proposer un résumé et des compétences",
+        "pending": "Lecture de ta description…",
+        "notice": "Ta description est envoyée à une IA (Claude, d’Anthropic), qui écrit une proposition. Elle peut se tromper.",
+        "tooShort": "La description doit faire au moins {min} caractères.",
+        "replaceConfirm": "Remplacer ton résumé par celui-ci ?\n\n{summary}",
+        "both": "Proposé : un résumé et {count, plural, one {# compétence} other {# compétences}}. Relis avant de publier.",
+        "summaryOnly": "Proposé : un résumé, sans nouvelle compétence. Relis-le avant de publier.",
+        "skillsOnly": "Proposé : {count, plural, one {# compétence} other {# compétences}}. Le texte en dit trop peu pour un résumé.",
+        "skillsKept": "Proposé : {count, plural, one {# compétence} other {# compétences}}. Ton résumé ne change pas.",
+        "kept": "Rien ne change : ton résumé reste le même, et il n’y a pas de nouvelle compétence à ajouter.",
+        "nothing": "Ce texte en dit trop peu pour proposer quelque chose.",
+        "undo": "Annuler",
+        "failed": "La proposition n’est pas arrivée. Remplis le formulaire comme d’habitude, ou réessaie plus tard.",
+        "limit": "Plus de proposition pour aujourd’hui. Remplis le formulaire comme d’habitude, ou réessaie demain."
+      }
     },
     "importedFromGithub": "Importé depuis le README GitHub le {date}.",
     "vote": {

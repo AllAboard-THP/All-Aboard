@@ -34,6 +34,7 @@ import type {
   ProjectInvitationsResponse,
   ProjectSpotsResponse,
   ProjectResponse,
+  ProjectSuggestionsAvailabilityResponse,
   ProjectTeamResponse,
   ProjectsResponse,
   MissionsResponse,
@@ -1849,6 +1850,16 @@ export async function fetchProject(
     "Project",
   );
   return mapData(result, (data) => ({ ...data, item: withProjectDefaults(data.item) }));
+}
+
+/** Whether the project form can offer the AI help (`GET /projects/suggestions`, slice 20). */
+export async function canSuggestProject(accessToken: string): Promise<boolean> {
+  const result = await fetchTypedJson<ProjectSuggestionsAvailabilityResponse>(
+    `${getApiBaseUrl()}/projects/suggestions`,
+    bearer(accessToken),
+    "Project suggestions",
+  );
+  return result.ok && result.data.available === true;
 }
 
 /** Team page (`GET /projects/:id/contributors`, slice 9): owner or admin, 403 otherwise. */

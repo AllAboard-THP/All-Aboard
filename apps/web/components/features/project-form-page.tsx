@@ -8,10 +8,15 @@ import { ProjectForm } from "@/components/features/project-form";
 import { Link } from "@/i18n/navigation";
 import type { CoverError } from "@/lib/project-cover";
 
-type Props = { skills: Skill[]; initial?: Project; coverError?: CoverError };
+type Props = {
+  skills: Skill[];
+  initial?: Project;
+  coverError?: CoverError;
+  canSuggest: boolean;
+};
 
 /** Shell of `/projects/new` and `/projects/[id]/edit`. */
-export async function ProjectFormPage({ skills, initial, coverError }: Props) {
+export async function ProjectFormPage({ skills, initial, coverError, canSuggest }: Props) {
   const t = await getTranslations("projects.form");
   return (
     <Page>
@@ -29,7 +34,12 @@ export async function ProjectFormPage({ skills, initial, coverError }: Props) {
       />
       <Card>
         <CardContent>
-          <ProjectForm skills={skills} initial={initial} coverError={coverError} />
+          <ProjectForm
+            skills={skills}
+            initial={initial}
+            coverError={coverError}
+            canSuggest={canSuggest}
+          />
         </CardContent>
       </Card>
     </Page>

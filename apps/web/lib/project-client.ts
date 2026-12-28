@@ -15,6 +15,8 @@ import type {
   ProjectUpdateBody,
   ProjectVoteBody,
   ProjectVoteResponse,
+  SuggestProjectBody,
+  SuggestProjectResponse,
   UpdateAdminProjectReportBody,
   UpdateAdminProjectReportResponse,
   UpdateMyContributionBody,
@@ -28,9 +30,15 @@ function projectPath(id: string): string {
   return `/api/projects/${encodeURIComponent(id)}`;
 }
 
-async function sendJson<T>(url: string, method: "POST" | "PUT" | "PATCH", body: unknown): Promise<T> {
+async function sendJson<T>(
+  url: string,
+  method: "POST" | "PUT" | "PATCH",
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const res = await fetch(url, {
     method,
+    signal,
     headers: { "content-type": "application/json" },
     credentials: "include",
     body: JSON.stringify(body),
@@ -60,6 +68,11 @@ export async function fetchProjectReadme(repoUrl: string): Promise<ProjectReadme
     throwFromApiResponse(res.status, text);
   }
   return JSON.parse(text) as ProjectReadmeResponse;
+}
+
+/** AI help of the form: a summary and skills from the description. Nothing is saved. */
+export function suggestProject(body: SuggestProjectBody): Promise<SuggestProjectResponse> {
+  return sendJson("/api/projects/suggestions", "POST", body, AbortSignal.timeout(15_000));
 }
 
 /**
