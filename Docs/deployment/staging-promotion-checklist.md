@@ -50,8 +50,8 @@ Setup and checks: [message-media-storage.md](message-media-storage.md#cloudflare
 Setup: [dokploy-instance.md](dokploy-instance.md#agent-dev-and-staging). Without it, the form has no button and the rest works.
 
 - [x] dev: key on the Agent, `AGENT_URL` on the API; a suggestion asked from the form (2026-12-28)
-- [ ] staging: `ANTHROPIC_API_KEY` on the Agent, from a workspace of its own with a monthly spend limit; `AGENT_URL=http://allaboard-agent-staging-4kg7be:4100` on the API; both set before the promotion
-- [ ] staging, after the promotion: the Agent logs `agent listening`, and a suggestion asked from the form logs `project suggestion ok`
+- [x] staging: `ANTHROPIC_API_KEY` on the Agent, from a workspace of its own with a monthly spend limit; `AGENT_URL=http://allaboard-agent-staging-4kg7be:4100` on the API; both set before the promotion
+- [x] staging, after the promotion ([#316](https://github.com/AllAboard-THP/All-Aboard/pull/316)): the Agent logs `agent listening`, and a suggestion asked from the form logs `project suggestion ok` (2026-12-28)
 
 ## Verified GitHub repositories (optional)
 
