@@ -1157,7 +1157,7 @@ One PR each, in this order. Slice 18 is useful alone, with what projects already
 
 ## Slice 20 — AI help for the form, specified 2026-12-27
 
-**Built 2026-12-27**, not deployed yet: it shows once the Agent runs on dev ([steps](../deployment/dokploy-instance.md#agent-dev-only)). The quality check on 10 real READMEs is still to be done there.
+**Built 2026-12-27, on dev since 2026-12-28** ([setup](../deployment/dokploy-instance.md#agent-dev-only)). The [quality check](projects-ai-help-quality.md) led to corrections. Before staging: a person confirms its second round, and the team reviews the privacy page.
 
 **Why.** Adding a project asks for a title, a summary, a page and skills. The page can come from the README, but the summary is written by hand, and ten skills are easy to overlook at the bottom of a long form. A member who already wrote a README has said all of it once. This slice reads their text and proposes the summary and the skills. It is idea 9 of [projects-ideas.md](projects-ideas.md).
 
@@ -1193,9 +1193,10 @@ The other rules below were settled while writing this spec, and can be changed w
 **What it fills**
 
 - **Summary**: one or two sentences, 280 characters at most, in the language of the site at that moment. When the field already has a text, the form asks before replacing it, as the README import does.
-- **Skills**: from the active skills of the catalogue only, those the text shows were used. They are **added** to the ticked ones, up to 10 in all; none is unticked.
+- **Skills**: from the active skills of the catalogue only, those the text shows were used. Claude quotes the words that show each one, and a skill whose quote is not in the text is dropped. They are **added** to the ticked ones, up to 10 in all; none is unticked.
 - "Undo" puts back the summary and the skills as they were.
-- When the text says too little, it can propose no skill, or nothing: the message says so.
+- When the text says too little, or does not present a project, it can propose no skill, or nothing: the message says so.
+- The summary does not name the project: its title is just above.
 - The project carries no "written by AI" mark: the member has read it, and publishes it under their name. On saving, the moderation applies as to any text.
 
 **Limits**
@@ -1216,7 +1217,7 @@ The other rules below were settled while writing this spec, and can be changed w
 ### The Agent
 
 - New route `POST /projects/suggest`: `{ text, locale, skills: { slug, label }[] }` → `{ summary, skills: slug[] }`. The API sends the catalogue; the Agent stores nothing and does not know the database.
-- It calls Claude through the official SDK (`@anthropic-ai/sdk`), with a structured output whose skills are limited to the slugs it received, and a low effort. An answer that is cut, refused by Claude's safeguards or out of shape counts as a failure: nothing is shown half done.
+- It calls Claude through the official SDK (`@anthropic-ai/sdk`), with a structured output whose skills are limited to the slugs it received, and a low effort. An answer that is cut, refused by Claude's safeguards or out of shape counts as a failure: nothing is shown half done. When only the summary is wrong (over 280 characters, or with a web address), the Agent asks once more, within the same 13 seconds.
 - `GET /health` also says whether the Agent has a key: `{ status: "ok", ai: boolean }`.
 - **The moderation stays as it is.** Today, giving the API the address of the Agent (`AGENT_URL`) would turn everything on at once. The second opinion now needs its own setting, `AGENT_MODERATION_ENABLED=true`, off by default. It replaces `MODERATION_CLAUDE_ENABLED`. Tag suggestions and answer summaries go through the Agent again. They still follow simple word rules there, without AI, so a suggested tag may differ slightly.
 
