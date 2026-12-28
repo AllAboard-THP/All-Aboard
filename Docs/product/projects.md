@@ -1157,7 +1157,7 @@ One PR each, in this order. Slice 18 is useful alone, with what projects already
 
 ## Slice 20 — AI help for the form, specified 2026-12-27
 
-**Built 2026-12-27, on dev since 2026-12-28** ([setup](../deployment/dokploy-instance.md#agent-dev-only)). The [quality check](projects-ai-help-quality.md) led to corrections. Before staging: a person confirms its second round, and the team reviews the privacy page.
+**Built 2026-12-27, on dev since 2026-12-28** ([setup](../deployment/dokploy-instance.md#agent-dev-only)). The [quality check](projects-ai-help-quality.md) led to corrections, and its second round was approved on 2026-12-28. Before staging: the team reviews the privacy page.
 
 **Why.** Adding a project asks for a title, a summary, a page and skills. The page can come from the README, but the summary is written by hand, and ten skills are easy to overlook at the bottom of a long form. A member who already wrote a README has said all of it once. This slice reads their text and proposes the summary and the skills. It is idea 9 of [projects-ideas.md](projects-ideas.md).
 

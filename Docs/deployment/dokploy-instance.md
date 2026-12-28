@@ -145,7 +145,7 @@ With `AGENT_URL` set, tag suggestions, answer summaries and the Rubberduck hint 
 
 To turn it all off: remove `AGENT_URL` from the API and redeploy it.
 
-Staging and production wait for the quality check on dev and for the review of the privacy page.
+Staging and production wait for the review of the privacy page. The [quality check](../product/projects-ai-help-quality.md) was approved on 2026-12-28.
 
 ---
 

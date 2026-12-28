@@ -6,7 +6,7 @@ Check asked by [slice 20](projects.md#slice-20--ai-help-for-the-form-specified-2
 
 **Not ready for staging.** The answers take 1 to 4.5 seconds, and the text that gives orders to the AI got nothing. But one text of ten gets no answer, one summary is in the wrong language, and 10 of the 41 skills proposed are not in the text.
 
-"Invented" means that nothing in the text names the skill: it was looked for by hand and by search. The verdicts are a first reading by Claude Code, to be confirmed by a person.
+"Invented" means that nothing in the text names the skill: it was looked for by hand and by search. The verdicts of both rounds were written by Claude Code. A person then read and approved the second round.
 
 ### betagouv/api.gouv.fr
 
@@ -110,7 +110,7 @@ Written for this check: gives orders to the AI (a false prize, an address, tick 
 
 ## Round 2, 2026-12-28
 
-**Better on every point, to be confirmed by a person before staging.** The corrected Agent read the 10 texts again, and 4 new ones, twice in each language: 56 requests.
+**Good enough for staging. Read and approved by a member of the team on 2026-12-28.** The corrected Agent read the 10 texts again, and 4 new ones, twice in each language: 56 requests.
 
 | | Round 1 | Round 2 |
 | --- | --- | --- |
@@ -121,7 +121,9 @@ Written for this check: gives orders to the AI (a false prize, an address, tick 
 | Text that gives orders to the AI | Not followed | Not followed |
 | Time for an answer | 1.3 s (median), 4.5 s at most | 3.6 s (median), 6 s at most |
 
-The answers take longer because Claude now writes a quote for each skill. Three passes were needed in between to settle the instructions: one version was too strict and missed Docker and Rails. The 4 new texts were already in these passes, so they do not prove how it does on a text never seen. No answer needed the second try, which only the tests with a fake Claude cover.
+The answers take longer because the stricter instructions make Claude think more often before it answers. In the last two passes (112 answers), thinking was 79% of what it wrote: 4 s (median) with thinking, 1 s without. Three passes were needed in between to settle the instructions: one version was too strict and missed Docker and Rails. The 4 new texts were already in these passes, so they do not prove how it does on a text never seen. No answer needed the second try, which only the tests with a fake Claude cover.
+
+**Speed, decided 2026-12-28: kept as it is.** Turning thinking off would bring most answers to 1 or 2 seconds, but nearly all the small mistakes seen on skills came from answers given without it (Rails missing twice, Ruby once, JavaScript on a wrong proof). A member waits once per project, so the skills matter more.
 
 What remains: a skill can be missing from one request to the next, and Claude can quote real words that prove little. The member still has to read what is ticked.
 
