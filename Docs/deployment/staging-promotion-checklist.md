@@ -43,7 +43,7 @@ Setup and checks: [message-media-storage.md](message-media-storage.md#cloudflare
 - [x] staging: same with `allaboard-media-staging` on the staging API (promotion #202; deploy log 2026-11-25, manual checks confirmed 2026-12-18: narrated screen recording, live annotations, upload above 50 MB)
 
 - [ ] dev: `AVATAR_PUBLIC_BASE_URL=https://api-dev.allaboard.fr/uploads/avatars` set on the API; deploy log shows `avatars: upload on`; a photo added on `/profile` shows on the public profile and survives a redeploy
-- [ ] staging: same with `https://api-staging.allaboard.fr/uploads/avatars`, set before the promotion
+- [x] staging: same with `https://api-staging.allaboard.fr/uploads/avatars`, set before the promotion ([#316](https://github.com/AllAboard-THP/All-Aboard/pull/316)). Deploy log 2026-12-28; a profile photo and a project cover checked by hand the same day. Not checked after a redeploy yet
 
 ## AI help for the project form
 
