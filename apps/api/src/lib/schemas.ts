@@ -453,6 +453,12 @@ export const projectUpdateBodySchema = z
   .strict();
 
 /** `GET /projects/readme?repo=` */
+/** AI help of the form (projects.md, slice 20). */
+export const suggestProjectBodySchema = z.object({
+  text: z.string().trim().min(100).max(PROJECT_BODY_MAX),
+  locale: z.enum(["fr", "en"]),
+});
+
 export const projectReadmeQuerySchema = z.object({
   repo: githubRepoUrlSchema,
 });

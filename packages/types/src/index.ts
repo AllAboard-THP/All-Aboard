@@ -1339,6 +1339,29 @@ export type AgentModerationEvaluateResponse = {
   flagged: boolean;
 };
 
+/** `GET /health` of `apps/agent` (internal). `ai`: it has a key for Claude. */
+export type AgentHealthResponse = {
+  status: "ok";
+  ai: boolean;
+};
+
+/** Body of `POST /projects/suggest` (`apps/agent`, internal; projects.md, slice 20). */
+export type AgentProjectSuggestBody = {
+  /** Description of the project, often a README. */
+  text: string;
+  /** Language of the summary. */
+  locale: "fr" | "en";
+  /** Active skills of the catalogue: the only ones Claude can answer with. */
+  skills: Array<{ slug: string; label: string }>;
+};
+
+export type AgentProjectSuggestResponse = {
+  /** Null when the text says too little. */
+  summary: string | null;
+  /** Slugs. */
+  skills: string[];
+};
+
 /** Payload outbox `help_request.created` (bridge Intuition #67). */
 export type HelpRequestCreatedOutboxPayload = {
   id: string;
@@ -2102,4 +2125,23 @@ export type ProjectReadmeResponse = {
   /** Path in the repository, for example `README.md`. */
   path: string;
   htmlUrl: string;
+};
+
+/** `GET /projects/suggestions`: whether the AI help of the form can be offered (slice 20). */
+export type ProjectSuggestionsAvailabilityResponse = {
+  available: boolean;
+};
+
+/** `POST /projects/suggestions`: a summary and skills, from the description. Nothing is saved. */
+export type SuggestProjectBody = {
+  /** 100 to 20,000 characters. */
+  text: string;
+  locale: "fr" | "en";
+};
+
+export type SuggestProjectResponse = {
+  /** Null when the text says too little. */
+  summary: string | null;
+  /** Active skills of the catalogue, 10 at most. */
+  skillIds: string[];
 };

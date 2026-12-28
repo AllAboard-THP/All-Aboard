@@ -17,6 +17,10 @@ import {
   type EvaluateModerationFn,
 } from "./agent/moderation.js";
 import {
+  createProjectSuggester,
+  type ProjectSuggester,
+} from "./agent/project-suggestion.js";
+import {
   createAgentRoutingEvaluator,
   type EvaluateRoutingFn,
 } from "./agent/routing.js";
@@ -46,6 +50,7 @@ import { registerGithubAccountRoutes } from "./routes/github-account.js";
 import { registerProjectCoverRoutes } from "./routes/project-cover.js";
 import { registerProjectReportRoutes } from "./routes/project-reports.js";
 import { registerProjectSpotRoutes } from "./routes/project-spots.js";
+import { registerProjectSuggestionRoutes } from "./routes/project-suggestions.js";
 import { registerProjectUpdateRoutes } from "./routes/project-updates.js";
 import { registerProjectTeamRoutes } from "./routes/project-team.js";
 import type { GithubFetch } from "./lib/github-readme.js";
@@ -76,6 +81,8 @@ export type BuildAppOptions = {
   /** Injecté en tests ; défaut : proxy `POST /moderation/evaluate` + fallback conservateur. */
   evaluateModeration?: EvaluateModerationFn;
   suggestTags?: SuggestTagsFn;
+  /** Injected in tests: the Agent, for the AI help of the project form. */
+  projectSuggester?: ProjectSuggester;
   /** Injected in tests: chain, bundler and paymaster of the signing flow (#213). */
   memberSigning?: MemberSigningDepsFactory;
   /** Injected in tests: calls to GitHub (README import, verified repositories). */
@@ -193,6 +200,11 @@ export async function buildApp(options?: BuildAppOptions) {
   registerProjectRoutes(app, db, evaluateModeration, {
     githubFetch: options?.githubFetch,
   });
+  registerProjectSuggestionRoutes(
+    app,
+    db,
+    options?.projectSuggester ?? createProjectSuggester(),
+  );
   registerProjectTeamRoutes(app, db);
   registerProjectSpotRoutes(app, db, evaluateModeration);
   registerProjectUpdateRoutes(app, db, evaluateModeration);

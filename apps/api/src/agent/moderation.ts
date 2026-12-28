@@ -19,10 +19,19 @@ export type CreateAgentModerationEvaluatorOptions = {
   fetchFn?: typeof fetch;
 };
 
+/**
+ * `AGENT_MODERATION_ENABLED=true` asks the Agent for a second opinion. Off by
+ * default: `AGENT_URL` alone, set for other uses, changes nothing here.
+ */
+export function isAgentModerationEnabled(): boolean {
+  return process.env.AGENT_MODERATION_ENABLED?.trim().toLowerCase() === "true";
+}
+
 export function createAgentModerationEvaluator(
   options?: CreateAgentModerationEvaluatorOptions,
 ): EvaluateModerationFn {
-  const agentUrl = options?.agentUrl ?? resolveAgentBaseUrl();
+  const agentUrl =
+    options?.agentUrl ?? (isAgentModerationEnabled() ? resolveAgentBaseUrl() : "");
   const timeoutMs = options?.timeoutMs ?? DEFAULT_MODERATION_TIMEOUT_MS;
   const fetchFn = options?.fetchFn ?? fetch;
 

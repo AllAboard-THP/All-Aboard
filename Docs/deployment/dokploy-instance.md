@@ -22,7 +22,7 @@ This document describes the **effective** All-Aboard configuration on Dokploy, a
 
 Git repos: `AllAboard-THP/All-Aboard` (MVP) and `AllAboard-THP/Projet-Final---All-aboard` (Rails, branch `deploy`).
 
-**Not on this instance:** Agent and Indexer. Do not recreate them (legacy Indexer; Agent stays off until an explicit ops decision). See [ADR 0004](../adr/0004-agent-indexer-architecture.md).
+**Not on this instance:** Indexer, and Agent outside dev. Do not recreate the Indexer (legacy). The Agent is back on **dev only**, for the AI help of the project form (decided 2026-12-27): [setup](#agent-dev-only). See [ADR 0004](../adr/0004-agent-indexer-architecture.md).
 
 Postgres on Pretorya was created **empty** (migrations + seed). Mestryx dumps were not restored ([DECISIONS.md](migration-pretorya/DECISIONS.md)).
 
@@ -130,6 +130,25 @@ Postgres image: **PostgreSQL 18**. MVP database name `allaboard`, user `allaboar
 
 ---
 
+## Agent (dev only)
+
+Decided 2026-12-27 for the [AI help of the project form](../product/projects.md#slice-20--ai-help-for-the-form-specified-2026-12-27). The application was created on 2026-12-28 (app name `allaboard-agent-dev-dcfh6h`), with auto-deploy on `Dev`. Until it runs with a key, the form shows no button and nothing else changes. The setup, to repeat for another environment:
+
+1. **Claude Console**: a [workspace](https://platform.claude.com/settings/workspaces) for dev, with a [monthly spend limit](https://platform.claude.com/spending/spend-limits), and an API key limited to that workspace. Prefer a key linked to a service account: it keeps working when a member leaves.
+2. **Dokploy**, project `AllAboard monorepo website`, environment `dev`: create the application Agent, from `AllAboard-THP/All-Aboard`, branch `Dev`, with the same GitHub provider as the others. Build type `dockerfile`, file `infra/docker/Dockerfile.agent`, build path `/`, context `.`. Turn off "Create Environment File": the key must not be written in the build folder.
+3. **No domain.** The Agent has no authentication: only the API may reach it, on the internal network, port 4100.
+4. Environment of the Agent: `ANTHROPIC_API_KEY` (**secret**, never in the API, the site or a commit). The image already sets `PORT=4100` and `NODE_ENV=production`. Deploy.
+5. Environment of the dev API: add `AGENT_URL=http://allaboard-agent-dev-dcfh6h:4100`, and redeploy the API. Leave `AGENT_MODERATION_ENABLED` out: the moderation does not change.
+6. **Check**: signed in on dev, `/projects/new` shows "Suggest a summary and skills" under the description, a minute later at most. The Agent logs one line per request: `agent: project suggestion ok, 2100 ms, 5120 characters`. `http_401` there means a wrong key.
+
+With `AGENT_URL` set, tag suggestions, answer summaries and the Rubberduck hint go through the Agent again, with simple word rules and no AI.
+
+To turn it all off: remove `AGENT_URL` from the API and redeploy it.
+
+Staging and production wait for the quality check on dev and for the review of the privacy page.
+
+---
+
 ## Storybook, Rails, tunnel
 
 | Service | Env | Branch | Host | Port | Status (2026-10-07) |
@@ -150,7 +169,7 @@ Rails env keys: `RAILS_MASTER_KEY`, `DATABASE_URL` (internal Postgres).
 | staging | `done`, autoDeploy | `done`, autoDeploy | `done` | `DEV_SEED_PASSWORD`, no `MVP_LOGIN_PASSWORD` |
 | production | `done`, autoDeploy | `done`, autoDeploy | `done` | Git `main` (Phase 1 app until that branch is promoted) |
 
-Agent and Indexer: **absent** (not disabled leftovers).
+Agent and Indexer: **absent** (not disabled leftovers). Since 2026-12-28 dev has an Agent: [setup](#agent-dev-only).
 
 ---
 

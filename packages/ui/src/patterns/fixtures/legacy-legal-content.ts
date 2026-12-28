@@ -88,7 +88,7 @@ export const legacyLegalCguFr: LegalPageContent = {
 export const legacyLegalPrivacyFr: LegalPageContent = {
   slug: "privacy",
   title: "Politique de confidentialité",
-  updatedAt: "25 décembre 2026",
+  updatedAt: "27 décembre 2026",
   sections: [
     {
       title: "1. Responsable du traitement",
@@ -110,6 +110,14 @@ export const legacyLegalPrivacyFr: LegalPageContent = {
       title: "3. Finalités du traitement",
       paragraphs: [
         "Vos données sont utilisées pour fournir le service, personnaliser votre expérience et assurer la modération.",
+      ],
+    },
+    {
+      title: "4. Aide par IA pour présenter un projet",
+      paragraphs: [
+        "Dans le formulaire d’un projet, vous pouvez demander une proposition de résumé et de compétences. Rien n’est envoyé tant que vous ne cliquez pas sur le bouton.",
+        "Le texte de votre description est alors envoyé à Anthropic, l’entreprise qui fournit l’IA Claude, avec la langue du site et la liste des compétences. Nous n’ajoutons ni votre nom, ni votre e-mail, ni votre identifiant, mais votre texte peut en contenir : relisez-le avant de l’envoyer.",
+        "AllAboard ne garde pas ce texte tant que vous n’enregistrez pas le projet. Anthropic l’efface en principe sous 30 jours, ou plus tard s’il est signalé comme contraire à ses règles, et ne l’utilise pas pour entraîner ses modèles sans notre accord.",
       ],
     },
   ],
@@ -209,7 +217,7 @@ export const legacyLegalCguEn: LegalPageContent = {
 export const legacyLegalPrivacyEn: LegalPageContent = {
   slug: "privacy",
   title: "Privacy Policy",
-  updatedAt: "December 25, 2026",
+  updatedAt: "December 27, 2026",
   sections: [
     {
       title: "1. Data controller",
@@ -231,6 +239,14 @@ export const legacyLegalPrivacyEn: LegalPageContent = {
       title: "3. Processing purposes",
       paragraphs: [
         "Your data is used to provide the service, personalize your experience and ensure moderation.",
+      ],
+    },
+    {
+      title: "4. AI help to present a project",
+      paragraphs: [
+        "In the form of a project, you can ask for a suggested summary and skills. Nothing is sent until you click the button.",
+        "The text of your description is then sent to Anthropic, the company that provides the AI Claude, with the language of the site and the list of skills. We do not add your name, email or id, but your text may hold some: read it before you send it.",
+        "AllAboard does not keep this text until you save the project. Anthropic normally deletes it within 30 days, or later if it is flagged as breaking its rules, and does not use it to train its models without our permission.",
       ],
     },
   ],

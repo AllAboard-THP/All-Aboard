@@ -1395,7 +1395,23 @@
       "importing": "Importing…",
       "importHint": "Fills the description with the repository’s README (public repositories). You can edit it before saving.",
       "imported": "{path} imported. Review it, then save.",
-      "importReplaceConfirm": "Replace the current description with the repository’s README?"
+      "importReplaceConfirm": "Replace the current description with the repository’s README?",
+      "suggest": {
+        "cta": "Suggest a summary and skills",
+        "pending": "Reading your description…",
+        "notice": "Your description is sent to an AI (Claude, by Anthropic), which writes a suggestion. It can be wrong.",
+        "tooShort": "The description needs at least {min} characters.",
+        "replaceConfirm": "Replace your summary with this one?\n\n{summary}",
+        "both": "Suggested: a summary and {count, plural, one {# skill} other {# skills}}. Read them before publishing.",
+        "summaryOnly": "Suggested: a summary, and no new skill. Read it before publishing.",
+        "skillsOnly": "Suggested: {count, plural, one {# skill} other {# skills}}. The text says too little for a summary.",
+        "skillsKept": "Suggested: {count, plural, one {# skill} other {# skills}}. Your summary stays as it was.",
+        "kept": "Nothing changed: your summary stays as it was, and there is no new skill to add.",
+        "nothing": "This text says too little to suggest anything.",
+        "undo": "Undo",
+        "failed": "The suggestion did not arrive. Fill in the form as usual, or try again later.",
+        "limit": "No more suggestions for today. Fill in the form as usual, or try again tomorrow."
+      }
     },
     "importedFromGithub": "Imported from the GitHub README on {date}.",
     "vote": {

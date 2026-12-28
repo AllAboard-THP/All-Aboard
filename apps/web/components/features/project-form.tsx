@@ -12,6 +12,7 @@ import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { ProjectCoverField } from "@/components/features/project-cover-field";
+import { ProjectSuggestion } from "@/components/features/project-suggestion";
 import { GITHUB_REPO_RE } from "@/components/features/mission-form";
 import { useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
@@ -36,9 +37,11 @@ type Props = {
   initial?: Project;
   /** The project was just created, but its cover was refused. */
   coverError?: CoverError;
+  /** The AI help is available (projects.md, slice 20). */
+  canSuggest?: boolean;
 };
 
-export function ProjectForm({ skills, initial, coverError }: Props) {
+export function ProjectForm({ skills, initial, coverError, canSuggest = false }: Props) {
   const t = useTranslations("projects.form");
   const tErrors = useTranslations("errors");
   const router = useRouter();
@@ -215,6 +218,7 @@ export function ProjectForm({ skills, initial, coverError }: Props) {
             type="button"
             variant="outline"
             size="sm"
+            className="h-auto min-h-9 max-w-full shrink py-2 leading-snug whitespace-normal"
             disabled={!githubRepoUrl.trim() || readmeImport.isPending}
             data-testid="project-readme-import"
             onClick={importReadme}
@@ -253,6 +257,17 @@ export function ProjectForm({ skills, initial, coverError }: Props) {
           onChange={(event) => setBodyMarkdown(event.target.value)}
         />
         <p className="m-0 text-meta text-muted-foreground">{t("bodyHint")}</p>
+        {canSuggest ?
+          <ProjectSuggestion
+            text={bodyMarkdown}
+            skills={skills}
+            fields={{ summary, skillIds }}
+            onFill={(fields) => {
+              setSummary(fields.summary);
+              setSkillIds(fields.skillIds);
+            }}
+          />
+        : null}
       </div>
 
       {skills.length > 0 ?
