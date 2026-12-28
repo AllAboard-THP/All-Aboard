@@ -1,5 +1,6 @@
 "use client";
 
+import { BookmarkIcon, HeartIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AuthMeResponse } from "@allaboard/types";
 import { useTranslations } from "next-intl";
@@ -33,6 +34,8 @@ type Props = {
   /** Skip bookmark prefetch when the list is already bookmarked (e.g. /me/bookmarks). */
   defaultBookmarked?: boolean;
   loginReturnPath: string;
+  /** In a list: icons and count, the words show on hover and to screen readers. */
+  compact?: boolean;
   className?: string;
 };
 
@@ -41,6 +44,7 @@ export function PostSocialActions({
   initialLikesCount = 0,
   defaultBookmarked,
   loginReturnPath,
+  compact = false,
   className,
 }: Props) {
   const t = useTranslations("social");
@@ -109,16 +113,37 @@ export function PostSocialActions({
 
   const pending = likeMutation.isPending || bookmarkMutation.isPending;
 
+  if (!isAuthenticated && !authQuery.isPending && compact) {
+    return (
+      <Link
+        href={loginHref}
+        aria-label={t("loginToReact")}
+        title={t("loginToReact")}
+        className={cn(
+          "-my-1.5 inline-flex h-8 items-center gap-4 self-end text-meta text-copy transition-colors duration-300 hover:text-primary [&_svg]:size-3.5",
+          className,
+        )}
+        data-testid="post-social-login-hint"
+      >
+        <span className="inline-flex items-center gap-2 tabular-nums">
+          <HeartIcon aria-hidden />
+          <span className="min-w-[0.6rem]">{likesCount > 0 ? likesCount : null}</span>
+        </span>
+        <BookmarkIcon aria-hidden />
+      </Link>
+    );
+  }
+
   if (!isAuthenticated && !authQuery.isPending) {
     return (
       <div
         className={cn("flex flex-wrap items-center gap-2", className)}
         data-testid="post-social-login-hint"
       >
-        <p className="m-0 text-xs text-muted-foreground">
+        <p className="m-0 text-meta text-muted-foreground">
           {t.rich("loginHint", {
             link: () => (
-              <Link href={loginHref} className="text-primary underline">
+              <Link href={loginHref} className="link">
                 {t("loginLink")}
               </Link>
             ),
@@ -130,30 +155,39 @@ export function PostSocialActions({
 
   return (
     <div
-      className={cn("flex flex-col gap-1", className)}
+      // In a row, the icons sit on the last line of the facts.
+      className={cn("flex flex-col gap-1", compact && "-my-1.5 self-end", className)}
       data-testid="post-social-actions"
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={cn("-mx-2 flex flex-wrap items-center", !compact && "gap-1")}>
         <Button
           type="button"
-          variant="ghost"
+          variant="choice"
           size="sm"
+          className="h-8 px-2 text-meta has-[>svg]:px-2 aria-pressed:border-transparent aria-pressed:bg-transparent [&_svg]:size-3.5"
           disabled={pending || authQuery.isPending}
           aria-pressed={liked === true}
           aria-label={t("likeAria", { count: likesCount })}
+          title={compact ? t("likeLabel", { count: 0 }) : undefined}
           data-testid="post-like-button"
-          className={cn(
-            "h-8 px-2 text-xs",
-            liked === true && "text-destructive hover:text-destructive",
-          )}
           onClick={() => likeMutation.mutate()}
         >
-          {t("likeLabel", { count: likesCount })}
+          <HeartIcon className={cn(liked && "fill-current")} />
+          <span className={compact ? "sr-only" : undefined}>
+            {t("likeLabel", { count: likesCount })}
+          </span>
+          {compact ? (
+            // The hearts of a list stay in one column, with or without a number.
+            <span className="min-w-[0.6rem] text-left tabular-nums" aria-hidden>
+              {likesCount > 0 ? likesCount : null}
+            </span>
+          ) : null}
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="choice"
           size="sm"
+          className="h-8 px-2 text-meta has-[>svg]:px-2 aria-pressed:border-transparent aria-pressed:bg-transparent [&_svg]:size-3.5"
           disabled={pending || authQuery.isPending}
           aria-pressed={bookmarked === true}
           aria-label={
@@ -161,18 +195,18 @@ export function PostSocialActions({
               ? t("bookmarkRemoveAria")
               : t("bookmarkAddAria")
           }
+          title={compact ? (bookmarked ? t("bookmarkedLabel") : t("bookmarkLabel")) : undefined}
           data-testid="post-bookmark-button"
-          className={cn(
-            "h-8 px-2 text-xs",
-            bookmarked === true && "text-primary hover:text-primary",
-          )}
           onClick={() => bookmarkMutation.mutate()}
         >
-          {bookmarked ? t("bookmarkedLabel") : t("bookmarkLabel")}
+          <BookmarkIcon className={cn(bookmarked && "fill-current")} />
+          <span className={compact ? "sr-only" : undefined}>
+            {bookmarked ? t("bookmarkedLabel") : t("bookmarkLabel")}
+          </span>
         </Button>
       </div>
       {actionError ? (
-        <p className="m-0 text-xs text-destructive" role="alert">
+        <p className="m-0 text-meta text-destructive" role="alert">
           {actionError}
         </p>
       ) : null}

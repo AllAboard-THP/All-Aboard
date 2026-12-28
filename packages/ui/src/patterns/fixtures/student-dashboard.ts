@@ -61,7 +61,7 @@ export const studentDashboardFixtureFr: StudentDashboardFixture = {
     {
       id: "todo-2",
       kind: "message",
-      title: "Message d'Alice (mentor)",
+      title: "Message d’Alice (mentor)",
       subtitle: "Non lu",
       href: "/messages",
     },

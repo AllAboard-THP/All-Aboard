@@ -9,7 +9,7 @@ type GoogleSignInButtonProps = {
   className?: string;
 };
 
-/** Branded Google CTA — landing glass pill (not solid white). */
+/** Google sign-in: a neutral surface, so mint stays on the main action. */
 export function GoogleSignInButton({
   label,
   onClick,
@@ -22,7 +22,7 @@ export function GoogleSignInButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "landing-glass-button inline-flex h-12 w-full items-center justify-center gap-3 rounded-2xl px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-md border border-input bg-transparent px-4 text-[0.95rem] font-[600] text-foreground transition-colors duration-300 hover:border-arrival-soft hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60",
         className,
       )}
     >

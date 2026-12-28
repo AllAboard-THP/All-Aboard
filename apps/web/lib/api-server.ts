@@ -4,6 +4,8 @@ import type {
   AdminDashboardResponse,
   AdminDenylistPatternsResponse,
   AdminModerationResponse,
+  AdminProjectReport,
+  AdminProjectReportsResponse,
   AdminSubjectRequestsResponse,
   AdminUserSummary,
   AdminUsersResponse,
@@ -18,6 +20,7 @@ import type {
   CreateConversationResponse,
   CreateMessageResponse,
   DenylistPattern,
+  FeedProject,
   FeedResponse,
   HelpRequest,
   HelpRequestDetailResponse,
@@ -26,7 +29,13 @@ import type {
   MentorFeedItem,
   MentorFeedResponse,
   MissionResponse,
+  Project,
+  MyProjectApplicationsResponse,
+  ProjectInvitationsResponse,
+  ProjectSpotsResponse,
   ProjectResponse,
+  ProjectSuggestionsAvailabilityResponse,
+  ProjectTeamResponse,
   ProjectsResponse,
   MissionsResponse,
   MyMissionApplicationsResponse,
@@ -54,6 +63,7 @@ import type {
   UserRole,
 } from "@allaboard/types";
 
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import {
   buildFeedQueryString,
   FEED_DEFAULT_LIMIT,
@@ -99,6 +109,25 @@ function isResponse(value: unknown): value is Response {
   );
 }
 
+/**
+ * A line this version can show. News of a kind it does not know yet, from an
+ * API one version ahead, is left out instead of taking the feed down.
+ */
+function isFeedProject(value: unknown): value is FeedProject {
+  if (typeof value !== "object" || value === null) return false;
+  const { project, news } = value as Partial<FeedProject>;
+  return (
+    typeof project?.id === "string" &&
+    typeof project.title === "string" &&
+    Array.isArray(project.skills) &&
+    Array.isArray(project.openSpots) &&
+    (news?.kind === "created" || news?.kind === "spot" || news?.kind === "update") &&
+    typeof news.text === "string" &&
+    typeof news.date === "string" &&
+    typeof news.person?.displayName === "string"
+  );
+}
+
 export function parseFeedResponse(data: unknown): FeedResponse {
   if (typeof data !== "object" || data === null) {
     throw new Error("Invalid feed: expected object");
@@ -111,6 +140,9 @@ export function parseFeedResponse(data: unknown): FeedResponse {
     throw new Error("Invalid feed: item shape");
   }
   const result: FeedResponse = { items: o.items };
+  if (Array.isArray(o.projects)) {
+    result.projects = o.projects.filter(isFeedProject);
+  }
   if (o.pagination !== undefined) {
     if (typeof o.pagination !== "object" || o.pagination === null) {
       throw new Error("Invalid feed: pagination shape");
@@ -229,9 +261,6 @@ export function parseAuthMeResponse(data: unknown): AuthMeResponse {
     throw new Error("Invalid auth/me: role");
   }
   const result: AuthMeResponse = { userId: o.userId, role: o.role };
-  if (typeof o.id === "string") result.id = o.id;
-  if (typeof o.email === "string") result.email = o.email;
-  if (typeof o.createdAt === "string") result.createdAt = o.createdAt;
   if (typeof o.displayName === "string") result.displayName = o.displayName;
   if (typeof o.fullName === "string") result.fullName = o.fullName;
   if (typeof o.headline === "string") result.headline = o.headline;
@@ -442,6 +471,11 @@ function isAdminDashboardStats(
   );
 }
 
+/** An API one version behind does not count project reports yet. */
+function withReportCount(stats: AdminDashboardResponse["stats"]): AdminDashboardResponse["stats"] {
+  return { ...stats, openProjectReports: stats.openProjectReports ?? 0 };
+}
+
 export function parseAdminDashboardResponse(
   data: unknown,
 ): AdminDashboardResponse {
@@ -459,7 +493,7 @@ export function parseAdminDashboardResponse(
     throw new Error("Invalid admin dashboard: recentHelpRequests item shape");
   }
   return {
-    stats: o.stats,
+    stats: withReportCount(o.stats),
     recentHelpRequests: o.recentHelpRequests,
   };
 }
@@ -956,13 +990,19 @@ async function fetchJson(url: string, init?: RequestInit): Promise<{
 
 export async function fetchFeed(
   params?: FeedPageParams,
+  /** `withProjects`: the feed page, which mixes them with requests (projects.md, slice 18). */
+  options: { withProjects?: boolean } = {},
 ): Promise<FetchFeedResult> {
   const resolved = params ?? { page: 1, limit: FEED_DEFAULT_LIMIT };
-  const query = buildFeedQueryString(resolved, { includeWidgets: true });
+  const query = buildFeedQueryString(resolved, {
+    includeWidgets: true,
+    withLimit: true,
+    ...options,
+  });
   const url = `${getApiBaseUrl()}/feed${query}`;
   try {
     const res = await fetch(url, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: [CACHE_TAGS.helpRequests, CACHE_TAGS.projects] },
     });
     if (!res.ok) {
       return {
@@ -993,7 +1033,7 @@ export async function fetchSubjects(): Promise<FetchSubjectsResult> {
   const url = `${getApiBaseUrl()}/subjects`;
   try {
     const res = await fetch(url, {
-      next: { revalidate: 300 },
+      next: { revalidate: 300, tags: [CACHE_TAGS.subjects] },
     });
     if (!res.ok) {
       return {
@@ -1027,7 +1067,7 @@ export async function fetchSubjectBySlug(
   const url = `${getApiBaseUrl()}/subjects/${encodeURIComponent(slug)}`;
   try {
     const { ok, status, json } = await fetchJson(url, {
-      next: { revalidate: 300 },
+      next: { revalidate: 300, tags: [CACHE_TAGS.subjects] },
     });
     if (status === 404) {
       return { ok: false, error: "not_found", status: 404 };
@@ -1054,7 +1094,7 @@ export async function fetchHelpRequest(
   const url = `${getApiBaseUrl()}/help-requests/${encodeURIComponent(id)}`;
   try {
     const { ok, status, json } = await fetchJson(url, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: [CACHE_TAGS.helpRequests] },
     });
     if (status === 404) {
       return { ok: false, error: "not_found", status: 404 };
@@ -1213,14 +1253,26 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
   if (typeof json !== "object" || json === null) {
     throw new Error("Invalid badges payload");
   }
-  const { unreadMessages, answeredHelpRequests } = json as Record<string, unknown>;
+  const {
+    unreadMessages,
+    answeredHelpRequests,
+    projectInvitations,
+    projectApplications,
+    projectAnswers,
+  } = json as Record<string, unknown>;
   if (typeof unreadMessages !== "number" || typeof answeredHelpRequests !== "number") {
     throw new Error("Invalid badges payload");
   }
-  return { unreadMessages, answeredHelpRequests };
+  return {
+    unreadMessages,
+    answeredHelpRequests,
+    projectInvitations: typeof projectInvitations === "number" ? projectInvitations : 0,
+    projectApplications: typeof projectApplications === "number" ? projectApplications : 0,
+    projectAnswers: typeof projectAnswers === "number" ? projectAnswers : 0,
+  };
 }
 
-/** Sidebar counters: two COUNT queries server-side instead of two full lists. */
+/** Sidebar counters: COUNT queries server-side instead of full lists. */
 export async function fetchMeBadges(
   accessToken: string,
 ): Promise<FetchMeBadgesResult> {
@@ -1268,7 +1320,7 @@ export async function fetchResources(
   const url = `${getApiBaseUrl()}/resources${query}`;
   try {
     const { ok, status, json } = await fetchJson(url, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: [CACHE_TAGS.resources] },
     });
     if (!ok) {
       return { ok: false, error: `Resources HTTP ${status}` };
@@ -1291,14 +1343,14 @@ export async function fetchResource(
   accessToken?: string,
 ): Promise<FetchResourceResult> {
   const url = `${getApiBaseUrl()}/resources/${encodeURIComponent(id)}`;
-  const headers: HeadersInit = accessToken
-    ? { authorization: `Bearer ${accessToken}` }
-    : {};
   try {
-    const { ok, status, json } = await fetchJson(url, {
-      headers,
-      next: { revalidate: 60 },
-    });
+    // Members read it live: authors come back here right after an edit.
+    const { ok, status, json } = await fetchJson(
+      url,
+      accessToken
+        ? bearer(accessToken)
+        : { next: { revalidate: 60, tags: [CACHE_TAGS.resources] } },
+    );
     if (status === 404) {
       return { ok: false, error: "not_found", status: 404 };
     }
@@ -1528,6 +1580,47 @@ export async function fetchAdminChatReports(
   );
 }
 
+function isAdminProjectReport(value: unknown): value is AdminProjectReport {
+  if (typeof value !== "object" || value === null) return false;
+  const o = value as Record<string, unknown>;
+  const project = o.project as Record<string, unknown> | null | undefined;
+  const reported = o.reported as Record<string, unknown> | null | undefined;
+  return (
+    typeof o.id === "string" &&
+    typeof o.reason === "string" &&
+    typeof o.status === "string" &&
+    typeof o.createdAt === "string" &&
+    isAdminChatReportUser(o.reporter) &&
+    typeof project?.id === "string" &&
+    typeof project.title === "string" &&
+    typeof project.deleted === "boolean" &&
+    isAdminChatReportUser(project.owner) &&
+    typeof reported?.title === "string" &&
+    typeof reported.summary === "string"
+  );
+}
+
+/** `GET /admin/project-reports` (projects.md, slice 12). */
+export function parseAdminProjectReportsResponse(data: unknown): AdminProjectReportsResponse {
+  const items = (data as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items) || !items.every(isAdminProjectReport)) {
+    throw new Error("Invalid project reports: item shape");
+  }
+  return { items };
+}
+
+export async function fetchAdminProjectReports(
+  accessToken: string,
+  status: "open" | "resolved" | "dismissed" | "all",
+) {
+  return fetchAdminEndpoint(
+    `/admin/project-reports?status=${encodeURIComponent(status)}`,
+    accessToken,
+    parseAdminProjectReportsResponse,
+    "Admin project reports",
+  );
+}
+
 export async function fetchAdminModeration(
   accessToken: string,
 ): Promise<FetchAdminModerationResult> {
@@ -1726,29 +1819,113 @@ export function fetchUserExperiences(
   );
 }
 
+/**
+ * The site and the API deploy separately: for a few minutes the site can read
+ * an API that does not send the newest lists yet. Missing ones read as empty.
+ */
+function withProjectDefaults(project: Project): Project {
+  return {
+    ...project,
+    skills: project.skills ?? [],
+    contributors: project.contributors ?? [],
+    newContributors: project.newContributors ?? [],
+    openSpots: project.openSpots ?? [],
+    skillVouches: project.skillVouches ?? [],
+  };
+}
+
+function mapData<T>(result: FetchJsonResult<T>, change: (data: T) => T): FetchJsonResult<T> {
+  return result.ok ? { ...result, data: change(result.data) } : result;
+}
+
 /** Project page (`GET /projects/:id`, Docs/product/projects.md). */
-export function fetchProject(
+export async function fetchProject(
   id: string,
   /** Optional: the page is public (projects.md, slice 5); a token adds viewer fields. */
   accessToken?: string,
 ): Promise<FetchJsonResult<ProjectResponse>> {
-  return fetchTypedJson<ProjectResponse>(
+  const result = await fetchTypedJson<ProjectResponse>(
     `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}`,
     accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Project",
   );
+  return mapData(result, (data) => ({ ...data, item: withProjectDefaults(data.item) }));
+}
+
+/** Whether the project form can offer the AI help (`GET /projects/suggestions`, slice 20). */
+export async function canSuggestProject(accessToken: string): Promise<boolean> {
+  const result = await fetchTypedJson<ProjectSuggestionsAvailabilityResponse>(
+    `${getApiBaseUrl()}/projects/suggestions`,
+    bearer(accessToken),
+    "Project suggestions",
+  );
+  return result.ok && result.data.available === true;
+}
+
+/** Team page (`GET /projects/:id/contributors`, slice 9): owner or admin, 403 otherwise. */
+export function fetchProjectTeam(
+  id: string,
+  accessToken: string,
+): Promise<FetchJsonResult<ProjectTeamResponse>> {
+  return fetchTypedJson<ProjectTeamResponse>(
+    `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}/contributors`,
+    bearer(accessToken),
+    "Project team",
+  );
+}
+
+/** Invitations waiting for the viewer's answer (`GET /me/project-invitations`, slice 9). */
+export async function fetchProjectInvitations(
+  accessToken: string,
+): Promise<FetchJsonResult<ProjectInvitationsResponse>> {
+  const result = await fetchTypedJson<ProjectInvitationsResponse>(
+    `${getApiBaseUrl()}/me/project-invitations`,
+    bearer(accessToken),
+    "Project invitations",
+  );
+  return mapData(result, (data) => ({
+    ...data,
+    items: data.items.map((item) => ({
+      ...item,
+      project: { ...item.project, skills: item.project.skills ?? [] },
+    })),
+  }));
+}
+
+/** Spots with who applied to them (`GET /projects/:id/applications`, slice 16): owner only. */
+export function fetchProjectSpots(
+  id: string,
+  accessToken: string,
+): Promise<FetchJsonResult<ProjectSpotsResponse>> {
+  return fetchTypedJson<ProjectSpotsResponse>(
+    `${getApiBaseUrl()}/projects/${encodeURIComponent(id)}/applications`,
+    bearer(accessToken),
+    "Project spots",
+  );
+}
+
+/** The viewer's applications to spots (`GET /me/project-applications`, slice 16). */
+export function fetchMyProjectApplications(
+  accessToken: string,
+): Promise<FetchJsonResult<MyProjectApplicationsResponse>> {
+  return fetchTypedJson<MyProjectApplicationsResponse>(
+    `${getApiBaseUrl()}/me/project-applications`,
+    bearer(accessToken),
+    "My project applications",
+  );
 }
 
 /** Projects hub (`GET /projects`, slice 6). `query` starts with `?` or is empty. */
-export function fetchProjects(
+export async function fetchProjects(
   accessToken: string,
   query: string,
 ): Promise<FetchJsonResult<ProjectsResponse>> {
-  return fetchTypedJson<ProjectsResponse>(
+  const result = await fetchTypedJson<ProjectsResponse>(
     `${getApiBaseUrl()}/projects${query}`,
     bearer(accessToken),
     "Projects",
   );
+  return mapData(result, (data) => ({ ...data, items: data.items.map(withProjectDefaults) }));
 }
 
 /** "Recognised through their projects" (`GET /users/:id/project-skill-vouches`, slice 7). */
@@ -1762,13 +1939,18 @@ export function fetchUserProjectSkillVouches(
   );
 }
 
-/** Profile "Projects" card (`GET /users/:id/projects`). */
-export function fetchUserProjects(
+/**
+ * Profile "Projects" card (`GET /users/:id/projects`). With the member's own
+ * token, also those they joined and wait to be credited for (slice 16).
+ */
+export async function fetchUserProjects(
   userId: string,
+  accessToken?: string,
 ): Promise<FetchJsonResult<UserProjectsResponse>> {
-  return fetchTypedJson<UserProjectsResponse>(
+  const result = await fetchTypedJson<UserProjectsResponse>(
     `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/projects`,
-    { cache: "no-store" },
+    accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Projects",
   );
+  return mapData(result, (data) => ({ ...data, items: data.items.map(withProjectDefaults) }));
 }

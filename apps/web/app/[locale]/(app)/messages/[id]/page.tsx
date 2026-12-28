@@ -6,6 +6,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
+import { Page } from "@allaboard/ui/components/page-header";
 
 import { MessagesPageContent } from "@/components/features/messages-page-content";
 import { Link } from "@/i18n/navigation";
@@ -46,7 +47,7 @@ export default async function MessagesThreadPage({ params, searchParams }: Props
 
   if (!token) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert data-testid="messages-unauthenticated">
           <AlertTitle>{t("loginRequiredTitle")}</AlertTitle>
           <AlertDescription>
@@ -54,7 +55,7 @@ export default async function MessagesThreadPage({ params, searchParams }: Props
               link: () => (
                 <Link
                   href="/login?returnTo=%2Fmessages"
-                  className="text-primary underline"
+                  className="link"
                 >
                   {t("loginRequiredLink")}
                 </Link>
@@ -62,19 +63,19 @@ export default async function MessagesThreadPage({ params, searchParams }: Props
             })}
           </AlertDescription>
         </Alert>
-      </div>
+      </Page>
     );
   }
 
   const meResult = await fetchAuthMe(token);
   if (!meResult.ok) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert variant="destructive" data-testid="messages-auth-error">
           <AlertTitle>{t("loadErrorTitle")}</AlertTitle>
           <AlertDescription>{meResult.error}</AlertDescription>
         </Alert>
-      </div>
+      </Page>
     );
   }
 

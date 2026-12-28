@@ -103,7 +103,7 @@ export function ProfilePrivatePageDemo() {
             catalog={profilePageSubjectsFixture.map((subject) => ({
               id: subject.id,
               name: subject.name,
-              accentColor: subject.accentColor ?? "#6366f1",
+              accentColor: subject.accentColor ?? "var(--arrival)",
             }))}
             selectedIds={profilePageSubjectsFixture.map((s) => s.id)}
             onToggle={() => undefined}

@@ -2,12 +2,11 @@
  * Read side of projects (Docs/product/projects.md): rows to API shapes, with
  * owner and skills loaded in batched queries. Deleted projects are never read.
  */
-import { and, asc, count, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type {
   Project,
   ProjectSkillVouch,
   ProjectVoteSignature,
-  Skill,
 } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import {
@@ -16,28 +15,37 @@ import {
   memberUserOperations,
   projects,
   projectSkills,
+  projectVoteContributors,
   projectVotes,
   projectVoteSkills,
-  skills,
   users,
 } from "../db/schema.js";
+import { INCLUSION_SOURCE } from "../intuition/unsigned-deposits.js";
 import { rowToPerson } from "./missions-query.js";
 import { loadProjectCalls, projectsLookingForHelp } from "./project-help.js";
+import { projectProof } from "./project-proof.js";
+import { loadSkillsByProject } from "./project-skills.js";
+import { expiresAt, findContributor, isLiveInvitation, loadContributors } from "./project-team.js";
+import { loadOpenSpots, loadOpenSpotsByProject } from "./project-spots.js";
+import { loadRepoCheck, loadRepoProofs, loadRepositories } from "./repo-proofs.js";
+import { contributorSkillIds, missingFromVote } from "./project-team-votes.js";
+import { loadUpdates } from "./project-updates.js";
 
 export type ProjectRow = typeof projects.$inferSelect;
 
-const BYTES32 = /^0x[0-9a-f]{64}$/i;
-
 /**
- * The voter's deposit for an active +1 (ADR 0011 §2c): the latest live
- * deposit row of this vote, with its account and transaction once signed.
+ * The voter's deposits for an active +1 (ADR 0011 §2c): the owner's, with its
+ * account and transaction once signed, and one per co-contributor it includes
+ * (slice 11). The least advanced one gives the status.
  */
 export async function projectVoteSignature(
   db: AppDatabase,
   voteId: string,
 ): Promise<ProjectVoteSignature | null> {
-  const [row] = await db
+  const rows = await db
     .select({
+      sourceType: memberAttestations.sourceType,
+      sourceId: memberAttestations.sourceId,
       action: memberAttestations.action,
       status: memberAttestations.status,
       account: memberAccounts.address,
@@ -48,18 +56,47 @@ export async function projectVoteSignature(
     .leftJoin(memberUserOperations, eq(memberAttestations.operationId, memberUserOperations.id))
     .where(
       and(
-        eq(memberAttestations.sourceType, "project_vote"),
-        eq(memberAttestations.sourceId, voteId),
+        or(
+          and(
+            eq(memberAttestations.sourceType, "project_vote"),
+            eq(memberAttestations.sourceId, voteId),
+          ),
+          and(
+            eq(memberAttestations.sourceType, INCLUSION_SOURCE),
+            inArray(
+              memberAttestations.sourceId,
+              db
+                .select({ id: projectVoteContributors.id })
+                .from(projectVoteContributors)
+                .where(
+                  and(
+                    eq(projectVoteContributors.voteId, voteId),
+                    isNull(projectVoteContributors.revokedAt),
+                  ),
+                ),
+            ),
+          ),
+        ),
         inArray(memberAttestations.status, ["pending", "submitted", "confirmed"]),
       ),
     )
-    .orderBy(desc(memberAttestations.createdAt))
-    .limit(1);
-  if (!row || row.action !== "deposit") return null;
+    .orderBy(desc(memberAttestations.createdAt));
+  // The latest live row of each source says where its position is going.
+  const latest = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) {
+    const source = `${row.sourceType}:${row.sourceId}`;
+    if (!latest.has(source)) latest.set(source, row);
+  }
+  const owner = latest.get(`project_vote:${voteId}`);
+  if (!owner || owner.action !== "deposit") return null;
+  const deposits = [...latest.values()].filter((row) => row.action === "deposit");
+  const status = (["pending", "submitted", "confirmed"] as const).find((one) =>
+    deposits.some((row) => row.status === one),
+  )!;
   return {
-    status: row.status as ProjectVoteSignature["status"],
-    ...(row.account ? { account: row.account } : {}),
-    ...(row.status === "confirmed" && row.txHash ? { txHash: row.txHash } : {}),
+    status,
+    ...(owner.account ? { account: owner.account } : {}),
+    ...(status === "confirmed" && owner.txHash ? { txHash: owner.txHash } : {}),
   };
 }
 
@@ -100,7 +137,7 @@ export async function countSkillVouches(
 
 /** Skills of the project a vote vouches for (skills removed from it excluded). */
 export async function vouchedSkillIds(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   vote: { id: string; projectId: string },
 ): Promise<string[]> {
   const rows = await db
@@ -174,23 +211,7 @@ export async function loadProjects(
   if (rows.length === 0) return [];
 
   const ids = rows.map((row) => row.project.id);
-  const skillRows = await db
-    .select({ projectId: projectSkills.projectId, skill: skills })
-    .from(projectSkills)
-    .innerJoin(skills, eq(projectSkills.skillId, skills.id))
-    .where(inArray(projectSkills.projectId, ids))
-    .orderBy(asc(skills.label));
-  const skillsByProject = new Map<string, Skill[]>();
-  for (const row of skillRows) {
-    const list = skillsByProject.get(row.projectId) ?? [];
-    list.push({
-      id: row.skill.id,
-      slug: row.skill.slug,
-      label: row.skill.label,
-      active: row.skill.active,
-    });
-    skillsByProject.set(row.projectId, list);
-  }
+  const skillsByProject = await loadSkillsByProject(db, ids);
 
   const votes = await countProjectVotes(db, ids);
   const viewerVoted = new Map<string, string>();
@@ -209,16 +230,31 @@ export async function loadProjects(
   }
   const vouches = await countSkillVouches(db, ids);
   const lookingForHelp = await projectsLookingForHelp(db, ids);
+  const openSpots = await loadOpenSpotsByProject(db, ids);
+  const contributors = await loadContributors(db, ids);
+  const repositories = await loadRepositories(db, ids);
+  const repoProofs = await loadRepoProofs(db, ids);
   // Only the single-project page needs the viewer's deposit and vouched skills.
   const signatures = new Map<string, ProjectVoteSignature>();
   const viewerSkills = new Map<string, string[]>();
+  const viewerMissing = new Map<string, string[]>();
   if (rows.length === 1) {
     for (const [projectId, voteId] of viewerVoted) {
       const signature = await projectVoteSignature(db, voteId);
       if (signature) signatures.set(projectId, signature);
       viewerSkills.set(projectId, await vouchedSkillIds(db, { id: voteId, projectId }));
+      const missing = await missingFromVote(db, { id: voteId, projectId });
+      viewerMissing.set(
+        projectId,
+        missing.map((one) => one.userId),
+      );
     }
   }
+
+  const team = (projectId: string, confirmed: boolean) =>
+    (contributors.get(projectId) ?? [])
+      .filter((one) => one.confirmed === confirmed)
+      .map(({ person }) => ({ ...person, ...repoProofs.of(projectId, person.id) }));
 
   return rows.map(({ project, owner }) => ({
     id: project.id,
@@ -226,11 +262,27 @@ export async function loadProjects(
     summary: project.summary,
     ...(project.bodyMarkdown ? { bodyMarkdown: project.bodyMarkdown } : {}),
     ...(project.githubRepoUrl ? { githubRepoUrl: project.githubRepoUrl } : {}),
+    ...(repositories.has(project.id) ? { repository: repositories.get(project.id)! } : {}),
+    ...repoProofs.of(project.id, project.ownerId),
+    ...(project.demoUrl ? { demoUrl: project.demoUrl } : {}),
+    ...(project.coverVersion
+      ? {
+          cover: {
+            version: project.coverVersion,
+            ...(project.coverAlt ? { alt: project.coverAlt } : {}),
+          },
+        }
+      : {}),
+    ...(project.coverRemovedAt && project.ownerId === options.viewerId
+      ? { coverRemovedByModeration: true }
+      : {}),
     ...(project.readmeImportedAt
       ? { readmeImportedAt: project.readmeImportedAt.toISOString() }
       : {}),
     skills: skillsByProject.get(project.id) ?? [],
     owner: rowToPerson(owner),
+    contributors: team(project.id, true),
+    newContributors: team(project.id, false),
     voteCount: votes.get(project.id) ?? 0,
     ...(options.viewerId ? { viewerHasVoted: viewerVoted.has(project.id) } : {}),
     ...(signatures.has(project.id) ? { viewerVoteSignature: signatures.get(project.id)! } : {}),
@@ -238,17 +290,12 @@ export async function loadProjects(
     ...(viewerSkills.has(project.id)
       ? { viewerVouchedSkillIds: viewerSkills.get(project.id)! }
       : {}),
-    ...(project.termsPublishedAt && project.claimTripleId && BYTES32.test(project.claimTripleId)
-      ? {
-          proof: {
-            network: "intuition-testnet" as const,
-            claimTripleId: project.claimTripleId,
-            ...(project.termsTxHash ? { txHash: project.termsTxHash } : {}),
-            publishedAt: project.termsPublishedAt.toISOString(),
-          },
-        }
+    ...(viewerMissing.has(project.id)
+      ? { viewerVoteMissingIds: viewerMissing.get(project.id)! }
       : {}),
+    ...(projectProof(project) ? { proof: projectProof(project)! } : {}),
     lookingForHelp: lookingForHelp.has(project.id),
+    openSpots: openSpots.get(project.id) ?? [],
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
   }));
@@ -261,5 +308,27 @@ export async function loadProject(
 ): Promise<Project | null> {
   const [item] = await loadProjects(db, { where: eq(projects.id, id), limit: 1, viewerId });
   if (!item) return null;
-  return { ...item, helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [] };
+  const own = viewerId ? await findContributor(db, id, viewerId) : null;
+  const repoCheck =
+    item.githubRepoUrl && viewerId && (viewerId === item.owner.id || own?.status === "accepted") ?
+      await loadRepoCheck(db, id, viewerId)
+    : null;
+  return {
+    ...item,
+    ...(repoCheck ? { repoCheck } : {}),
+    helpRequests: item.lookingForHelp ? await loadProjectCalls(db, id) : [],
+    spots: await loadOpenSpots(db, id, viewerId),
+    updates: await loadUpdates(db, id),
+    ...(own && isLiveInvitation(own) ?
+      {
+        viewerInvitation: {
+          invitedAt: own.invitedAt.toISOString(),
+          expiresAt: expiresAt(own).toISOString(),
+        },
+      }
+    : {}),
+    ...(own?.status === "accepted" ?
+      { viewerContributionSkillIds: await contributorSkillIds(db, own) }
+    : {}),
+  };
 }

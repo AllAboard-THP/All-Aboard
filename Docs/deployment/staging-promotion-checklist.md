@@ -42,4 +42,21 @@ Setup and checks: [message-media-storage.md](message-media-storage.md#cloudflare
 - [x] dev: bucket `allaboard-media-dev` and token created; `MESSAGE_MEDIA_STORAGE=s3` + `S3_*` set on the dev API; deploy log shows `s3 bucket allaboard-media-dev reachable`; voice and camera messages play from another account and survive a redeploy
 - [x] staging: same with `allaboard-media-staging` on the staging API (promotion #202; deploy log 2026-11-25, manual checks confirmed 2026-12-18: narrated screen recording, live annotations, upload above 50 MB)
 
-**Before promoting to production (`main`) — blocking:** create `allaboard-media-prod` (EU) and its token, set the variables on the production API before the merge, then run the same checks on `allaboard.fr`. Without it, production chat media lives on the container disk and is lost on every redeploy.
+- [ ] dev: `AVATAR_PUBLIC_BASE_URL=https://api-dev.allaboard.fr/uploads/avatars` set on the API; deploy log shows `avatars: upload on`; a photo added on `/profile` shows on the public profile and survives a redeploy
+- [ ] staging: same with `https://api-staging.allaboard.fr/uploads/avatars`, set before the promotion
+
+## AI help for the project form
+
+Setup: [dokploy-instance.md](dokploy-instance.md#agent-dev-and-staging). Without it, the form has no button and the rest works.
+
+- [x] dev: key on the Agent, `AGENT_URL` on the API; a suggestion asked from the form (2026-12-28)
+- [ ] staging: `ANTHROPIC_API_KEY` on the Agent, from a workspace of its own with a monthly spend limit; `AGENT_URL=http://allaboard-agent-staging-4kg7be:4100` on the API; both set before the promotion
+- [ ] staging, after the promotion: the Agent logs `agent listening`, and a suggestion asked from the form logs `project suggestion ok`
+
+## Verified GitHub repositories (optional)
+
+Setup: [environment-variables.md](environment-variables.md#github). Without it, everything about it stays hidden.
+
+- [ ] staging: an OAuth app of its own, with `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `OAUTH_GITHUB_CALLBACK_URL=https://staging.allaboard.fr/api/me/github/callback` and `WEB_APP_URL=https://staging.allaboard.fr` on the API; deploy log shows `github: repository checks on`
+
+**Before promoting to production (`main`) — blocking:** set `AVATAR_PUBLIC_BASE_URL=https://api.allaboard.fr/uploads/avatars`, create `allaboard-media-prod` (EU) and its token, set the variables on the production API before the merge, then run the same checks on `allaboard.fr`. Without it, production chat media lives on the container disk and is lost on every redeploy.

@@ -33,18 +33,18 @@ export function AppSidebarDrawerSection({
     <section className="app-sidebar-drawer-section" data-sidebar-section={id}>
       <button
         type="button"
-        className="app-sidebar-interactive dashboard-hover-link ml-2 flex items-center justify-between rounded-xl px-3 py-2 text-left"
+        className="app-sidebar-interactive ml-3 flex items-center gap-1.5 rounded-md px-[calc(0.75rem+1px)] py-1.5 text-left text-label text-muted-foreground transition-colors duration-150 hover:text-foreground"
         aria-expanded={open}
         onClick={(event) => {
           event.stopPropagation();
           onToggle();
         }}
       >
-        <span className="landing-eyebrow">{label}</span>
+        <span>{label}</span>
         <ChevronDown
           className={cn(
-            "size-4 text-muted-foreground transition-transform",
-            prefersReducedMotion ? "" : "duration-200",
+            "size-3.5 transition-transform",
+            prefersReducedMotion ? "" : "duration-300",
             open ? "rotate-180" : "rotate-0",
           )}
           aria-hidden
@@ -81,9 +81,9 @@ export function AppSidebarRailItem({
 }) {
   const Icon = item.icon;
   const className = cn(
-    "app-sidebar-interactive app-sidebar-nav-item dashboard-hover-link relative flex items-center rounded-xl py-2.5 text-left text-sm",
+    "app-sidebar-interactive app-sidebar-nav-item nav-entry relative flex items-center py-2 text-left text-[0.92rem]",
     expanded ? "ml-2 gap-3 px-3" : "justify-center px-0",
-    item.active ? "dashboard-nav-active font-medium text-primary" : "text-muted-foreground",
+    item.active && "nav-entry--active font-medium",
   );
 
   const stopShellToggle = (event: MouseEvent) => {
@@ -96,19 +96,19 @@ export function AppSidebarRailItem({
         <Icon className="size-4" aria-hidden />
         {showDot ? (
           <span
-            className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary ring-2 ring-background"
+            className="node node--on absolute -top-1 -right-1"
             aria-hidden
           />
         ) : null}
       </span>
       {expanded ? <span className="min-w-0 truncate">{item.label}</span> : null}
       {expanded && badge && badge > 0 ? (
-        <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+        <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.72rem] leading-5 font-[620] text-primary-foreground tabular-nums">
           {badge > 99 ? "99+" : badge}
         </span>
       ) : null}
       {!expanded && badge && badge > 0 ? (
-        <span className="absolute top-1 right-1 size-2 rounded-full bg-primary" aria-hidden />
+        <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" aria-hidden />
       ) : null}
     </>
   );
@@ -151,12 +151,14 @@ export function AppSidebarRailItem({
 export function AppSidebarContextPanelSection({
   panel,
   linkLabels,
+  currentHref,
   expanded,
   LinkComponent,
   onItemClick,
 }: {
   panel: AppSidebarContextPanel;
   linkLabels: Record<string, string>;
+  currentHref?: string;
   expanded: boolean;
   LinkComponent?: ComponentType<AppSidebarLinkProps>;
   onItemClick?: (id: string) => void;
@@ -167,27 +169,23 @@ export function AppSidebarContextPanelSection({
 
   return (
     <section
-      className="app-sidebar-context-panel mx-2 mt-2 border-t border-white/10 pt-3"
+      className="app-sidebar-context-panel mx-3 mt-4 border-t border-border pt-4"
       aria-label={panel.title}
     >
-      <div className="px-2 pb-2">
-        <p className="text-xs font-semibold text-foreground">{panel.title}</p>
-        {panel.description ? (
-          <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-            {panel.description}
-          </p>
-        ) : null}
+      <div className="px-[calc(0.75rem+1px)] pb-2">
+        <p className="m-0 text-label text-muted-foreground">{panel.title}</p>
       </div>
-      <ul className="space-y-0.5 px-1">
+      <ul className="m-0 list-none space-y-0.5 p-0">
         {panel.links.map((link) => {
           const label = linkLabels[link.id];
           if (!label) {
             return null;
           }
 
+          const current = Boolean(link.href) && link.href === currentHref;
           const className = cn(
-            "app-sidebar-interactive dashboard-hover-link ml-2 block rounded-lg px-3 py-2 text-left text-xs text-muted-foreground",
-            "hover:text-foreground",
+            "app-sidebar-interactive nav-entry block px-3 py-1.5 text-left text-sm",
+            current ? "text-primary" : "text-muted-foreground",
           );
 
           const stopShellToggle = (event: MouseEvent) => {
@@ -200,6 +198,7 @@ export function AppSidebarContextPanelSection({
                 <LinkComponent
                   href={link.href}
                   className={className}
+                  aria-current={current ? "page" : undefined}
                   onClick={stopShellToggle}
                 >
                   {label}

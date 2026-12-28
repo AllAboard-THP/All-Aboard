@@ -19,7 +19,7 @@ export type AlertLabels = {
 
 export const alertLabelsFr: AlertLabels = {
   information: "Information",
-  neutralMessage: "Message informatif pour l'utilisateur.",
+  neutralMessage: "Message informatif pour l’utilisateur.",
   neutralMessageShort: "Message informatif neutre.",
   neutralMessageCatalog: "Message informatif.",
   loginRequired: "Connexion requise",

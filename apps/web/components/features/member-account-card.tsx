@@ -5,13 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { SectionHeader } from "@allaboard/ui/components/page-header";
 
 import { MemberDevicesList } from "@/components/features/member-devices-list";
 import { MemberSigningPrompt } from "@/components/features/member-signing-prompt";
@@ -32,7 +26,7 @@ function AccountAddress({ account }: { account: MemberAccountSummary }) {
         href={url}
         target="_blank"
         rel="noreferrer"
-        className="text-primary underline-offset-4 hover:underline"
+        className="link"
         title={account.address}
       >
         {label}
@@ -76,12 +70,9 @@ export function MemberAccountCard() {
   const linkUrl = data?.status === "ready" ? txExplorerUrl(data.account.linkTxHash) : null;
 
   return (
-    <Card data-testid="member-account-card">
-      <CardHeader>
-        <CardTitle className="text-lg">{t("title")}</CardTitle>
-        <CardDescription>{t("description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-3">
+    <section className="grid gap-4 border-t border-border pt-6" data-testid="member-account-card">
+      <SectionHeader title={t("title")} description={t("description")} />
+      <div className="grid gap-3">
         {query.isError ?
           <p className="m-0 text-sm text-destructive" role="alert">
             {t("loadError")}
@@ -99,6 +90,7 @@ export function MemberAccountCard() {
             <Button
               type="button"
               variant="outline"
+              className="justify-self-start"
               disabled={addPasskey.isPending}
               onClick={() => addPasskey.mutate()}
               data-testid="member-account-add-passkey"
@@ -120,7 +112,7 @@ export function MemberAccountCard() {
                     href={linkUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-primary underline-offset-4 hover:underline"
+                    className="link"
                   >
                     {t("linked")}
                   </a>
@@ -151,7 +143,7 @@ export function MemberAccountCard() {
             </ul>
           </div>
         : null}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

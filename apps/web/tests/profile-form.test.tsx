@@ -14,6 +14,14 @@ vi.mock("@/components/features/member-account-card", () => ({
   MemberAccountCard: () => <div data-testid="member-account-card-stub" />,
 }));
 
+vi.mock("@/components/features/github-account-card", () => ({
+  GithubAccountCard: () => <div data-testid="github-account-card-stub" />,
+}));
+
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 const fetchMock = vi.fn();
 
 function renderProfileForm(profile?: Partial<AuthMeResponse>) {
@@ -56,7 +64,7 @@ describe("ProfileForm", () => {
   });
 
   it("submits profile updates via PATCH /api/users/me", async () => {
-    renderProfileForm();
+    renderProfileForm({ avatarUrl: "https://api/old.webp" });
 
     fireEvent.change(screen.getByLabelText("Accroche"), {
       target: { value: "Next.js fan" },
@@ -76,5 +84,7 @@ describe("ProfileForm", () => {
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     const body = JSON.parse(String(init.body)) as { headline: string };
     expect(body.headline).toBe("Next.js fan");
+    // The photo is saved on its own: an old address here would undo a new one.
+    expect(body).not.toHaveProperty("avatarUrl");
   });
 });

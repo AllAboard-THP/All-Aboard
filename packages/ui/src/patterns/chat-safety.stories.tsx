@@ -43,7 +43,7 @@ export const Thread: Story = {
         />
       </div>
       <div className="flex items-end gap-2">
-        <TextBubble body="Tu peux m'envoyer ton écran ?" />
+        <TextBubble body="Tu peux m’envoyer ton écran ?" />
         <ChatMessageMenu mine={false} labels={labels} onReport={() => {}} />
       </div>
       <div className="flex flex-row-reverse items-end gap-2">

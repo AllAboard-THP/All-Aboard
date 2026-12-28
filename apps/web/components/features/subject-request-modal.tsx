@@ -117,22 +117,16 @@ export function SubjectRequestModal({ open, onOpenChange, returnTo }: Props) {
     >
       <button
         type="button"
-        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+        className="absolute inset-0 cursor-default bg-[rgb(3_5_9/0.78)]"
         aria-label={t("closeOverlay")}
         onClick={() => onOpenChange(false)}
       />
 
-      <Card className="relative z-10 w-full max-w-lg border-primary/20 shadow-2xl">
+      <Card className="animate-fade-in relative z-10 w-full max-w-lg bg-popover shadow-float">
         {phase === "success" ? (
           <>
-            <CardHeader className="items-center text-center">
-              <div
-                className="mb-2 flex size-16 items-center justify-center rounded-full bg-green-500/20 text-2xl text-green-500"
-                aria-hidden
-              >
-                ✓
-              </div>
-              <CardTitle id={titleId} className="text-xl">
+            <CardHeader>
+              <CardTitle id={titleId}>
                 {t("successTitle")}
               </CardTitle>
               <CardDescription>{t("successDescription")}</CardDescription>
@@ -153,7 +147,7 @@ export function SubjectRequestModal({ open, onOpenChange, returnTo }: Props) {
             <CardHeader>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <CardTitle id={titleId} className="text-xl">
+                  <CardTitle id={titleId}>
                     {t("modalTitle")}
                   </CardTitle>
                   <CardDescription className="mt-1">
@@ -179,7 +173,7 @@ export function SubjectRequestModal({ open, onOpenChange, returnTo }: Props) {
                   <AlertDescription>
                     {t.rich("loginRequiredDescription", {
                       link: () => (
-                        <Link href={loginHref} className="text-primary underline">
+                        <Link href={loginHref} className="link">
                           {t("loginRequiredLink")}
                         </Link>
                       ),
@@ -188,7 +182,7 @@ export function SubjectRequestModal({ open, onOpenChange, returnTo }: Props) {
                 </Alert>
               ) : (
                 <form
-                  className="grid gap-4"
+                  className="grid gap-5"
                   onSubmit={(event) => {
                     event.preventDefault();
                     if (!canSubmit) return;
@@ -229,11 +223,9 @@ export function SubjectRequestModal({ open, onOpenChange, returnTo }: Props) {
                     />
                   </div>
 
-                  <Alert className="border-primary/20 bg-primary/5">
-                    <AlertDescription className="text-sm text-muted-foreground">
-                      {t("infoMessage")}
-                    </AlertDescription>
-                  </Alert>
+                  <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+                    {t("infoMessage")}
+                  </p>
 
                   {errorMessage ? (
                     <p className="m-0 text-sm text-destructive" role="alert">
@@ -241,18 +233,16 @@ export function SubjectRequestModal({ open, onOpenChange, returnTo }: Props) {
                     </p>
                   ) : null}
 
-                  <div className="flex flex-wrap gap-2 pt-1">
+                  <div className="flex flex-wrap justify-end gap-2">
                     <Button
                       type="button"
                       variant="outline"
-                      className="flex-1"
                       onClick={() => onOpenChange(false)}
                     >
                       {t("cancel")}
                     </Button>
                     <Button
                       type="submit"
-                      className="flex-1"
                       disabled={!canSubmit}
                       data-testid="subject-request-submit"
                     >

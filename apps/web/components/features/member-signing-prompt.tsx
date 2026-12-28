@@ -125,6 +125,8 @@ export function MemberSigningPrompt() {
 
   // No prompt: a valid key on this device signs whatever is pending.
   useEffect(() => {
+    // Everything is signed: the next row is a new one, even with the same count.
+    if (pending === 0) attemptedFor.current = null;
     if (!usableKey || pending === 0 || signing.current || attemptedFor.current === pending) return;
     attemptedFor.current = pending;
     signing.current = true;
@@ -253,7 +255,7 @@ export function MemberSigningPrompt() {
 
   return (
     <div
-      className="grid gap-2 rounded-md border border-border p-3 text-sm"
+      className="grid gap-2 rounded-lg border border-ice-line bg-ice-fill p-4 text-sm"
       data-testid="member-signing-prompt"
     >
       {pending > 0 ?

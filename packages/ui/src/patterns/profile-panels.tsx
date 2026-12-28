@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { Badge } from "../components/badge";
-import { Button } from "../components/button";
+import { Button, buttonVariants } from "../components/button";
 import { Checkbox } from "../components/checkbox";
 import { Label } from "../components/label";
 import { Textarea } from "../components/textarea";
@@ -14,7 +14,7 @@ import {
   TabsTrigger,
 } from "../components/tabs";
 import { cn } from "../lib/utils";
-import { APP_GLASS_CARD_CLASS } from "./landing-layout";
+import { SURFACE_CARD_CLASS } from "./landing-layout";
 import { SubjectTag } from "./legacy-ui";
 import type {
   ProfileActivityPost,
@@ -44,8 +44,8 @@ export function ProfileAboutEditor({
   className?: string;
 }) {
   return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-6", className)}>
-      <h2 className="mb-3 text-xl font-semibold">{title}</h2>
+    <div className={cn(SURFACE_CARD_CLASS, "p-6", className)}>
+      <h2 className="mb-3 text-heading">{title}</h2>
       <Textarea
         id="profile-bio"
         rows={4}
@@ -78,8 +78,8 @@ export function ProfileAboutReadOnly({
   className?: string;
 }) {
   return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-6", className)}>
-      <h2 className="mb-3 text-xl font-semibold">{title}</h2>
+    <div className={cn(SURFACE_CARD_CLASS, "p-6", className)}>
+      <h2 className="mb-3 text-heading">{title}</h2>
       <p className="leading-relaxed text-muted-foreground">
         {bio.trim() || emptyLabel}
       </p>
@@ -116,8 +116,8 @@ export function ProfileSubjectsEditor({
   const selectedSet = new Set(selectedIds);
 
   return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-6", className)}>
-      <h2 className="mb-1 text-xl font-semibold">{labels.subjectsTitle}</h2>
+    <div className={cn(SURFACE_CARD_CLASS, "p-6", className)}>
+      <h2 className="mb-1 text-heading">{labels.subjectsTitle}</h2>
       <p className="mb-4 text-sm text-muted-foreground">{hint}</p>
       {catalog.length > 0 ? (
         <div className="flex flex-wrap gap-2">
@@ -130,16 +130,15 @@ export function ProfileSubjectsEditor({
                 aria-pressed={selected}
                 onClick={() => onToggle(subject.id)}
                 className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-semibold transition-opacity",
-                  selected ? "opacity-100 ring-2 ring-primary/40" : "opacity-60",
+                  buttonVariants({ variant: "choice", size: "sm" }),
+                  !selected && "border-border",
                 )}
-                style={{
-                  color: subject.accentColor,
-                  borderColor: `${subject.accentColor}33`,
-                  backgroundColor: `${subject.accentColor}18`,
-                }}
               >
-                {subject.name}
+                <SubjectTag
+                  name={subject.name}
+                  accentColor={subject.accentColor}
+                  className="text-current"
+                />
               </button>
             );
           })}
@@ -173,15 +172,15 @@ export function ProfileSubjectsPanel({
   className?: string;
 }) {
   return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-6", className)}>
-      <h2 className="mb-3 text-xl font-semibold">{labels.subjectsTitle}</h2>
+    <div className={cn(SURFACE_CARD_CLASS, "p-6", className)}>
+      <h2 className="mb-3 text-heading">{labels.subjectsTitle}</h2>
       {subjects.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {subjects.map((subject) => (
             <SubjectTag
               key={subject.id}
               name={subject.name}
-              accentColor={subject.accentColor ?? "#6366f1"}
+              accentColor={subject.accentColor ?? "var(--arrival)"}
             />
           ))}
         </div>
@@ -225,8 +224,8 @@ export function ProfileAccountPanel({
   className?: string;
 }) {
   return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-6", className)}>
-      <h2 className="mb-4 text-xl font-semibold">{labels.accountTitle}</h2>
+    <div className={cn(SURFACE_CARD_CLASS, "p-6", className)}>
+      <h2 className="mb-4 text-heading">{labels.accountTitle}</h2>
       <dl className="space-y-3 text-sm">
         <div>
           <dt className="text-muted-foreground">{labels.emailLabel}</dt>
@@ -291,11 +290,11 @@ function ActivityListItem({
 }) {
   const content = (
     <>
-      <h3 className="font-semibold text-primary">{title}</h3>
+      <h3 className="text-subheading m-0 text-foreground">{title}</h3>
       {body ? (
         <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{body}</p>
       ) : null}
-      <p className="mt-2 text-xs text-muted-foreground">{meta}</p>
+      <p className="mt-2 text-meta text-muted-foreground">{meta}</p>
     </>
   );
 
@@ -304,14 +303,14 @@ function ActivityListItem({
       <button
         type="button"
         onClick={onClick}
-        className="w-full rounded-xl border border-white/10 p-4 text-left transition-colors hover:border-primary/40"
+        className="w-full rounded-lg border border-border p-4 text-left transition-colors hover:border-arrival-line"
       >
         {content}
       </button>
     );
   }
 
-  return <div className="rounded-xl border border-white/10 p-4">{content}</div>;
+  return <div className="rounded-lg border border-border p-4">{content}</div>;
 }
 
 export function ProfileActivityPanel({
@@ -344,23 +343,21 @@ export function ProfileActivityPanel({
   className?: string;
 }) {
   return (
-    <div className={cn(APP_GLASS_CARD_CLASS, "rounded-2xl p-6", className)}>
+    <div className={cn(SURFACE_CARD_CLASS, "p-6", className)}>
       <Tabs
         value={activeTab}
         onValueChange={(value) =>
           onTabChange(value as "posts" | "responses")
         }
       >
-        <TabsList className="mb-6 h-auto gap-2 bg-transparent p-0">
+        <TabsList className="mb-5">
           <TabsTrigger
             value="posts"
-            className="rounded-xl px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=inactive]:bg-white/5 data-[state=inactive]:text-muted-foreground"
           >
             {labels.tabPosts}
           </TabsTrigger>
           <TabsTrigger
             value="responses"
-            className="rounded-xl px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=inactive]:bg-white/5 data-[state=inactive]:text-muted-foreground"
           >
             {labels.tabReplies}
           </TabsTrigger>

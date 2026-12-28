@@ -21,7 +21,7 @@ export const legacyFeedThreadComments: LegacyFeedComment[] = [
     authorName: "Yann L.",
     authorInitials: "YL",
     timeAgo: "il y a 2 h",
-    body: "Le souci vient des deps : fetchData modifie `data`, ce qui relance l'effet. Essaie `[]` pour un appel unique au montage.",
+    body: "Le souci vient des deps : fetchData modifie `data`, ce qui relance l’effet. Essaie `[]` pour un appel unique au montage.",
     code: {
       language: "javascript",
       snippet: "useEffect(() => {\n  fetchData();\n}, []);",
@@ -39,7 +39,7 @@ export const legacyFeedThreadComments: LegacyFeedComment[] = [
     authorName: "Karim N.",
     authorInitials: "KN",
     timeAgo: "il y a 45 min",
-    body: "J'avais le même bug la semaine dernière — useCallback a tout débloqué pour moi aussi.",
+    body: "J’avais le même bug la semaine dernière — useCallback a tout débloqué pour moi aussi.",
   },
 ];
 
@@ -56,7 +56,7 @@ export const legacyFeedThreadCommentsSecondary: LegacyFeedComment[] = [
     authorName: "Hugo D.",
     authorInitials: "HD",
     timeAgo: "il y a 2 h",
-    body: "Teste avec const counter = outer(); puis counter() plusieurs fois — tu verras count s'incrémenter.",
+    body: "Teste avec const counter = outer(); puis counter() plusieurs fois — tu verras count s’incrémenter.",
   },
 ];
 
@@ -73,7 +73,7 @@ export const legacyFeedThreadCommentsSecondaryEn: LegacyFeedComment[] = [
     authorName: "Hugo D.",
     authorInitials: "HD",
     timeAgo: "2 h ago",
-    body: "Try const counter = outer(); then call counter() a few times — you'll see count increment.",
+    body: "Try const counter = outer(); then call counter() a few times — you’ll see count increment.",
   },
 ];
 

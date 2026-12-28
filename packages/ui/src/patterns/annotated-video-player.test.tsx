@@ -167,7 +167,7 @@ describe("AnnotatedVideoPlayer", () => {
     });
   });
 
-  it("resolves, replies, and offers edit and delete only on the viewer's own items", async () => {
+  it("resolves, replies, and offers edit and delete only on the viewer’s own items", async () => {
     const handlers = renderPlayer();
     fireEvent.click(screen.getByTestId("annotations-toggle"));
     const [first, second] = screen.getAllByTestId("annotation-item");

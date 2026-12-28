@@ -213,14 +213,14 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
   const loginHref = `/login?returnTo=${encodeURIComponent(returnTo)}`;
 
   return (
-    <div className="mt-5 grid gap-4">
+    <div className="grid gap-5">
       {!authQuery.data && !authQuery.isPending ? (
         <Alert data-testid="help-form-login-required">
           <AlertTitle>{t("loginRequiredTitle")}</AlertTitle>
           <AlertDescription>
             {t.rich("loginRequiredDescription", {
               link: () => (
-                <Link href={loginHref} className="text-primary underline">
+                <Link href={loginHref} className="link">
                   {t("loginRequiredLink")}
                 </Link>
               ),
@@ -230,7 +230,7 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
       ) : null}
       {linkedProject ? (
         <div
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-arrival-edge bg-arrival-surface px-4 py-3"
           data-testid="help-form-project"
         >
           <p className="m-0 min-w-0 text-sm break-words text-foreground">
@@ -241,7 +241,7 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
           </p>
           <Button
             type="button"
-            variant="ghost"
+            variant="quiet"
             size="sm"
             onClick={() => setLinkedProject(undefined)}
           >
@@ -257,7 +257,7 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
         suggestTagsPending={suggestTagsMutation.isPending}
         onSuggestTags={() => suggestTagsMutation.mutate()}
         suggestTagsError={suggestTagsError}
-        titlePlaceholder={linkedProject ? t("projectTitlePlaceholder") : undefined}
+        titlePlaceholder={linkedProject ? t("projectTitlePlaceholder") : t("titlePlaceholder")}
       />
       {errorMessage ? (
         <p className="m-0 text-sm text-destructive">{errorMessage}</p>
@@ -267,7 +267,7 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
           {t("duplicate")}{" "}
           <Link
             href={`/requests/${duplicateId}`}
-            className="font-medium text-primary underline"
+            className="link"
           >
             {t("viewExisting")}
           </Link>
@@ -285,7 +285,7 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
         type="button"
         disabled={mutation.isPending || authQuery.isPending || !values.title.trim()}
         onClick={() => submit()}
-        className="mt-1 w-full"
+        className="justify-self-start"
       >
         {mutation.isPending
           ? tCommon("sending")

@@ -1,11 +1,11 @@
 ---
-description: Header/footer verre canoniques — obligatoires sur toutes les pages MVP
+description: Header/footer canoniques de la landing — obligatoires sur toutes les pages MVP
 alwaysApply: true
 ---
 
 # App chrome — header & footer absolus
 
-Les versions **header / footer verre** (`landing-shell-chrome`, brand agrandi, fond mesh app) sont **canoniques** et **non négociables** sur le MVP All-Aboard.
+Le **header / footer de la landing** (`landing-shell-chrome`, brand agrandi) et le fond `AppAbstractBackground` sont **canoniques** et **non négociables** sur le MVP All-Aboard. Palette, typographie et composants : `Docs/design-system/art-direction.md`.
 
 ## Source de vérité (code)
 
@@ -13,7 +13,7 @@ Les versions **header / footer verre** (`landing-shell-chrome`, brand agrandi, f
 |--------|---------|------|
 | Tokens & classes | `packages/ui/src/patterns/landing-layout.ts` | `APP_SHELL_*_CHROME_CLASS`, `APP_CHROME_BRAND_*`, offsets main |
 | Composants | `packages/ui/src/patterns/app-chrome-shell.tsx` | `AppChromeHeader`, `AppChromeFooter`, `AppChromeBrand`, rows |
-| CSS | `packages/ui/src/styles/globals.css` | `.landing-shell-chrome`, `.app-stage`, mesh `AppAbstractBackground` |
+| CSS | `packages/ui/src/styles/globals.css` | `.landing-shell-chrome`, `.stage-light`, `.stage-ribbon` (`AppAbstractBackground`) |
 | Doc | `Docs/design-system/app-shell.md` | Routing, shells, checklist nouvelle page |
 
 **Interdit** : recréer un header/footer avec `landing-chrome`, bordures ad hoc, tailles logo/texte custom, ou fond opaque local.
@@ -24,7 +24,7 @@ Les versions **header / footer verre** (`landing-shell-chrome`, brand agrandi, f
 |----------|-------------------|---------|-------------------------|
 | Pages produit connectées | `AppShell` | **Oui** (auto) | `app/[locale]/(app)/…` via `(app)/layout.tsx` |
 | Landing `/` | `LandingPageShell` | **Non** | `app/[locale]/(public)/page.tsx` |
-| Auth publique | `LandingPageShell` | **Non** | `(public)/register`, `forgot-password`, `onboarding` |
+| Auth publique | `AuthPageShell` (`LandingPageShell` + `AuthLayout`) | **Non** | `(public)/login`, `register`, `forgot-password`, `onboarding` |
 | Pages légales | contenu public | **Non** | `(public)/legal/*` (CGU, privacy, mentions) |
 | Dashboard étudiant | `AppShell` + contenu | **Oui** (shell global) | `(app)/dashboard/demo` — `StudentDashboardScreen variant="content"` |
 | Storybook / patterns | `AppChrome`, `StudentDashboardScreen` standalone | selon story | pas de markup sidebar ad hoc |
@@ -44,8 +44,9 @@ Les versions **header / footer verre** (`landing-shell-chrome`, brand agrandi, f
 1. **Produit authentifié** → fichier sous `(app)/` ; le layout parent injecte `AppShell` + sidebar — **ne pas** recréer la sidebar dans la page.
 2. **Marketing / auth / legal** → `(public)/` sans sidebar.
 3. **Layout spécial plein écran** → ajouter le préfixe à `APP_SIDEBAR_EXCLUDED_PREFIXES` si la sidebar doit disparaître.
-4. **Fond** : mesh global via `APP_STAGE_CLASS` + `AppAbstractBackground` sur le shell parent — pas de fond par page (sauf `/` landing photo).
-5. **Brand** : toujours `AppChromeBrand` ou `BrandLogo` (délègue au brand canonique).
+4. **Fond** : `APP_STAGE_CLASS` + `AppAbstractBackground` sur le shell parent — pas de fond par page (sauf `/`, qui anime son ruban).
+5. **Contenu** : `Page` + `PageHeader` (`@allaboard/ui/components/page-header`), aucune couleur locale.
+6. **Brand** : toujours `AppChromeBrand` ou `BrandLogo` (délègue au brand canonique).
 
 ## Modification du chrome
 

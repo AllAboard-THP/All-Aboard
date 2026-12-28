@@ -26,7 +26,7 @@ describe("AppShellAuthActions", () => {
     expect(screen.getByRole("link", { name: "Se connecter" }).getAttribute("href")).toBe(
       "/login",
     );
-    expect(screen.getByRole("link", { name: "S'inscrire" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "S’inscrire" }).getAttribute("href")).toBe(
       "/register",
     );
   });

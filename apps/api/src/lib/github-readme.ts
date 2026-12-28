@@ -114,7 +114,7 @@ type ReadmeApiBody = {
 /** `GET /repos/{owner}/{repo}/readme`. Public repositories only. */
 export async function fetchGithubReadme(
   ref: GithubRepoRef,
-  options: { fetch?: GithubFetch; token?: string } = {},
+  options: { fetch?: GithubFetch; authorization?: string } = {},
 ): Promise<GithubReadmeResult> {
   const doFetch = options.fetch ?? ((url, init) => fetch(url, init));
   const url = `https://api.github.com/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}/readme`;
@@ -125,7 +125,7 @@ export async function fetchGithubReadme(
         accept: "application/vnd.github+json",
         "x-github-api-version": "2022-11-28",
         "user-agent": "All-Aboard",
-        ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+        ...(options.authorization ? { authorization: options.authorization } : {}),
       },
       signal: AbortSignal.timeout(10_000),
     });

@@ -1,5 +1,9 @@
 import "./fastify-augmentation.js";
-import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import Fastify, {
+  type FastifyError,
+  type FastifyReply,
+  type FastifyRequest,
+} from "fastify";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
@@ -13,15 +17,15 @@ import {
   type EvaluateModerationFn,
 } from "./agent/moderation.js";
 import {
+  createProjectSuggester,
+  type ProjectSuggester,
+} from "./agent/project-suggestion.js";
+import {
   createAgentRoutingEvaluator,
   type EvaluateRoutingFn,
 } from "./agent/routing.js";
-import { SESSION_MAX_AGE_SECONDS } from "./auth/session.js";
+import { SESSION_MAX_AGE_SECONDS, verifySession } from "./auth/session.js";
 import { jwtSecret } from "./lib/auth-helpers.js";
-import {
-  ensureAvatarStorageDir,
-  getAvatarStorageDir,
-} from "./lib/avatar-storage.js";
 import {
   assertMessageMediaStorageReady,
   ensureMessageMediaStorageDir,
@@ -42,6 +46,13 @@ import {
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerProjectRoutes } from "./routes/projects.js";
+import { registerGithubAccountRoutes } from "./routes/github-account.js";
+import { registerProjectCoverRoutes } from "./routes/project-cover.js";
+import { registerProjectReportRoutes } from "./routes/project-reports.js";
+import { registerProjectSpotRoutes } from "./routes/project-spots.js";
+import { registerProjectSuggestionRoutes } from "./routes/project-suggestions.js";
+import { registerProjectUpdateRoutes } from "./routes/project-updates.js";
+import { registerProjectTeamRoutes } from "./routes/project-team.js";
 import type { GithubFetch } from "./lib/github-readme.js";
 import { registerFeedRoutes } from "./routes/feed.js";
 import { registerHelpRequestRoutes } from "./routes/help-requests.js";
@@ -70,9 +81,11 @@ export type BuildAppOptions = {
   /** Injecté en tests ; défaut : proxy `POST /moderation/evaluate` + fallback conservateur. */
   evaluateModeration?: EvaluateModerationFn;
   suggestTags?: SuggestTagsFn;
+  /** Injected in tests: the Agent, for the AI help of the project form. */
+  projectSuggester?: ProjectSuggester;
   /** Injected in tests: chain, bundler and paymaster of the signing flow (#213). */
   memberSigning?: MemberSigningDepsFactory;
-  /** Injected in tests: GitHub API client of the README import. */
+  /** Injected in tests: calls to GitHub (README import, verified repositories). */
   githubFetch?: GithubFetch;
 };
 
@@ -87,6 +100,24 @@ export async function buildApp(options?: BuildAppOptions) {
   const suggestTags = options?.suggestTags;
 
   const app = Fastify({ logger: false });
+
+  // An unexpected error can carry SQL and its parameters (Drizzle puts both in
+  // the message): it goes to the server log, never to the caller. Fastify and
+  // its plugins set `statusCode` on the 4xx errors they raise (bad JSON, file
+  // too large...): those keep Fastify's own answer.
+  app.setErrorHandler<FastifyError>((error, request, reply) => {
+    const status = error.statusCode ?? 500;
+    if (status >= 400 && status < 500) {
+      reply.send(error);
+      return;
+    }
+    // The route pattern, not the URL: a query string can hold a token.
+    console.error(
+      `api: ${request.method} ${request.routeOptions.url ?? "(no route)"} failed`,
+      error,
+    );
+    reply.code(500).send({ error: "internal_error" });
+  });
 
   await registerOpenApiDocs(app);
 
@@ -121,9 +152,7 @@ export async function buildApp(options?: BuildAppOptions) {
       request: FastifyRequest,
       reply: FastifyReply,
     ) {
-      try {
-        await request.jwtVerify();
-      } catch {
+      if (!(await verifySession(request, db))) {
         await reply.code(401).send({ error: "unauthorized" });
       }
     },
@@ -170,15 +199,19 @@ export async function buildApp(options?: BuildAppOptions) {
   registerMissionRoutes(app, db, evaluateModeration);
   registerProjectRoutes(app, db, evaluateModeration, {
     githubFetch: options?.githubFetch,
-    githubToken: process.env.GITHUB_TOKEN?.trim() || undefined,
   });
-  await ensureAvatarStorageDir();
+  registerProjectSuggestionRoutes(
+    app,
+    db,
+    options?.projectSuggester ?? createProjectSuggester(),
+  );
+  registerProjectTeamRoutes(app, db);
+  registerProjectSpotRoutes(app, db, evaluateModeration);
+  registerProjectUpdateRoutes(app, db, evaluateModeration);
+  registerProjectReportRoutes(app, db);
+  registerProjectCoverRoutes(app, db);
+  registerGithubAccountRoutes(app, db, { githubFetch: options?.githubFetch });
   assertMessageMediaStorageReady();
-  await app.register(fastifyStatic, {
-    root: getAvatarStorageDir(),
-    prefix: "/uploads/avatars/",
-    decorateReply: false,
-  });
   if (getMessageMediaStorageMode() === "local") {
     await ensureMessageMediaStorageDir();
     await app.register(fastifyStatic, {

@@ -90,7 +90,7 @@ export function MemberDevicesList() {
 
   return (
     <div className="grid gap-2 text-sm" data-testid="member-devices">
-      <p className="m-0 font-medium">{t("title")}</p>
+      <p className="m-0 font-[600]">{t("title")}</p>
       <p className="m-0 text-muted-foreground">{t("description")}</p>
       {failed ?
         <p className="m-0 text-destructive" role="alert">

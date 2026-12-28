@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 import { and, eq } from "drizzle-orm";
+import type { AgentSummaryGenerateBody } from "@allaboard/types";
 import { buildApp } from "./app";
 import { ensureMigrated } from "./test/ensure-migrated.js";
 import {
@@ -16,7 +17,13 @@ import {
   seedSubjects,
   seedUsers,
 } from "./db/seed";
-import { helpRequests, outboxEvents, subjects, users } from "./db/schema";
+import {
+  helpRequests,
+  outboxEvents,
+  responses,
+  subjects,
+  users,
+} from "./db/schema";
 import {
   HELP_REQUEST_CREATED,
   HELP_REQUEST_SUMMARY_REQUESTED,
@@ -892,6 +899,56 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(authors).not.toContain(charlieUserId);
     });
 
+    it("GET /help-requests/:id hides replies under moderation from mentors, with or without the filter", async () => {
+      const bobToken = app.jwt.sign({ sub: "bob@dev.local", role: "student" });
+      const createRes = await app.inject({
+        method: "POST",
+        url: "/help-requests",
+        headers: { authorization: `Bearer ${bobToken}` },
+        payload: { title: `Moderated reply ${randomUUID()}`, tags: ["react"] },
+      });
+      const { item } = JSON.parse(createRes.payload) as { item: { id: string } };
+      // Alice is certified in react: only moderation can hide her second reply.
+      await db.insert(responses).values([
+        { helpRequestId: item.id, authorId: aliceUserId, body: "Visible reply" },
+        {
+          helpRequestId: item.id,
+          authorId: aliceUserId,
+          body: "Reply under moderation",
+          flaggedForModeration: true,
+        },
+      ]);
+
+      const detailAs = async (role: "mentor" | "admin", query = "") => {
+        const sub = role === "mentor" ? "alice@dev.local" : "admin@dev.local";
+        const token = app.jwt.sign({ sub, role });
+        const res = await app.inject({
+          method: "GET",
+          url: `/help-requests/${item.id}${query}`,
+          headers: { authorization: `Bearer ${token}` },
+        });
+        expect(res.statusCode).toBe(200);
+        const detail = JSON.parse(res.payload) as {
+          responses: Array<{ body: string }>;
+          certificationFilter?: { totalCount: number; visibleCount: number };
+        };
+        return {
+          bodies: detail.responses.map((r) => r.body).sort(),
+          filter: detail.certificationFilter,
+        };
+      };
+
+      expect(await detailAs("mentor")).toEqual({ bodies: ["Visible reply"] });
+      // Not counted either: the page would say certifications hide it.
+      expect(await detailAs("mentor", "?filterByCertifications=true")).toEqual({
+        bodies: ["Visible reply"],
+        filter: { applied: true, totalCount: 1, visibleCount: 1 },
+      });
+      expect(await detailAs("admin")).toEqual({
+        bodies: ["Reply under moderation", "Visible reply"],
+      });
+    });
+
     it("GET /auth/me rejects sessions for a missing account", async () => {
       const token = app.jwt.sign({ sub: randomUUID(), role: "student" });
       const res = await app.inject({
@@ -1359,6 +1416,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(JSON.parse(res.payload)).toEqual({
         unreadMessages: 0,
         answeredHelpRequests: 2,
+        projectInvitations: 0,
+        projectApplications: 0,
+        projectAnswers: 0,
       });
 
       const anonymous = await app.inject({ method: "GET", url: "/me/badges" });
@@ -1855,6 +1915,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(JSON.parse(badgesRes.payload)).toEqual({
         unreadMessages: 1,
         answeredHelpRequests: 0,
+        projectInvitations: 0,
+        projectApplications: 0,
+        projectAnswers: 0,
       });
 
       const readRes = await app.inject({
@@ -1899,6 +1962,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(JSON.parse(badgesAfterRead.payload)).toEqual({
         unreadMessages: 0,
         answeredHelpRequests: 0,
+        projectInvitations: 0,
+        projectApplications: 0,
+        projectAnswers: 0,
       });
 
       const historyRes = await app.inject({
@@ -2533,6 +2599,72 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       };
       expect(detail.item.status).toBe("resolved");
       expect(detail.item.aiSummary).toContain("Problème");
+    });
+
+    it("gives the summary every visible reply, whatever its author_id holds", async () => {
+      const bobToken = app.jwt.sign({ sub: "bob@dev.local", role: "student" });
+      const aliceToken = app.jwt.sign({ sub: "alice@dev.local", role: "mentor" });
+      const title = `Summarize my replies ${randomUUID()}`;
+      const createRes = await app.inject({
+        method: "POST",
+        url: "/help-requests",
+        headers: { authorization: `Bearer ${bobToken}` },
+        payload: { title, body: "J'ai un bug TypeScript" },
+      });
+      const { item } = JSON.parse(createRes.payload) as { item: { id: string } };
+
+      // Stored with the user id, like every reply since June 2026.
+      const replyRes = await app.inject({
+        method: "POST",
+        url: `/help-requests/${item.id}/responses`,
+        headers: { authorization: `Bearer ${aliceToken}` },
+        payload: { body: "Reply by user id" },
+      });
+      expect(replyRes.statusCode).toBe(201);
+
+      const later = (seconds: number) => new Date(Date.now() + seconds * 1000);
+      const reply = (
+        seconds: number,
+        authorId: string,
+        body: string,
+        flaggedForModeration = false,
+      ) => ({
+        helpRequestId: item.id,
+        authorId,
+        body,
+        flaggedForModeration,
+        createdAt: later(seconds),
+      });
+      await db.insert(responses).values([
+        reply(10, "alice@dev.local", "Reply by email"),
+        reply(20, "bob", "Reply by short name"),
+        reply(30, "grace.hopper@gone.local", "Reply by unknown email"),
+        reply(40, randomUUID(), "Reply by unknown id"),
+        reply(50, "alice@dev.local", "Reply under moderation", true),
+      ]);
+
+      await app.inject({
+        method: "PATCH",
+        url: `/help-requests/${item.id}`,
+        headers: { authorization: `Bearer ${bobToken}` },
+        payload: { status: "resolved" },
+      });
+
+      const inputs: AgentSummaryGenerateBody[] = [];
+      await processPendingSummaryEvents(db, {
+        generateSummary: async (input) => {
+          inputs.push(input);
+          return { summary: "Problème : bug TS. Solution : typer." };
+        },
+      });
+
+      expect(inputs.find((input) => input.title === title)?.responses).toEqual([
+        { authorName: "Alice Mentor", body: "Reply by user id" },
+        { authorName: "Alice Mentor", body: "Reply by email" },
+        { authorName: "Bob Dev", body: "Reply by short name" },
+        { authorName: "Grace Hopper", body: "Reply by unknown email" },
+        { authorName: "Membre", body: "Reply by unknown id" },
+      ]);
     });
   },
 );

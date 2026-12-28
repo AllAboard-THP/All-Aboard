@@ -27,7 +27,7 @@ describe("chat safety controls (#241)", () => {
     } as unknown as typeof ResizeObserver;
   });
 
-  it("offers Delete on your own message and Report on the other person's", () => {
+  it("offers Delete on your own message and Report on the other person’s", () => {
     const onDelete = vi.fn();
     const { unmount } = render(
       <ChatMessageMenu mine labels={labels} onDelete={onDelete} onReport={vi.fn()} />,

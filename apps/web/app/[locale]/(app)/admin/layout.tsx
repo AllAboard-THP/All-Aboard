@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { setRequestLocale } from "next-intl/server";
 
 import { AdminAccessDenied } from "@/components/features/admin-access-denied";
-import { AdminSubNav } from "@/components/features/admin-sub-nav";
 import { requireAdminSession } from "@/lib/require-admin-session";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +20,5 @@ export default async function AdminLayout({ children, params }: Props) {
     return <AdminAccessDenied reason={session.reason} />;
   }
 
-  return (
-    <div className="relative min-h-[60vh] w-full">
-      <AdminSubNav />
-      {children}
-    </div>
-  );
+  return children;
 }

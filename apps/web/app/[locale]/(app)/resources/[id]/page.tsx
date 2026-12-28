@@ -23,7 +23,6 @@ export default async function ResourceDetailPage({ params }: PageProps) {
       : null;
     return (
       <ResourceDetailContent
-        id={id}
         detail={result.data}
         votes={votesResult?.ok ? votesResult.data : null}
         detailError={null}
@@ -35,7 +34,6 @@ export default async function ResourceDetailPage({ params }: PageProps) {
   if (result.status === 404 || result.error === "not_found") {
     return (
       <ResourceDetailContent
-        id={id}
         detail={null}
         detailError={null}
         notFound={true}
@@ -45,7 +43,6 @@ export default async function ResourceDetailPage({ params }: PageProps) {
 
   return (
     <ResourceDetailContent
-      id={id}
       detail={null}
       detailError={result.error}
       notFound={false}

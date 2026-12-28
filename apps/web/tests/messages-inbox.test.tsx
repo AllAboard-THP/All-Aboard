@@ -62,7 +62,7 @@ describe("MessagesInbox", () => {
 
     const item = screen.getByTestId("messages-inbox-item");
     expect(within(item).getByTestId("messages-inbox-preview").textContent).toBe(
-      "On se retrouve à 14h",
+      "On se retrouve à\u00a014h",
     );
     expect(within(item).queryByTestId("messages-inbox-kind")).toBeNull();
   });

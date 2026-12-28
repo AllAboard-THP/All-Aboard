@@ -67,8 +67,8 @@ export const SearchBarDefault: Story = {
   render: () => <SearchBarStory />,
 };
 
-export const PageHeaderWithIcon: Story = {
-  name: "PageHeader/WithIcon",
+export const ResourcesHeader: Story = {
+  name: "ResourcesPageHeader",
   decorators: [withPatternStoryFrame("full")],
   render: () => <PageHeaderStory />,
 };

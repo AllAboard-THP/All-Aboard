@@ -5,6 +5,7 @@ import {
   parseResourceDetailResponse,
 } from "@/lib/api-server";
 import { relayAuthenticatedFetch } from "@/lib/bff-relay";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -54,16 +55,22 @@ export async function GET(_request: Request, context: RouteContext) {
 export async function PATCH(request: Request, context: RouteContext) {
   const { id } = await context.params;
   const body = await request.text();
-  return relayAuthenticatedFetch(`/resources/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body,
-  });
+  return relayAuthenticatedFetch(
+    `/resources/${encodeURIComponent(id)}`,
+    {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body,
+    },
+    [CACHE_TAGS.resources],
+  );
 }
 
 export async function DELETE(_request: Request, context: RouteContext) {
   const { id } = await context.params;
-  return relayAuthenticatedFetch(`/resources/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
+  return relayAuthenticatedFetch(
+    `/resources/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    [CACHE_TAGS.resources],
+  );
 }

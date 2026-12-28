@@ -40,12 +40,6 @@ export async function loadActiveDenylistPatterns(
     .where(eq(denylistPatterns.active, true));
 }
 
-export function isModerationClaudeEnabled(): boolean {
-  const raw = process.env.MODERATION_CLAUDE_ENABLED?.trim().toLowerCase();
-  if (raw === "false" || raw === "0" || raw === "no") return false;
-  return true;
-}
-
 /** Première passe locale (regex + denylist) — aligné `AiModerationService#fallback_check`. */
 export async function matchesLocalModerationRules(
   db: AppDatabase,
@@ -69,10 +63,6 @@ export async function contentShouldBeFlagged(
 
   const localHit = await matchesLocalModerationRules(db, trimmed);
   if (!localHit) return false;
-
-  if (!isModerationClaudeEnabled()) {
-    return true;
-  }
 
   const evaluate = evaluateModeration ?? createAgentModerationEvaluator();
   return evaluate(trimmed);

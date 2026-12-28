@@ -58,10 +58,11 @@ export function AdminSubjectRequestActions({
           <AlertDescription>{tErrors(errorKey)}</AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           size="sm"
+          variant="soft"
           disabled={mutation.isPending}
           data-testid={`admin-subject-approve-${requestId}`}
           onClick={() => mutation.mutate("approved")}
@@ -71,7 +72,7 @@ export function AdminSubjectRequestActions({
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="quiet"
           disabled={mutation.isPending}
           data-testid={`admin-subject-reject-${requestId}`}
           onClick={() => mutation.mutate("rejected")}

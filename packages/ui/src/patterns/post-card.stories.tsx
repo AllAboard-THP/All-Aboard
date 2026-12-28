@@ -82,7 +82,7 @@ function ActionsMenuStory() {
   const labels = usePostCardLabels();
 
   return (
-    <div className="flex justify-center rounded-2xl border border-white/10 bg-card/40 p-8">
+    <div className="flex justify-center surface-card p-8">
       <PostCardActionsMenu canEdit canDelete labels={labels} />
     </div>
   );
@@ -116,7 +116,7 @@ export const ActionsMenu: Story = {
 function ActionsMenuAdminStory() {
   const labels = usePostCardLabels();
   return (
-    <div className="flex justify-center rounded-2xl border border-white/10 bg-card/40 p-8">
+    <div className="flex justify-center surface-card p-8">
       <PostCardActionsMenu canEdit canDelete labels={labels} />
     </div>
   );

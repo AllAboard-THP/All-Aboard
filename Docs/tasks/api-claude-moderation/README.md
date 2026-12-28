@@ -28,8 +28,8 @@ sequenceDiagram
 
 1. `matchesLocalModerationRules()` — regex hardcodée + patterns actifs (`denylist_patterns`).
 2. Si pas de hit → `flaggedForModeration: false`.
-3. Si hit et `MODERATION_CLAUDE_ENABLED` désactivé → flag (comportement phase 6).
-4. Si hit et Claude activé → proxy `POST {AGENT_URL}/moderation/evaluate` (timeout 3 s).
+3. Si hit et `AGENT_MODERATION_ENABLED` absent (défaut) → flag (comportement phase 6).
+4. Si hit et `AGENT_MODERATION_ENABLED=true` → proxy `POST {AGENT_URL}/moderation/evaluate` (timeout 3 s).
 5. Agent indisponible ou réponse invalide → **fallback conservateur** (`flagged: true`), aligné Rails quand l'API ne répond pas.
 
 ## Modules code
@@ -47,7 +47,7 @@ sequenceDiagram
 | Variable | Service | Rôle |
 |----------|---------|------|
 | `AGENT_URL` | API | Base URL agent (ex. `http://agent:4100`) |
-| `MODERATION_CLAUDE_ENABLED` | API | `false` pour regex seul ; défaut activé |
+| `AGENT_MODERATION_ENABLED` | API | `true` pour le second avis ; désactivé par défaut (remplace `MODERATION_CLAUDE_ENABLED`, 2026-12-27) |
 | `ANTHROPIC_API_KEY` | Agent | Clé Claude ; absent → stub conservateur |
 
 ## Vérification

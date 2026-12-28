@@ -11,8 +11,10 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
+import { Card, CardContent } from "@allaboard/ui/components/card";
 import { Input } from "@allaboard/ui/components/input";
 import { Label } from "@allaboard/ui/components/label";
+import { NativeSelect } from "@allaboard/ui/components/native-select";
 import { Textarea } from "@allaboard/ui/components/textarea";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import {
@@ -144,7 +146,7 @@ export function ResourceForm({ mode, subjects, resourceId, initialItem }: Props)
         <AlertDescription>
           {t.rich("formLoginRequiredDescription", {
             link: () => (
-              <Link href={loginHref} className="text-primary underline">
+              <Link href={loginHref} className="link">
                 {t("formLoginRequiredLink")}
               </Link>
             ),
@@ -171,104 +173,99 @@ export function ResourceForm({ mode, subjects, resourceId, initialItem }: Props)
         : t("formSubmitPropose");
 
   return (
-    <div className="grid gap-4" data-testid="resource-form">
-      <div className="grid gap-2">
-        <Label htmlFor="resource-title">{t("formTitle")}</Label>
-        <Input
-          id="resource-title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder={t("formTitlePlaceholder")}
-        />
-      </div>
-
-      <div className="grid gap-2">
-        <div className="flex items-center gap-2">
-          <Label htmlFor="resource-subject">{t("formSubject")}</Label>
-          <span className="text-xs text-destructive">{t("formSubjectRequired")}</span>
+    <Card>
+      <CardContent className="grid gap-5" data-testid="resource-form">
+        <div className="grid gap-2">
+          <Label htmlFor="resource-title">{t("formTitle")}</Label>
+          <Input
+            id="resource-title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t("formTitlePlaceholder")}
+          />
         </div>
-        <select
-          id="resource-subject"
-          value={subjectId}
-          onChange={(e) => setSubjectId(e.target.value)}
-          className="border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <option value="">{t("formSubjectPlaceholder")}</option>
-          {subjects.map((subject) => (
-            <option key={subject.id} value={subject.id}>
-              {subject.name}
-            </option>
-          ))}
-        </select>
-        <p className="m-0 text-sm text-muted-foreground">
-          <button
+
+        <div className="grid gap-2">
+          <Label htmlFor="resource-subject">{t("formSubject")}</Label>
+          <NativeSelect
+            id="resource-subject"
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+          >
+            <option value="">{t("formSubjectPlaceholder")}</option>
+            {subjects.map((subject) => (
+              <option key={subject.id} value={subject.id}>
+                {subject.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <Button
             type="button"
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            variant="quiet"
+            size="sm"
+            className="justify-self-start text-left leading-normal whitespace-normal not-first:ml-0"
             onClick={() => setSubjectRequestOpen(true)}
             data-testid="resource-form-subject-request-trigger"
           >
             {tSubjectRequests("resourcesLinkLabel")}
-          </button>
-        </p>
-      </div>
-
-      <div className="grid gap-2">
-        <div className="flex items-center gap-2">
-          <Label htmlFor="resource-tags">{t("formTags")}</Label>
-          <span className="text-xs text-muted-foreground">{t("formTagsOptional")}</span>
+          </Button>
         </div>
-        <Input
-          id="resource-tags"
-          value={tagsRaw}
-          onChange={(e) => setTagsRaw(e.target.value)}
-          placeholder={t("formTagsPlaceholder")}
-        />
-      </div>
 
-      <div className="grid gap-2">
-        <Label htmlFor="resource-body">{t("formBody")}</Label>
-        <Textarea
-          id="resource-body"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder={t("formBodyPlaceholder")}
-          rows={12}
-          className="resize-y"
-        />
-      </div>
+        <div className="grid gap-2">
+          <Label htmlFor="resource-tags">{t("formTags")}</Label>
+          <Input
+            id="resource-tags"
+            value={tagsRaw}
+            onChange={(e) => setTagsRaw(e.target.value)}
+            placeholder={t("formTagsPlaceholder")}
+          />
+        </div>
 
-      {errorMessage ? (
-        <p className="m-0 text-sm text-destructive">{errorMessage}</p>
-      ) : null}
+        <div className="grid gap-2">
+          <Label htmlFor="resource-body">{t("formBody")}</Label>
+          <Textarea
+            id="resource-body"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={t("formBodyPlaceholder")}
+            rows={12}
+            className="resize-y"
+          />
+        </div>
 
-      <div className="flex flex-wrap gap-2 pt-2">
-        <Button
-          type="button"
-          disabled={
-            mutation.isPending ||
-            authQuery.isPending ||
-            !title.trim() ||
-            !body.trim() ||
-            !subjectId
-          }
-          onClick={() => submit()}
-        >
-          {mutation.isPending ? tCommon("sending") : submitLabel}
-        </Button>
-        <Button type="button" variant="outline" asChild>
-          <Link href={mode === "edit" && resourceId ? `/resources/${resourceId}` : "/resources"}>
-            {t("editCancel")}
-          </Link>
-        </Button>
-      </div>
+        {errorMessage ? (
+          <p className="m-0 text-sm text-destructive">{errorMessage}</p>
+        ) : null}
 
-      {subjectRequestOpen ? (
-        <SubjectRequestModal
-          open={subjectRequestOpen}
-          onOpenChange={setSubjectRequestOpen}
-          returnTo={pathname}
-        />
-      ) : null}
-    </div>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <Button
+            type="button"
+            disabled={
+              mutation.isPending ||
+              authQuery.isPending ||
+              !title.trim() ||
+              !body.trim() ||
+              !subjectId
+            }
+            onClick={() => submit()}
+          >
+            {mutation.isPending ? tCommon("sending") : submitLabel}
+          </Button>
+          <Button type="button" variant="outline" asChild>
+            <Link href={mode === "edit" && resourceId ? `/resources/${resourceId}` : "/resources"}>
+              {t("editCancel")}
+            </Link>
+          </Button>
+        </div>
+
+        {subjectRequestOpen ? (
+          <SubjectRequestModal
+            open={subjectRequestOpen}
+            onOpenChange={setSubjectRequestOpen}
+            returnTo={pathname}
+          />
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

@@ -1,108 +1,187 @@
-import type { Project } from "@allaboard/types";
-import { getTranslations } from "next-intl/server";
+import type { MyProjectApplication, Project, ProjectInvitation } from "@allaboard/types";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { Alert, AlertDescription } from "@allaboard/ui/components/alert";
-import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { Panel } from "@allaboard/ui/components/panel";
+import { Row, RowFooter, RowMeta, Rows, RowText, RowTitle } from "@allaboard/ui/components/rows";
+import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { ProjectInvitationAnswer } from "@/components/features/project-invitation-answer";
+import { ProjectInvitationTerms } from "@/components/features/project-invitation-terms";
+import { ProjectLeaveButton } from "@/components/features/project-leave-button";
+import { ProjectMyApplications } from "@/components/features/project-my-applications";
+import { hasProjectStates, ProjectStates } from "@/components/features/project-states";
 import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
+import { formatDate } from "@/lib/format-datetime";
 
 type Props = {
   userId: string;
   /** Null when the list could not be loaded. */
   items: Project[] | null;
+  invitations: ProjectInvitation[];
+  applications: MyProjectApplication[];
 };
 
-/** `/dashboard/projects`: the viewer's projects, with "Add a project". */
-export async function DashboardProjects({ userId, items }: Props) {
+/** `/dashboard/projects`: invitations, applications, then the projects the viewer owns or contributes to. */
+export async function DashboardProjects({ userId, items, invitations, applications }: Props) {
   const t = await getTranslations("projects.dashboard");
   const tCard = await getTranslations("profile.public.projects");
-  const tHub = await getTranslations("projects.hub");
   const tHelp = await getTranslations("projects.help");
+  const tInvitation = await getTranslations("projects.invitation");
+  const locale = (await getLocale()) as AppLocale;
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-6">
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex flex-col gap-1.5">
-              <CardTitle className="text-2xl">{t("title")}</CardTitle>
-              <CardDescription>{t("description")}</CardDescription>
-            </div>
-            <Button asChild>
-              <Link href="/projects/new" data-testid="dashboard-project-add">
-                {t("addCta")}
-              </Link>
-            </Button>
+    <Page>
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        meta={
+          <Link href={`/users/${userId}`} className="stat-link">
+            {t("profileLink")}
+          </Link>
+        }
+        actions={
+          <Button asChild>
+            <Link href="/projects/new" data-testid="dashboard-project-add">
+              {t("addCta")}
+            </Link>
+          </Button>
+        }
+      />
+
+      {invitations.length > 0 ?
+        <Panel
+          title={tInvitation("listTitle", { count: invitations.length })}
+          status={tInvitation("waiting", { count: invitations.length })}
+          data-testid="dashboard-project-invitations"
+        >
+          <div className="px-(--gutter) py-5 text-sm leading-relaxed text-copy">
+            <ProjectInvitationTerms />
           </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {items === null ?
-            <Alert variant="destructive">
-              <AlertDescription>{t("loadError")}</AlertDescription>
-            </Alert>
-          : items.length === 0 ?
-            <p className="m-0 text-sm text-muted-foreground" data-testid="dashboard-projects-empty">
-              {t("empty")}
-            </p>
-          : <ul className="m-0 flex list-none flex-col gap-3 p-0">
-              {items.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border p-4"
-                  data-testid="dashboard-project-item"
-                >
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        href={`/projects/${item.id}`}
-                        className="font-medium text-foreground hover:text-primary hover:underline"
-                      >
-                        {item.title}
+          <Rows bare className="inset-rule">
+            {invitations.map((invitation) => (
+              <li key={invitation.project.id}>
+                <Row
+                  head={
+                    <RowTitle as="h3">
+                      <Link href={`/projects/${invitation.project.id}`}>
+                        {typesetTitle(invitation.project.title)}
                       </Link>
-                      {item.voteCount > 0 ?
-                        <Badge variant="secondary">{tCard("votes", { count: item.voteCount })}</Badge>
+                    </RowTitle>
+                  }
+                  footer={
+                    <ProjectInvitationAnswer
+                      projectId={invitation.project.id}
+                      skills={invitation.project.skills}
+                      hasVoted={invitation.viewerHasVoted}
+                    />
+                  }
+                >
+                  <RowText>{invitation.project.summary}</RowText>
+                  <RowMeta className="mt-1.5">
+                    <span>
+                      {tInvitation.rich("from", {
+                        owner: () => (
+                          <Link href={`/users/${invitation.owner.id}`} className="link-quiet">
+                            {invitation.owner.displayName}
+                          </Link>
+                        ),
+                      })}
+                    </span>
+                    <span>{tInvitation("until", { date: formatDate(invitation.expiresAt, locale) })}</span>
+                  </RowMeta>
+                </Row>
+              </li>
+            ))}
+          </Rows>
+        </Panel>
+      : null}
+
+      {applications.length > 0 ? <ProjectMyApplications items={applications} /> : null}
+
+      {items === null ?
+        <Alert variant="destructive">
+          <AlertDescription>{t("loadError")}</AlertDescription>
+        </Alert>
+      : items.length === 0 ?
+        <EmptyState data-testid="dashboard-projects-empty" title={t("empty")} />
+      : <Rows>
+          {items.map((item) => (
+            <li key={item.id}>
+              <Row
+                data-testid="dashboard-project-item"
+                head={
+                  <RowTitle>
+                    <Link href={`/projects/${item.id}`}>{typesetTitle(item.title)}</Link>
+                  </RowTitle>
+                }
+                status={
+                  hasProjectStates(item) ? <ProjectStates project={item} /> : undefined
+                }
+                footer={
+                  <RowFooter
+                    meta={
+                      item.skills.length > 0 || item.owner.id !== userId ?
+                        <>
+                          {item.owner.id !== userId ?
+                            <span data-testid="project-item-with">
+                              {tCard.rich("with", {
+                                owner: () => (
+                                  <Link href={`/users/${item.owner.id}`} className="link-quiet">
+                                    {item.owner.displayName}
+                                  </Link>
+                                ),
+                              })}
+                            </span>
+                          : null}
+                          {item.skills.length > 0 ?
+                            <span>{item.skills.map((skill) => skill.label).join(", ")}</span>
+                          : null}
+                        </>
+                      : null
+                    }
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/help/new?project=${item.id}`} data-testid="project-ask-help">
+                          {tHelp("askCta")}
+                        </Link>
+                      </Button>
+                      {item.owner.id === userId ?
+                        <>
+                          <Button variant="quiet" size="sm" asChild>
+                            <Link href={`/projects/${item.id}/edit`}>{t("editCta")}</Link>
+                          </Button>
+                          <Button variant="quiet" size="sm" asChild>
+                            <Link href={`/projects/${item.id}/team`}>{t("teamCta")}</Link>
+                          </Button>
+                        </>
                       : null}
-                      {item.lookingForHelp ?
-                        <Badge data-testid="project-looking-for-help">{tHub("lookingForHelp")}</Badge>
+                      <Button variant="quiet" size="sm" asChild>
+                        <Link href={`/projects/${item.id}`}>{t("viewCta")}</Link>
+                      </Button>
+                      {item.owner.id !== userId ?
+                        <ProjectLeaveButton projectId={item.id} size="sm" />
                       : null}
                     </div>
-                    <p className="m-0 text-sm text-muted-foreground">{item.summary}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/help/new?project=${item.id}`} data-testid="project-ask-help">
-                        {tHelp("askCta")}
-                      </Link>
-                    </Button>
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/projects/${item.id}/edit`}>{t("editCta")}</Link>
-                    </Button>
-                    <Button variant="ghost" size="sm" asChild>
-                      <Link href={`/projects/${item.id}`}>{t("viewCta")}</Link>
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          }
-          <p className="m-0">
-            <Link
-              href={`/users/${userId}`}
-              className="text-sm font-semibold text-primary hover:underline"
-            >
-              {t("profileLink")}
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+                  </RowFooter>
+                }
+              >
+                <RowText>{item.summary}</RowText>
+                {item.newContributors.some((person) => person.id === userId) ?
+                  <RowText className="text-muted-foreground" data-testid="project-item-unconfirmed">
+                    {t("unconfirmed", { name: item.owner.displayName })}
+                  </RowText>
+                : null}
+              </Row>
+            </li>
+          ))}
+        </Rows>
+      }
+    </Page>
   );
 }

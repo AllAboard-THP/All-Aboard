@@ -191,7 +191,7 @@ describe("useMediaRecorder", () => {
     expect(harness.sessions.microphone.tracks[0]?.stop).toHaveBeenCalled();
   });
 
-  it("measures the duration on a monotonic clock, from the recorder's start event", async () => {
+  it("measures the duration on a monotonic clock, from the recorder’s start event", async () => {
     let clock = 10_000;
     const harness = setup(undefined, { now: () => clock });
 

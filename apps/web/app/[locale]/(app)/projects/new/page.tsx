@@ -3,7 +3,7 @@ import { getLocale } from "next-intl/server";
 
 import { ProjectFormPage } from "@/components/features/project-form-page";
 import { redirect } from "@/i18n/navigation";
-import { fetchAuthMe, fetchSkills } from "@/lib/api-server";
+import { canSuggestProject, fetchAuthMe, fetchSkills } from "@/lib/api-server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +14,13 @@ export default async function NewProjectPage() {
   if (!token) {
     redirect({ href: "/login?returnTo=%2Fprojects%2Fnew", locale });
   }
-  const [me, skills] = await Promise.all([fetchAuthMe(token!), fetchSkills()]);
+  const [me, skills, canSuggest] = await Promise.all([
+    fetchAuthMe(token!),
+    fetchSkills(),
+    canSuggestProject(token!),
+  ]);
   if (!me.ok) {
     redirect({ href: "/login?returnTo=%2Fprojects%2Fnew", locale });
   }
-  return <ProjectFormPage skills={skills.ok ? skills.data.items : []} />;
+  return <ProjectFormPage skills={skills.ok ? skills.data.items : []} canSuggest={canSuggest} />;
 }

@@ -22,11 +22,12 @@ describe("admin-sub-nav", () => {
     );
   });
 
-  it("lists six admin sections in plan order", () => {
+  it("lists seven admin sections in plan order", () => {
     expect(ADMIN_SUB_NAV.map((item) => item.navKey)).toEqual([
       "dashboard",
       "moderation",
       "chatReports",
+      "projectReports",
       "denylist",
       "users",
       "subjectRequests",

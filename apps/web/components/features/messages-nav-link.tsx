@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 
 import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
-import { cn } from "@allaboard/ui/lib/utils";
 
 import { Link, usePathname } from "@/i18n/navigation";
 
@@ -47,17 +46,16 @@ export function MessagesNavLink() {
 
   return (
     <Button
-      variant="ghost"
+      variant="choice"
       size="sm"
       asChild
-      className={cn(active && "bg-accent text-accent-foreground")}
     >
       <Link href={MESSAGES_HREF} aria-current={active ? "page" : undefined}>
         <span className="inline-flex items-center gap-1.5">
           {t("messages")}
           {unreadCount > 0 ?
             <Badge
-              variant="destructive"
+              variant="count"
               data-testid="messages-notification-badge"
               aria-label={t("messagesUnreadAria", { count: unreadCount })}
             >

@@ -29,7 +29,7 @@ export function LocaleSwitcher() {
             size="sm"
             asChild={!isActive}
             aria-current={isActive ? "true" : undefined}
-            className="min-w-9 px-2 font-mono text-xs"
+            className="h-8 min-w-9 rounded-[0.625rem] border-0 px-2 font-mono text-xs font-medium text-foreground"
           >
             {isActive ? (
               <span>{t(loc)}</span>

@@ -11,6 +11,7 @@ import { CguGate } from "@/components/features/cgu-gate";
 import { LocaleSwitcher } from "@/components/features/locale-switcher";
 import { fetchAuthMe } from "@/lib/api-server";
 import { fetchSidebarBadgeCounts } from "@/lib/fetch-sidebar-badges";
+import { NO_BADGES } from "@/lib/sidebar-badges";
 
 type AppShellProps = {
   children: ReactNode;
@@ -27,7 +28,7 @@ export async function AppShell({ children }: AppShellProps) {
   } | null = null;
   let isMentor = false;
   let isAdmin = false;
-  let sidebarBadges = { messageCount: 0, feedCount: 0, dashboardCount: 0 };
+  let sidebarBadges = NO_BADGES;
 
   if (token) {
     // Both calls only need the token: run them side by side instead of one
@@ -57,7 +58,10 @@ export async function AppShell({ children }: AppShellProps) {
 
   const headerEnd = (
     <>
-      <LocaleSwitcher />
+      {/* Same capsule as on the public pages. */}
+      <div className="rounded-xl border border-white/10 p-1">
+        <LocaleSwitcher />
+      </div>
       {currentUser ? (
         <AppShellUserMenu
           userId={currentUser.userId}

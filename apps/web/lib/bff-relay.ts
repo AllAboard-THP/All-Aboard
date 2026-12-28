@@ -1,6 +1,16 @@
+import { revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api-server";
+import type { CacheTag } from "@/lib/cache-tags";
+
+/** Clears the cached reads that a change made out of date, once the API accepted it. */
+export function revalidateAfterChange(res: Response, tags: CacheTag[]): void {
+  if (!res.ok) return;
+  for (const tag of tags) {
+    revalidateTag(tag);
+  }
+}
 
 /** Relaie le corps JSON et le status upstream (routes authentifiées ou publiques). */
 export function relayJsonResponse(res: Response): NextResponse {
@@ -100,10 +110,14 @@ export async function relayAuthenticatedMultipart(
   return relayJsonResponse(res);
 }
 
-/** Authenticated relay — Bearer from `access_token` cookie. */
+/**
+ * Authenticated relay — Bearer from `access_token` cookie.
+ * `changes` lists the cached reads that the request makes out of date.
+ */
 export async function relayAuthenticatedFetch(
   path: string,
   init: RequestInit = {},
+  changes: CacheTag[] = [],
 ): Promise<NextResponse> {
   const token = await getAccessToken();
   if (!token) {
@@ -120,6 +134,7 @@ export async function relayAuthenticatedFetch(
       authorization: `Bearer ${token}`,
     },
   });
+  revalidateAfterChange(res, changes);
   return relayJsonResponse(res);
 }
 

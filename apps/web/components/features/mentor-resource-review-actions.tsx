@@ -73,10 +73,11 @@ export function MentorResourceReviewActions({ resourceId }: Props) {
           <AlertDescription>{tErrors(errorKey)}</AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           size="sm"
+          variant="soft"
           disabled={pending}
           data-testid="mentor-approve-resource"
           onClick={() => approveMutation.mutate()}
@@ -86,7 +87,7 @@ export function MentorResourceReviewActions({ resourceId }: Props) {
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="quiet"
           disabled={pending}
           data-testid="mentor-reject-resource"
           onClick={handleReject}

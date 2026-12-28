@@ -43,7 +43,7 @@ function LegacyDialogShell({
     <Dialog open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "glass max-w-lg rounded-2xl border-white/10 bg-background/95 p-6 sm:max-w-lg",
+          "max-w-lg sm:max-w-lg",
           className,
         )}
       >
@@ -93,7 +93,7 @@ export function CreatePostModal({
           <Input
             id="create-post-title"
             placeholder={copy.requestTitle}
-            className="rounded-xl border-white/10 bg-white/5"
+           
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
@@ -103,7 +103,7 @@ export function CreatePostModal({
           <Input
             id="create-post-subject"
             placeholder={copy.subjectPlaceholder}
-            className="rounded-xl border-white/10 bg-white/5"
+           
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
           />
@@ -114,7 +114,7 @@ export function CreatePostModal({
             id="create-post-body"
             rows={4}
             placeholder={copy.bodyPlaceholder}
-            className="resize-none rounded-xl border-white/10 bg-white/5"
+            className="resize-none"
             value={body}
             onChange={(event) => setBody(event.target.value)}
           />
@@ -123,7 +123,7 @@ export function CreatePostModal({
 
       <DialogFooter className="pt-2 sm:justify-stretch">
         <Button
-          className="w-full rounded-xl"
+          className="w-full"
           disabled={!title.trim() || !body.trim()}
           onClick={handleSubmit}
         >
@@ -173,7 +173,6 @@ export function SubjectRequestModal({
           <Input
             id="subject-request-name"
             placeholder={copy.namePlaceholder}
-            className="rounded-xl border-white/10 bg-white/5"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
@@ -184,13 +183,13 @@ export function SubjectRequestModal({
             id="subject-request-why"
             rows={3}
             placeholder={copy.whyPlaceholder}
-            className="resize-none rounded-xl border-white/10 bg-white/5 text-sm"
+            className="resize-none"
             value={why}
             onChange={(event) => setWhy(event.target.value)}
           />
         </div>
-        <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/10 p-3 text-sm text-muted-foreground">
-          <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+        <div className="flex items-start gap-3 rounded-lg border border-ice-line bg-ice-fill p-3 text-sm text-copy">
+          <Info className="mt-0.5 size-4 shrink-0 text-ice" aria-hidden />
           <span>{copy.info}</span>
         </div>
       </div>
@@ -198,13 +197,13 @@ export function SubjectRequestModal({
       <DialogFooter className="gap-3 pt-2 sm:justify-stretch">
         <Button
           variant="outline"
-          className="flex-1 rounded-xl border-white/20"
+          className="flex-1"
           onClick={() => onOpenChange?.(false)}
         >
           {copy.cancel}
         </Button>
         <Button
-          className="flex-1 rounded-xl"
+          className="flex-1"
           disabled={!name.trim() || !why.trim()}
           onClick={handleSubmit}
         >
@@ -236,7 +235,7 @@ export function CguAcceptanceModal({
     <Dialog open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="glass max-w-lg rounded-2xl border-primary/20 bg-background/95 p-8 shadow-2xl sm:max-w-lg"
+        className="max-w-lg sm:max-w-lg"
       >
         <DialogHeader className="gap-4 text-left">
           <div className="flex items-center gap-3">
@@ -248,7 +247,7 @@ export function CguAcceptanceModal({
           </div>
         </DialogHeader>
 
-        <div className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm leading-relaxed text-muted-foreground">
+        <div className="rounded-lg border border-border bg-background p-4 text-sm leading-relaxed text-copy">
           {copy.body}
         </div>
 
@@ -266,10 +265,7 @@ export function CguAcceptanceModal({
         <Button
           type="button"
           disabled={!canSubmit}
-          className={cn(
-            "w-full rounded-xl",
-            !canSubmit && "cursor-not-allowed opacity-50",
-          )}
+          className="w-full"
           onClick={() => {
             legacyDemoToast(copy.submit);
             onOpenChange?.(false);

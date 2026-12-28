@@ -156,7 +156,6 @@ export const UnansweredItem: Story = {
             authorName="Camille R."
             authorInitials="CR"
             subjectName={subject.name}
-            accentColor={subject.accentColor}
             timeAgo="2 h"
           />
         </SidebarPanel>

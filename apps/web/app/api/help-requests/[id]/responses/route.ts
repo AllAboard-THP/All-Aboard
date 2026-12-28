@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getApiBaseUrl } from "@/lib/api-server";
+import { revalidateAfterChange } from "@/lib/bff-relay";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -21,6 +23,7 @@ export async function POST(request: Request, context: RouteContext) {
     },
     body,
   });
+  revalidateAfterChange(res, [CACHE_TAGS.helpRequests]);
   const text = await res.text();
   return new NextResponse(text, {
     status: res.status,

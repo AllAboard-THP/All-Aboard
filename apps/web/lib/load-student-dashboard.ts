@@ -45,7 +45,6 @@ async function buildDashboardCopy(): Promise<StudentDashboardCopy> {
     todoReplies: (count) => t("inbox.todoReplies", { count }),
     todoUnread: t("inbox.todoUnread"),
     messageFrom: (name) => t("inbox.messageFrom", { name }),
-    activityReply: (title) => t("activity.replyOn", { title }),
   };
 }
 

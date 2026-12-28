@@ -35,6 +35,37 @@ describe("parseFeedPageSearchParams", () => {
   });
 });
 
+describe("type of the feed", () => {
+  const read = (raw: Record<string, string>) => parseFeedPageSearchParams(raw).type;
+
+  it("is both unless said otherwise, and nothing to choose with a subject or a tag", () => {
+    expect([read({}), read({ type: "all" }), read({ type: "news" })]).toEqual(
+      Array(3).fill(undefined),
+    );
+    expect([read({ type: "requests" }), read({ type: "projects" })]).toEqual([
+      "requests",
+      "projects",
+    ]);
+    expect([
+      read({ type: "projects", subject: "rails" }),
+      read({ type: "projects", tag: "async" }),
+    ]).toEqual([undefined, undefined]);
+  });
+
+  it("stays in the links, and `all` is only said to the API", () => {
+    const params = { page: 1, limit: FEED_DEFAULT_LIMIT };
+    expect(feedPageHref({ ...params, type: "projects", q: "map" }, 2)).toBe(
+      "/feed?type=projects&q=map&page=2",
+    );
+    expect(feedHref(params)).toBe("/feed");
+    const query = (more: object) =>
+      buildFeedQueryString({ ...params, ...more }, { withProjects: true });
+    expect(query({})).toBe("?type=all");
+    expect(query({ type: "requests" })).toBe("?type=requests");
+    expect(query({ subject: "rails" })).toBe("?subject=rails");
+  });
+});
+
 describe("buildFeedQueryString", () => {
   it("includes widgets when requested", () => {
     expect(

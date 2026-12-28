@@ -4,6 +4,7 @@ import type {
   ToggleBookmarkResponse,
   ToggleLikeResponse,
 } from "@allaboard/types";
+import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import { bookmarks, helpRequests, likes } from "../db/schema.js";
 import { getJwtUser, resolveAuthenticatedUser } from "../lib/auth-helpers.js";
@@ -113,7 +114,7 @@ export function registerSocialRoutes(
         return reply.code(503).send({ error: "database_unavailable" });
       }
       const { id } = request.params as { id: string };
-      if (!(await helpRequestExists(db, id))) {
+      if (!isUuid(id) || !(await helpRequestExists(db, id))) {
         return reply.code(404).send({ error: "not_found" });
       }
       const jwtUser = getJwtUser(request);
@@ -142,7 +143,7 @@ export function registerSocialRoutes(
         return reply.code(503).send({ error: "database_unavailable" });
       }
       const { id } = request.params as { id: string };
-      if (!(await helpRequestExists(db, id))) {
+      if (!isUuid(id) || !(await helpRequestExists(db, id))) {
         return reply.code(404).send({ error: "not_found" });
       }
       const jwtUser = getJwtUser(request);

@@ -1,12 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { HelpRequestEditForm } from "@/components/features/help-request-edit-form";
 import { Link } from "@/i18n/navigation";
 import { fetchHelpRequest } from "@/lib/api-server";
@@ -24,46 +19,33 @@ export default async function EditHelpRequestPage({ params }: PageProps) {
 
   if (!result.ok) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
-        <Card data-testid="help-edit-not-found">
-          <CardHeader>
-            <CardTitle className="text-2xl">{t("notFoundTitle")}</CardTitle>
-            <CardDescription>
-              {t("notFoundDescription", { id })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link href="/" className="text-sm font-semibold text-primary hover:underline">
+      <Page>
+        <EmptyState
+          data-testid="help-edit-not-found"
+          title={t("notFoundTitle")}
+          description={t("notFoundDescription")}
+          action={
+            <Link href="/" className="link">
               {t("editBackToFeed")}
             </Link>
-          </CardContent>
-        </Card>
-      </div>
+          }
+        />
+      </Page>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-6">
-      <Card>
-        <CardHeader>
-          <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-            {t("eyebrow")}
-          </p>
-          <CardTitle className="text-2xl">{t("editTitle")}</CardTitle>
-          <CardDescription>{t("editDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <HelpRequestEditForm requestId={id} initialItem={result.data.item} />
-          <p className="mt-5">
-            <Link
-              href={`/requests/${id}`}
-              className="text-sm font-semibold text-primary hover:underline"
-            >
-              {t("editBackToDetail")}
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+    <Page>
+      <PageHeader
+        back={
+          <Link href={`/requests/${id}`}>
+            {t("editBackToDetail")}
+          </Link>
+        }
+        title={t("editTitle")}
+        description={t("editDescription")}
+      />
+      <HelpRequestEditForm requestId={id} initialItem={result.data.item} />
+    </Page>
   );
 }

@@ -10,7 +10,7 @@ import type {
 import { MemberSigningPrompt, WAITING_RETRY_MS } from "@/components/features/member-signing-prompt";
 import type { DeviceKey } from "@/lib/device-key";
 import { ApiRequestError } from "@/lib/map-api-error";
-import { msUntilRefresh } from "@/lib/member-signing-client";
+import { MEMBER_SIGNING_QUERY_KEY, msUntilRefresh } from "@/lib/member-signing-client";
 import { renderWithI18n } from "./i18n-test-utils";
 
 const fetchMemberSigningSummary = vi.fn();
@@ -83,12 +83,13 @@ function renderPrompt() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return renderWithI18n(
+  renderWithI18n(
     <QueryClientProvider client={queryClient}>
       <MemberSigningPrompt />
     </QueryClientProvider>,
     { locale: "en" },
   );
+  return { queryClient };
 }
 
 describe("MemberSigningPrompt", () => {
@@ -140,6 +141,25 @@ describe("MemberSigningPrompt", () => {
     expect((await screen.findByTestId("member-signing-submitted")).textContent).toContain(
       "2 confirmations are being recorded",
     );
+  });
+
+  it("signs a later action on the same page, such as a withdrawal", async () => {
+    loadDeviceKey.mockResolvedValue(KEY);
+    fetchSessionKeys.mockResolvedValue(keyList(true));
+    fetchMemberSigningSummary
+      .mockResolvedValueOnce(summary({ pending: 1 }))
+      .mockResolvedValue(summary({ confirmed: 1 }));
+    signWithDeviceKey.mockResolvedValue({ status: "signed", count: 1 });
+    const { queryClient } = renderPrompt();
+    await screen.findByTestId("member-signing-done");
+    expect(signWithDeviceKey).toHaveBeenCalledTimes(1);
+
+    // Same pending count as the first time, for a new row.
+    fetchMemberSigningSummary
+      .mockResolvedValueOnce(summary({ pending: 1, confirmed: 1 }))
+      .mockResolvedValue(summary({ confirmed: 2 }));
+    void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
+    await waitFor(() => expect(signWithDeviceKey).toHaveBeenCalledTimes(2));
   });
 
   it("one prompt approves a key for this device, then it signs", async () => {

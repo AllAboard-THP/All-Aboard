@@ -26,12 +26,12 @@ export function ProfilePageLayout({
   return (
     <div
       className={cn(
-        "mx-auto w-full max-w-5xl animate-fade-in space-y-6 px-4 py-6 sm:px-0",
+        "mx-auto w-full max-w-5xl animate-fade-in space-y-6",
         className,
       )}
     >
       {eyebrow ? (
-        <div className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
+        <div className="text-label m-0 text-muted-foreground">
           {eyebrow}
         </div>
       ) : null}

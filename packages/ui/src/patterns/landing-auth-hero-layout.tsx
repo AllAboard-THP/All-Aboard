@@ -37,12 +37,11 @@ export function LandingAuthHeroLayout({
         <div className={LANDING_HERO_GRID_CLASS}>
           <div className={LANDING_HERO_COPY_CLASS}>
             <div className={LANDING_HERO_COPY_TOP_CLASS}>
-              <Eyebrow variant="landing" className="mb-0">
+              <Eyebrow className="mb-0">
                 {labels.landing.eyebrow}
               </Eyebrow>
               <GradientHeading
                 allowWrap
-                landingHero
                 className={LANDING_HERO_HEADING_CLASS}
                 lead={labels.landing.headingLead}
                 line2Prefix={labels.landing.headingLine2Prefix}

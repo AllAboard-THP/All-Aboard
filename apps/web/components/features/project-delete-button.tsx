@@ -9,10 +9,15 @@ import { useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { deleteProject } from "@/lib/project-client";
 
-type Props = { projectId: string; ownerId: string };
+type Props = {
+  projectId: string;
+  ownerId: string;
+  /** Co-contributors who lose the project too: said before deleting. */
+  contributors?: number;
+};
 
 /** Owner or admin: soft delete, then back to the owner's profile. */
-export function ProjectDeleteButton({ projectId, ownerId }: Props) {
+export function ProjectDeleteButton({ projectId, ownerId, contributors = 0 }: Props) {
   const t = useTranslations("projects");
   const tErrors = useTranslations("errors");
   const router = useRouter();
@@ -34,12 +39,15 @@ export function ProjectDeleteButton({ projectId, ownerId }: Props) {
   return (
     <>
       <Button
-        variant="outline"
-        size="sm"
+        variant="quietDanger"
         disabled={mutation.isPending}
         data-testid="project-delete"
         onClick={() => {
-          if (window.confirm(t("deleteConfirm"))) mutation.mutate();
+          const question =
+            contributors > 0 ?
+              t("deleteConfirmTeam", { count: contributors })
+            : t("deleteConfirm");
+          if (window.confirm(question)) mutation.mutate();
         }}
       >
         {t("deleteCta")}

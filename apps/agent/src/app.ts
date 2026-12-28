@@ -1,7 +1,9 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import type {
+  AgentHealthResponse,
   AgentModerationEvaluateResponse,
+  AgentProjectSuggestResponse,
   AgentRoutingEvaluateResponse,
   AgentSummaryGenerateResponse,
   AgentTagsSuggestResponse,
@@ -11,6 +13,12 @@ import {
   moderationEvaluateBodySchema,
   type ModerationEvaluateDeps,
 } from "./moderation-evaluate.js";
+import {
+  hasAiKey,
+  projectSuggestBodySchema,
+  suggestForProject,
+  type ProjectSuggestDeps,
+} from "./project-suggest.js";
 import {
   generateSummaryFallback,
   summaryGenerateBodySchema,
@@ -36,13 +44,22 @@ function invalidBody(reply: FastifyReply) {
 
 export type BuildAppOptions = {
   moderation?: ModerationEvaluateDeps;
+  projectSuggest?: ProjectSuggestDeps;
 };
 
 export async function buildApp(options?: BuildAppOptions) {
   const app = Fastify({ logger: false });
   const moderationDeps = options?.moderation ?? {};
+  const projectSuggestDeps = options?.projectSuggest ?? {};
 
-  app.get("/health", async () => ({ status: "ok" as const }));
+  /** `ai`: whether the Agent has a key for Claude. */
+  app.get(
+    "/health",
+    async (): Promise<AgentHealthResponse> => ({
+      status: "ok",
+      ai: hasAiKey(projectSuggestDeps),
+    }),
+  );
 
   app.post(
     "/routing/evaluate",
@@ -113,6 +130,23 @@ export async function buildApp(options?: BuildAppOptions) {
       return reply
         .status(200)
         .send({ flagged } satisfies AgentModerationEvaluateResponse);
+    },
+  );
+
+  app.post(
+    "/projects/suggest",
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const parsed = projectSuggestBodySchema.safeParse(request.body);
+      if (!parsed.success) return invalidBody(reply);
+      if (!hasAiKey(projectSuggestDeps)) {
+        return reply.status(503).send({ error: "ai_unavailable" as const });
+      }
+
+      const suggestion = await suggestForProject(parsed.data, projectSuggestDeps);
+      if (!suggestion) {
+        return reply.status(502).send({ error: "suggestion_failed" as const });
+      }
+      return reply.status(200).send(suggestion satisfies AgentProjectSuggestResponse);
     },
   );
 

@@ -1,12 +1,8 @@
 import type { HelpRequest } from "@allaboard/types";
 import { getTranslations } from "next-intl/server";
 
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
+import { Panel } from "@allaboard/ui/components/panel";
+import { Rows } from "@allaboard/ui/components/rows";
 
 import { PostCard, type PostCardLabels } from "@/components/features/post-card";
 
@@ -15,6 +11,7 @@ type Props = {
   labels: PostCardLabels;
 };
 
+/** Beside the feed: a panel that sits on the ribbon, as the example of the landing. */
 export async function UnansweredWidget({ items, labels }: Props) {
   const t = await getTranslations("feed");
 
@@ -24,19 +21,19 @@ export async function UnansweredWidget({ items, labels }: Props) {
 
   return (
     <aside aria-label={t("unansweredAria")} data-testid="feed-unanswered-widget">
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("unansweredTitle")}</CardTitle>
-          <CardDescription>{t("unansweredDescription")}</CardDescription>
-        </CardHeader>
-        <ul className="flex list-none flex-col gap-2 px-4 pb-4 pt-0">
+      <Panel
+        className="[--gutter:1.25rem]"
+        title={t("unansweredTitle")}
+        description={t("unansweredDescription")}
+      >
+        <Rows bare>
           {items.map((item) => (
             <li key={item.id}>
               <PostCard item={item} labels={labels} compact />
             </li>
           ))}
-        </ul>
-      </Card>
+        </Rows>
+      </Panel>
     </aside>
   );
 }

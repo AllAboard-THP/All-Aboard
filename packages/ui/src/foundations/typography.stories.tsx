@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 
+import { Page, PageHeader } from "../components/page-header";
+
 const meta = {
   title: "Foundations/Typography",
   parameters: {
@@ -12,38 +14,46 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** One step per role: size, line height, tracking and weight travel together. */
+const scale = [
+  { name: "text-display", className: "text-display", sample: "Demande de l’aide." },
+  { name: "text-title", className: "text-title", sample: "Feed communautaire" },
+  { name: "text-heading", className: "text-heading", sample: "Réponses de la communauté" },
+  { name: "text-subheading", className: "text-subheading", sample: "Comment structurer un monorepo ?" },
+  {
+    name: "text-lead",
+    className: "text-lead text-copy",
+    sample: "Parcourez les demandes d’aide publiées par la communauté.",
+  },
+  { name: "text-label", className: "text-label", sample: "Titre de la demande" },
+  { name: "text-meta", className: "text-meta text-muted-foreground", sample: "Bob, 26 mai 2026 à 14:30" },
+] as const;
+
 export const Scale: Story = {
   render: () => (
-    <div className="mx-auto max-w-3xl space-y-8 p-6">
-      <div>
-        <h2 className="mb-4 text-lg font-semibold text-foreground">Échelle titres</h2>
-        <div className="space-y-4">
-          <h1 className="text-4xl font-semibold text-foreground">Heading 1 — Feed communautaire</h1>
-          <h2 className="text-3xl font-semibold text-foreground">Heading 2 — Publier une demande</h2>
-          <h3 className="text-2xl font-semibold text-foreground">Heading 3 — Section réponses</h3>
-          <h4 className="text-lg font-semibold text-foreground">Heading 4 — Titre carte feed</h4>
-        </div>
-      </div>
-      <div>
-        <h2 className="mb-4 text-lg font-semibold text-foreground">Corps & labels</h2>
-        <p className="text-base text-foreground">
-          Corps par défaut — parcours Bob, descriptions de feed et formulaires.
+    <div className="p-6">
+      <Page>
+        <PageHeader
+          title="Typographie"
+          description="L’échelle de la landing. Une classe par rôle, jamais une taille au cas par cas."
+        />
+        <ul className="surface-card rows m-0 list-none p-0">
+          {scale.map(({ name, className, sample }) => (
+            <li
+              key={name}
+              className="grid items-baseline gap-x-8 gap-y-2 px-(--gutter) py-5 md:grid-cols-[9rem_minmax(0,1fr)]"
+            >
+              <code className="text-meta text-muted-foreground">{name}</code>
+              <span className={className}>{sample}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="m-0 text-copy">
+          Un <span className="link">lien</span> garde son soulignement menthe. Un extrait comme{" "}
+          <code className="rounded-sm bg-secondary px-1.5 py-0.5 text-primary">/feed</code> reste dans
+          la ligne.
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Texte secondaire — métadonnées auteur, dates, hints MVP.
-        </p>
-        <p className="mt-4 text-xs font-bold tracking-widest text-primary uppercase">
-          Eyebrow — All-Aboard · Mentor · Nouvelle demande
-        </p>
-      </div>
-      <div>
-        <h2 className="mb-4 text-lg font-semibold text-foreground">Inline</h2>
-        <p className="text-sm text-foreground">
-          Lien{" "}
-          <span className="font-semibold text-primary underline">Nouvelle demande</span> · code{" "}
-          <code className="rounded bg-muted px-1 py-0.5 text-foreground">/api/feed</code>
-        </p>
-      </div>
+      </Page>
     </div>
   ),
 };

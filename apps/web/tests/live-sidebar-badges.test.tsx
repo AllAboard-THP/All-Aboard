@@ -12,7 +12,7 @@ type FakeSocket = {
   onclose?: () => void;
 };
 
-const INITIAL = { messageCount: 1, feedCount: 0, dashboardCount: 1 };
+const INITIAL = { messageCount: 1, feedCount: 0, dashboardCount: 1, projectCount: 0 };
 const CHANGED = { data: '{"type":"inbox.changed","conversationId":"c"}' };
 
 function Badge({ enabled = true }: { enabled?: boolean }) {
@@ -48,7 +48,7 @@ describe("live navbar badges", () => {
         url === "/api/me/ws-token"
           ? Response.json({ token: "t", expiresIn: 60 }, { status: tokenStatus })
           : Response.json(
-              { unreadMessages: unread, answeredHelpRequests: 0 },
+              { unreadMessages: unread, answeredHelpRequests: 0, projectInvitations: 0, projectApplications: 0, projectAnswers: 0 },
               { status: badgesStatus },
             ),
       ),
@@ -70,6 +70,24 @@ describe("live navbar badges", () => {
     unread = 0;
     act(() => sockets[0]!.onmessage?.(CHANGED));
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("0"));
+  });
+
+  it("catches up once the socket is open, and for each listener that joins later", async () => {
+    render(<Badge />);
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    expect(fetch).not.toHaveBeenCalledWith("/api/me/badges", expect.anything());
+    act(() => sockets[0]!.onopen?.());
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("4"));
+
+    const badgeRequests = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/me/badges").length;
+    expect(badgeRequests()).toBe(1);
+    const late = vi.fn();
+    const unsubscribe = subscribeInboxChannel(late);
+    await waitFor(() => expect(late).toHaveBeenCalledTimes(1));
+    expect(badgeRequests()).toBe(1);
+    expect(sockets).toHaveLength(1);
+    unsubscribe();
   });
 
   it("keeps the last count when the request fails", async () => {

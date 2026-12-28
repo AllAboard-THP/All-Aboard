@@ -11,13 +11,14 @@ export type MemberSessionKeyRow = typeof memberSessionKeys.$inferSelect;
 
 /**
  * Rows a session key may sign without a prompt: skill +1s, resource votes
- * (#216) and project +1s (§2c). Mission validations keep the passkey prompt
+ * (#216) and project +1s (§2c), one row per team member. Mission validations keep the passkey prompt
  * (ADR 0011 §3a).
  */
 export const SESSION_KEY_SOURCES: ReadonlySet<string> = new Set([
   "certification",
   "resource_vote",
   "project_vote",
+  "project_vote_contributor",
 ]);
 
 /** Stop using a key this long before it expires: its operation might land late. */

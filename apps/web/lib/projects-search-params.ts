@@ -7,6 +7,8 @@ export type ProjectsPageParams = {
   skill?: string;
   /** Only projects looking for help (slice 8). */
   help?: true;
+  /** Only projects with an open spot; `skill` is then one its spots want (slice 17). */
+  spots?: true;
   page: number;
 };
 
@@ -24,6 +26,7 @@ export function parseProjectsSearchParams(
     sort,
     ...(skill ? { skill: skill.slice(0, 100) } : {}),
     ...(first(raw.help) === "1" ? { help: true as const } : {}),
+    ...(first(raw.spots) === "1" ? { spots: true as const } : {}),
     page: Number.isInteger(page) && page >= 1 && page <= 1000 ? page : 1,
   };
 }
@@ -34,6 +37,7 @@ export function buildProjectsQuery(params: ProjectsPageParams): string {
   if (params.sort !== "recent") qs.set("sort", params.sort);
   if (params.skill) qs.set("skill", params.skill);
   if (params.help) qs.set("help", "1");
+  if (params.spots) qs.set("spots", "1");
   if (params.page > 1) qs.set("page", String(params.page));
   const out = qs.toString();
   return out ? `?${out}` : "";

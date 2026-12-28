@@ -22,6 +22,8 @@ import {
   resourceTerms,
   projectAtom,
   projectAtoms,
+  projectContributorAtoms,
+  projectContributorTerms,
   projectTerms,
   skillAtom,
   USEFUL_TAG,
@@ -309,6 +311,28 @@ describe("project terms (ADR 0011 §2c)", () => {
     expect(projectAtoms(terms).map((a) => a.id)).toEqual([
       PREDICATES.contributedTo.id,
       terms.owner.id,
+      terms.project.id,
+    ]);
+  });
+
+  it("a co-contributor has their own claim, on the same project atom", () => {
+    const owner = projectTerms(input);
+    const contributorId = "93fe224f-b121-4d3e-8c9a-3755ff91e00c";
+    const terms = projectContributorTerms({
+      profileOrigin: input.profileOrigin,
+      projectId: input.projectId,
+      contributorId,
+    });
+    expect(terms.project).toEqual(owner.project);
+    expect(terms.contributor).toEqual(personAtom(input.profileOrigin, contributorId));
+    // Equal to `calculateTripleId` of the testnet MultiVault (read 2026-12-25).
+    expect(terms.claim.id).toBe(
+      "0xd929825a3904428ce712b08bd7552f2febb5bcd51105782cf505eba2e8bcd0cf",
+    );
+    expect(terms.claim.id).not.toBe(owner.claim.id);
+    expect(projectContributorAtoms(terms).map((a) => a.id)).toEqual([
+      PREDICATES.contributedTo.id,
+      terms.contributor.id,
       terms.project.id,
     ]);
   });

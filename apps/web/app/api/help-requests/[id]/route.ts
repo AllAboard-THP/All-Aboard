@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getApiBaseUrl, parseHelpRequestDetailResponse } from "@/lib/api-server";
 import { relayAuthenticatedFetch } from "@/lib/bff-relay";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -65,6 +66,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       headers: { "content-type": "application/json" },
       body,
     },
+    [CACHE_TAGS.helpRequests, CACHE_TAGS.subjects],
   );
 }
 
@@ -73,5 +75,6 @@ export async function DELETE(_request: Request, context: RouteContext) {
   return relayAuthenticatedFetch(
     `/help-requests/${encodeURIComponent(id)}`,
     { method: "DELETE" },
+    [CACHE_TAGS.helpRequests, CACHE_TAGS.subjects],
   );
 }

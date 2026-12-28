@@ -5,22 +5,18 @@ import {
   AVATAR_OUTPUT_SIZE,
 } from "./avatar-upload-rules.js";
 
-export {
-  AVATAR_ALLOWED_MIME_TYPES,
-  AVATAR_MAX_BYTES,
-  AVATAR_MIN_DIMENSION,
-  AVATAR_OUTPUT_SIZE,
-  type AvatarValidationError,
-  validateAvatarMimeType,
-} from "./avatar-upload-rules.js";
+/** What the file holds, whatever MIME type came with it (sharp also reads SVG, GIF...). */
+const ACCEPTED_FORMATS = new Set(["jpeg", "png", "webp"]);
 
+/** Square WebP of the photo, upright and without its metadata (EXIF, location). */
 export async function processAvatarImage(buffer: Buffer): Promise<Buffer> {
   const pipeline = sharp(buffer, { failOn: "error" }).rotate();
   const meta = await pipeline.metadata();
 
+  if (!ACCEPTED_FORMATS.has(meta.format)) {
+    throw new Error("invalid_image");
+  }
   if (
-    !meta.width ||
-    !meta.height ||
     meta.width < AVATAR_MIN_DIMENSION ||
     meta.height < AVATAR_MIN_DIMENSION
   ) {

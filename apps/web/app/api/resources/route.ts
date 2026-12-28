@@ -4,6 +4,7 @@ import {
   parseResourcesListResponse,
 } from "@/lib/api-server";
 import { relayAuthenticatedFetch, upstreamQuerySuffix } from "@/lib/bff-relay";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 
 export async function GET(request: Request) {
   const url = `${getApiBaseUrl()}/resources${upstreamQuerySuffix(request)}`;
@@ -35,9 +36,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const body = await request.text();
-  return relayAuthenticatedFetch("/resources", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body,
-  });
+  return relayAuthenticatedFetch(
+    "/resources",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    },
+    [CACHE_TAGS.resources],
+  );
 }

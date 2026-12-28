@@ -3,10 +3,17 @@ import { buildApp } from "./app.js";
 
 describe("agent", () => {
   it("GET /health returns 200", async () => {
-    const app = await buildApp();
+    const app = await buildApp({ projectSuggest: { anthropicApiKey: "" } });
     const res = await app.inject({ method: "GET", url: "/health" });
     expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.payload)).toEqual({ status: "ok" });
+    expect(JSON.parse(res.payload)).toEqual({ status: "ok", ai: false });
+    await app.close();
+  });
+
+  it("GET /health says when there is a key for Claude", async () => {
+    const app = await buildApp({ projectSuggest: { anthropicApiKey: "test-key" } });
+    const res = await app.inject({ method: "GET", url: "/health" });
+    expect(JSON.parse(res.payload)).toEqual({ status: "ok", ai: true });
     await app.close();
   });
 

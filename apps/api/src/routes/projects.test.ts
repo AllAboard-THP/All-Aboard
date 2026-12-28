@@ -21,6 +21,7 @@ import {
   outboxEvents,
   projects,
   projectSkills,
+  projectVotes,
   projectVoteSkills,
   skills,
   users,
@@ -306,6 +307,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         viewerHasVoted: true,
         skillVouches: [],
         viewerVouchedSkillIds: [],
+        viewerVoteMissingIds: [],
       });
       const again = await call(bob, "PUT", `/projects/${project.id}/vote`);
       expect((JSON.parse(again.payload) as ProjectVoteResponse).voteCount).toBe(1);
@@ -357,23 +359,27 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
     });
 
     it("limits +1 actions per member in a day", async () => {
-      const voter = await createUser("busy-voter");
-      const owners = await Promise.all(
-        [0, 1].map((i) => createUser(`busy-owner-${i}`)),
-      );
-      const targets = [];
-      for (let i = 0; i < PROJECT_VOTES_PER_DAY; i += 1) {
-        targets.push(
-          await createProject(owners[i % 2]!, { title: `Target ${i} ${run}`, skillIds: [] }),
-        );
+      const [voter, owner] = await Promise.all([createUser("busy-voter"), createUser("busy-owner")]);
+      // Direct inserts for all but the last +1s: 40 requests took over 5 s on a busy machine.
+      const targets = await db
+        .insert(projects)
+        .values(
+          Array.from({ length: PROJECT_VOTES_PER_DAY + 1 }, (_, i) => ({
+            ownerId: owner.id,
+            title: `Target ${i} ${run}`,
+            summary: "A project to vote for.",
+          })),
+        )
+        .returning({ id: projects.id });
+      const given = targets.slice(0, PROJECT_VOTES_PER_DAY - 2);
+      await db
+        .insert(projectVotes)
+        .values(given.map((target) => ({ projectId: target.id, voterId: voter.id })));
+      const statuses = [];
+      for (const target of targets.slice(given.length)) {
+        statuses.push((await call(voter, "PUT", `/projects/${target.id}/vote`)).statusCode);
       }
-      for (const target of targets) {
-        expect((await call(voter, "PUT", `/projects/${target.id}/vote`)).statusCode).toBe(200);
-      }
-      const extra = await createUser("busy-owner-extra");
-      const last = await createProject(extra, { title: `Last ${run}`, skillIds: [] });
-      const res = await call(voter, "PUT", `/projects/${last.id}/vote`);
-      expect(res.statusCode).toBe(429);
+      expect(statuses).toEqual([200, 200, 429]);
     });
 
     it("lists the hub by recent or most endorsed, filtered by skill, in pages", async () => {

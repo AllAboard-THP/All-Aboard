@@ -5,9 +5,11 @@ import type { Subject } from "@allaboard/types";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@allaboard/ui/components/button";
-import { Input } from "@allaboard/ui/components/input";
+import { ChoiceRow } from "@allaboard/ui/components/choice-row";
+import { SearchField } from "@allaboard/ui/components/search-field";
 
-import { useRouter } from "@/i18n/navigation";
+import { FilterMenu } from "@/components/features/filter-menu";
+import { Link, useRouter } from "@/i18n/navigation";
 import {
   feedHref,
   type FeedPageParams,
@@ -34,15 +36,6 @@ export function FeedFilters({ subjects, params }: Props) {
     });
   }
 
-  function handleSubjectClick(slug: string) {
-    const nextSubject = params.subject === slug ? undefined : slug;
-    navigate({
-      ...params,
-      page: 1,
-      subject: nextSubject,
-    });
-  }
-
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const q = search.trim();
@@ -56,75 +49,68 @@ export function FeedFilters({ subjects, params }: Props) {
   function clearFilters() {
     setSearch("");
     navigate({
+      type: params.type,
       page: 1,
       limit: params.limit,
     });
   }
 
   const hasActiveFilters = Boolean(params.subject || params.tag || params.q);
+  // A subject and a tag belong to requests: "All" would list the same, and
+  // "Projects" lets go of them.
+  const requestsOnly = Boolean(params.subject || params.tag);
+  const current = requestsOnly ? "requests" : (params.type ?? "all");
+  const types = (["all", "requests", "projects"] as const).filter(
+    (type) => type !== "all" || !requestsOnly,
+  );
+  const typeHref = (type: (typeof types)[number]) =>
+    type === "requests" && requestsOnly ? feedHref({ ...params, page: 1 })
+    : feedHref({
+        ...params,
+        page: 1,
+        subject: undefined,
+        tag: undefined,
+        type: type === "all" ? undefined : type,
+      });
+  const subjectOptions = [
+    {
+      key: "all",
+      label: t("allSubjects"),
+      href: feedHref({ ...params, page: 1, subject: undefined }),
+      active: !params.subject,
+    },
+    ...subjects.map((subject) => ({
+      key: subject.id,
+      label: subject.name,
+      href: feedHref({ ...params, page: 1, type: undefined, subject: subject.slug }),
+      active: params.subject === subject.slug,
+    })),
+  ];
 
   return (
-    <div className="mb-6 space-y-4" data-testid="feed-filters">
-      {subjects.length > 0 ? (
-        <div
-          className="flex flex-wrap gap-2"
-          role="group"
-          aria-label={t("subjectFilterAria")}
-        >
-          {subjects.map((subject) => {
-            const selected = params.subject === subject.slug;
-            return (
-              <Button
-                key={subject.id}
-                type="button"
-                size="sm"
-                variant={selected ? "default" : "outline"}
-                aria-pressed={selected}
-                disabled={isPending}
-                onClick={() => handleSubjectClick(subject.slug)}
-                style={
-                  selected
-                    ? {
-                        backgroundColor: subject.accentColor,
-                        borderColor: subject.accentColor,
-                      }
-                    : {
-                        borderColor: `${subject.accentColor}66`,
-                        color: subject.accentColor,
-                      }
-                }
-              >
-                {subject.name}
-              </Button>
-            );
-          })}
-        </div>
-      ) : null}
-
+    <div className="flex flex-col gap-4" data-testid="feed-filters">
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={handleSearchSubmit}
         role="search"
       >
-        <Input
-          type="search"
+        <SearchField
+          className="min-w-[12rem]"
           name="q"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder={t("searchPlaceholder")}
           aria-label={t("searchAria")}
-          className="max-w-md flex-1"
-          autoComplete="off"
+          submitLabel={t("searchSubmit")}
           disabled={isPending}
         />
-        <Button type="submit" variant="secondary" size="sm" disabled={isPending}>
-          {t("searchSubmit")}
-        </Button>
+        {subjects.length > 0 ? (
+          <FilterMenu name={t("subject")} label={t("subjectFilterAria")} options={subjectOptions} />
+        ) : null}
         {hasActiveFilters ? (
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
+            variant="quiet"
             disabled={isPending}
             onClick={clearFilters}
           >
@@ -133,13 +119,27 @@ export function FeedFilters({ subjects, params }: Props) {
         ) : null}
       </form>
 
+      <ChoiceRow as="nav" aria-label={t("typeAria")}>
+        {types.map((type) => (
+          <Button key={type} size="sm" variant="choice" asChild>
+            <Link
+              href={typeHref(type)}
+              aria-current={type === current ? "page" : undefined}
+              data-testid={`feed-type-${type}`}
+            >
+              {t(`type.${type}`)}
+            </Link>
+          </Button>
+        ))}
+      </ChoiceRow>
+
       {params.tag ? (
         <p className="m-0 text-sm text-muted-foreground">
           {t("activeTagFilter", { tag: params.tag })}
           {" · "}
           <button
             type="button"
-            className="text-primary underline"
+            className="link cursor-pointer"
             onClick={() =>
               navigate({
                 ...params,

@@ -1179,6 +1179,13 @@ export const projects = pgTable(
     /** README-like page, Markdown. Moderated. */
     bodyMarkdown: text("body_markdown"),
     githubRepoUrl: text("github_repo_url"),
+    /** Where the project runs, https only (slice 12). Never opened by the API. */
+    demoUrl: text("demo_url"),
+    /** Cover (slice 13): name of its files, new at each upload. Null: no cover. */
+    coverVersion: uuid("cover_version"),
+    coverAlt: text("cover_alt"),
+    /** An admin removed the cover. Cleared by the next upload. */
+    coverRemovedAt: timestamp("cover_removed_at", { withTimezone: true }),
     /** Last import of the repository's README (slice 2). */
     readmeImportedAt: timestamp("readme_imported_at", { withTimezone: true }),
     /** Owner or admin deletion. Reads ignore deleted projects. */
@@ -1200,6 +1207,274 @@ export const projects = pgTable(
   (table) => [
     index("projects_owner_created_idx").on(table.ownerId, table.createdAt),
     index("projects_created_idx").on(table.createdAt),
+  ],
+);
+
+/**
+ * GitHub account a member connected (projects.md, slice 14), to prove their link
+ * with a repository. Apart from `oauthAccounts`: it is not a way to sign in.
+ */
+export const githubAccounts = pgTable("github_accounts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** Durable, unlike the user name. */
+  githubId: bigint("github_id", { mode: "number" }).notNull().unique(),
+  login: text("login").notNull(),
+  showOnProfile: boolean("show_on_profile").notNull().default(false),
+  linkedAt: timestamp("linked_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** What GitHub says of a project's repository, as last read. */
+export const projectRepositories = pgTable(
+  "project_repositories",
+  {
+    projectId: uuid("project_id")
+      .primaryKey()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** Null until the first answer. Another id at the same address: another repository. */
+    githubRepoId: bigint("github_repo_id", { mode: "number" }),
+    fullName: text("full_name"),
+    /** Null: not a fork. */
+    forkOf: text("fork_of"),
+    language: text("language"),
+    license: text("license"),
+    pushedAt: timestamp("pushed_at", { withTimezone: true }),
+    archived: boolean("archived").notNull().default(false),
+    /** Checks in a row that found no repository. */
+    failures: integer("failures").notNull().default(0),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    nextCheckAt: timestamp("next_check_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("project_repositories_next_check_idx").on(table.nextCheckAt)],
+);
+
+export const repoProofKindEnum = pgEnum("repo_proof_kind", ["owner", "contributor"]);
+
+/** Result of the last check of a member against a project's repository. */
+export const projectRepoProofs = pgTable(
+  "project_repo_proofs",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The badge. Null: no link found. */
+    kind: repoProofKindEnum("kind"),
+    commitCount: integer("commit_count"),
+    /** Start of the current badge. */
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    /** Checks in a row that did not confirm the badge. */
+    failures: integer("failures").notNull().default(0),
+    failureReason: text("failure_reason"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.userId] }),
+    index("project_repo_proofs_user_idx").on(table.userId),
+  ],
+);
+
+export const projectReportReasonEnum = pgEnum("project_report_reason", [
+  "inappropriate",
+  "spam",
+  "not_theirs",
+  "other",
+]);
+
+/** An update of the project, as a report keeps it. */
+export type ReportedUpdate = { authorId: string; body: string; createdAt: string };
+
+/**
+ * A member reports a project (projects.md, slice 12). The snapshot keeps what
+ * they saw: the owner may change the page before an admin looks.
+ */
+export const projectReports = pgTable(
+  "project_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reason: projectReportReasonEnum("reason").notNull(),
+    details: text("details"),
+    snapshotTitle: text("snapshot_title").notNull(),
+    snapshotSummary: text("snapshot_summary").notNull(),
+    snapshotDemoUrl: text("snapshot_demo_url"),
+    /** Its files are kept while the report is open. Null once they are deleted. */
+    snapshotCoverVersion: uuid("snapshot_cover_version"),
+    /** The latest updates, newest first (slice 19). Null on older reports. */
+    snapshotUpdates: jsonb("snapshot_updates").$type<ReportedUpdate[]>(),
+    status: chatReportStatusEnum("status").notNull().default("open"),
+    handledBy: uuid("handled_by").references(() => users.id, { onDelete: "set null" }),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("project_reports_one_open_idx")
+      .on(table.projectId, table.reporterId)
+      .where(sql`${table.status} = 'open'`),
+    index("project_reports_status_created_idx").on(table.status, table.createdAt),
+  ],
+);
+
+export const projectContributorStatusEnum = pgEnum("project_contributor_status", [
+  "pending",
+  "accepted",
+  "declined",
+  "cancelled",
+  "left",
+  "removed",
+]);
+
+/**
+ * Co-contributors and invitations (Docs/product/projects.md, slice 9). Never
+ * the owner. One row per project and member: a later invitation reuses it.
+ */
+export const projectContributors = pgTable(
+  "project_contributors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: projectContributorStatusEnum("status").notNull().default("pending"),
+    /** Start of the 30-day expiry and of the owner's daily limit. */
+    invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Last answer, departure or removal. */
+    statusChangedAt: timestamp("status_changed_at", { withTimezone: true }),
+    /**
+     * The owner says they contributed (slice 16): at once with an invitation, later
+     * for someone who joined through a spot. Null: no credit yet, in the app or
+     * on-chain. Kept when they leave.
+     */
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    /** Holds one of the project's 10 co-contributor claims (slice 11). */
+    termsRequestedAt: timestamp("terms_requested_at", { withTimezone: true }),
+    /** `(co-contributor) contributedTo (project)` on Intuition, created at the first +1 that includes them (ADR 0011 §2c). */
+    claimTripleId: text("claim_triple_id"),
+    termsTxHash: text("terms_tx_hash"),
+    termsPublishedAt: timestamp("terms_published_at", { withTimezone: true }),
+    publishAttempts: integer("publish_attempts").notNull().default(0),
+    publishError: text("publish_error"),
+    nextPublishAt: timestamp("next_publish_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("project_contributors_project_user_unique").on(table.projectId, table.userId),
+    index("project_contributors_project_status_idx").on(table.projectId, table.status),
+    index("project_contributors_user_status_idx").on(table.userId, table.status),
+  ],
+);
+
+export const projectSpotStatusEnum = pgEnum("project_spot_status", ["open", "filled", "closed"]);
+
+/** Someone the project looks for (Docs/product/projects.md, slice 16). One spot, one person. */
+export const projectSpots = pgTable(
+  "project_spots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description").notNull(),
+    status: projectSpotStatusEnum("status").notNull().default("open"),
+    /** Start of the 30 days it shows, and of the owner's daily limit. */
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("project_spots_project_status_idx").on(table.projectId, table.status)],
+);
+
+/** Updates written by the team (projects.md, slice 19). Deleted ones count for the daily limit. */
+export const projectUpdates = pgTable(
+  "project_updates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Null once deleted. */
+    body: text("body"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("project_updates_project_created_idx")
+      .on(table.projectId, table.createdAt)
+      .where(sql`${table.deletedAt} is null`),
+    index("project_updates_author_created_idx").on(table.authorId, table.createdAt),
+  ],
+);
+
+/** Skills a spot wants, on the project or not. */
+export const projectSpotSkills = pgTable(
+  "project_spot_skills",
+  {
+    spotId: uuid("spot_id")
+      .notNull()
+      .references(() => projectSpots.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id),
+  },
+  (table) => [
+    uniqueIndex("project_spot_skills_spot_skill_unique").on(table.spotId, table.skillId),
+    index("project_spot_skills_skill_idx").on(table.skillId),
+  ],
+);
+
+export const projectApplicationStatusEnum = pgEnum("project_application_status", [
+  "pending",
+  "accepted",
+  "declined",
+  "withdrawn",
+  /** The spot was filled by someone else, or closed. */
+  "closed",
+]);
+
+/** One row per spot and member: applying again reuses it. */
+export const projectApplications = pgTable(
+  "project_applications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    spotId: uuid("spot_id")
+      .notNull()
+      .references(() => projectSpots.id, { onDelete: "cascade" }),
+    applicantId: uuid("applicant_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Private. Erased unless the application is pending or accepted. */
+    message: text("message"),
+    status: projectApplicationStatusEnum("status").notNull().default("pending"),
+    /** Start of the 30 days it waits, and of the applicant's daily limit. */
+    appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    /** When the applicant read the answer. */
+    seenAt: timestamp("seen_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("project_applications_spot_applicant_unique").on(table.spotId, table.applicantId),
+    index("project_applications_applicant_status_idx").on(table.applicantId, table.status),
   ],
 );
 
@@ -1269,5 +1544,57 @@ export const projectVoteSkills = pgTable(
   (table) => [
     uniqueIndex("project_vote_skills_vote_skill_unique").on(table.voteId, table.skillId),
     index("project_vote_skills_skill_idx").on(table.skillId),
+  ],
+);
+
+/**
+ * Skills a co-contributor worked with (Docs/product/projects.md, slice 10).
+ * Only skills still on the project count, as for {@link projectVoteSkills}.
+ */
+export const projectContributorSkills = pgTable(
+  "project_contributor_skills",
+  {
+    contributorId: uuid("contributor_id")
+      .notNull()
+      .references(() => projectContributors.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id),
+  },
+  (table) => [
+    uniqueIndex("project_contributor_skills_contributor_skill_unique").on(
+      table.contributorId,
+      table.skillId,
+    ),
+    index("project_contributor_skills_skill_idx").on(table.skillId),
+  ],
+);
+
+/**
+ * Co-contributors a +1 includes; the owner always is, without a row. Kept and
+ * reopened, never recreated: the id is the source of a deposit in slice 11.
+ */
+export const projectVoteContributors = pgTable(
+  "project_vote_contributors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    voteId: uuid("vote_id")
+      .notNull()
+      .references(() => projectVotes.id, { onDelete: "cascade" }),
+    contributorId: uuid("contributor_id")
+      .notNull()
+      .references(() => projectContributors.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** Set when the +1 is withdrawn, cleared when it is given again. */
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("project_vote_contributors_vote_contributor_unique").on(
+      table.voteId,
+      table.contributorId,
+    ),
+    index("project_vote_contributors_contributor_idx").on(table.contributorId),
   ],
 );

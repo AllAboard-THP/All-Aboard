@@ -25,7 +25,7 @@ export default async function EditMissionPage({ params }: Props) {
   ]);
   if (!result.ok) notFound();
   const mission = result.data.item;
-  const viewerId = me.ok ? (me.data.id ?? me.data.userId) : null;
+  const viewerId = me.ok ? me.data.userId : null;
   if (
     mission.author.id !== viewerId ||
     mission.status === "completed" ||

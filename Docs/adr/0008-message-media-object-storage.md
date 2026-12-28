@@ -20,6 +20,7 @@ The database already stores a stable attachment key (`{conversationId}/{messageI
 6. **One-shot copy** — `pnpm --filter api migrate:message-media-s3` uploads existing local files. It skips keys that already exist. Run it before switching production to `s3`.
 7. **Production** — Dokploy and Coolify API services use `s3`. Do not rely on a local volume for video. Local disk remains the dev default.
 8. **Provider** — Cloudflare R2 for the deployed environments (decided 2026-11-11). The domains already run on Cloudflare, R2 has no egress fees, and presigned URLs play in the browser without a public bucket. Use one private bucket and one bucket-scoped API token per environment. Setup: [message-media-storage.md](../deployment/message-media-storage.md#cloudflare-r2-deployed-environments).
+9. **Avatars** — profile photos follow the same `local` or `s3` choice, under the prefix `avatars/` (decided 2026-12-24). The API serves them itself: a public profile stores the address of its photo, which must not expire. Setup: [message-media-storage.md](../deployment/message-media-storage.md#avatars).
 
 ## Consequences
 

@@ -57,9 +57,9 @@ export function HelpRequestAiSummary({
 
   if (!aiSummary) {
     return (
-      <Card className="mb-6" data-testid="help-request-ai-summary-pending">
+      <Card data-testid="help-request-ai-summary-pending">
         <CardHeader>
-          <CardTitle className="text-base">{t("aiSummaryTitle")}</CardTitle>
+          <CardTitle className="text-subheading">{t("aiSummaryTitle")}</CardTitle>
           <CardDescription>{t("aiSummaryPending")}</CardDescription>
         </CardHeader>
       </Card>
@@ -67,12 +67,12 @@ export function HelpRequestAiSummary({
   }
 
   return (
-    <Card className="mb-6" data-testid="help-request-ai-summary">
+    <Card className="surface-card--arrival" data-testid="help-request-ai-summary">
       <CardHeader>
-        <CardTitle className="text-base">{t("aiSummaryTitle")}</CardTitle>
+        <CardTitle className="text-subheading">{t("aiSummaryTitle")}</CardTitle>
       </CardHeader>
       <CardContent>
-        <p className="m-0 whitespace-pre-wrap text-sm text-foreground">
+        <p className="m-0 leading-[1.65] whitespace-pre-wrap text-copy">
           {aiSummary}
         </p>
       </CardContent>

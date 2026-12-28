@@ -81,7 +81,7 @@ export const chatSafetyLabelsFr: ChatSafetyLabels = {
   cancel: "Annuler",
   reportMessageTitle: "Signaler ce message",
   reportPersonTitle: "Signaler cette personne",
-  reportDescription: "L'équipe d'All-Aboard verra le message signalé et votre motif.",
+  reportDescription: "L’équipe d’All-Aboard verra le message signalé et votre motif.",
   reasonLegend: "Motif",
   reasons: {
     spam: "Spam ou publicité",
@@ -90,7 +90,7 @@ export const chatSafetyLabelsFr: ChatSafetyLabels = {
     other: "Autre",
   },
   detailsLabel: "Précisions (facultatif)",
-  detailsPlaceholder: "Ce qui s'est passé",
+  detailsPlaceholder: "Ce qui s’est passé",
   alsoBlock: "Bloquer aussi cette personne",
   reportSubmit: "Envoyer le signalement",
   reportSent: "Signalement envoyé. Merci.",

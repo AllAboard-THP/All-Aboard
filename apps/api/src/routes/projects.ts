@@ -3,7 +3,7 @@
  * with a README-like page and an optional GitHub repository. Postgres only.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, count, desc, eq, exists, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, eq, exists, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type {
   ProjectReadmeResponse,
   ProjectResponse,
@@ -14,10 +14,10 @@ import type {
 } from "@allaboard/types";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   helpRequests,
-  memberAttestations,
   outboxEvents,
   projects,
   projectSkills,
@@ -26,12 +26,15 @@ import {
   skills,
 } from "../db/schema.js";
 import { enqueueProjectTerms } from "../intuition/project-publisher.js";
+import { closeVotePositions, openVotePositions } from "../intuition/project-team-positions.js";
 import { syncProjectVotePosition } from "../intuition/project-vote-positions.js";
 import {
   getJwtUser,
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import { parseDemoUrl } from "../lib/demo-url.js";
+import { githubReadAuthorization } from "../lib/github-api.js";
 import {
   fetchGithubReadme,
   parseGithubRepoUrl,
@@ -46,7 +49,19 @@ import {
   loadProjects,
   type ProjectRow,
 } from "../lib/projects-query.js";
+import { releaseCovers } from "../lib/project-covers.js";
+import { softDeleteProject } from "../lib/project-deletion.js";
 import { activeCall } from "../lib/project-help.js";
+import { areProjectSkills } from "../lib/project-skills.js";
+import { projectIdsWithOpenSpot } from "../lib/project-spots.js";
+import { contributedProjectIds, isProjectContributor } from "../lib/project-team.js";
+import {
+  countMemberVouches,
+  excludeEveryone,
+  includeTeam,
+  missingFromVote,
+} from "../lib/project-team-votes.js";
+import { createRollingLimit } from "../lib/rolling-limit.js";
 import {
   createProjectBodySchema,
   PROJECT_BODY_MAX,
@@ -59,6 +74,7 @@ import {
   contentShouldBeFlagged,
   moderationContentFromFields,
 } from "../services/profanity.js";
+import { resetProjectRepository } from "../services/project-repo-check.js";
 import { loadUserById } from "../services/user-profile.js";
 
 /** Projects one member can create in a rolling 24 hours. */
@@ -76,6 +92,7 @@ export const PROJECT_VOTES_PER_DAY = 20;
 
 type ProjectVoteRow = typeof projectVotes.$inferSelect;
 type Tx = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+type Reader = Pick<AppDatabase, "select">;
 
 async function writeVoteEvent(tx: Tx, row: ProjectVoteRow, skillIds: string[] = []) {
   const payload = {
@@ -94,6 +111,29 @@ async function writeVoteEvent(tx: Tx, row: ProjectVoteRow, skillIds: string[] = 
       target: [outboxEvents.eventType, outboxEvents.aggregateId],
       set: { payload, processedAt: null, createdAt: sql`now()` },
     });
+}
+
+/** Withdraws an active +1 for the whole team, with its skills and its deposit. */
+export async function withdrawVote(
+  tx: Tx,
+  project: { id: string; ownerId: string },
+  vote: ProjectVoteRow,
+): Promise<void> {
+  const now = new Date();
+  const [row] = await tx
+    .update(projectVotes)
+    .set({ revokedAt: now, updatedAt: now })
+    .where(eq(projectVotes.id, vote.id))
+    .returning();
+  const closed = await excludeEveryone(tx, row!.id, now);
+  await writeVoteEvent(tx, row!);
+  await syncProjectVotePosition(tx, {
+    voteId: row!.id,
+    voterId: row!.voterId,
+    project,
+    voted: false,
+  });
+  await closeVotePositions(tx, row!, closed);
 }
 
 /** Projects per page of the hub. */
@@ -115,22 +155,9 @@ export function registerProjectRoutes(
   app: FastifyInstance,
   db: AppDatabase | null,
   evaluateModeration: EvaluateModerationFn,
-  options: { githubFetch?: GithubFetch; githubToken?: string } = {},
+  options: { githubFetch?: GithubFetch } = {},
 ) {
-  /** Recent imports per member. In memory: one API instance today. */
-  const readmeImports = new Map<string, number[]>();
-
-  function readmeImportAllowed(userId: string): boolean {
-    const since = Date.now() - HOUR_MS;
-    const recent = (readmeImports.get(userId) ?? []).filter((at) => at > since);
-    if (recent.length >= README_IMPORTS_PER_HOUR) {
-      readmeImports.set(userId, recent);
-      return false;
-    }
-    recent.push(Date.now());
-    readmeImports.set(userId, recent);
-    return true;
-  }
+  const readmeImportAllowed = createRollingLimit(README_IMPORTS_PER_HOUR, HOUR_MS);
 
   async function flagged(fields: Array<string | null | undefined>): Promise<boolean> {
     const content = moderationContentFromFields(fields);
@@ -156,11 +183,7 @@ export function registerProjectRoutes(
 
   /** Viewer for public routes: null without a valid token. */
   async function optionalViewer(request: FastifyRequest): Promise<AuthenticatedUser | null> {
-    try {
-      await request.jwtVerify();
-    } catch {
-      return null;
-    }
+    if (!(await verifySession(request, db))) return null;
     const jwtUser = getJwtUser(request);
     return resolveAuthenticatedUser(db!, jwtUser.sub, jwtUser.role);
   }
@@ -196,8 +219,9 @@ export function registerProjectRoutes(
       if (!parsed.success) {
         return reply.code(400).send({ error: "invalid_query" });
       }
-      const { sort, skill, help, page } = parsed.data;
-      let bySkill;
+      const { sort, skill, help, spots, page } = parsed.data;
+      let bySkillOrSpot;
+      let skillId: string | undefined;
       if (skill) {
         const [skillRow] = await db!
           .select({ id: skills.id })
@@ -205,12 +229,18 @@ export function registerProjectRoutes(
           .where(isUuid(skill) ? eq(skills.id, skill) : eq(skills.slug, skill.toLowerCase()))
           .limit(1);
         if (!skillRow) return { items: [], page, hasMore: false };
-        bySkill = inArray(
+        skillId = skillRow.id;
+      }
+      if (spots) {
+        // The skill someone brings, whether the project uses it already or not.
+        bySkillOrSpot = inArray(projects.id, projectIdsWithOpenSpot(db!, skillId));
+      } else if (skillId) {
+        bySkillOrSpot = inArray(
           projects.id,
           db!
             .select({ id: projectSkills.projectId })
             .from(projectSkills)
-            .where(eq(projectSkills.skillId, skillRow.id)),
+            .where(eq(projectSkills.skillId, skillId)),
         );
       }
       const byHelp = help
@@ -222,7 +252,7 @@ export function registerProjectRoutes(
           )
         : undefined;
       const rows = await loadProjects(db!, {
-        where: and(bySkill, byHelp),
+        where: and(bySkillOrSpot, byHelp),
         sort,
         limit: PROJECTS_PAGE_SIZE + 1,
         offset: (page - 1) * PROJECTS_PAGE_SIZE,
@@ -252,7 +282,7 @@ export function registerProjectRoutes(
       }
       const result = await fetchGithubReadme(ref, {
         fetch: options.githubFetch,
-        token: options.githubToken,
+        authorization: githubReadAuthorization(),
       });
       if (!result.ok) {
         const status =
@@ -297,6 +327,10 @@ export function registerProjectRoutes(
         return reply.code(400).send({ error: "invalid_body" });
       }
       const body = parsed.data;
+      const demo = parseDemoUrl(body.demoUrl);
+      if (!demo.ok) {
+        return reply.code(400).send({ error: "invalid_demo_url" });
+      }
       const skillIds = [...new Set(body.skillIds ?? [])];
       if (!(await checkSkillIds(skillIds))) {
         return reply.code(404).send({ error: "skill_not_found" });
@@ -315,7 +349,7 @@ export function registerProjectRoutes(
         return reply.code(429).send({ error: "rate_limited" });
       }
 
-      if (await flagged([body.title, body.summary, body.bodyMarkdown])) {
+      if (await flagged([body.title, body.summary, body.bodyMarkdown, demo.url, body.coverAlt])) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
@@ -328,6 +362,8 @@ export function registerProjectRoutes(
             summary: body.summary,
             bodyMarkdown: emptyToNull(body.bodyMarkdown) ?? null,
             githubRepoUrl: emptyToNull(body.githubRepoUrl) ?? null,
+            demoUrl: demo.url,
+            coverAlt: emptyToNull(body.coverAlt) ?? null,
             readmeImportedAt: body.readmeImported ? new Date() : null,
           })
           .returning({ id: projects.id });
@@ -363,11 +399,15 @@ export function registerProjectRoutes(
         return reply.code(400).send({ error: "invalid_body" });
       }
       const body = parsed.data;
+      const demo = parseDemoUrl(body.demoUrl);
+      if (!demo.ok) {
+        return reply.code(400).send({ error: "invalid_demo_url" });
+      }
       const skillIds = body.skillIds ? [...new Set(body.skillIds)] : undefined;
       if (skillIds && !(await checkSkillIds(skillIds))) {
         return reply.code(404).send({ error: "skill_not_found" });
       }
-      if (await flagged([body.title, body.summary, body.bodyMarkdown])) {
+      if (await flagged([body.title, body.summary, body.bodyMarkdown, demo.url, body.coverAlt])) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
@@ -383,10 +423,20 @@ export function registerProjectRoutes(
             ...(body.githubRepoUrl !== undefined
               ? { githubRepoUrl: emptyToNull(body.githubRepoUrl) ?? null }
               : {}),
+            ...(body.demoUrl !== undefined ? { demoUrl: demo.url } : {}),
+            ...(body.coverAlt !== undefined
+              ? { coverAlt: emptyToNull(body.coverAlt) ?? null }
+              : {}),
             ...(body.readmeImported ? { readmeImportedAt: new Date() } : {}),
             updatedAt: new Date(),
           })
           .where(eq(projects.id, project.id));
+        if (
+          body.githubRepoUrl !== undefined &&
+          (emptyToNull(body.githubRepoUrl) ?? null) !== project.githubRepoUrl
+        ) {
+          await resetProjectRepository(tx, project.id);
+        }
         if (skillIds) {
           await tx.delete(projectSkills).where(eq(projectSkills.projectId, project.id));
           if (skillIds.length > 0) {
@@ -401,8 +451,8 @@ export function registerProjectRoutes(
     },
   );
 
-  async function activeVote(projectId: string, voterId: string) {
-    const [row] = await db!
+  async function activeVote(from: Reader, projectId: string, voterId: string) {
+    const [row] = await from
       .select()
       .from(projectVotes)
       .where(
@@ -419,7 +469,8 @@ export function registerProjectRoutes(
   async function voteState(projectId: string, viewerId: string): Promise<ProjectVoteResponse> {
     const counts = await countProjectVotes(db!, [projectId]);
     const vouches = await countSkillVouches(db!, [projectId]);
-    const own = await activeVote(projectId, viewerId);
+    const own = await activeVote(db!, projectId, viewerId);
+    const missing = own ? await missingFromVote(db!, own) : [];
     const signature = own ? await projectVoteSignature(db!, own.id) : null;
     return {
       voteCount: counts.get(projectId) ?? 0,
@@ -427,6 +478,7 @@ export function registerProjectRoutes(
       ...(signature ? { viewerVoteSignature: signature } : {}),
       skillVouches: vouches.get(projectId) ?? [],
       viewerVouchedSkillIds: own ? await vouchedSkillIds(db!, own) : [],
+      viewerVoteMissingIds: missing.map((one) => one.userId),
     };
   }
 
@@ -440,8 +492,8 @@ export function registerProjectRoutes(
     }
   }
 
-  async function underVoteLimit(voterId: string): Promise<boolean> {
-    const [recent] = await db!
+  async function underVoteLimit(from: Reader, voterId: string): Promise<boolean> {
+    const [recent] = await from
       .select({ value: count() })
       .from(projectVotes)
       .where(
@@ -474,43 +526,32 @@ export function registerProjectRoutes(
       }
       const requested =
         parsed.data.skillIds ? [...new Set(parsed.data.skillIds)].sort() : undefined;
-      if (requested && requested.length > 0) {
-        const onProject = await db!
-          .select({ skillId: projectSkills.skillId })
-          .from(projectSkills)
-          .where(
-            and(eq(projectSkills.projectId, project.id), inArray(projectSkills.skillId, requested)),
-          );
-        if (onProject.length !== requested.length) {
-          return reply.code(400).send({ error: "skill_not_on_project" });
-        }
+      if (requested && !(await areProjectSkills(db!, project.id, requested))) {
+        return reply.code(400).send({ error: "skill_not_on_project" });
       }
 
-      const current = await activeVote(project.id, viewer.id);
-      if (current) {
-        // Same +1, same skills (or none sent): nothing changes, no action counted.
-        if (!requested) return voteState(project.id, viewer.id);
-        const held = await vouchedSkillIds(db!, current);
-        if (held.join() === requested.join()) return voteState(project.id, viewer.id);
-        if (!(await underVoteLimit(viewer.id))) {
-          return reply.code(429).send({ error: "rate_limited" });
-        }
-        await db!.transaction(async (tx) => {
-          const [row] = await tx
-            .update(projectVotes)
-            .set({ updatedAt: new Date() })
-            .where(eq(projectVotes.id, current.id))
-            .returning();
-          await setVoteSkills(tx, current.id, requested);
-          await writeVoteEvent(tx, row!, requested);
-        });
-        return voteState(project.id, viewer.id);
-      }
+      const refusal = await db!.transaction(async (tx) => {
+        // Changing the team locks the same row (`project-team.ts`): nobody joins and
+        // +1s at once, the +1 includes the team of this moment, and the project's
+        // co-contributor claims are counted one +1 after the other.
+        await tx
+          .select({ id: projects.id })
+          .from(projects)
+          .where(eq(projects.id, project.id))
+          .for("update");
+        if (await isProjectContributor(tx, project.id, viewer.id)) return "self_vote" as const;
 
-      if (!(await underVoteLimit(viewer.id))) {
-        return reply.code(429).send({ error: "rate_limited" });
-      }
-      await db!.transaction(async (tx) => {
+        const current = await activeVote(tx, project.id, viewer.id);
+        const held = current ? await vouchedSkillIds(tx, current) : [];
+        const skillIds = requested ?? held;
+        const extend =
+          current !== null &&
+          parsed.data.includeTeam === true &&
+          (await missingFromVote(tx, current)).length > 0;
+        // Same +1, same skills (or none sent), same team: nothing changes, no action counted.
+        if (current && !extend && held.join() === skillIds.join()) return null;
+        if (!(await underVoteLimit(tx, viewer.id))) return "rate_limited" as const;
+
         const now = new Date();
         const [row] = await tx
           .insert(projectVotes)
@@ -520,18 +561,30 @@ export function registerProjectRoutes(
             set: { updatedAt: now, revokedAt: null },
           })
           .returning();
-        // A withdrawn +1 took its skills with it: a new +1 starts from the request.
-        await setVoteSkills(tx, row!.id, requested ?? []);
-        await writeVoteEvent(tx, row!, requested ?? []);
-        await syncProjectVotePosition(tx, {
-          voteId: row!.id,
-          voterId: viewer.id,
-          project,
-          voted: true,
-        });
+        // A withdrawn +1 took its skills with it: a new +1 starts from the request. Left
+        // alone otherwise: a skill off the project keeps its row, and may come back.
+        if (!current || requested) await setVoteSkills(tx, row!.id, requested ?? []);
+        // A new +1 supports the whole team; an active one extends only when asked (slice 10).
+        if (!current || extend) await includeTeam(tx, row!);
+        await writeVoteEvent(tx, row!, skillIds);
+        if (!current) {
+          await syncProjectVotePosition(tx, {
+            voteId: row!.id,
+            voterId: viewer.id,
+            project,
+            voted: true,
+          });
+        }
+        // One deposit per person the +1 supports, one claim per co-contributor (slice 11).
+        if (!current || extend) await openVotePositions(tx, row!.id);
+        if (current) return null;
         // The project's terms go on Intuition with its first +1 (ADR 0011 §2c).
         if (!project.termsPublishedAt) await enqueueProjectTerms(tx, project.id);
+        return null;
       });
+      if (refusal) {
+        return reply.code(refusal === "self_vote" ? 400 : 429).send({ error: refusal });
+      }
       return voteState(project.id, viewer.id);
     },
   );
@@ -547,28 +600,14 @@ export function registerProjectRoutes(
       if (!project) {
         return reply.code(404).send({ error: "project_not_found" });
       }
-      const current = await activeVote(project.id, viewer.id);
+      const current = await activeVote(db!, project.id, viewer.id);
       if (!current) {
         return reply.code(404).send({ error: "vote_not_found" });
       }
-      if (!(await underVoteLimit(viewer.id))) {
+      if (!(await underVoteLimit(db!, viewer.id))) {
         return reply.code(429).send({ error: "rate_limited" });
       }
-      await db!.transaction(async (tx) => {
-        const now = new Date();
-        const [row] = await tx
-          .update(projectVotes)
-          .set({ revokedAt: now, updatedAt: now })
-          .where(eq(projectVotes.id, current.id))
-          .returning();
-        await writeVoteEvent(tx, row!);
-        await syncProjectVotePosition(tx, {
-          voteId: row!.id,
-          voterId: viewer.id,
-          project,
-          voted: false,
-        });
-      });
+      await db!.transaction((tx) => withdrawVote(tx, project, current));
       return reply.code(204).send();
     },
   );
@@ -588,37 +627,16 @@ export function registerProjectRoutes(
       if (project.ownerId !== viewer.id && viewer.role !== "admin") {
         return reply.code(403).send({ error: "forbidden" });
       }
-      const now = new Date();
-      await db!.transaction(async (tx) => {
-        // +1s go with the project: drop what their voters had not signed yet.
-        // Signed positions stay on-chain as history.
-        const votes = tx
-          .select({ id: projectVotes.id })
-          .from(projectVotes)
-          .where(eq(projectVotes.projectId, project.id));
-        await tx
-          .update(memberAttestations)
-          .set({ status: "cancelled", updatedAt: now })
-          .where(
-            and(
-              eq(memberAttestations.sourceType, "project_vote"),
-              inArray(memberAttestations.sourceId, votes),
-              eq(memberAttestations.status, "pending"),
-            ),
-          );
-        await tx
-          .update(projects)
-          .set({ deletedAt: now, updatedAt: now })
-          .where(eq(projects.id, project.id));
-      });
+      const covers = await db!.transaction((tx) => softDeleteProject(tx, project.id));
+      await releaseCovers(db!, request.log, project.id, covers);
       void reply.code(204);
       return;
     },
   );
 
   /**
-   * "Recognised through their projects" (slice 7): distinct members vouching
-   * for each skill across the owner's projects. Public, like the +1s.
+   * "Recognised through their projects" (slices 7 and 10): distinct members
+   * vouching for each skill, over owned and contributed projects. Public, like the +1s.
    */
   app.get(
     "/users/:id/project-skill-vouches",
@@ -631,42 +649,7 @@ export function registerProjectRoutes(
       if (!user) {
         return reply.code(404).send({ error: "user_not_found" });
       }
-      const rows = await db
-        .select({
-          skill: skills,
-          voters: sql<number>`count(distinct ${projectVotes.voterId})::int`,
-        })
-        .from(projectVoteSkills)
-        .innerJoin(projectVotes, eq(projectVoteSkills.voteId, projectVotes.id))
-        .innerJoin(projects, eq(projectVotes.projectId, projects.id))
-        .innerJoin(
-          projectSkills,
-          and(
-            eq(projectSkills.projectId, projects.id),
-            eq(projectSkills.skillId, projectVoteSkills.skillId),
-          ),
-        )
-        .innerJoin(skills, eq(projectVoteSkills.skillId, skills.id))
-        .where(
-          and(
-            eq(projects.ownerId, user.id),
-            isNull(projects.deletedAt),
-            isNull(projectVotes.revokedAt),
-          ),
-        )
-        .groupBy(skills.id)
-        .orderBy(desc(sql`count(distinct ${projectVotes.voterId})`), asc(skills.label));
-      return {
-        items: rows.map((row) => ({
-          skill: {
-            id: row.skill.id,
-            slug: row.skill.slug,
-            label: row.skill.label,
-            active: row.skill.active,
-          },
-          voters: row.voters,
-        })),
-      };
+      return { items: await countMemberVouches(db, user.id) };
     },
   );
 
@@ -682,7 +665,20 @@ export function registerProjectRoutes(
       if (!user) {
         return reply.code(404).send({ error: "user_not_found" });
       }
-      return { items: await loadProjects(db, { where: eq(projects.ownerId, user.id) }) };
+      const viewer = await optionalViewer(request);
+      // Owned, or contributed to (slice 9). Only the member sees those they joined
+      // through a spot and are not credited for yet (slice 16).
+      return {
+        items: await loadProjects(db, {
+          where: or(
+            eq(projects.ownerId, user.id),
+            inArray(
+              projects.id,
+              contributedProjectIds(db, user.id, { confirmed: viewer?.id !== user.id }),
+            ),
+          ),
+        }),
+      };
     },
   );
 }

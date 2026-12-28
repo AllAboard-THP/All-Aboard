@@ -62,7 +62,7 @@ describe("PasskeyRegisterForm", () => {
     renderRegisterForm();
     expect(
       screen.queryByRole("button", {
-        name: "Lire les conditions générales d'utilisation",
+        name: "Lire les conditions générales d’utilisation",
       }),
     ).toBeNull();
     cleanup();
@@ -76,7 +76,7 @@ describe("PasskeyRegisterForm", () => {
     );
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Lire les conditions générales d'utilisation",
+        name: "Lire les conditions générales d’utilisation",
       }),
     );
     expect(onCguClick).toHaveBeenCalledOnce();

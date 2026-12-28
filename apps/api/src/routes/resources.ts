@@ -6,6 +6,8 @@ import type {
   ResourcesListResponse,
   UpdateResourceResponse,
 } from "@allaboard/types";
+import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   memberAttestations,
@@ -58,18 +60,16 @@ function initialResourceStatus(role: ReturnType<typeof roleFromJwtClaims>) {
 async function canViewResource(
   db: AppDatabase,
   bundle: NonNullable<Awaited<ReturnType<typeof loadResourceBundle>>>,
-  viewerEmail: string | null,
   viewerRole: ReturnType<typeof roleFromJwtClaims> | null,
   viewerUserId: string | null,
 ): Promise<boolean> {
   if (bundle.resource.status === "published") return true;
-  if (!viewerEmail) return false;
   if (viewerRole === "admin") return true;
-  if (bundle.author?.email === viewerEmail) return true;
+  if (!viewerUserId) return false;
+  if (bundle.resource.userId === viewerUserId) return true;
   if (
     viewerRole === "mentor" &&
     bundle.resource.status === "pending" &&
-    viewerUserId &&
     bundle.resource.subjectId
   ) {
     const mentorSubjectIds = await loadMentorSubjectIds(db, viewerUserId);
@@ -178,21 +178,20 @@ export function registerResourceRoutes(
         return reply.code(503).send({ error: "database_unavailable" });
       }
       const { id } = request.params as { id: string };
-      const bundle = await loadResourceBundle(db, id);
+      const bundle = isUuid(id) ? await loadResourceBundle(db, id) : null;
       if (!bundle) {
         return reply.code(404).send({ error: "not_found" });
       }
 
-      let viewerEmail: string | null = null;
       let viewerRole: ReturnType<typeof roleFromJwtClaims> | null = null;
       let viewerUserId: string | null = null;
       try {
-        await request.jwtVerify();
-        const jwtUser = getJwtUser(request);
-        viewerEmail = jwtUser.sub;
-        viewerRole = roleFromJwtClaims(jwtUser.sub, jwtUser.role);
-        const user = await loadUserFromJwtSub(db, jwtUser.sub);
-        viewerUserId = user?.id ?? null;
+        if (await verifySession(request, db)) {
+          const jwtUser = getJwtUser(request);
+          viewerRole = roleFromJwtClaims(jwtUser.sub, jwtUser.role);
+          const user = await loadUserFromJwtSub(db, jwtUser.sub);
+          viewerUserId = user?.id ?? null;
+        }
       } catch {
         // public access for published only
       }
@@ -200,7 +199,6 @@ export function registerResourceRoutes(
       const allowed = await canViewResource(
         db,
         bundle,
-        viewerEmail,
         viewerRole,
         viewerUserId,
       );
@@ -232,7 +230,7 @@ export function registerResourceRoutes(
       }
 
       const { id } = request.params as { id: string };
-      const bundle = await loadResourceBundle(db, id);
+      const bundle = isUuid(id) ? await loadResourceBundle(db, id) : null;
       if (!bundle) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -298,7 +296,7 @@ export function registerResourceRoutes(
         return reply.code(503).send({ error: "database_unavailable" });
       }
       const { id } = request.params as { id: string };
-      const bundle = await loadResourceBundle(db, id);
+      const bundle = isUuid(id) ? await loadResourceBundle(db, id) : null;
       if (!bundle) {
         return reply.code(404).send({ error: "not_found" });
       }

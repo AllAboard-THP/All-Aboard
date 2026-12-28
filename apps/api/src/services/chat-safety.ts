@@ -10,6 +10,8 @@ import type {
 import type { AppDatabase } from "../db/client.js";
 import { chatReports, messages, userBlocks, users } from "../db/schema.js";
 import { getMediaStorage } from "../lib/media-storage/index.js";
+import { withdrawApplicationsBetween } from "../lib/project-spots.js";
+import { cancelInvitationsBetween } from "../lib/project-team.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
 
 /**
@@ -113,10 +115,15 @@ export async function blockUser(
   blockerId: string,
   blockedId: string,
 ): Promise<void> {
-  await db
-    .insert(userBlocks)
-    .values({ blockerId, blockedId })
-    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(userBlocks)
+      .values({ blockerId, blockedId })
+      .onConflictDoNothing();
+    // An existing team stays: either can leave, or the owner can remove the other.
+    await cancelInvitationsBetween(tx, blockerId, blockedId);
+    await withdrawApplicationsBetween(tx, blockerId, blockedId);
+  });
 }
 
 export async function unblockUser(

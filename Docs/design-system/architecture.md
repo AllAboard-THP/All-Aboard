@@ -57,7 +57,7 @@ flowchart TD
 
 ## Tailwind v4 and web consumption
 
-- **Token source:** `packages/ui/src/styles/globals.css` (`@import "tailwindcss"`, `@theme inline`).
+- **Token source:** `packages/ui/src/styles/globals.css` (`@import "tailwindcss"`, `@theme inline`). The landing module (`landing-experience.module.css`) reads the same variables.
 - **Web:** `apps/web/app/globals.css` imports UI CSS and declares `@source` towards `packages/ui` and web folders (correct prod purge).
 - **Next:** `transpilePackages: ["@allaboard/ui"]` in `next.config.ts`.
 - **No** `tailwind.config` exported by UI package (v4 anti-pattern).
@@ -86,7 +86,7 @@ flowchart TD
 
 - Route group `app/(app)/`: shared chrome (header + nav).
 - `/health` stays **outside** `(app)`.
-- `MarketingPageShell`: centred content **inside** pages (home, help) — see [app-shell.md](app-shell.md).
+- `Page` + `PageHeader` (`@allaboard/ui/components/page-header`): frame and title **inside** pages, same left edge everywhere. See [art-direction.md](art-direction.md).
 
 ---
 

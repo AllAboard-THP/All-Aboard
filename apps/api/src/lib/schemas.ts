@@ -1,4 +1,9 @@
 import { z } from "zod";
+import type { FeedType } from "@allaboard/types";
+import {
+  AVATAR_MAX_BASE64_LENGTH,
+  AVATAR_MIME_TYPES,
+} from "../services/avatar-upload-rules.js";
 
 export const createHelpRequestBodySchema = z.object({
   title: z.string().min(1).max(500),
@@ -45,6 +50,8 @@ export const updateResponseBodySchema = z
   });
 
 export type FeedQueryParams = {
+  /** `requests` unless asked otherwise, and whenever a subject or a tag is on (slice 18). */
+  type: FeedType;
   page: number;
   limit: number;
   offset: number;
@@ -70,11 +77,9 @@ export const updateUserMeBodySchema = z
     message: "at_least_one_field",
   });
 
-const AVATAR_MAX_BASE64_LENGTH = Math.ceil((5 * 1024 * 1024 * 4) / 3);
-
 export const uploadAvatarBodySchema = z.object({
   imageBase64: z.string().min(1).max(AVATAR_MAX_BASE64_LENGTH),
-  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  mimeType: z.enum(AVATAR_MIME_TYPES),
 });
 
 export type PublicUserTab = "posts" | "responses";
@@ -213,6 +218,11 @@ export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams 
     Math.max(1, Number.parseInt(String(query.limit ?? "100"), 10) || 100),
   );
   const includeRaw = String(query.include ?? "");
+  const text = (value: unknown) =>
+    typeof value === "string" && value.trim() ? value.trim() : undefined;
+  const subjectSlug = text(query.subject)?.toLowerCase();
+  const tag = text(query.tag)?.toLowerCase();
+  const mixed = !subjectSlug && !tag && (query.type === "all" || query.type === "projects");
   const includeWidgets =
     includeRaw === "widgets" || includeRaw.split(",").includes("widgets");
 
@@ -220,18 +230,10 @@ export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams 
     page,
     limit,
     offset: (page - 1) * limit,
-    subjectSlug:
-      typeof query.subject === "string" && query.subject.trim()
-        ? query.subject.trim().toLowerCase()
-        : undefined,
-    tag:
-      typeof query.tag === "string" && query.tag.trim()
-        ? query.tag.trim().toLowerCase()
-        : undefined,
-    q:
-      typeof query.q === "string" && query.q.trim()
-        ? query.q.trim()
-        : undefined,
+    type: mixed ? (query.type as FeedType) : "requests",
+    subjectSlug,
+    tag,
+    q: text(query.q),
     includeWidgets,
   };
 }
@@ -354,12 +356,16 @@ export const validateMissionApplicationBodySchema = z.object({
 export const PROJECT_TITLE_MAX = 120;
 export const PROJECT_SUMMARY_MAX = 280;
 export const PROJECT_BODY_MAX = 20_000;
+export const PROJECT_COVER_ALT_MAX = 140;
 
 const projectFields = {
   title: z.string().trim().min(3).max(PROJECT_TITLE_MAX),
   summary: z.string().trim().min(10).max(PROJECT_SUMMARY_MAX),
   bodyMarkdown: optionalText(PROJECT_BODY_MAX),
   githubRepoUrl: githubRepoUrlSchema.nullable().optional(),
+  /** Checked by `parseDemoUrl`, which answers `invalid_demo_url`. */
+  demoUrl: z.string().nullable().optional(),
+  coverAlt: optionalText(PROJECT_COVER_ALT_MAX),
   skillIds: z.array(z.string().uuid()).max(10).optional(),
   /** The body comes from the GitHub README import: sets `readme_imported_at`. */
   readmeImported: z.boolean().optional(),
@@ -373,9 +379,12 @@ export const updateProjectBodySchema = z.object({
   summary: projectFields.summary.optional(),
 });
 
-/** `PUT /projects/:id/vote`: skills the voter vouches for (slice 7). */
+/** `PUT /projects/:id/vote`: skills the voter vouches for (slice 7), team to include (slice 10). */
 export const projectVoteBodySchema = z
-  .object({ skillIds: z.array(z.string().uuid()).max(10).optional() })
+  .object({
+    skillIds: z.array(z.string().uuid()).max(10).optional(),
+    includeTeam: z.literal(true).optional(),
+  })
   .strict();
 
 /** `GET /projects`: hub list (projects.md, slice 6). */
@@ -384,10 +393,72 @@ export const projectsListQuerySchema = z.object({
   skill: z.string().trim().min(1).max(100).optional(),
   /** Only projects looking for help (slice 8). */
   help: z.literal("1").optional(),
+  /** Only projects with an open spot; `skill` is then one its spots want (slice 17). */
+  spots: z.literal("1").optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
+/** `POST /projects/:id/contributors` */
+export const inviteContributorBodySchema = z.object({ userId: z.string().uuid() }).strict();
+
+/** `PATCH /projects/:id/contributors/me` */
+export const updateMyContributionBodySchema = z
+  .object({
+    status: z.enum(["accepted", "declined", "left"]).optional(),
+    skillIds: z.array(z.string().uuid()).max(10).optional(),
+  })
+  .strict()
+  // Skills go with an acceptance, or alone; never with a refusal or a departure.
+  .refine((body) =>
+    body.skillIds ? !body.status || body.status === "accepted" : Boolean(body.status),
+  );
+
+/** `PATCH /projects/:id/contributors/:userId` (slice 16) */
+export const confirmContributorBodySchema = z.object({ confirmed: z.literal(true) }).strict();
+
+const projectSpotFields = {
+  title: z.string().trim().min(3).max(80),
+  description: z.string().trim().min(10).max(500),
+  skillIds: z.array(z.string().uuid()).max(5).optional(),
+};
+
+/** `POST /projects/:id/spots` (slice 16) */
+export const createProjectSpotBodySchema = z.object(projectSpotFields).strict();
+
+/** `PATCH /projects/:id/spots/:spotId`: the fields, or the status alone. */
+export const updateProjectSpotBodySchema = z.union([
+  z.object({ status: z.enum(["open", "closed"]) }).strict(),
+  z.object(projectSpotFields).partial().strict(),
+]);
+
+/** `PUT /projects/:id/spots/:spotId/application` */
+export const applyToProjectSpotBodySchema = z
+  .object({ message: z.string().trim().min(10).max(500) })
+  .strict();
+
+/** `PATCH /projects/:id/applications/:applicationId` */
+export const answerProjectApplicationBodySchema = z
+  .object({ status: z.enum(["accepted", "declined"]) })
+  .strict();
+
+/** `POST` and `PATCH /projects/:id/updates` (slice 19). Line breaks are kept, one blank line at most. */
+export const projectUpdateBodySchema = z
+  .object({
+    body: z
+      .string()
+      .max(5000)
+      .transform((text) => text.replace(/\r\n?/g, "\n").replace(/\n\s*\n/g, "\n\n").trim())
+      .pipe(z.string().min(10).max(500)),
+  })
+  .strict();
+
 /** `GET /projects/readme?repo=` */
+/** AI help of the form (projects.md, slice 20). */
+export const suggestProjectBodySchema = z.object({
+  text: z.string().trim().min(100).max(PROJECT_BODY_MAX),
+  locale: z.enum(["fr", "en"]),
+});
+
 export const projectReadmeQuerySchema = z.object({
   repo: githubRepoUrlSchema,
 });

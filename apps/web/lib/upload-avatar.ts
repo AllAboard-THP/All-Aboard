@@ -1,43 +1,30 @@
-import type {
-  DeleteAvatarResponse,
-  UploadAvatarResponse,
-} from "@allaboard/types";
+import type { UploadAvatarResponse } from "@allaboard/types";
 
-export type UploadAvatarResult =
-  | { ok: true; avatarUrl: string }
-  | { ok: false; code: string };
+import { throwFromApiResponse } from "@/lib/map-api-error";
 
-export async function uploadAvatar(file: Blob): Promise<UploadAvatarResult> {
+/** Saves the photo of the current member and returns its address. */
+export async function uploadAvatar(photo: Blob): Promise<string> {
   const formData = new FormData();
-  formData.append("file", file, "avatar.jpg");
+  formData.append("file", photo, "avatar.jpg");
 
   const res = await fetch("/api/users/me/avatar", {
     method: "POST",
     credentials: "include",
     body: formData,
   });
-
+  const text = await res.text();
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as {
-      error?: string;
-    } | null;
-    return { ok: false, code: body?.error ?? "upload_failed" };
+    throwFromApiResponse(res.status, text);
   }
-
-  const data = (await res.json()) as UploadAvatarResponse;
-  return { ok: true, avatarUrl: data.avatarUrl };
+  return (JSON.parse(text) as UploadAvatarResponse).avatarUrl;
 }
 
-export async function deleteAvatar(): Promise<boolean> {
+export async function deleteAvatar(): Promise<void> {
   const res = await fetch("/api/users/me/avatar", {
     method: "DELETE",
     credentials: "include",
   });
-
   if (!res.ok) {
-    return false;
+    throwFromApiResponse(res.status, await res.text());
   }
-
-  const data = (await res.json()) as DeleteAvatarResponse;
-  return data.ok === true;
 }

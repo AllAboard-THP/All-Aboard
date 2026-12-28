@@ -3,15 +3,17 @@
 import { useEffect, useState } from "react";
 import type { AuthMeResponse } from "@allaboard/types";
 
+import { Card, CardContent } from "@allaboard/ui/components/card";
+import { Skeleton } from "@allaboard/ui/components/skeleton";
 import {
   OAuthOnboardingForm,
   type OAuthOnboardingSubmitInput,
 } from "@allaboard/ui/patterns/legacy-auth-patterns";
-import { LandingPageShell } from "@allaboard/ui/patterns/landing-page-shell";
 import { useLegacyLabels } from "@allaboard/ui/i18n/storybook-locale";
 
 import { useLocale } from "next-intl";
 
+import { AuthPageShell } from "@/components/features/auth-page-shell";
 import { useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { openLegalCgu } from "@/lib/open-legal-cgu";
@@ -74,16 +76,20 @@ function OAuthOnboardingBody() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[40vh] items-center justify-center text-muted-foreground">
-        …
-      </div>
+      <Card aria-busy="true">
+        <CardContent className="grid gap-4">
+          <Skeleton className="h-11" />
+          <Skeleton className="h-11" />
+          <Skeleton className="h-12" />
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-lg justify-center px-4 py-10">
       <OAuthOnboardingForm
         labels={labels}
+        header={false}
         initialFullName={profile?.fullName ?? profile?.displayName ?? ""}
         initialEducationLevel={profile?.educationLevel ?? ""}
         initialHeadline={profile?.headline ?? ""}
@@ -92,7 +98,6 @@ function OAuthOnboardingBody() {
         onSubmit={handleSubmit}
         onCguClick={() => openLegalCgu(locale)}
       />
-    </div>
   );
 }
 
@@ -100,8 +105,12 @@ export function OAuthOnboardingPage() {
   const labels = useLegacyLabels();
 
   return (
-    <LandingPageShell labels={labels} background="app">
+    <AuthPageShell
+      title={labels.auth.onboardingTitle}
+      accent={labels.auth.onboardingTitleAccent}
+      description={labels.auth.onboardingSubtitle}
+    >
       <OAuthOnboardingBody />
-    </LandingPageShell>
+    </AuthPageShell>
   );
 }

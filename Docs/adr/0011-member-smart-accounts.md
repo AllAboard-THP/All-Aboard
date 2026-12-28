@@ -126,6 +126,14 @@ Members give a +1 to another member's project ([projects.md](../product/projects
 - **Session keys** sign project +1s (`project_vote`), with the same cap as skill +1s and resource votes.
 - **Checked on testnet (2026-12-19, read-only):** `projectAtom` and the claim id equal the MultiVault's `calculateAtomId` and `calculateTripleId`.
 
+**Co-contributors (built 2026-12-25, [projects.md](../product/projects.md) slice 11).** One more triple per person, `(co-contributor) contributedTo (project)`, on the same project atom:
+
+- **When:** at the first +1 that includes them (outbox event `project_contributor.terms_requested`). Inviting or accepting costs nothing. Someone who left before the event is processed gets no claim. About 0.1 tTRUST per person and project, plus their person atom the first time.
+- **Cap:** 10 co-contributor claims over the life of a project (`terms_requested_at` holds the place), so that changing the team again and again does not spend without end. Beyond it there is no claim and no deposit; the +1 still counts in the app.
+- **Deposits:** a +1 makes one deposit per person it supports. The owner's stays a `project_vote` row; each co-contributor's is a `project_vote_contributor` row whose source is the `project_vote_contributors` id. These rows are reopened, never recreated: a redeem takes back everything an account holds on a claim, so one claim must keep one source. A team of 6 makes 6 calls, under the 10 of one operation, and session keys sign them.
+- **Leaving:** unsigned deposits are cancelled. The claim and the signed deposits stay as history, and a voter who withdraws later redeems them too.
+- **Checked on testnet (2026-12-25, read-only):** the co-contributor's claim id equals the MultiVault's `calculateTripleId`.
+
 Rejected:
 
 - `(project) hasTag (useful)`, as for resources: a project +1 vouches for the person's work, not for a document. `contributedTo` keeps the person as subject, so a reader goes from the person to their projects.

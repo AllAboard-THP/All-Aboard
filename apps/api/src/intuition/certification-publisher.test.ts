@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { and, eq } from "drizzle-orm";
+import { and, DrizzleQueryError, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { certificationTerms } from "@allaboard/blockchain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -240,6 +240,27 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       const published = await loadCertification(cert.id);
       expect(published.publishError).toBeNull();
       expect(published.nextPublishAt).toBeNull();
+    });
+
+    it("keeps SQL out of the error shown to admins", async () => {
+      const cert = await giveCertification(
+        await createUser("sql-recipient"),
+        await createUser("sql-attester"),
+      );
+      const { chain } = fakeChain();
+      chain.isTermCreated = async () => {
+        throw new DrizzleQueryError('select "secret" from "users"', ["param"]);
+      };
+      const logged: unknown[] = [];
+
+      const result = await processCertificationEvents(db, chain, {
+        profileOrigin: ORIGIN,
+        onlyCertificationIds: [cert.id],
+        log: (event, data) => logged.push([event, data]),
+      });
+      expect(result.errors).toBe(1);
+      expect((await loadCertification(cert.id)).publishError).toBe("database_error");
+      expect(JSON.stringify(logged)).toContain("Failed query");
     });
 
     it("publishes a +1 given again after being withdrawn unpublished", async () => {

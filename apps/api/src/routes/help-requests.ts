@@ -27,6 +27,7 @@ import {
   userAuthorIdKeys,
 } from "../lib/auth-helpers.js";
 import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import {
   contentShouldBeFlagged,
   moderationContentFromFields,
@@ -34,6 +35,7 @@ import {
 import { loadHelpRequestRow } from "../lib/help-request-query.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
 import { loadRequestProjects } from "../lib/project-help.js";
+import { isProjectContributor } from "../lib/project-team.js";
 import {
   authorProfileFor,
   loadAuthorProfiles,
@@ -139,9 +141,7 @@ export function registerHelpRequestRoutes(
       const filterByCertifications = query.filterByCertifications === "true";
 
       if (filterByCertifications) {
-        try {
-          await request.jwtVerify();
-        } catch {
+        if (!(await verifySession(request, db))) {
           return reply.code(401).send({ error: "unauthorized" });
         }
         const user = getJwtUser(request);
@@ -152,7 +152,7 @@ export function registerHelpRequestRoutes(
       }
 
       const { id } = request.params as { id: string };
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -174,19 +174,20 @@ export function registerHelpRequestRoutes(
         );
       } else {
         try {
-          await request.jwtVerify();
-          const jwtUser = getJwtUser(request);
-          const authUser = await resolveAuthenticatedUser(
-            db,
-            jwtUser.sub,
-            jwtUser.role,
-          );
-          if (authUser) {
-            viewerAuthorKeys = userAuthorIdKeys(authUser);
+          if (await verifySession(request, db)) {
+            const jwtUser = getJwtUser(request);
+            const authUser = await resolveAuthenticatedUser(
+              db,
+              jwtUser.sub,
+              jwtUser.role,
+            );
+            if (authUser) {
+              viewerAuthorKeys = userAuthorIdKeys(authUser);
+            }
+            viewerIsAdmin = isAdminRole(
+              roleFromJwtClaims(jwtUser.sub, jwtUser.role),
+            );
           }
-          viewerIsAdmin = isAdminRole(
-            roleFromJwtClaims(jwtUser.sub, jwtUser.role),
-          );
         } catch {
           /* public */
         }
@@ -216,16 +217,18 @@ export function registerHelpRequestRoutes(
         .where(eq(responses.helpRequestId, id))
         .orderBy(responses.createdAt);
 
-      let visibleRows = viewerIsAdmin
+      // Moderation first: every later filter and count starts from these rows.
+      const allowedRows = viewerIsAdmin
         ? responseRows
         : responseRows.filter((r) => !r.flaggedForModeration);
+      let visibleRows = allowedRows;
       if (filterByCertifications) {
         const certByAuthorId = await certificationTagsByAuthorIds(
           db,
-          responseRows.map((r) => r.authorId),
+          allowedRows.map((r) => r.authorId),
         );
         const requestTags = loaded.helpRequest.tags ?? [];
-        visibleRows = responseRows.filter((r) =>
+        visibleRows = allowedRows.filter((r) =>
           responseVisibleUnderCertificationFilter(
             r.authorId,
             loaded.helpRequest.authorId,
@@ -258,7 +261,7 @@ export function registerHelpRequestRoutes(
           ? {
               certificationFilter: {
                 applied: true as const,
-                totalCount: responseRows.length,
+                totalCount: allowedRows.length,
                 visibleCount: visibleRows.length,
               },
             }
@@ -287,7 +290,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      // Only the owner can say their project needs help (projects.md, slice 8).
+      // Only the team can say its project needs help (projects.md, slices 8 and 9).
       let project: { id: string; title: string } | undefined;
       if (parsed.data.projectId) {
         const [row] = await db
@@ -298,7 +301,10 @@ export function registerHelpRequestRoutes(
         if (!row) {
           return reply.code(400).send({ error: "invalid_project" });
         }
-        if (row.ownerId !== authUser.id) {
+        if (
+          row.ownerId !== authUser.id &&
+          !(await isProjectContributor(db, row.id, authUser.id))
+        ) {
           return reply.code(403).send({ error: "project_not_owned" });
         }
         project = { id: row.id, title: row.title };
@@ -413,7 +419,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -536,7 +542,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -579,6 +585,9 @@ export function registerHelpRequestRoutes(
       const parsed = createResponseBodySchema.safeParse(request.body);
       if (!parsed.success) {
         return reply.code(400).send({ error: "invalid_body" });
+      }
+      if (!isUuid(id)) {
+        return reply.code(404).send({ error: "not_found" });
       }
       const helpRows = await db
         .select({ id: helpRequests.id })
@@ -646,6 +655,9 @@ export function registerHelpRequestRoutes(
       const parsed = updateResponseBodySchema.safeParse(request.body);
       if (!parsed.success) {
         return reply.code(400).send({ error: "invalid_body" });
+      }
+      if (!isUuid(responseId)) {
+        return reply.code(404).send({ error: "not_found" });
       }
       const rows = await db
         .select()
@@ -720,7 +732,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      const loaded = await loadHelpRequestRow(db, id);
+      const loaded = isUuid(id) ? await loadHelpRequestRow(db, id) : null;
       if (!loaded || loaded.helpRequest.deletedAt) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -757,6 +769,9 @@ export function registerHelpRequestRoutes(
         id: string;
         responseId: string;
       };
+      if (!isUuid(responseId)) {
+        return reply.code(404).send({ error: "not_found" });
+      }
       const rows = await db
         .select()
         .from(responses)

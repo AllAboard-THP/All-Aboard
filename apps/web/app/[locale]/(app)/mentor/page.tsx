@@ -7,6 +7,7 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
+import { Page } from "@allaboard/ui/components/page-header";
 
 import { MentorDashboardContent } from "@/components/features/mentor-dashboard-content";
 import { Link } from "@/i18n/navigation";
@@ -30,27 +31,27 @@ export default async function MentorDashboardPage() {
 
   if (!token) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert data-testid="mentor-unauthenticated">
           <AlertTitle>{t("loginRequiredTitle")}</AlertTitle>
           <AlertDescription>
             {t.rich("loginRequiredDescription", {
               link: () => (
-                <Link href="/login" className="text-primary underline">
+                <Link href="/login" className="link">
                   {t("loginRequiredLink")}
                 </Link>
               ),
             })}
           </AlertDescription>
         </Alert>
-      </div>
+      </Page>
     );
   }
 
   const meResult = await fetchAuthMe(token);
   if (!meResult.ok || !isMentorRole(meResult.data.role)) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert variant="destructive" data-testid="mentor-forbidden">
           <AlertTitle>{t("forbiddenTitle")}</AlertTitle>
           <AlertDescription>
@@ -64,12 +65,12 @@ export default async function MentorDashboardPage() {
             })}
           </AlertDescription>
         </Alert>
-        <div className="mt-4">
+        <div>
           <Button variant="outline" asChild>
             <Link href="/feed">{tFeed("backToFeed")}</Link>
           </Button>
         </div>
-      </div>
+      </Page>
     );
   }
 
@@ -80,7 +81,6 @@ export default async function MentorDashboardPage() {
 
   return (
     <MentorDashboardContent
-      userId={meResult.data.userId}
       dashboard={dashboardResult.ok ? dashboardResult.data : null}
       dashboardError={dashboardResult.ok ? null : dashboardResult.error}
       feed={feedResult.ok ? feedResult.data : null}

@@ -4,17 +4,17 @@
 
 Related: [projects.md](projects.md) (source of truth for what is specified and built).
 
-| # | Idea | Effort | State on 2026-12-22 |
+| # | Idea | Effort | State on 2026-12-27 |
 |---|------|--------|---------------------|
 | 1 | Public, shareable project page | S | Built (slice 5) |
 | 2 | Fill the `/projects` page | S | Built (slice 6; "looking for help" filter in slice 8) |
-| 3 | A more visual page | S | To do |
+| 3 | A more visual page | S | Built: demo link and reports, cover and share image ([slices 12 and 13](projects.md#slices-12-and-13--a-more-visual-page-specified-2026-12-25)). No demo video |
 | 4 | +1 by skill | M | Built (slice 7) |
-| 5 | Verified GitHub repository | M | To do |
-| 6 | "This project is looking for help" | M | Built ([slice 8](projects.md#slice-8--looking-for-help-specified-2026-12-22)): linked help request. Contribution spots wait for idea 7 |
-| 7 | Co-contributors | M | To do |
-| 8 | Project news in the feed | M | To do |
-| 9 | AI help when filling in a project | S | To do |
+| 5 | Verified GitHub repository | M | Built ([slices 14 and 15](projects.md#slices-14-and-15--a-verified-repository-specified-2026-12-25)): the member connects GitHub, instead of a link in the README |
+| 6 | "This project is looking for help" | M | Built ([slice 8](projects.md#slice-8--looking-for-help-specified-2026-12-22)): linked help request. Open spots: applications and hub filter built ([slices 16 and 17](projects.md#slices-16-and-17--open-spots-specified-2026-12-26)) |
+| 7 | Co-contributors | M | Built: the team, +1 for the team, their claims on Intuition ([slices 9 to 11](projects.md#slices-9-to-11--co-contributors-specified-2026-12-23)) |
+| 8 | Project news in the feed | M | Built: new projects, open spots, updates from the team ([slices 18 and 19](projects.md#slices-18-and-19--projects-in-the-feed-specified-2026-12-26)). No +1 milestone |
+| 9 | AI help when filling in a project | M | Built, on dev, next on staging ([slice 20](projects.md#slice-20--ai-help-for-the-form-specified-2026-12-27)): a summary and skills from the description, through `apps/agent` and Claude |
 
 Effort: S (small), M (medium), L (large).
 
@@ -94,4 +94,4 @@ Start with a trio, in this order (all three are built since):
 2. **The `/projects` page (idea 2)**: it finally gives the navigation entry some content.
 3. **The +1 by skill (idea 4)**: it gives the vote meaning and feeds the CV, which is the promise of the product.
 
-Next would come "looking for help" (idea 6) and co-contributors (idea 7), which turn projects into activity rather than a showcase.
+Next came "looking for help" (idea 6, built) and co-contributors (idea 7, specified on 2026-12-23), which turn projects into activity rather than a showcase.

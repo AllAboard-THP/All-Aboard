@@ -7,6 +7,8 @@ import {
   AlertTitle,
 } from "@allaboard/ui/components/alert";
 import { Button } from "@allaboard/ui/components/button";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Page } from "@allaboard/ui/components/page-header";
 
 import { UserPublicContent } from "@/components/features/user-public-content";
 import { Link } from "@/i18n/navigation";
@@ -73,13 +75,28 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
   const result = await fetchPublicUser(id, pageParams);
 
   if (result.ok) {
-    const [certifications, experiencesResult, projectsResult, resourceScoreResult] =
+    const lookingAtSomeoneElse = viewerId !== null && viewerId !== id;
+    const [certifications, experiencesResult, projectsResult, resourceScoreResult, viewerProjects] =
       await Promise.all([
         loadCertifications(id, token, viewerId),
         fetchUserExperiences(id),
         fetchUserProjects(id),
         fetchUserResourceScore(id),
+        lookingAtSomeoneElse ? fetchUserProjects(viewerId!) : null,
       ]);
+    // The viewer's own projects this member is not on yet (projects.md, slice 9).
+    const inviteProjects =
+      viewerProjects?.ok ?
+        viewerProjects.data.items
+          .filter(
+            (project) =>
+              project.owner.id === viewerId &&
+              ![...project.contributors, ...project.newContributors].some(
+                (person) => person.id === id,
+              ),
+          )
+          .map((project) => ({ id: project.id, title: project.title }))
+      : [];
     return (
       <UserPublicContent
         userId={id}
@@ -90,37 +107,39 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
         experiences={experiencesResult.ok ? experiencesResult.data.items : null}
         projects={projectsResult.ok ? projectsResult.data.items : null}
         resourceScore={resourceScoreResult.ok ? resourceScoreResult.data : null}
+        inviteProjects={inviteProjects}
       />
     );
   }
 
   if (result.status === 404 || result.error === "not_found") {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
-        <Alert variant="destructive" data-testid="user-not-found">
-          <AlertTitle>{t("notFoundTitle")}</AlertTitle>
-          <AlertDescription>{t("notFoundDescription", { id })}</AlertDescription>
-        </Alert>
-        <div className="mt-4">
-          <Button variant="outline" asChild>
-            <Link href="/">{tFeed("backToFeed")}</Link>
-          </Button>
-        </div>
-      </div>
+      <Page>
+        <EmptyState
+          data-testid="user-not-found"
+          title={t("notFoundTitle")}
+          description={t("notFoundDescription")}
+          action={
+            <Link href="/" className="link">
+              {tFeed("backToFeed")}
+            </Link>
+          }
+        />
+      </Page>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-6">
+    <Page>
       <Alert variant="destructive" data-testid="user-load-error">
         <AlertTitle>{t("loadErrorTitle")}</AlertTitle>
         <AlertDescription>{result.error}</AlertDescription>
       </Alert>
-      <div className="mt-4">
+      <div>
         <Button variant="outline" asChild>
           <Link href="/">{tFeed("backToFeed")}</Link>
         </Button>
       </div>
-    </div>
+    </Page>
   );
 }

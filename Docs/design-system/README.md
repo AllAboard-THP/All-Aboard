@@ -1,6 +1,6 @@
 # Design system — canonical documentation
 
-**Last updated:** 2026-05-20  
+**Last updated:** 2026-12-23  
 **Architecture decision:** [ADR 0002](../adr/0002-design-system-monorepo.md)  
 **Agents:** [AGENTS.md](../../AGENTS.md) (Design system + verify sections)
 
@@ -12,6 +12,7 @@ This folder is the **source of truth** for contributing to the All-Aboard design
 
 | Type | Document | When to read |
 |------|----------|--------------|
+| **Reference** | [art-direction.md](art-direction.md) | Palette, type, surfaces, motion, which component to use |
 | **Explanation** | [architecture.md](architecture.md) | Why three packages (`ui`, `storybook`, `web`) |
 | **How-to** | [contributor-guide.md](contributor-guide.md) | Add a shadcn component, a story, consume in Next |
 | **How-to** | [app-shell.md](app-shell.md) | Change navigation / app layout (#25) |
@@ -78,7 +79,8 @@ git remote set-url origin git@github.com:AllAboard-THP/All-Aboard.git
 3. **Storybook** → config in `apps/storybook`; stories in `packages/ui`.
 4. **`@allaboard/ui`** must not depend on `@allaboard/types`.
 5. **ESLint:** no `apps/storybook` import from `web`, no `apps/*` import from `ui`.
-6. Graphify: regenerated only on `Dev` after merges, never in a feature branch (see [verification-and-ci.md](verification-and-ci.md#graphify-codebase-map)).
+6. **Look** → the landing is the reference: shared tokens and components, no local colour ([art-direction.md](art-direction.md)).
+7. Graphify: regenerated only on `Dev` after merges, never in a feature branch (see [verification-and-ci.md](verification-and-ci.md#graphify-codebase-map)).
 
 ---
 

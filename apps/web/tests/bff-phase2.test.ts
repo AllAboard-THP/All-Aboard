@@ -15,6 +15,8 @@ vi.mock("@/lib/api-server", async (importOriginal) => {
   };
 });
 
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
+
 vi.mock("next/headers", () => ({
   cookies: vi.fn(),
 }));

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@allaboard/types";
 
 import { parseAdminChatReportsResponse, parseMessagesListResponse } from "@/lib/api-server";
-import { asDeletedMessage, parseMessageDeletedEvent } from "@/lib/chat-safety-client";
+import {
+  applyMessageDeletion,
+  applyMessageEdit,
+  asDeletedMessage,
+  parseMessageDeletedEvent,
+} from "@/lib/chat-safety-client";
 import { mapApiError } from "@/lib/map-api-error";
 
 const video: ChatMessage = {
@@ -35,6 +40,44 @@ describe("chat safety client (#241)", () => {
     });
     expect(parseMessageDeletedEvent(video)).toBeNull();
     expect(parseMessageDeletedEvent({ type: "message.deleted", messageId: 3 })).toBeNull();
+  });
+
+  it("edits and deletes a message in the replies that quote it too", () => {
+    const text = (id: string, body: string, replyTo?: string): ChatMessage => ({
+      id,
+      kind: "text",
+      body,
+      userId: "u1",
+      userName: "Bob",
+      createdAt: "2026-12-18T10:00:00Z",
+      type: "message",
+      ...(replyTo
+        ? {
+            replyTo: {
+              id: replyTo,
+              userId: "u1",
+              userName: "Bob",
+              kind: "text",
+              deleted: false,
+              excerpt: `Text of ${replyTo}`,
+            },
+          }
+        : {}),
+    });
+    const list = [text("a", "Text of a"), text("b", "On a", "a"), text("c", "On b", "b")];
+
+    // Cut like `excerptOf` in the API: 140 characters, then an ellipsis.
+    const edited = applyMessageEdit(list, { id: "a", body: "x".repeat(150), editedAt: "later" });
+    expect(edited[0]).toMatchObject({ body: "x".repeat(150), editedAt: "later" });
+    expect(edited[1]!.replyTo!.excerpt).toBe(`${"x".repeat(140)}…`);
+    expect(edited[1]!.body).toBe("On a");
+    expect(edited[2]).toBe(list[2]);
+
+    const deleted = applyMessageDeletion(list, "a", "later");
+    expect(deleted[0]!.body).toBeUndefined();
+    expect(deleted[1]!.replyTo).toMatchObject({ id: "a", userName: "Bob", deleted: true });
+    expect(deleted[1]!.replyTo!.excerpt).toBeUndefined();
+    expect(deleted[2]).toBe(list[2]);
   });
 
   it("turns a message into its placeholder", () => {

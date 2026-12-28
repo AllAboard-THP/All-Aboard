@@ -13,7 +13,7 @@ type LandingRegisterBodyProps = {
   onCguClick?: () => void;
 };
 
-/** Dedicated register form body — centered card on app mesh. */
+/** Dedicated register form body. */
 export function LandingRegisterBody({
   labels,
   submitting = false,
@@ -36,7 +36,7 @@ export function LandingRegisterBody({
     (() => legacyDemoToast(labels.auth.continueWithGoogle));
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-1 items-center justify-center px-4 py-4 sm:py-6">
+    <div className="mx-auto flex w-[min(100%-2.5rem,82rem)] flex-1 items-center py-10 sm:w-[min(100%-6rem,82rem)]">
       <DedicatedRegisterForm
         labels={labels}
         variant="landing"

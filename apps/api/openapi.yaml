@@ -7,8 +7,12 @@ info:
 
     Modération contenu (help-requests / réponses) : regex locale + denylist admin ;
     si détection locale, second avis via `apps/agent` `POST /moderation/evaluate` (Claude).
-    Variable API `MODERATION_CLAUDE_ENABLED` (défaut activé) ; fallback conservateur si agent indisponible.
-  version: 0.28.0
+    Variable API `AGENT_MODERATION_ENABLED=true` (désactivé par défaut) ; sans elle, ou si l'agent est
+    indisponible, un contenu détecté reste signalé.
+
+    Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
+    the server log. An id in the path that is not a UUID answers 404, like an unknown one.
+  version: 0.42.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -73,8 +77,19 @@ paths:
     get:
       operationId: getFeed
       tags: [feed]
-      summary: Liste des demandes d'aide (public, filtrable)
+      summary: Demandes d'aide et projets (public, filtrable)
+      description: |
+        `items` : demandes d'aide. Avec `type=all` ou `type=projects`, `projects` contient en plus
+        les projets de la page (tranche 18). Une page est découpée dans les deux listes triées ensemble,
+        plus récent d'abord : les remettre en ordre avec `items[].createdAt` et `projects[].news.date`.
       parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [all, requests, projects]
+            default: requests
+          description: "Ce que liste le fil. Avec `subject` ou `tag`, toujours les demandes seules"
         - name: subject
           in: query
           schema:
@@ -89,7 +104,7 @@ paths:
           in: query
           schema:
             type: string
-          description: Recherche titre/corps (ILIKE)
+          description: Recherche titre/corps (ILIKE). Pour les projets, titre et résumé
         - name: page
           in: query
           schema:
@@ -119,7 +134,7 @@ paths:
                 items:
                   - id: "550e8400-e29b-41d4-a716-446655440000"
                     title: "Comment déboguer une migration Rails ?"
-                    authorId: bob
+                    authorId: "7cc5b34a-a7d8-403a-a53c-6f8dfa2890dd"
                     createdAt: "2026-05-19T12:00:00.000Z"
                     tags: ["rails"]
         "503":
@@ -580,6 +595,132 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Base indisponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/me/avatar:
+    post:
+      operationId: uploadMyAvatar
+      tags: [users]
+      summary: Set the profile photo
+      description: |
+        The API crops the photo to a square, resizes it to 512 pixels, converts it to WebP and drops its
+        metadata. It replaces the previous one. `avatarUrl` holds a version, so browsers fetch the new photo.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [imageBase64, mimeType]
+              properties:
+                imageBase64:
+                  type: string
+                  description: The file in base64, 5 MB at most before encoding
+                mimeType:
+                  type: string
+                  enum: [image/jpeg, image/png, image/webp]
+      responses:
+        "200":
+          description: Photo saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [avatarUrl]
+                properties:
+                  avatarUrl:
+                    type: string
+                    format: uri
+        "400":
+          description: "`invalid_body`, `invalid_image`, or `image_too_small` (under 64 pixels)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Request larger than a 5 MB photo in base64
+        "503":
+          description: "`database_unavailable`, or `avatar_url_unconfigured` (production without `AVATAR_PUBLIC_BASE_URL`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteMyAvatar
+      tags: [users]
+      summary: Remove the profile photo
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Photo removed, or there was none
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "`database_unavailable`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /uploads/avatars/{fileName}:
+    get:
+      operationId: getAvatarImage
+      tags: [users]
+      summary: Profile photo of a member (public)
+      parameters:
+        - name: fileName
+          in: path
+          required: true
+          description: "`<user id>.webp`"
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Square photo, 512 pixels
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: "`avatar_not_found`"
           content:
             application/json:
               schema:
@@ -1125,7 +1266,7 @@ paths:
       description: |
         Applique la modération (regex + denylist, puis second avis agent si hit).
         Contenu flaggé : masqué du fil public jusqu'à approbation admin.
-        `projectId` : projet de l'auteur pour lequel il demande de l'aide (non modifiable ensuite).
+        `projectId` : projet dont l'auteur fait partie, pour lequel il demande de l'aide (non modifiable ensuite).
       security:
         - bearerAuth: []
       requestBody:
@@ -1154,7 +1295,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: "`project_not_owned` : le projet appartient à un autre membre"
+          description: "`project_not_owned` : l'auteur n'est pas dans l'équipe du projet"
           content:
             application/json:
               schema:
@@ -1631,8 +1772,8 @@ paths:
       tags: [me]
       summary: Compteurs de la barre latérale (JWT)
       description: >-
-        Messages non lus et demandes d'aide ayant reçu une réponse, calculés
-        par deux requêtes COUNT, sans charger les listes.
+        Messages non lus, demandes d'aide ayant reçu une réponse et invitations
+        à contribuer, calculés par des requêtes COUNT, sans charger les listes.
       security:
         - bearerAuth: []
       responses:
@@ -2295,6 +2436,8 @@ paths:
         `{ "type": "inbox.changed", "conversationId": "…" }` when a message is
         sent, edited or deleted in one of the viewer's conversations, or when
         the viewer reads one. The token is checked on connection only.
+        The socket closes with `4401` when the token is refused, and since 0.30.0
+        with `1011` on an unexpected error.
       security:
         - bearerAuth: []
       responses:
@@ -2495,6 +2638,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found`: the id is not a UUID. `message_not_found`: see `around` and `before`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Base indisponible
           content:
@@ -2554,6 +2703,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found`: the id is not a UUID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "503":
           description: Base indisponible
           content:
@@ -2590,6 +2745,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: Non participant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found`: the id is not a UUID"
           content:
             application/json:
               schema:
@@ -3440,6 +3601,7 @@ paths:
         dropped while a block holds; other frames are ignored.
         Clients ignore unknown `type` values.
         Fermeture : `4401` non authentifié, `4403` non participant, `4503` base indisponible.
+        Since 0.30.0: `1011` `internal_error` on an unexpected error, with the details in the server log only.
         Hub en mémoire — une instance API (mono-replica).
       parameters:
         - name: id
@@ -3565,6 +3727,103 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: "`report_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/project-reports:
+    get:
+      operationId: listAdminProjectReports
+      tags: [admin]
+      summary: Project reports (projects.md, slice 12)
+      description: Open ones first, then newest first, at most 200. Admin role required.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [open, resolved, dismissed, all]
+            default: open
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProjectReportsResponse"
+        "400":
+          description: "`invalid_status`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/project-reports/{id}:
+    patch:
+      operationId: updateAdminProjectReport
+      tags: [admin]
+      summary: Resolve, dismiss or reopen a project report
+      description: >
+        `deleteProject: true` (with `status: resolved` only) soft-deletes the
+        project, as `DELETE /projects/{id}` does, and closes its other open
+        reports. `removeCover: true` (same condition) takes the reported cover
+        off, if the project still shows it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminProjectReportBody"
+      responses:
+        "200":
+          description: Report updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateAdminProjectReportResponse"
+        "400":
+          description: "`invalid_body` (also `deleteProject` or `removeCover` without `resolved`)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`report_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`already_reported`: reopening it while the same member has a newer open report on this project. `cover_changed`: the project no longer shows the reported cover"
           content:
             application/json:
               schema:
@@ -4614,6 +4873,8 @@ paths:
         Projets non supprimés, 24 par page. `sort=recent` (défaut) : plus récents d'abord ;
         `sort=top` : plus de +1 actifs d'abord, puis plus récents. `skill` : slug ou id d'une compétence
         (inconnue : liste vide). `help=1` : seulement les projets qui cherchent de l'aide (tranche 8).
+        `spots=1` : seulement les projets qui ont une place à pourvoir ; `skill` est alors une compétence
+        cherchée par ces places, et non une compétence du projet (tranche 17).
       security:
         - bearerAuth: []
       parameters:
@@ -4628,6 +4889,11 @@ paths:
           schema:
             type: string
         - name: help
+          in: query
+          schema:
+            type: string
+            enum: ["1"]
+        - name: spots
           in: query
           schema:
             type: string
@@ -4659,7 +4925,8 @@ paths:
       tags: [projects]
       summary: Créer un projet (tout membre connecté)
       description: |
-        Titre, résumé et texte Markdown passent par la modération (`content_rejected`).
+        Titre, résumé, texte Markdown et lien de démo passent par la modération (`content_rejected`).
+        Lien de démo refusé : **400** `invalid_demo_url`.
         10 projets par membre sur 24 h glissantes (`rate_limited`).
       security:
         - bearerAuth: []
@@ -4757,18 +5024,81 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /projects/suggestions:
+    get:
+      operationId: getProjectSuggestionsAvailability
+      tags: [projects]
+      summary: Whether the project form can offer the AI help
+      description: |
+        True when the Agent answers and has a key for Claude, checked at most once a minute.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Availability
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSuggestionsAvailabilityResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: suggestProject
+      tags: [projects]
+      summary: A summary and skills proposed by an AI from the description of a project
+      description: |
+        The text goes to Claude (Anthropic) through the Agent, with the language and the active skills.
+        Nothing is saved. 10 requests per member and 500 for the whole site in a rolling 24 hours.
+        Answers within 15 seconds.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuggestProjectBody"
+      responses:
+        "200":
+          description: Suggestion, to be read by the member before publishing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuggestProjectResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "`suggestions_unavailable`: no Agent, or no usable answer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /projects/{id}/vote:
     parameters:
       - $ref: "#/components/parameters/ProjectId"
     put:
       operationId: voteForProject
       tags: [projects]
-      summary: +1 sur un projet (tout membre sauf le propriétaire)
+      summary: +1 sur un projet (tout membre hors de l'équipe)
       description: |
         Répéter le +1 ne change rien. 20 actions (+1, changement de compétences ou retrait) par membre
         sur 24 h glissantes. `skillIds` (tranche 7) : compétences du projet que le votant confirme ;
         remplace la liste ; absent = garder la liste actuelle. Écrit un événement `project_vote.changed`
-        (un par vote, réécrit à chaque changement, avec `skillIds`).
+        (un par vote, réécrit à chaque changement, avec `skillIds`). Un +1 soutient le propriétaire et les
+        co-contributeurs du moment ; il ne s'étend à un nouveau venu qu'avec `includeTeam` (tranche 10).
       security:
         - bearerAuth: []
       requestBody:
@@ -4850,7 +5180,7 @@ paths:
       operationId: updateProject
       tags: [projects]
       summary: Modifier un projet (propriétaire uniquement)
-      description: "`skillIds` remplace la liste des compétences ; `null` ou chaîne vide efface `bodyMarkdown` et `githubRepoUrl`."
+      description: "`skillIds` remplace la liste des compétences ; `null` ou chaîne vide efface `bodyMarkdown`, `githubRepoUrl` et `demoUrl`. **400** `invalid_demo_url` pour une adresse de démo refusée."
       security:
         - bearerAuth: []
       requestBody:
@@ -4926,11 +5256,1080 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /me/github:
+    get:
+      operationId: getMyGithubAccount
+      tags: [projects]
+      summary: GitHub account of the member (projects.md, slice 14)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The account, and whether the server has a GitHub app
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubAccountResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      operationId: updateMyGithubAccount
+      tags: [projects]
+      summary: Show or hide the account on the public profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [showOnProfile]
+              properties:
+                showOnProfile:
+                  type: boolean
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GithubAccountResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`github_not_linked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteMyGithubAccount
+      tags: [projects]
+      summary: Disconnect GitHub. The account and every proof it gave are deleted
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Nothing left, also when there was no account
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/github/connect:
+    get:
+      operationId: connectGithub
+      tags: [projects]
+      summary: Leave for GitHub, without scope
+      description: 10 times per member in a rolling hour.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: returnTo
+          in: query
+          schema:
+            type: string
+            maxLength: 300
+          description: Path of the web app to come back to. Anything else gives `/profile`
+      responses:
+        "302":
+          description: To GitHub
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "`github_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/github/callback:
+    get:
+      operationId: githubCallback
+      tags: [projects]
+      summary: Back from GitHub
+      description: >
+        Needs the session that left. Always redirects to `returnTo` with
+        `github=linked`, `denied`, `already_linked` or `failed`. The
+        authorisation is deleted on GitHub and no token is kept.
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        "302":
+          description: To the web app
+        "503":
+          description: "`github_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/repository/check:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      operationId: checkProjectRepository
+      tags: [projects]
+      summary: Check the repository now
+      description: Owner or co-contributor, for the whole team, 10 times per member in a rolling hour. A failing badge keeps its day.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Project with the result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `repository_not_linked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: "`github_unavailable`: nothing changed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: "`github_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/cover:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    put:
+      operationId: uploadProjectCover
+      tags: [projects]
+      summary: Add or replace the cover (projects.md, slice 13)
+      description: >
+        Owner only. The body is the picture: 5 MB at most, at least 800 × 450
+        pixels. It is cropped to 16:9 around the centre and loses its metadata.
+        Its description is `coverAlt` on the project. 20 uploads per member in
+        a rolling hour, refused files included.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+          image/webp:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Project with its new `cover.version`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          description: "`invalid_image`, `image_too_small`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`: not the owner"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: "`image_too_large`: over 5 MB, or over 60 million pixels"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteProjectCover
+      tags: [projects]
+      summary: Remove the cover
+      description: >
+        Owner or admin. After an admin removal, the owner reads
+        `coverRemovedByModeration` until they add another cover.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: No cover any more
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/cover/{version}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getProjectCover
+      tags: [projects]
+      summary: File of a cover
+      description: >
+        Public for the cover the project shows. An older one named by an open
+        report is served to admins only, without caching.
+      parameters:
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [page, thumb, share]
+            default: page
+          description: "`page` 1600 × 900 and `thumb` 480 × 270 in WebP, `share` 1200 × 630 in JPEG"
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "400":
+          description: "`invalid_query`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`cover_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/reports:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      operationId: createProjectReport
+      tags: [projects]
+      summary: Report a project (projects.md, slice 12)
+      description: >
+        Any member who is not on the team. One open report per member and
+        project, 10 reports per member in a rolling 24 hours. The report keeps
+        the title, summary and demo link of that moment. The team is not told.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectReportBody"
+      responses:
+        "201":
+          description: Report sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateProjectReportResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`own_project`: the owner or a co-contributor"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`already_reported`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/contributors:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: getProjectTeam
+      tags: [projects]
+      summary: Équipe et invitations (propriétaire ou admin, tranche 9)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Équipe
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTeamResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      operationId: inviteProjectContributor
+      tags: [projects]
+      summary: Inviter un co-contributeur (propriétaire)
+      description: |
+        5 co-contributeurs au plus, invitations en attente comprises ; 10 invitations par propriétaire
+        sur 24 h glissantes ; une invitation expire après 30 jours.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteContributorBody"
+      responses:
+        "201":
+          description: Équipe après l'invitation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTeamResponse"
+        "400":
+          description: "`invalid_body`, `self_invite`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`, `blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`already_invited`, `already_contributor`, `team_full`, `invitation_declined` (refus ou départ il y a moins de 30 jours)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/contributors/me:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    patch:
+      operationId: updateMyProjectContribution
+      tags: [projects]
+      summary: Accepter, refuser ou quitter
+      description: |
+        Accepter retire le +1 du membre sur ce projet, sans limite quotidienne. Quitter délie ses demandes
+        d'aide du projet. Répéter la même réponse ne change rien.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyContributionBody"
+      responses:
+        "200":
+          description: Projet après la réponse
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          description: "`invalid_body`, `skill_not_on_project`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`invitation_not_pending` (absente, annulée ou expirée), `not_contributor` (rien à quitter)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/contributors/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: confirmProjectContributor
+      tags: [projects]
+      summary: Say that a member who joined through a spot has contributed
+      description: Owner only, not an admin. From now on, +1s include them. It cannot be undone
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmContributorBody"
+      responses:
+        "200":
+          description: The team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTeamResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `contributor_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: removeProjectContributor
+      tags: [projects]
+      summary: Annuler une invitation ou retirer un co-contributeur (propriétaire ou admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Fait
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `contributor_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/updates:
+    post:
+      operationId: postProjectUpdate
+      tags: [projects]
+      summary: The team says how the project is going (slice 19)
+      description: |
+        The owner and the confirmed co-contributors. 3 per member in 24 hours, all projects together,
+        deleted ones included. Shows on the project page and in `GET /feed`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectUpdateBody"
+      responses:
+        "201":
+          description: The project, with the update
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`: not on the team, or not confirmed yet"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/updates/{updateId}:
+    patch:
+      operationId: editProjectUpdate
+      tags: [projects]
+      summary: The author corrects an update, while on the team (slice 19)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - name: updateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectUpdateBody"
+      responses:
+        "200":
+          description: The project. The update keeps its date and gains `editedAt`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `update_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteProjectUpdate
+      tags: [projects]
+      summary: The author, the owner or an admin deletes an update (slice 19)
+      description: Its text is erased. An open report keeps its copy.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - name: updateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `update_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/spots:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      operationId: openProjectSpot
+      tags: [projects]
+      summary: Open a spot (slice 16)
+      description: Owner only. It shows for 30 days
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectSpotBody"
+      responses:
+        "201":
+          description: Spots of the project, as its owner sees them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpotsResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `skill_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`too_many_spots` (3 open), `team_full` (no seat left for one more)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited` (10 per day, all projects)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/spots/{spotId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: spotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateProjectSpot
+      tags: [projects]
+      summary: Edit a spot, close it, or open it again for 30 days
+      description: Owner only. Closing it closes the applications to it
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectSpotBody"
+      responses:
+        "200":
+          description: Spots of the project, as its owner sees them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpotsResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `spot_not_found`, `skill_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`spot_filled`, `too_many_spots`, `team_full`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/spots/{spotId}/application:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: spotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: applyToProjectSpot
+      tags: [projects]
+      summary: Apply to a spot
+      description: Only the project's owner reads the message. An application waits 30 days
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyToProjectSpotBody"
+      responses:
+        "200":
+          description: Project, with the viewer's application on the spot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectResponse"
+        "400":
+          description: "`invalid_body`, `own_project`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`blocked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `spot_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`spot_not_open`, `already_contributor`, `already_invited`, `already_applied`, `application_declined`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited` (10 per day)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: withdrawProjectApplication
+      tags: [projects]
+      summary: Withdraw my application
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Withdrawn, and its message erased
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`project_not_found`, `application_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/applications:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      operationId: listProjectApplications
+      tags: [projects]
+      summary: Spots that are open, expired or closed for less than 30 days, with the applications waiting
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Spots, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpotsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`: owner only, not even an admin"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects/{id}/applications/{applicationId}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: answerProjectApplication
+      tags: [projects]
+      summary: Accept an application, or not
+      description: Owner only. Accepting adds the member to the team, not credited yet, withdraws their +1, fills the spot and closes the other applications to it
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerProjectApplicationBody"
+      responses:
+        "200":
+          description: Spots of the project, as its owner sees them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectSpotsResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`project_not_found`, `application_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`application_not_pending`, `team_full`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/project-applications:
+    get:
+      operationId: listMyProjectApplications
+      tags: [projects]
+      summary: My applications to spots
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Waiting ones, and the answers of the last 30 days, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyProjectApplicationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/project-applications/seen:
+    post:
+      operationId: markProjectAnswersSeen
+      tags: [projects]
+      summary: The answers were read
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: They leave `projectAnswers` in `GET /me/badges`
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/project-invitations:
+    get:
+      operationId: listMyProjectInvitations
+      tags: [projects]
+      summary: Invitations à contribuer en attente de ma réponse
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Invitations, plus récentes d'abord
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectInvitationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /users/{id}/projects:
     get:
       operationId: listUserProjects
       tags: [projects]
-      summary: Projets d'un profil (non supprimés)
+      summary: Projets d'un profil, créés ou en co-contribution (non supprimés)
+      description: With the member's own session, also those they joined through a spot and are not credited for yet
       parameters:
         - name: id
           in: path
@@ -5044,6 +6443,7 @@ components:
           type: string
         authorId:
           type: string
+          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid
@@ -5168,6 +6568,7 @@ components:
           type: string
         authorId:
           type: string
+          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid
@@ -5195,6 +6596,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HelpRequest"
+        projects:
+          type: array
+          description: With `type=all` or `projects`, the projects of this page (slice 18)
+          items:
+            $ref: "#/components/schemas/FeedProject"
         pagination:
           type: object
           required: [page, limit, total]
@@ -5215,6 +6621,49 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/HelpRequest"
+
+    FeedProject:
+      type: object
+      description: The line of a project in the feed, for its latest news (slice 18)
+      required: [project, news]
+      properties:
+        project:
+          type: object
+          required: [id, title, skills, voteCount, lookingForHelp, openSpots]
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            skills:
+              type: array
+              items:
+                $ref: "#/components/schemas/Skill"
+            voteCount:
+              type: integer
+            lookingForHelp:
+              type: boolean
+            openSpots:
+              type: array
+              items:
+                $ref: "#/components/schemas/ProjectOpenSpot"
+        news:
+          type: object
+          required: [kind, text, date, person]
+          properties:
+            kind:
+              type: string
+              enum: [created, spot, update]
+            text:
+              type: string
+              description: "`created`: the summary of the project. `spot`: the title of its newest open spot. `update`: its latest update (slice 19)"
+            date:
+              type: string
+              format: date-time
+              description: Creation of the project, of the spot or of the update. Opening a spot again, or editing an update, does not change it
+            person:
+              $ref: "#/components/schemas/MissionPerson"
 
     MentorFeedResponse:
       type: object
@@ -5258,6 +6707,11 @@ components:
           type: string
         authorId:
           type: string
+          format: uuid
+          description: Author's user id, as in `/users/{id}`.
+        authorDisplayName:
+          type: string
+          description: Author's display name (full name, or derived from the email).
         status:
           $ref: "#/components/schemas/ResourceStatus"
         subjectId:
@@ -5500,7 +6954,7 @@ components:
         projectId:
           type: string
           format: uuid
-          description: Projet de l'auteur (`invalid_project` 400, `project_not_owned` 403)
+          description: Projet dont l'auteur fait partie (`invalid_project` 400, `project_not_owned` 403)
 
     UpdateHelpRequestBody:
       type: object
@@ -5636,7 +7090,12 @@ components:
 
     MeBadgesResponse:
       type: object
-      required: [unreadMessages, answeredHelpRequests]
+      required:
+        - unreadMessages
+        - answeredHelpRequests
+        - projectInvitations
+        - projectApplications
+        - projectAnswers
       properties:
         unreadMessages:
           type: integer
@@ -5644,6 +7103,18 @@ components:
         answeredHelpRequests:
           type: integer
           minimum: 0
+        projectInvitations:
+          type: integer
+          minimum: 0
+          description: Invitations à contribuer à un projet, en attente de réponse
+        projectApplications:
+          type: integer
+          minimum: 0
+          description: Applications waiting for the viewer's answer, on their projects
+        projectAnswers:
+          type: integer
+          minimum: 0
+          description: Answers to the viewer's own applications, not seen yet
 
     LoginBody:
       type: object
@@ -6210,6 +7681,9 @@ components:
           type: string
         educationLevel:
           type: string
+        githubLogin:
+          type: string
+          description: GitHub user name, when the member shows it
         competenceSubjects:
           type: array
           items:
@@ -7042,6 +8516,227 @@ components:
         item:
           $ref: "#/components/schemas/AdminChatReport"
 
+    RepoProof:
+      type: object
+      description: Link of a member with a repository, confirmed by GitHub
+      required: [kind, verifiedAt]
+      properties:
+        kind:
+          type: string
+          enum: [owner, contributor]
+          description: "`owner`: on their own account and not a fork. `contributor`: it has commits of theirs"
+        commitCount:
+          type: integer
+          minimum: 1
+          description: "`contributor` only"
+        verifiedAt:
+          type: string
+          format: date-time
+
+    ProjectRepository:
+      type: object
+      description: What GitHub says of a public repository
+      required: [fullName]
+      properties:
+        fullName:
+          type: string
+        forkOf:
+          type: string
+        language:
+          type: string
+        license:
+          type: string
+          description: SPDX id
+        lastActivityAt:
+          type: string
+          format: date-time
+        archived:
+          type: boolean
+
+    ProjectRepoCheck:
+      type: object
+      description: For the owner and the co-contributors, on `GET /projects/{id}`, about their own proof
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [not_connected, pending, verified, failing, none]
+          description: "`failing`: the badge still shows, the check of the next day decides"
+        reason:
+          type: string
+          enum: [repository_missing, no_commits, fork_without_commits, account_missing]
+
+    GithubAccountResponse:
+      type: object
+      required: [configured, account]
+      properties:
+        configured:
+          type: boolean
+          description: False when the server has no GitHub app
+        account:
+          type: [object, "null"]
+          required: [login, showOnProfile, linkedAt]
+          properties:
+            login:
+              type: string
+            showOnProfile:
+              type: boolean
+            linkedAt:
+              type: string
+              format: date-time
+
+    ProjectReportReason:
+      type: string
+      enum: [inappropriate, spam, not_theirs, other]
+
+    ProjectReportStatus:
+      type: string
+      enum: [open, resolved, dismissed]
+
+    CreateProjectReportBody:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: "#/components/schemas/ProjectReportReason"
+        details:
+          type: string
+          maxLength: 1000
+
+    CreateProjectReportResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          type: object
+          required: [id, status, createdAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            status:
+              $ref: "#/components/schemas/ProjectReportStatus"
+            createdAt:
+              type: string
+              format: date-time
+
+    AdminProjectReport:
+      type: object
+      required: [id, reason, status, createdAt, reporter, project, reported]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reason:
+          $ref: "#/components/schemas/ProjectReportReason"
+        details:
+          type: string
+        status:
+          $ref: "#/components/schemas/ProjectReportStatus"
+        createdAt:
+          type: string
+          format: date-time
+        handledAt:
+          type: string
+          format: date-time
+        handledBy:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        reporter:
+          $ref: "#/components/schemas/AdminChatReportUser"
+        project:
+          type: object
+          description: The project today
+          required: [id, title, owner, deleted]
+          properties:
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            owner:
+              $ref: "#/components/schemas/AdminChatReportUser"
+            deleted:
+              type: boolean
+            repoProof:
+              $ref: "#/components/schemas/RepoProof"
+        reported:
+          type: object
+          description: What the reporter saw
+          required: [title, summary]
+          properties:
+            title:
+              type: string
+            summary:
+              type: string
+            demoUrl:
+              type: string
+              format: uri
+            cover:
+              type: object
+              description: Absent once its files are deleted
+              required: [version, current]
+              properties:
+                version:
+                  type: string
+                  format: uuid
+                current:
+                  type: boolean
+                  description: The project still shows it
+            updates:
+              type: array
+              maxItems: 5
+              description: Updates of that moment, newest first, even those deleted since (slice 19)
+              items:
+                type: object
+                required: [body, createdAt]
+                properties:
+                  body:
+                    type: string
+                  createdAt:
+                    type: string
+                    format: date-time
+                  author:
+                    type: object
+                    description: Absent once the account is deleted
+                    required: [id, displayName, email]
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      displayName:
+                        type: string
+                      email:
+                        type: string
+
+    AdminProjectReportsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminProjectReport"
+
+    UpdateAdminProjectReportBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/ProjectReportStatus"
+        deleteProject:
+          type: boolean
+        removeCover:
+          type: boolean
+
+    UpdateAdminProjectReportResponse:
+      type: object
+      required: [item]
+      properties:
+        item:
+          $ref: "#/components/schemas/AdminProjectReport"
+
     ConversationSearchHit:
       type: object
       required: [conversationId, otherParticipant, messageId, source, authorId, authorName, messageKind, createdAt, excerpt, highlights]
@@ -7190,6 +8885,7 @@ components:
             - flaggedCount
             - pendingSubjectRequests
             - pendingResources
+            - openProjectReports
           properties:
             totalUsers:
               type: integer
@@ -7200,6 +8896,8 @@ components:
             pendingSubjectRequests:
               type: integer
             pendingResources:
+              type: integer
+            openProjectReports:
               type: integer
         recentHelpRequests:
           type: array
@@ -8039,8 +9737,14 @@ components:
 
     ProjectVoteResponse:
       type: object
-      required: [voteCount, viewerHasVoted, skillVouches, viewerVouchedSkillIds]
+      required: [voteCount, viewerHasVoted, skillVouches, viewerVouchedSkillIds, viewerVoteMissingIds]
       properties:
+        viewerVoteMissingIds:
+          type: array
+          description: Co-contributeurs (ids de membres) que le +1 actif n'inclut pas (tranche 10)
+          items:
+            type: string
+            format: uuid
         skillVouches:
           type: array
           items:
@@ -8061,12 +9765,359 @@ components:
       type: object
       additionalProperties: false
       properties:
+        includeTeam:
+          type: boolean
+          enum: [true]
+          description: |
+            Ajoute à un +1 actif les membres arrivés depuis (une action de la limite quotidienne).
+            Un nouveau +1 inclut toujours toute l'équipe (tranche 10).
         skillIds:
           type: array
           maxItems: 10
           items:
             type: string
             format: uuid
+
+    ProjectSpot:
+      type: object
+      description: Someone the project looks for (slice 16)
+      required: [id, title, description, skills, openedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        skills:
+          type: array
+          description: Skills wanted, on the project or not
+          items:
+            $ref: "#/components/schemas/Skill"
+        openedAt:
+          type: string
+          format: date-time
+        viewerApplication:
+          type: string
+          enum: [pending, declined]
+          description: The signed-in viewer's own application. Absent when they can apply
+
+    ProjectUpdate:
+      type: object
+      description: What someone of the team wrote on how the project is going (slice 19)
+      required: [id, body, author, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type: string
+          description: Plain text, with line breaks
+        author:
+          $ref: "#/components/schemas/MissionPerson"
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type: string
+          format: date-time
+
+    ProjectUpdateBody:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 10
+          maxLength: 500
+          description: Trimmed; several blank lines become one
+
+    ProjectOpenSpot:
+      type: object
+      description: What a list says of an open spot (slice 17)
+      required: [id, title, skills]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        skills:
+          type: array
+          description: Skills wanted, on the project or not
+          items:
+            $ref: "#/components/schemas/Skill"
+
+    CreateProjectSpotBody:
+      type: object
+      additionalProperties: false
+      required: [title, description]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 80
+        description:
+          type: string
+          minLength: 10
+          maxLength: 500
+        skillIds:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            format: uuid
+
+    UpdateProjectSpotBody:
+      description: Fields of the spot, or its status alone
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [open, closed]
+              description: "`open` restarts the 30 days of a spot that no longer shows"
+        - type: object
+          additionalProperties: false
+          properties:
+            title:
+              type: string
+              minLength: 3
+              maxLength: 80
+            description:
+              type: string
+              minLength: 10
+              maxLength: 500
+            skillIds:
+              type: array
+              maxItems: 5
+              items:
+                type: string
+                format: uuid
+
+    ProjectSpotsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ProjectSpot"
+              - type: object
+                required: [state, applications]
+                properties:
+                  state:
+                    type: string
+                    enum: [open, expired, closed]
+                  applications:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, applicant, message, appliedAt]
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        applicant:
+                          $ref: "#/components/schemas/MissionPerson"
+                        message:
+                          type: string
+                        appliedAt:
+                          type: string
+                          format: date-time
+
+    ApplyToProjectSpotBody:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 10
+          maxLength: 500
+
+    AnswerProjectApplicationBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [accepted, declined]
+
+    ConfirmContributorBody:
+      type: object
+      additionalProperties: false
+      required: [confirmed]
+      properties:
+        confirmed:
+          type: boolean
+          enum: [true]
+
+    MyProjectApplicationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, project, owner, spot, state, appliedAt, unseen]
+            properties:
+              id:
+                type: string
+                format: uuid
+              project:
+                type: object
+                required: [id, title]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+              owner:
+                $ref: "#/components/schemas/MissionPerson"
+              spot:
+                type: object
+                required: [id, title]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+              state:
+                type: string
+                enum: [pending, expired, accepted, declined, filled, closed]
+                description: "`filled`: someone else has the spot"
+              message:
+                type: string
+              appliedAt:
+                type: string
+                format: date-time
+              answeredAt:
+                type: string
+                format: date-time
+              unseen:
+                type: boolean
+                description: An answer the member has not seen yet
+
+    ProjectTeamMember:
+      type: object
+      required: [person, status, invitedAt]
+      properties:
+        person:
+          $ref: "#/components/schemas/MissionPerson"
+        status:
+          type: string
+          enum: [accepted, pending, expired, declined, left]
+          description: "`declined` et `left` sont listés pendant les 30 jours sans nouvelle invitation possible"
+        invitedAt:
+          type: string
+          format: date-time
+        confirmed:
+          type: boolean
+          description: "`accepted` only. False: joined through a spot, waits for the owner to say they contributed"
+        application:
+          type: object
+          description: What they wrote to join, for the owner only
+          required: [spotTitle, message]
+          properties:
+            spotTitle:
+              type: string
+            message:
+              type: string
+        repoProof:
+          $ref: "#/components/schemas/RepoProof"
+
+    ProjectTeamResponse:
+      type: object
+      required: [items, seats]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectTeamMember"
+        seats:
+          type: object
+          required: [taken, max]
+          properties:
+            taken:
+              type: integer
+              description: Co-contributeurs et invitations en attente
+            max:
+              type: integer
+
+    InviteContributorBody:
+      type: object
+      additionalProperties: false
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+
+    UpdateMyContributionBody:
+      type: object
+      additionalProperties: false
+      description: "`status`, ou `skillIds` seul une fois dans l'équipe. `skillIds` n'accompagne que `accepted`."
+      properties:
+        status:
+          type: string
+          enum: [accepted, declined, left]
+        skillIds:
+          type: array
+          maxItems: 10
+          description: Compétences du projet que le membre a mises en œuvre (tranche 10). Remplace la liste.
+          items:
+            type: string
+            format: uuid
+
+    ProjectInvitation:
+      type: object
+      required: [project, owner, invitedAt, expiresAt, viewerHasVoted]
+      properties:
+        project:
+          type: object
+          required: [id, title, summary, skills]
+          properties:
+            skills:
+              type: array
+              items:
+                $ref: "#/components/schemas/Skill"
+            id:
+              type: string
+              format: uuid
+            title:
+              type: string
+            summary:
+              type: string
+        owner:
+          $ref: "#/components/schemas/MissionPerson"
+        invitedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        viewerHasVoted:
+          type: boolean
+          description: Accepter retirera ce +1
+
+    ProjectInvitationsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectInvitation"
 
     ProjectHelpRequest:
       type: object
@@ -8113,7 +10164,9 @@ components:
 
     ProjectVoteSignature:
       type: object
-      description: Dépôt du +1 depuis le compte du membre (ADR 0011 §2c). Absent si la signature membre est coupée.
+      description: |
+        Dépôts du +1 depuis le compte du membre, un par personne soutenue (ADR 0011 §2c). `confirmed` quand ils
+        le sont tous ; `txHash` est celui du propriétaire. Absent si la signature membre est coupée.
       required: [status]
       properties:
         status:
@@ -8124,9 +10177,22 @@ components:
         txHash:
           type: string
 
+    ProjectContributor:
+      description: Co-contributor (slice 9)
+      allOf:
+        - $ref: "#/components/schemas/MissionPerson"
+        - type: object
+          properties:
+            proof:
+              $ref: "#/components/schemas/ProjectProof"
+            repoProof:
+              $ref: "#/components/schemas/RepoProof"
+
     ProjectProof:
       type: object
-      description: Termes du projet sur Intuition, créés au premier +1 (ADR 0011 §2c)
+      description: |
+        Contribution inscrite sur Intuition (ADR 0011 §2c) : au premier +1 du projet pour son propriétaire,
+        au premier +1 qui l'inclut pour un co-contributeur.
       required: [network, claimTripleId, publishedAt]
       properties:
         network:
@@ -8134,7 +10200,7 @@ components:
           enum: [intuition-testnet]
         claimTripleId:
           type: string
-          description: "`(owner) contributedTo (project)`"
+          description: "`(owner ou co-contributeur) contributedTo (project)`"
         txHash:
           type: string
         publishedAt:
@@ -8143,8 +10209,45 @@ components:
 
     Project:
       type: object
-      required: [id, title, summary, skills, owner, voteCount, skillVouches, lookingForHelp, createdAt, updatedAt]
+      required: [id, title, summary, skills, owner, contributors, voteCount, skillVouches, lookingForHelp, openSpots, createdAt, updatedAt]
       properties:
+        contributors:
+          type: array
+          description: Co-contributors whose contribution is confirmed, in the order they joined (slice 9)
+          items:
+            $ref: "#/components/schemas/ProjectContributor"
+        newContributors:
+          type: array
+          description: On the team through a spot, not credited yet (slice 16)
+          items:
+            $ref: "#/components/schemas/ProjectContributor"
+        spots:
+          type: array
+          description: On `GET /projects/{id}`, spots open now. None when the team is full
+          items:
+            $ref: "#/components/schemas/ProjectSpot"
+        updates:
+          type: array
+          maxItems: 20
+          description: On `GET /projects/{id}`, updates from the team, newest first (slice 19)
+          items:
+            $ref: "#/components/schemas/ProjectUpdate"
+        openSpots:
+          type: array
+          description: Spots open now, in short, in every project read (slice 17). None when the team is full
+          items:
+            $ref: "#/components/schemas/ProjectOpenSpot"
+        viewerInvitation:
+          type: object
+          description: Sur `GET /projects/{id}`, invitation en attente de la personne connectée
+          required: [invitedAt, expiresAt]
+          properties:
+            invitedAt:
+              type: string
+              format: date-time
+            expiresAt:
+              type: string
+              format: date-time
         lookingForHelp:
           type: boolean
           description: Le propriétaire a une demande d'aide ouverte, visible, de moins de 30 jours (tranche 8)
@@ -8159,6 +10262,18 @@ components:
           description: +1 actifs qui confirment chaque compétence du projet (tranche 7)
           items:
             $ref: "#/components/schemas/ProjectSkillVouch"
+        viewerVoteMissingIds:
+          type: array
+          description: Sur `GET /projects/{id}` avec un +1 actif, co-contributeurs arrivés depuis (tranche 10)
+          items:
+            type: string
+            format: uuid
+        viewerContributionSkillIds:
+          type: array
+          description: Sur `GET /projects/{id}` pour un co-contributeur, compétences qu'il a cochées (tranche 10)
+          items:
+            type: string
+            format: uuid
         viewerVouchedSkillIds:
           type: array
           description: Sur `GET /projects/{id}`, compétences confirmées par la personne connectée
@@ -8188,6 +10303,30 @@ components:
         githubRepoUrl:
           type: string
           format: uri
+        demoUrl:
+          type: string
+          format: uri
+          description: Where the project runs, `https` only (slice 12). Never opened by the API.
+        repository:
+          $ref: "#/components/schemas/ProjectRepository"
+        repoProof:
+          $ref: "#/components/schemas/RepoProof"
+        repoCheck:
+          $ref: "#/components/schemas/ProjectRepoCheck"
+        cover:
+          type: object
+          description: Files at `/projects/{id}/cover/{version}` (slice 13)
+          required: [version]
+          properties:
+            version:
+              type: string
+              format: uuid
+              description: New at each upload
+            alt:
+              type: string
+        coverRemovedByModeration:
+          type: boolean
+          description: For the owner, on `GET /projects/{id}`, until they add another cover
         readmeImportedAt:
           type: string
           format: date-time
@@ -8251,6 +10390,14 @@ components:
         githubRepoUrl:
           type: [string, "null"]
           description: "`https://github.com/<owner>/<repo>` uniquement"
+        demoUrl:
+          type: [string, "null"]
+          maxLength: 300
+          description: "`https` only; no user name or password, `localhost`, IP address or host without a dot"
+        coverAlt:
+          type: [string, "null"]
+          maxLength: 140
+          description: Description of the cover, for screen readers. Moderated.
         skillIds:
           type: array
           maxItems: 10
@@ -8274,6 +10421,42 @@ components:
           type: string
           format: uri
 
+    ProjectSuggestionsAvailabilityResponse:
+      type: object
+      required: [available]
+      properties:
+        available:
+          type: boolean
+
+    SuggestProjectBody:
+      type: object
+      required: [text, locale]
+      properties:
+        text:
+          type: string
+          minLength: 100
+          maxLength: 20000
+          description: Description of the project, imported or typed
+        locale:
+          type: string
+          enum: [fr, en]
+          description: Language of the summary
+
+    SuggestProjectResponse:
+      type: object
+      required: [summary, skillIds]
+      properties:
+        summary:
+          type: [string, "null"]
+          maxLength: 280
+          description: Null when the text says too little
+        skillIds:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            format: uuid
+
     UpdateProjectBody:
       type: object
       properties:
@@ -8293,6 +10476,14 @@ components:
           maxLength: 20000
         githubRepoUrl:
           type: [string, "null"]
+        demoUrl:
+          type: [string, "null"]
+          maxLength: 300
+          description: "`https` only; no user name or password, `localhost`, IP address or host without a dot"
+        coverAlt:
+          type: [string, "null"]
+          maxLength: 140
+          description: Description of the cover, for screen readers. Moderated.
         skillIds:
           type: array
           maxItems: 10

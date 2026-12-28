@@ -1,3 +1,4 @@
+import type { ChatMessage } from "@allaboard/types";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +18,7 @@ class MockWebSocket {
   static latest: MockWebSocket | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: (() => void) | null = null;
+  onopen: (() => void) | null = null;
   url: string;
 
   constructor(url: string) {
@@ -306,6 +308,192 @@ describe("ChatThread WebSocket", () => {
     expect(bodies[0]).toContain("Le tout premier");
     expect(bodies[3]).toContain("Quatrième");
     expect(screen.queryByTestId("chat-load-older")).toBeNull();
+  });
+
+  describe("when the socket opens", () => {
+    const message = (id: string, minute: number, userId = "peer"): ChatMessage => ({
+      id,
+      kind: "text" as const,
+      body: `Message ${id}`,
+      userId,
+      userName: userId === "me" ? "Bob Dev" : "Alice Mentor",
+      createdAt: `2026-07-07T10:${String(minute).padStart(2, "0")}:00.000Z`,
+      type: "message" as const,
+    });
+    const socketEvent = (event: unknown) =>
+      MockWebSocket.latest!.onmessage!({ data: JSON.stringify(event) });
+
+    /** Renders `shown`, then opens the socket with `latest` as the API's latest page. */
+    async function openThread(
+      shown: ChatMessage[],
+      latest: ChatMessage[],
+      beforeLatest?: () => void,
+      peerLastReadAt?: string,
+    ) {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      vi.stubGlobal("WebSocket", MockWebSocket);
+      const requests: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input);
+          requests.push(`${init?.method ?? "GET"} ${url}`);
+          if (url.endsWith("/ws-token")) return Response.json({ token: "tok", expiresIn: 60 });
+          if (url.endsWith("/messages")) {
+            beforeLatest?.();
+            return Response.json({ items: latest, peerLastReadAt });
+          }
+          return Response.json({ ok: true });
+        }),
+      );
+      renderWithI18n(
+        <ChatThread
+          conversationId="conv-1"
+          initialMessages={shown}
+          currentUser={{ userId: "me", displayName: "Bob Dev" }}
+          locale="fr"
+          peerDisplayName="Alice Mentor"
+        />,
+      );
+      await waitFor(() => expect(MockWebSocket.latest?.onopen).toBeTypeOf("function"));
+      scroll.mockClear();
+      MockWebSocket.latest!.onopen!();
+      await waitFor(() =>
+        expect(requests).toContain("GET /api/conversations/conv-1/messages"),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return {
+        scrolls: scroll.mock.calls.length,
+        rows: screen.getAllByTestId("chat-message").map((row) => row.textContent ?? ""),
+        reads: requests.filter((r) => r === "PATCH /api/conversations/conv-1/read").length,
+        bodies: screen
+          .getAllByTestId("chat-message")
+          .map((row) => /Message m-\d/.exec(row.textContent ?? "")?.[0]),
+      };
+    }
+
+    it("adds the messages it missed, before those the socket already brought", async () => {
+      const { bodies, reads } = await openThread(
+        [message("m-1", 1)],
+        [message("m-1", 1), message("m-2", 2)],
+        () => socketEvent(message("m-3", 3, "me")),
+      );
+      expect(bodies).toEqual(["Message m-1", "Message m-2", "Message m-3"]);
+      // Once on arrival, once for the message that came after it.
+      expect(reads).toBe(2);
+    });
+
+    it("updates what changed on screen, and only that", async () => {
+      const { rows, reads } = await openThread(
+        [message("m-0", 0), message("m-1", 1), message("m-2", 2), message("m-3", 3, "me")],
+        [
+          { ...message("m-1", 1), body: "Corrected", editedAt: "2026-07-07T10:05:00.000Z" },
+          { ...message("m-2", 2), body: undefined, deletedAt: "2026-07-07T10:05:00.000Z" },
+          { ...message("m-3", 3, "me"), reactions: [{ emoji: "👍", count: 1, mine: false }] },
+        ],
+        undefined,
+        "2026-07-07T10:06:00.000Z",
+      );
+      expect(rows).toHaveLength(4);
+      // Older than the latest page: untouched.
+      expect(rows[0]).toContain("Message m-0");
+      expect(rows[1]).toContain("Corrected");
+      expect(rows[1]).toContain("modifié");
+      expect(rows[2]).toContain("Message supprimé");
+      expect(rows[2]).not.toContain("Message m-2");
+      expect(rows[3]).toContain("👍");
+      expect(screen.getByTestId("chat-message-seen")).toBeTruthy();
+      expect(reads).toBe(1);
+    });
+
+    it("updates a quote on screen whose message was deleted", async () => {
+      const reply = (deleted: boolean): ChatMessage => ({
+        ...message("m-2", 2),
+        replyTo: {
+          id: "m-1",
+          userId: "peer",
+          userName: "Alice Mentor",
+          kind: "text",
+          deleted,
+          ...(deleted ? {} : { excerpt: "Quoted text" }),
+        },
+      });
+      // The quoted message itself is not on screen.
+      const { rows } = await openThread([reply(false)], [reply(true)]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toContain("Message supprimé");
+      expect(rows[0]).not.toContain("Quoted text");
+    });
+
+    it("keeps what the socket changed while an older response was on its way", async () => {
+      const { rows } = await openThread(
+        [message("m-1", 1), message("m-2", 2), message("m-3", 3, "me")],
+        [
+          { ...message("m-1", 1), body: "First edit", editedAt: "2026-07-07T10:05:00.000Z" },
+          message("m-2", 2),
+          message("m-3", 3, "me"),
+        ],
+        () => {
+          const conversationId = "conv-1";
+          socketEvent({
+            type: "message.updated",
+            conversationId,
+            item: { id: "m-1", body: "Second edit", editedAt: "2026-07-07T10:06:00.000Z" },
+          });
+          socketEvent({
+            type: "message.deleted",
+            conversationId,
+            messageId: "m-2",
+            deletedAt: "2026-07-07T10:06:00.000Z",
+          });
+          socketEvent({
+            type: "message.reactions",
+            conversationId,
+            messageId: "m-3",
+            userId: "peer",
+            emoji: "👍",
+            added: true,
+            counts: [{ emoji: "👍", count: 1 }],
+          });
+          socketEvent({
+            type: "conversation.read",
+            conversationId,
+            userId: "peer",
+            lastReadAt: "2026-07-07T10:06:00.000Z",
+          });
+        },
+        "2026-07-07T10:02:00.000Z",
+      );
+      expect(rows[0]).toContain("Second edit");
+      expect(rows[1]).toContain("Message supprimé");
+      expect(rows[2]).toContain("👍");
+      expect(screen.getByTestId("chat-message-seen")).toBeTruthy();
+    });
+
+    it("does not scroll when nothing changed, even with new media links", async () => {
+      const photo = (url: string): ChatMessage => ({
+        ...message("m-2", 2),
+        kind: "image",
+        reactions: [],
+        attachment: { url, mimeType: "image/png", sizeBytes: 5 },
+      });
+      const { scrolls, rows } = await openThread(
+        [message("m-1", 1), photo("/uploads/a.png?signature=1")],
+        [{ ...message("m-1", 1), reactions: [] }, photo("/uploads/a.png?signature=2")],
+      );
+      expect(rows).toHaveLength(2);
+      expect(scrolls).toBe(0);
+    });
+
+    it("leaves a search window as it is when nothing newer was sent", async () => {
+      const { bodies, reads } = await openThread(
+        [message("m-3", 3), message("m-4", 4)],
+        [message("m-1", 1), message("m-2", 2), message("m-3", 3), message("m-4", 4)],
+      );
+      expect(bodies).toEqual(["Message m-3", "Message m-4"]);
+      expect(reads).toBe(1);
+    });
   });
 
   it("keeps a search window apart from live messages and points to the latest (#241 lot 3)", async () => {

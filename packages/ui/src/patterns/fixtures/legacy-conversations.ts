@@ -24,7 +24,7 @@ export const legacyConversations: LegacyConversation[] = [
     id: "2",
     peerName: "Yann L.",
     peerInitials: "YL",
-    preview: "J'ai testé ta piste sur les deps du useEffect.",
+    preview: "J’ai testé ta piste sur les deps du useEffect.",
     timeAgo: "il y a 3 h",
     online: true,
   },

@@ -4,9 +4,11 @@ import type {
   PublicUserResponse,
   UpdateUserMeResponse,
 } from "@allaboard/types";
+import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
-import { helpRequests, responses, subjects, users } from "../db/schema.js";
+import { githubAccounts, helpRequests, responses, subjects, users } from "../db/schema.js";
 import { getJwtUser, authorIdKeysFromRow } from "../lib/auth-helpers.js";
+import { getGithubConfig } from "../lib/github-api.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
 import {
   parsePublicUserQuery,
@@ -22,7 +24,6 @@ import {
   loadCompetenceSubjects,
   loadUserFromJwtSub,
   loadUserById,
-  loadUserByEmail,
   syncMentorSubjects,
 } from "../services/user-profile.js";
 
@@ -98,8 +99,7 @@ export function registerUserRoutes(
       }
 
       const { id } = request.params as { id: string };
-      const row =
-        (await loadUserById(db, id)) ?? (await loadUserByEmail(db, id));
+      const row = isUuid(id) ? await loadUserById(db, id) : null;
       if (!row) {
         return reply.code(404).send({ error: "user_not_found" });
       }
@@ -112,7 +112,19 @@ export function registerUserRoutes(
         postsCount: await countUserPosts(db, row),
         responsesCount: await countUserResponses(db, row),
       };
-      const profile = rowToUserPublicProfile(row, stats, competenceSubjects);
+      const [github] =
+        getGithubConfig() ?
+          await db
+            .select({ login: githubAccounts.login })
+            .from(githubAccounts)
+            .where(and(eq(githubAccounts.userId, row.id), eq(githubAccounts.showOnProfile, true)))
+        : [];
+      const profile = {
+        ...rowToUserPublicProfile(row, stats, competenceSubjects),
+        ...(github ? { githubLogin: github.login } : {}),
+      };
+      // Old rows hold the email or a short name in `author_id`: match every form,
+      // publish the user id.
       const authorKeys = authorIdKeysFromRow(row);
 
       if (query.tab === "responses") {
@@ -123,7 +135,9 @@ export function registerUserRoutes(
           .orderBy(desc(responses.createdAt))
           .limit(query.limit)
           .offset(query.offset);
-        const items = responseRows.map((r) => rowToResponse(r));
+        const items = responseRows.map((r) =>
+          rowToResponse({ ...r, authorId: row.id }),
+        );
         return {
           profile,
           tab: "responses" as const,
@@ -155,7 +169,7 @@ export function registerUserRoutes(
         .offset(query.offset);
 
       const items = postRows.map(({ helpRequest, subject }) =>
-        rowToHelpRequest(helpRequest, subject),
+        rowToHelpRequest({ ...helpRequest, authorId: row.id }, subject),
       );
 
       return {

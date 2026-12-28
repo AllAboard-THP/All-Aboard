@@ -33,7 +33,19 @@ export type ApiErrorMessageKey =
   | "skillNotOnProject"
   | "invalidProject"
   | "projectNotOwned"
+  | "selfInvite"
+  | "alreadyInvited"
+  | "alreadyContributor"
+  | "teamFull"
+  | "invitationDeclined"
+  | "invitationNotPending"
+  | "notContributor"
+  | "contributorNotFound"
   | "invalidRepo"
+  | "invalidDemoUrl"
+  | "githubNotConfigured"
+  | "repositoryNotLinked"
+  | "ownProject"
   | "readmeNotFound"
   | "readmeTooLarge"
   | "githubRateLimited"
@@ -57,6 +69,9 @@ export type ApiErrorMessageKey =
   | "blocked"
   | "alreadyReported"
   | "messageDeleted"
+  | "imageTooSmall"
+  | "coverChanged"
+  | "invalidImage"
   | "unknown";
 
 export type ApiErrorBody = {
@@ -120,7 +135,19 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   skill_not_on_project: "skillNotOnProject",
   invalid_project: "invalidProject",
   project_not_owned: "projectNotOwned",
+  self_invite: "selfInvite",
+  already_invited: "alreadyInvited",
+  already_contributor: "alreadyContributor",
+  team_full: "teamFull",
+  invitation_declined: "invitationDeclined",
+  invitation_not_pending: "invitationNotPending",
+  not_contributor: "notContributor",
+  contributor_not_found: "contributorNotFound",
   invalid_repo: "invalidRepo",
+  invalid_demo_url: "invalidDemoUrl",
+  github_not_configured: "githubNotConfigured",
+  repository_not_linked: "repositoryNotLinked",
+  own_project: "ownProject",
   readme_not_found: "readmeNotFound",
   readme_too_large: "readmeTooLarge",
   github_rate_limited: "githubRateLimited",
@@ -141,6 +168,10 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   blocked: "blocked",
   already_reported: "alreadyReported",
   message_deleted: "messageDeleted",
+  image_too_small: "imageTooSmall",
+  cover_changed: "coverChanged",
+  invalid_image: "invalidImage",
+  invalid_file_type: "invalidImage",
   not_author: "forbidden",
   cannot_report_own_message: "invalidBody",
 };

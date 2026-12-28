@@ -11,6 +11,8 @@ import {
   fetchBookmarkedHelpRequests,
   fetchHelpRequestsForAuthor,
 } from "../lib/help-request-query.js";
+import { countUnseenAnswers, countWaitingApplications } from "../lib/project-spots.js";
+import { countInvitations } from "../lib/project-team.js";
 import { countUnreadMessagesForUser } from "../services/conversations.js";
 
 export function registerMeRoutes(
@@ -57,11 +59,26 @@ export function registerMeRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      const [unreadMessages, answeredHelpRequests] = await Promise.all([
+      const [
+        unreadMessages,
+        answeredHelpRequests,
+        projectInvitations,
+        projectApplications,
+        projectAnswers,
+      ] = await Promise.all([
         countUnreadMessagesForUser(db, authUser.id),
         countAnsweredHelpRequestsForAuthor(db, userAuthorIdKeys(authUser)),
+        countInvitations(db, authUser.id),
+        countWaitingApplications(db, authUser.id),
+        countUnseenAnswers(db, authUser.id),
       ]);
-      return { unreadMessages, answeredHelpRequests };
+      return {
+        unreadMessages,
+        answeredHelpRequests,
+        projectInvitations,
+        projectApplications,
+        projectAnswers,
+      };
     },
   );
 

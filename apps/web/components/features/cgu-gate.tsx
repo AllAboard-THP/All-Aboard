@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@allaboard/ui/components/card";
+import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
   ApiRequestError,
@@ -59,29 +60,29 @@ export function CguGate() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/90 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(3_5_9/0.9)] p-4"
       data-testid="cgu-gate"
       role="dialog"
       aria-modal="true"
       aria-labelledby="cgu-gate-title"
     >
-      <Card className="w-full max-w-lg border-primary/20 shadow-2xl">
+      <Card className="animate-fade-in w-full max-w-lg bg-popover shadow-float">
         <CardHeader>
-          <CardTitle id="cgu-gate-title" className="text-xl">
+          <CardTitle id="cgu-gate-title" className="text-title">
             {t("gateTitle")}
           </CardTitle>
           <CardDescription>{t("gateSubtitle")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="mb-6 rounded-xl border border-border bg-muted/40 p-4">
-            <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+          <div className="mb-6">
+            <p className="m-0 leading-[1.65] text-copy">
               {t.rich("gateIntro", {
                 cgu: (chunks) => (
                   <Link
                     href="/legal/cgu"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-primary underline"
+                    className="link"
                   >
                     {chunks}
                   </Link>
@@ -91,7 +92,7 @@ export function CguGate() {
                     href="/legal/privacy"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-primary underline"
+                    className="link"
                   >
                     {chunks}
                   </Link>
@@ -101,7 +102,7 @@ export function CguGate() {
                     href="/legal/mentions"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-primary underline"
+                    className="link"
                   >
                     {chunks}
                   </Link>
@@ -118,12 +119,11 @@ export function CguGate() {
             }}
           >
             <label className="flex cursor-pointer items-start gap-3 text-sm text-foreground">
-              <input
-                type="checkbox"
+              <NativeCheck
                 checked={accepted}
                 onChange={(e) => setAccepted(e.target.checked)}
                 data-testid="cgu-gate-checkbox"
-                className="mt-0.5 size-4 rounded border-input"
+                className="mt-0.5"
               />
               <span>{t("gateAcceptLabel")}</span>
             </label>
@@ -137,6 +137,7 @@ export function CguGate() {
             <Button
               type="submit"
               disabled={!accepted || mutation.isPending}
+              size="cta"
               className="w-full"
               data-testid="cgu-gate-submit"
             >

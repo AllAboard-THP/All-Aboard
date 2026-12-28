@@ -376,5 +376,37 @@ export function projectAtoms(terms: ProjectTerms): AtomTerm[] {
   return [terms.predicates.contributedTo, terms.owner, terms.project];
 }
 
+export type ProjectContributorTermsInput = {
+  /** Web origin of the environment, e.g. `https://dev.allaboard.fr`. */
+  profileOrigin: string;
+  projectId: string;
+  contributorId: string;
+};
+
+export type ProjectContributorTerms = {
+  contributor: AtomTerm;
+  project: AtomTerm;
+  predicates: typeof PREDICATES;
+  /** `(co-contributor) contributedTo (project)`: a +1 that includes them deposits here too. */
+  claim: TripleTerm;
+};
+
+/** Terms of a co-contributor: the shape of the owner's claim, on the same project atom. */
+export function projectContributorTerms(
+  input: ProjectContributorTermsInput,
+): ProjectContributorTerms {
+  const { owner, project, predicates, claim } = projectTerms({
+    profileOrigin: input.profileOrigin,
+    projectId: input.projectId,
+    ownerId: input.contributorId,
+  });
+  return { contributor: owner, project, predicates, claim };
+}
+
+/** Atoms of a co-contributor's claim, in the order the publisher creates them. */
+export function projectContributorAtoms(terms: ProjectContributorTerms): AtomTerm[] {
+  return [terms.predicates.contributedTo, terms.contributor, terms.project];
+}
+
 export * from "./account.js";
 export * from "./session-keys.js";

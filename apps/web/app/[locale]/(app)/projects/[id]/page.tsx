@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { ProjectDetailContent } from "@/components/features/project-detail-content";
 import { fetchAuthMe, fetchProject } from "@/lib/api-server";
+import { projectShareImage, requestOrigin } from "@/lib/share-image";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ locale: string; id: string }> };
+type Props = {
+  params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<{ joined?: string }>;
+};
 
 /**
  * Share metadata. `noindex` until members get a visibility setting
@@ -23,6 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   const project = result.data.item;
   const title = `${project.title} · ${t("title")}`;
+  const origin = requestOrigin(await headers());
+  const images = origin ? [projectShareImage(project, origin)] : [];
   return {
     title,
     description: project.summary,
@@ -32,14 +38,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: project.title,
       description: project.summary,
       siteName: t("title"),
+      images,
     },
-    twitter: { card: "summary", title: project.title, description: project.summary },
+    twitter: {
+      card: images.length > 0 ? "summary_large_image" : "summary",
+      title: project.title,
+      description: project.summary,
+      images,
+    },
   };
 }
 
 /** Public (slice 5): readable logged out; a session adds the +1 and owner controls. */
-export default async function ProjectPage({ params }: Props) {
+export default async function ProjectPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { joined } = await searchParams;
   const token = (await cookies()).get("access_token")?.value;
 
   const [result, me] = await Promise.all([
@@ -54,9 +67,10 @@ export default async function ProjectPage({ params }: Props) {
   return (
     <ProjectDetailContent
       project={result.data.item}
-      viewerId={me?.ok ? (me.data.id ?? me.data.userId) : ""}
+      viewerId={me?.ok ? me.data.userId : ""}
       viewerIsAdmin={me?.ok === true && me.data.role === "admin"}
       signedIn={signedIn}
+      justJoined={joined === "1"}
     />
   );
 }

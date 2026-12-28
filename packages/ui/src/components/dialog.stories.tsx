@@ -26,7 +26,7 @@ export const Default: Story = {
       <DialogTrigger asChild>
         <Button variant="outline">Open dialog</Button>
       </DialogTrigger>
-      <DialogContent className="glass border-white/10 sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Dialog title</DialogTitle>
           <DialogDescription>
@@ -44,7 +44,7 @@ export const Default: Story = {
 export const OpenByDefault: Story = {
   render: () => (
     <Dialog defaultOpen>
-      <DialogContent className="glass border-white/10 sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Modal open</DialogTitle>
           <DialogDescription>

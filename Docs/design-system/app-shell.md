@@ -1,7 +1,7 @@
 # AppShell — application navigation (#25)
 
 **Issue:** [#25](https://github.com/AllAboard-THP/All-Aboard/issues/25)  
-**Status:** shipped + canonical glass chrome (2026-06)  
+**Status:** shipped, canonical chrome aligned on the landing (2026-12)  
 **MOC journeys:** [product/user-journeys.md](../product/user-journeys.md)  
 **Agent rule:** [.cursor/rules/app-chrome-shell.mdc](../../.cursor/rules/app-chrome-shell.mdc)
 
@@ -9,7 +9,7 @@
 
 ## Absolute rule — header & footer
 
-**Glass header / footer** versions (`landing-shell-chrome`, enlarged brand, `AppAbstractBackground` mesh) are **canonical** for the entire MVP:
+The landing **header / footer** (`landing-shell-chrome`, enlarged brand) and the `AppAbstractBackground` stage are **canonical** for the entire MVP:
 
 - **Existing:** feed, explore, mentor, landing auth, demo dashboard, Storybook patterns.
 - **Future:** every new page **must** inherit from a parent shell — **never** hand-copied header/footer.
@@ -17,7 +17,8 @@
 | Page type | Shell | Application |
 |-----------|-------|-------------|
 | Connected product | `AppShell` | Automatic via `app/[locale]/(app)/layout.tsx` |
-| Marketing / auth | `LandingPageShell` | `LandingPublicHeader` + `AppFooter` |
+| Landing | `LandingPageShell` | `LandingPublicHeader` + `AppFooter` |
+| Sign-in, sign-up, onboarding, forgotten password | `AuthPageShell` | `LandingPageShell` + moving ribbon + `AuthLayout` |
 | Sidebar dashboard | `StudentDashboardScreen` | Same chrome via `AppChromeHeader` / `AppChromeFooter` |
 | Outside shell | `health`, API | No product chrome |
 
@@ -25,7 +26,7 @@
 
 - Constants: `packages/ui/src/patterns/landing-layout.ts` (`APP_SHELL_*`, `APP_CHROME_BRAND_*`)
 - Components: `packages/ui/src/patterns/app-chrome-shell.tsx`
-- CSS: `packages/ui/src/styles/globals.css` (`.landing-shell-chrome`, `.app-stage`)
+- CSS: `packages/ui/src/styles/globals.css` (`.landing-shell-chrome`, `.stage-light`, `.stage-ribbon`)
 
 **Forbidden:** ad hoc `landing-chrome`, custom logo/text sizes, local opaque page background.
 
@@ -33,7 +34,7 @@
 
 ## Role
 
-`AppShell` provides persistent **chrome** (header + footer + mesh) for product pages. Page content stays in `<main id="main-content">`.
+`AppShell` provides persistent **chrome** (header + sidebar + footer + stage) for product pages. Page content stays in `<main id="main-content">`, inside `Page`. On desktop the sidebar stays in view under the sticky header.
 
 ---
 
@@ -80,7 +81,7 @@ Application sidebar is an internal **drawer** with three levels:
 
 1. **Collapsible rail** — ~4rem (icons) ↔ ~18rem (labels); `localStorage` persistence via `AppSidebarProvider`.
 2. **Vertical drawers** — Navigation / Community / Admin sections (accordion; active section opens on route change).
-3. **Context panel** — page-specific sub-links (e.g. Help → "New request", Admin → Users / Moderation).
+3. **Context panel** — page-specific sub-links (e.g. Dashboard → "My missions"). `AppSidebar` leaves out the links that the drawers already show, so the panel disappears when it brings nothing new.
 
 **Tokens** (`landing-layout.ts`):
 
@@ -102,7 +103,7 @@ Application sidebar is an internal **drawer** with three levels:
 ## New product page — checklist
 
 1. Create route under `app/[locale]/(app)/…` — **do not** add `<header>` / `<footer>` in page.
-2. Content only in `<main>` rendered by `AppShell`.
+2. Content only in `<main>` rendered by `AppShell`, wrapped in `Page` with a `PageHeader` ([art-direction.md](art-direction.md)).
 3. If global nav entry → add to `APP_SHELL_NAV`.
 4. If special layout (full-height sidebar) → feature wrapper with `StudentDashboardScreen` or compose `AppChromeHeader` / `AppChromeFooter` from `@allaboard/ui/patterns/app-chrome-shell`.
 5. `pnpm --filter web test` + `pnpm verify` before PR.
@@ -114,7 +115,7 @@ Application sidebar is an internal **drawer** with three levels:
 - `<header>` (banner landmark)
 - `<nav aria-label="Main navigation">`
 - Single `<main id="main-content">`
-- Visible focus via `Button` styles (`focus-visible:ring-*`)
+- Visible focus: one mint outline for every element (`:focus-visible` in `globals.css`)
 - Active link: `aria-current="page"`
 
 Tests: `apps/web/tests/app-shell.test.tsx`, `app-shell-nav.test.tsx`.

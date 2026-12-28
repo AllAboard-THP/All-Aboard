@@ -31,7 +31,7 @@ export const Default: Story = {
       <DropdownMenuTrigger asChild>
         <Button variant="outline">Ouvrir le menu</Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="glass w-48">
+      <DropdownMenuContent className="w-48">
         <DropdownMenuItem>
           <User data-icon="inline-start" />
           Profil

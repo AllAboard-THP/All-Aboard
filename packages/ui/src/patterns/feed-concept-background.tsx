@@ -39,20 +39,20 @@ export function FeedConceptBackground({ className }: { className?: string }) {
   );
 }
 
-/** Left/right rail — centered in outer tri-band lanes (not flush to viewport). */
+/** Left/right rail: shown when the three columns fit in their container. */
 export const FEED_SIDE_RAIL_COLUMN_CLASS =
-  "hidden min-w-0 flex-col gap-6 lg:flex lg:w-full lg:max-w-[21rem] lg:gap-7 xl:max-w-[23rem]";
+  "hidden min-w-0 flex-col gap-6 @[70rem]:flex @[70rem]:w-full @[70rem]:max-w-[21rem] @[84rem]:max-w-[23rem]";
 
 /** Left rail — sits in the left band, inset from the edge. */
 export const FEED_LEFT_RAIL_COLUMN_CLASS = cn(
   FEED_SIDE_RAIL_COLUMN_CLASS,
-  "lg:justify-self-center lg:pl-2 xl:pl-4",
+  "@[70rem]:justify-self-center",
 );
 
 /** Right rail — sits in the right band, inset from the edge. */
 export const FEED_RIGHT_RAIL_COLUMN_CLASS = cn(
   FEED_SIDE_RAIL_COLUMN_CLASS,
-  "lg:justify-self-center lg:pr-2 xl:pr-4",
+  "@[70rem]:justify-self-center",
 );
 
 /** Rail panel — natural height. */
@@ -63,7 +63,8 @@ export const FEED_CENTER_COLUMN_CLASS =
   "col-span-1 flex min-w-0 w-full max-w-3xl flex-col items-stretch gap-8 justify-self-center lg:max-w-[42rem] lg:gap-10 xl:gap-11";
 
 /**
- * Tri-band grid — outer `1fr` lanes + moderate gutters (between tight 3·6·3 and edge-flush).
+ * Tri-band grid with outer `1fr` lanes. It follows its container, not the
+ * viewport, because the sidebar takes part of the screen.
  */
 export const FEED_THREE_COLUMN_GRID_CLASS =
-  "relative z-10 grid w-full min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,42rem)_minmax(0,1fr)] lg:gap-x-9 lg:gap-y-6 xl:gap-x-12 2xl:gap-x-16";
+  "relative z-10 grid w-full min-w-0 grid-cols-1 items-start gap-6 @[70rem]:grid-cols-[minmax(0,1fr)_minmax(0,38rem)_minmax(0,1fr)] @[70rem]:gap-x-8";

@@ -49,10 +49,10 @@ export function ConversationListItem({
     <button
       type="button"
       className={cn(
-        "flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors",
+        "flex w-full items-center gap-3 rounded-lg p-3 text-left transition-colors",
         selected
           ? "border border-primary/30 bg-primary/20"
-          : "hover:bg-white/5",
+          : "hover:bg-accent",
         className,
       )}
       onClick={() => onSelect?.(conversation.id)}
@@ -64,7 +64,7 @@ export function ConversationListItem({
         <span
           className={cn(
             "absolute right-0 bottom-0 size-3 rounded-full border-2 border-background",
-            conversation.online ? "bg-green-500" : "bg-muted-foreground",
+            conversation.online ? "bg-primary" : "bg-rail",
           )}
         />
       </div>
@@ -82,7 +82,7 @@ export function ConversationListItem({
       </div>
 
       {conversation.unreadCount && conversation.unreadCount > 0 ? (
-        <span className="flex size-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] text-accent-foreground">
+        <span className="flex size-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
           {conversation.unreadCount}
         </span>
       ) : null}
@@ -128,7 +128,7 @@ export function MessagesEmptyState({
   return (
     <div
       className={cn(
-        "flex flex-1 items-center justify-center bg-black/20 text-center text-muted-foreground",
+        "flex flex-1 items-center justify-center bg-background text-center text-muted-foreground",
         className,
       )}
     >
@@ -151,7 +151,7 @@ function MessageThreadPanel({
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="flex items-center gap-3 border-b border-white/10 p-4">
+      <div className="flex items-center gap-3 border-b border-border p-4">
         <Avatar className="size-10">
           <AvatarFallback>{conversation.peerInitials}</AvatarFallback>
         </Avatar>
@@ -161,7 +161,7 @@ function MessageThreadPanel({
         </div>
       </div>
       <div className="flex flex-1 flex-col justify-end gap-4 p-4">
-        <div className="max-w-md rounded-2xl bg-white/10 px-4 py-3 text-sm text-muted-foreground">
+        <div className="max-w-md rounded-xl bg-secondary px-4 py-3 text-sm text-muted-foreground">
           {preview}
         </div>
         <QuickReply
@@ -204,18 +204,18 @@ export function MessagesInboxLayout({
   return (
     <div
       className={cn(
-        "glass flex h-[calc(100vh-12rem)] overflow-hidden rounded-2xl",
+        "surface-card flex h-[calc(100vh-12rem)] overflow-hidden",
         className,
       )}
     >
-      <div className="flex w-full flex-col border-r border-white/10 md:w-80">
-        <div className="border-b border-white/10 p-4">
-          <h2 className="mb-4 text-xl font-bold">{labels.messages.title}</h2>
+      <div className="flex w-full flex-col border-r border-border md:w-80">
+        <div className="border-b border-border p-4">
+          <h2 className="mb-4 text-heading">{labels.messages.title}</h2>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={labels.messages.searchPlaceholder}
-              className="rounded-xl border-white/10 bg-white/5 pl-10"
+              className="pl-10"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
             />

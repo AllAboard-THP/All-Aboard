@@ -1,12 +1,18 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
-import { helpRequests, outboxEvents, responses, users } from "../db/schema.js";
+import { helpRequests, outboxEvents, responses } from "../db/schema.js";
 import {
   createSummaryGenerator,
   type GenerateSummaryFn,
 } from "../agent/summary.js";
+import { isUuid } from "../auth/passkey/config.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
 import { HELP_REQUEST_SUMMARY_REQUESTED } from "../intuition/outbox.js";
+import {
+  authorProfileFor,
+  loadAuthorProfiles,
+  type AuthorProfile,
+} from "./user-profile.js";
 
 export type AiSummaryWorkerLog = (
   message: string,
@@ -15,6 +21,16 @@ export type AiSummaryWorkerLog = (
 
 const DEFAULT_BATCH = 20;
 const DEFAULT_POLL_MS = 5_000;
+
+/**
+ * Author name given to the summary. The summary is public, so an author without
+ * an account never appears as an email address or a raw account id.
+ */
+function summaryAuthorName(authorId: string, author?: AuthorProfile): string {
+  if (author) return author.displayName;
+  if (isUuid(authorId)) return "Membre";
+  return displayNameFromUser({ fullName: null, email: authorId });
+}
 
 export async function processPendingSummaryEvents(
   db: AppDatabase,
@@ -71,20 +87,32 @@ export async function processPendingSummaryEvents(
       continue;
     }
 
+    // Replies under moderation are hidden from members: keep them out of the summary.
     const responseRows = await db
-      .select({ response: responses, user: users })
+      .select({ authorId: responses.authorId, body: responses.body })
       .from(responses)
-      .innerJoin(users, eq(responses.authorId, users.email))
-      .where(eq(responses.helpRequestId, helpRequestId))
+      .where(
+        and(
+          eq(responses.helpRequestId, helpRequestId),
+          eq(responses.flaggedForModeration, false),
+        ),
+      )
       .orderBy(asc(responses.createdAt));
+    const authorProfiles = await loadAuthorProfiles(
+      db,
+      responseRows.map((row) => row.authorId),
+    );
 
     const { summary } = await generateSummary({
       title: request.title,
       body: request.body,
       codeSnippet: request.codeSnippet ?? undefined,
       responses: responseRows.map((row) => ({
-        authorName: displayNameFromUser(row.user),
-        body: row.response.body,
+        authorName: summaryAuthorName(
+          row.authorId,
+          authorProfileFor(authorProfiles, row.authorId),
+        ),
+        body: row.body,
       })),
     });
 

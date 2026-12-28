@@ -11,7 +11,13 @@ type Listener = () => void;
  * messages (inbox, navbar). Open while at least one listener is subscribed.
  */
 const listeners = new Set<Listener>();
-let stopChannel: (() => void) | null = null;
+let channel: Channel | null = null;
+
+type Channel = {
+  stop: () => void;
+  /** Calls these listeners once if the socket is open; if not, opening it does. */
+  catchUp: (targets: Iterable<Listener>) => void;
+};
 
 function isInboxChanged(data: unknown): boolean {
   try {
@@ -21,18 +27,30 @@ function isInboxChanged(data: unknown): boolean {
   }
 }
 
-function startChannel(): () => void {
+function startChannel(): Channel {
   let disposed = false;
+  let open = false;
   let ws: WebSocket | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let notifyTimer: ReturnType<typeof setTimeout> | undefined;
-  let openedBefore = false;
+  const due = new Set<Listener>();
 
-  function notifySoon() {
+  function notifySoon(targets: Iterable<Listener>) {
+    for (const listener of targets) due.add(listener);
     clearTimeout(notifyTimer);
     notifyTimer = setTimeout(() => {
-      for (const listener of [...listeners]) listener();
+      const ready = [...due].filter((listener) => listeners.has(listener));
+      due.clear();
+      for (const listener of ready) listener();
     }, NOTIFY_DELAY_MS);
+  }
+
+  /**
+   * What these listeners show was read before the socket could report changes
+   * (server render, lost connection), and nothing tells what they missed.
+   */
+  function catchUp(targets: Iterable<Listener>) {
+    if (open) notifySoon(targets);
   }
 
   function reconnectLater() {
@@ -41,6 +59,7 @@ function startChannel(): () => void {
 
   function stop() {
     disposed = true;
+    open = false;
     clearTimeout(reconnectTimer);
     clearTimeout(notifyTimer);
     ws?.close();
@@ -53,7 +72,7 @@ function startChannel(): () => void {
       if (res.status === 401) {
         // Signed out: stop. The next subscriber (new session) starts again.
         stop();
-        if (stopChannel === stop) stopChannel = null;
+        if (channel === self) channel = null;
         return;
       }
       if (!res.ok) throw new Error(`ws-token ${res.status}`);
@@ -61,32 +80,39 @@ function startChannel(): () => void {
       if (disposed) return;
       ws = new WebSocket(buildInboxWsUrl(token, apiBaseUrl));
       ws.onopen = () => {
-        // Catch up on what happened while disconnected.
-        if (openedBefore) notifySoon();
-        openedBefore = true;
+        open = true;
+        catchUp(listeners);
       };
       ws.onmessage = (event) => {
-        if (isInboxChanged(event.data)) notifySoon();
+        if (isInboxChanged(event.data)) notifySoon(listeners);
       };
-      ws.onclose = reconnectLater;
+      ws.onclose = () => {
+        open = false;
+        reconnectLater();
+      };
     } catch {
       reconnectLater();
     }
   }
 
+  const self: Channel = { stop, catchUp };
   void connect();
-  return stop;
+  return self;
 }
 
-/** Calls `listener` when any conversation of the viewer changed. */
+/**
+ * Calls `listener` when any conversation of the viewer changed, and once when
+ * the channel starts to listen for it: the changes before that sent no event.
+ */
 export function subscribeInboxChannel(listener: Listener): () => void {
   listeners.add(listener);
-  stopChannel ??= startChannel();
+  if (channel) channel.catchUp([listener]);
+  else channel = startChannel();
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {
-      stopChannel?.();
-      stopChannel = null;
+      channel?.stop();
+      channel = null;
     }
   };
 }

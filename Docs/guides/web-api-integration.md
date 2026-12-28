@@ -87,10 +87,11 @@ Type source of truth: [packages/types/src/index.ts](../packages/types/src/index.
 | `unauthorized` | 401 | JWT missing or invalid (`POST /help-requests`) |
 | `invalid_credentials` | 401 | Incorrect login password |
 | `duplicate` | 409 | Title already exists (`existingId` present) |
-| `not_found` | 404 | Request not found (`GET /help-requests/:id`) |
+| `not_found` | 404 | Request not found, or id that is not a UUID (`GET /help-requests/:id`) |
 | `database_unavailable` | 503 | `DATABASE_URL` missing or DB unreachable |
 | `login_not_configured` | 503 | Login unavailable (no DB + no dev fallback) |
 | `insert_failed` | 500 | Insert failed (rare) |
+| `internal_error` | 500 | Unexpected error; details are in the API log only |
 
 ### `GET /health`
 
@@ -98,8 +99,9 @@ Type source of truth: [packages/types/src/index.ts](../packages/types/src/index.
 
 ### `GET /feed`
 
-- **Query** (all optional): `subject` (subject slug), `tag`, `q` (ILIKE title/body), `page`, `limit` (max 100), `include=widgets` → `widgets.unanswered` (`open` requests with no response).
+- **Query** (all optional): `type` (`requests` by default, `all` or `projects`), `subject` (subject slug), `tag`, `q` (ILIKE title/body; title/summary for projects), `page`, `limit` (max 100), `include=widgets` → `widgets.unanswered` (`open` requests with no response).
 - **200**: `FeedResponse` — `{ "items": HelpRequest[], "pagination": { page, limit, total }, "widgets"?: { "unanswered": HelpRequest[] } }`.
+- **Projects** ([slice 18](../product/projects.md#slice-18--projects-in-the-feed-built)): with `type=all` or `projects`, the answer gains `projects`: `{ project: { id, title, skills, voteCount, lookingForHelp, openSpots }, news: { kind, text, date, person } }[]`, one line per project for its latest news (`created`, `spot` or `update`). A page is cut from requests and projects sorted together: the site puts them back in order with `createdAt` and `news.date` (`lib/feed-entries.ts`). `total` counts both. `subject` and `tag` give requests only, without `projects`. The `/feed` page asks for `type=all`; its address only says `requests` or `projects`.
 - **HelpRequest** (base + optional Phase 1 fields): `id`, `title`, `authorId`, `createdAt`; `tags?`; `body?`, `codeSnippet?`, `codeLanguage?`, `urgent?`, `status?`, `mentorHelpRequested?`, `subjectId?`, `subject?`, `educationLevel?`, `likesCount?`, `responsesCount?`, `bookmarksCount?`, `updatedAt?`; `project?` `{ id, title }` (project the request is for, also on `GET /help-requests/:id`; absent once deleted).
 - **503**: `{ "error": "database_unavailable" }`
 - Public (no JWT).
@@ -107,7 +109,7 @@ Type source of truth: [packages/types/src/index.ts](../packages/types/src/index.
 Minimal example (smoke retrocompat):
 
 ```json
-{ "items": [{ "id": "uuid", "title": "…", "authorId": "bob@dev.local", "createdAt": "2026-05-19T12:00:00.000Z", "tags": ["rails"] }], "pagination": { "page": 1, "limit": 20, "total": 1 } }
+{ "items": [{ "id": "uuid", "title": "…", "authorId": "uuid", "createdAt": "2026-05-19T12:00:00.000Z", "tags": ["rails"] }], "pagination": { "page": 1, "limit": 20, "total": 1 } }
 ```
 
 Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parity-phase1/README.md).
@@ -116,6 +118,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 
 - **Body:** `{ "email": string, "password": string }` (see [ADR 0003](../adr/0003-authentication-users-production.md)). Legacy dev alias: `{ "userId": "bob"|"alice", "password" }` when MVP fallback is active.
 - **200**: `{ "ok": true, "userId": string, "role": "student" | "mentor" }` + httpOnly cookie `access_token` (JWT `sub` = email, `role` from `users`).
+- **Role changes apply at once:** on every authenticated request, the API reads the role from `users` and ignores the token's `role` claim. A promotion or a demotion needs no new login.
 - **400**: `{ "error": "invalid_body" }`
 - **401**: `{ "error": "invalid_credentials" }`
 - **503**: `{ "error": "login_not_configured" }`
@@ -178,7 +181,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **Body:** `CreateHelpRequestBody` — `{ "title": string, "tags"?: string[], "body"?, "codeSnippet"?, "codeLanguage"?, "subjectId"?, "urgent"?, "educationLevel"?, "projectId"? }` (`title` 1–500 chars; only `title` required — retrocompat).
 - **201**: `CreateHelpRequestResponse` — `{ "item": HelpRequest, "hints"?: { "rubberduckEligible": true } }`  
   - `hints.rubberduckEligible`: MOC stub when title has **≤ 6 words**; absent otherwise.
-- **400** / **401** / **503**: see table above. With `projectId`: **400** `invalid_project` (unknown or deleted), **403** `project_not_owned` (admins included).
+- **400** / **401** / **503**: see table above. With `projectId`: **400** `invalid_project` (unknown or deleted), **403** `project_not_owned` (not the owner nor a co-contributor, admins included).
 - **409**: `{ "error": "duplicate", "existingId": string }` (whitespace / case normalization on title).
 
 ### Missions (#193, ADR 0010)
@@ -206,22 +209,52 @@ Application messages are only returned to the mission's author and to the applic
 
 ### Projects (slices 1–4)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.28.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)` ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.42.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
 
 | Route | Who | Notes |
 | --- | --- | --- |
-| `GET /projects?sort=&skill=&help=&page=` | Signed in | Hub, 24 per page: `sort=recent` (default) or `top` (most active +1s, then newest); `skill` = slug or id (unknown: empty list); `help=1` = only projects looking for help; returns `{ items, page, hasMore }`. **400** `invalid_query` |
-| `POST /projects` | Signed in | `title` (3–120), `summary` (10–280), optional `bodyMarkdown` (20,000), `githubRepoUrl` (GitHub repository only), `skillIds`, `readmeImported` (sets `readmeImportedAt`); **422** `content_rejected`; **429** after 10 per day |
+| `GET /projects?sort=&skill=&help=&spots=&page=` | Signed in | Hub, 24 per page: `sort=recent` (default) or `top` (most active +1s, then newest); `skill` = slug or id (unknown: empty list); `help=1` = only projects looking for help; `spots=1` = only projects with an open spot, `skill` being then a skill **wanted by these spots** instead of one of the project; returns `{ items, page, hasMore }`. **400** `invalid_query` |
+| `POST /projects` | Signed in | `title` (3–120), `summary` (10–280), optional `bodyMarkdown` (20,000), `githubRepoUrl` (GitHub repository only), `demoUrl` (`https`, 300 characters, public host name; never opened by the API; **400** `invalid_demo_url`), `coverAlt` (140, moderated), `skillIds`, `readmeImported` (sets `readmeImportedAt`); **422** `content_rejected`; **429** after 10 per day |
 | `GET /projects/readme?repo=` | Signed in | README of a public repository, relative links made absolute; nothing saved. **400** `invalid_repo`, **404** `readme_not_found`, **422** `readme_too_large`, **429** `rate_limited` (30 per hour) or `github_rate_limited`, **502** `github_unavailable` |
-| `GET /projects/:id` | Public | Viewer fields only with a valid session; an invalid token is ignored. `helpRequests`: open help requests of less than 30 days, 5 at most. **404** `project_not_found` once deleted |
-| `PATCH /projects/:id` | Owner | `null` or empty clears `bodyMarkdown` and `githubRepoUrl`; `skillIds` replaces the list |
-| `DELETE /projects/:id` | Owner or admin | Soft delete (`deleted_at`) |
-| `PUT /projects/:id/vote` | Anyone but the owner | +1, optional body `{ skillIds }` (skills of the project the voter vouches for; replaces the list; omitted keeps it). Same +1 and skills changes nothing. **400** `self_vote`, `skill_not_on_project`; **429** `rate_limited` (20 actions per day: +1, skill change, withdrawal). Returns `{ voteCount, viewerHasVoted, viewerVoteSignature?, skillVouches, viewerVouchedSkillIds }`. Writes `project_vote.changed`; queues the deposit, and the project's terms at its first +1 |
+| `GET /projects/suggestions` | Signed in | `{ available }`: whether the form can offer the AI help. True when the Agent answers and has a key, checked at most once a minute |
+| `POST /projects/suggestions` | Signed in | `{ text, locale }`, 100–20,000 characters → `{ summary, skillIds }`, `summary` null when the text says too little. The text goes to Claude through the Agent; nothing saved. **400** `invalid_body`; **429** `rate_limited` (10 per member and 500 for the site a day); **503** `suggestions_unavailable` |
+| `GET /projects/:id` | Public | Viewer fields only with a valid session; an invalid token is ignored. `contributors`: who accepted, in every project read, each with their own `proof` once a +1 included them; `newContributors`: who joined through a spot and is not credited yet, in every project read too; `spots`: open spots, with the viewer's own application; `openSpots`: the same ones in short (`id`, `title`, `skills`), in every project read, none when the team is full; `updates`: what the team wrote, newest first, 20 at most; `viewerInvitation` for the invited member. `helpRequests`: open help requests of less than 30 days, 5 at most. **404** `project_not_found` once deleted |
+| `PATCH /projects/:id` | Owner | `null` or empty clears `bodyMarkdown`, `githubRepoUrl`, `demoUrl` and `coverAlt`; `skillIds` replaces the list |
+| `DELETE /projects/:id` | Owner or admin | Soft delete (`deleted_at`); closes the open reports about it and deletes its cover files |
+| `PUT /projects/:id/vote` | Anyone but the owner and co-contributors | +1 for the owner and the co-contributors of that moment. Optional body: `skillIds` (skills of the project the voter vouches for; replaces the list; omitted keeps it), `includeTeam: true` (adds to an active +1 who joined since). Same +1, skills and team changes nothing. **400** `self_vote`, `skill_not_on_project`; **429** `rate_limited` (20 actions per day: +1, skill change, team included, withdrawal). Returns `{ voteCount, viewerHasVoted, viewerVoteSignature?, skillVouches, viewerVouchedSkillIds, viewerVoteMissingIds }`. Writes `project_vote.changed`; queues one deposit per person, the project's terms at its first +1, and a co-contributor's claim at the first +1 that includes them (10 per project at most) |
 | `DELETE /projects/:id/vote` | Voter | **404** `vote_not_found` |
-| `GET /users/:id/project-skill-vouches` | Public | "Recognised through their projects": `{ items: [{ skill, voters }] }`, distinct voters per skill across the owner's projects |
-| `GET /users/:id/projects` | Public | Profile "Projects" card, newest first |
+| `GET /projects/:id/contributors` | Owner or admin | Team and invitations: `{ items: { person, status, invitedAt }[], seats: { taken, max } }`; `status` = `accepted`, `pending`, `expired`, `declined`, `left` |
+| `POST /projects/:id/contributors` | Owner | `{ userId }` invites a member. **400** `self_invite`; **403** `forbidden`, `blocked`; **404** `user_not_found`; **409** `already_invited`, `already_contributor`, `team_full` (5, live invitations included), `invitation_declined` (declined or left less than 30 days ago); **429** `rate_limited` (10 per day, all projects) |
+| `PATCH /projects/:id/contributors/me` | The member | `{ status: "accepted" \| "declined" \| "left" }`, with `skillIds` (skills they worked with) when accepting, or `{ skillIds }` alone once on the team. **400** `skill_not_on_project`. Accepting withdraws their +1; leaving unlinks their help requests. **409** `invitation_not_pending`, `not_contributor` |
+| `DELETE /projects/:id/contributors/:userId` | Owner or admin | Cancels the invitation, or removes the co-contributor. **404** `contributor_not_found` |
+| `PATCH /projects/:id/contributors/:userId` | Owner | `{ confirmed: true }`: someone who joined through a spot has contributed. From then on +1s include them, and the project shows on their profile. **404** `contributor_not_found` |
+| `POST /projects/:id/spots` | Owner | `{ title, description, skillIds? }` (3–80, 10–500, 5 skills of the catalogue). Shows for 30 days. **404** `skill_not_found`; **409** `too_many_spots` (3 open), `team_full` (no seat for one more); **422** `content_rejected`; **429** `rate_limited` (10 per day, all projects) |
+| `PATCH /projects/:id/spots/:spotId` | Owner | The same fields, or `{ status: "open" \| "closed" }`. Closing it closes its applications. **404** `spot_not_found`; **409** `spot_filled` |
+| `PUT /projects/:id/spots/:spotId/application` | Signed in, not on the team | `{ message }` (10–500), read by the owner only. **400** `own_project`; **403** `blocked`; **409** `spot_not_open`, `already_contributor`, `already_invited`, `already_applied`, `application_declined`; **422** `content_rejected`; **429** `rate_limited` (10 per day). `DELETE` withdraws it |
+| `GET /projects/:id/applications` | Owner | Spots open, expired, or closed for less than 30 days, with the applications of the last 30 days |
+| `PATCH /projects/:id/applications/:applicationId` | Owner | `{ status: "accepted" \| "declined" }`. Accepting adds the member to `newContributors`, withdraws their +1, fills the spot and closes the other applications to it. **409** `application_not_pending`, `team_full` |
+| `GET /me/project-applications`, `POST /me/project-applications/seen` | Signed in | The viewer's applications and the answers of 30 days; takes the answers off `projectAnswers` in `GET /me/badges`. `projectApplications` there counts those waiting for the owner |
+| `GET /me/project-invitations` | Signed in | Invitations waiting for an answer, with the project's skills and `viewerHasVoted`. Their count is `projectInvitations` in `GET /me/badges` |
+| `PUT /projects/:id/cover` | Owner | The body is the picture (`image/jpeg`, `image/png`, `image/webp`), 5 MB at most, at least 800 × 450. Returns the project, with a new `cover.version`. **400** `invalid_image`, `image_too_small`; **413** `image_too_large`; **429** `rate_limited` (20 per hour) |
+| `POST /projects/:id/updates` | Owner, confirmed co-contributors | `{ body }`, plain text, 10–500 characters, moderated. Shows on the project page and in the feed. **403** `forbidden`; **422** `content_rejected`; **429** after 3 per member a day, deleted ones included |
+| `PATCH /projects/:id/updates/:updateId` | Its author, while on the team | `{ body }`. The date does not change; `editedAt` is set. **403** `forbidden`; **404** `update_not_found` |
+| `DELETE /projects/:id/updates/:updateId` | Its author (even off the team), owner or admin | **204**. The text is erased; a report keeps the copy it took |
+| `DELETE /projects/:id/cover` | Owner or admin | **204**, also without a cover. After an admin removal, the owner reads `coverRemovedByModeration` on `GET /projects/:id` until the next upload |
+| `GET /projects/:id/cover/:version?format=` | Public | `page` (default, 1600 × 900 WebP), `thumb` (480 × 270 WebP), `share` (1200 × 630 JPEG). A replaced version answers **404** `cover_not_found`, except to admins while an open report names it |
+| `POST /projects/:id/repository/check` | Owner or co-contributor | Asks GitHub now, for the whole team, and returns the project. **404** `repository_not_linked`; **429** `rate_limited` (10 per hour); **502** `github_unavailable`; **503** `github_not_configured` |
+| `GET /me/github`, `PATCH`, `DELETE` | Signed in | `{ configured, account }`; `{ showOnProfile }`; disconnects and deletes the proofs |
+| `GET /me/github/connect?returnTo=`, `GET /me/github/callback` | Signed in | Redirects, relayed by `/api/me/github/…` of the web app. Back with `?github=linked`, `denied`, `already_linked` or `failed` |
+| `POST /projects/:id/reports` | Signed in, not on the team | `{ reason, details? }`, `reason` in `inappropriate`, `spam`, `not_theirs`, `other`. **403** `own_project`; **409** `already_reported` (one open report per member and project); **429** `rate_limited` (10 per day). The team is never told |
+| `GET /admin/project-reports?status=open\|resolved\|dismissed\|all` | Admin | Open ones first. Reporter, project today (`deleted`), and `reported`: title, summary, demo link, `cover` (`{ version, current }`) and the 5 latest `updates` when it was reported. Their open count is `openProjectReports` in `GET /admin/dashboard` |
+| `PATCH /admin/project-reports/:id` | Admin | `{ status, deleteProject?, removeCover? }`; the two actions only with `resolved`. `deleteProject` soft-deletes the project and closes its other open reports; `removeCover` takes the reported cover off. **409** `already_reported` when reopening one the member has replaced, `cover_changed` when the project shows another cover |
+| `GET /users/:id/project-skill-vouches` | Public | "Recognised through their projects": `{ items: [{ skill, voters }] }`, distinct voters per skill, over the projects the member owns (every skill) or contributes to (skills they ticked, +1s that include them) |
+| `GET /users/:id/projects` | Public | Profile "Projects" card: owned and contributed to, newest first. With the member's own session, also those they joined through a spot and are not credited for yet |
 
 Web: `/projects` (title only for now), `/projects/new`, `/projects/[id]`, `/projects/[id]/edit`, and the `/p/[id]` alias (308 to the page). The page renders `bodyMarkdown` with `react-markdown` + `remark-gfm`, without raw HTML.
+
+Every project read carries `repository` (what GitHub says of it) and `repoProof` (the badge of its owner), once checked in the background, and each of its `contributors` their own `repoProof`; the owner and the co-contributors also get `repoCheck` on `GET /projects/:id`, about their own proof. All of it is absent when the server has no GitHub app ([settings](../deployment/environment-variables.md#github)).
+
+Covers go through the web app: `/api/projects/[id]/cover/[version]` relays the API, so they need no public API address. The page's `og:image` is the `share` format of the cover, or `/api/projects/[id]/share-image`, drawn by `next/og` from the title and the summary. Both are absolute, from `x-forwarded-host`, and always `https` for a public name: behind Cloudflare, `x-forwarded-proto` says `http`. The font of the drawn image has Latin letters only: `drawableText()` leaves the rest out, because `next/og` would otherwise ask Google Fonts and an emoji CDN for it.
 
 ### Video annotations (#197)
 
@@ -271,7 +304,7 @@ While a block holds in either direction, sending a message, an annotation or a r
 | `GET /conversations/:id/ws?token=` | `GET /conversations/:id/ws-token` | Everything in an open thread. Also marks the user as present, which skips web push |
 | `GET /me/ws?token=` | `GET /me/ws-token` | `{ type: "inbox.changed", conversationId }` when a message is sent, edited or deleted (both participants) or read (the reader): refetch `GET /conversations` (inbox) and `GET /me/badges` (navbar). One socket per tab, open on every signed-in page with the sidebar. Does not count as present |
 
-Both tokens last 60 seconds and are only checked on connection. The BFF token routes add `apiBaseUrl` (`PUBLIC_API_URL`). The API pings every 30 seconds so proxies keep idle sockets; after a reconnection the browser refetches what it missed. The hub is in memory: one API instance per environment.
+Both tokens last 60 seconds and are only checked on connection. The BFF token routes add `apiBaseUrl` (`PUBLIC_API_URL`). The API pings every 30 seconds so proxies keep idle sockets; each time a socket opens, the first one included, the browser refetches once, because nothing reports what changed between the server render (or the lost connection) and the opening. A list that joins an inbox socket already open does the same. In an open conversation this adds the missed messages and updates the ones on screen: text, deletion, quotes, reactions and "Seen" (latest page only, not the block state). The hub is in memory: one API instance per environment.
 
 ### Web push (#241 lot 3)
 
@@ -340,6 +373,8 @@ The browser calls **Web**; Route Handlers proxy to `API_URL` (server-side).
 | `POST /api/auth/login` | `POST /auth/login` | Forwards upstream `Set-Cookie` |
 | `POST /api/help-requests` | `POST /help-requests` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
 | `POST /api/help-requests/:id/responses` | `POST /help-requests/:id/responses` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
+| `POST /api/users/me/avatar` | `POST /users/me/avatar` | Multipart field `file` (JPG, PNG or WebP), sent on as base64 JSON; **400** `missing_file` or `invalid_file_type` |
+| `DELETE /api/users/me/avatar` | `DELETE /users/me/avatar` | Removes the photo |
 
 **Outside BFF (Phase 1–2 API, direct consumption or to relay):** `GET /subjects`, `PATCH /help-requests/:id`, `POST …/help-mentor`, `POST …/likes|bookmarks`, `GET /me/*`, `PATCH|DELETE …/responses/:responseId`. Add Route Handlers under `apps/web/app/api/*` when building matching web screens.
 
@@ -370,7 +405,7 @@ Progressive alignment with reference app `apps/thp-final` (HTML/Turbo, **not** E
 
 **Parity migrations:** `apps/api/drizzle/0005` … `0011_api_soft_delete_help_requests.sql`.  
 **Routes:** `apps/api/src/routes/{feed,subjects,help-requests,social,me,auth,users,legal,resources,subject-requests,mentor,conversations,conversations-ws,suggest-tags,admin}.ts`; agent `apps/agent/src/{tag-suggest,summary-generate}.ts`.  
-**Env lots 5b/7:** `AGENT_URL`, `AI_SUMMARY_ENABLED` (API); `ANTHROPIC_API_KEY` optional (agent).  
+**Env lots 5b/7:** `AGENT_URL`, `AI_SUMMARY_ENABLED` (API); `ANTHROPIC_API_KEY` (agent), for the AI help of the project form and the second opinion of the moderation. The second opinion also needs `AGENT_MODERATION_ENABLED=true` (API).  
 **Product MOC:** [product/user-journeys.md](../product/user-journeys.md).
 
 ---
@@ -444,7 +479,9 @@ Scenarios: [apps/web/e2e/](../apps/web/e2e/) — feed, help-request, admin, land
 | Smoke | `scripts/smoke-dev.sh` (`pnpm smoke:dev`) — includes `GET /help-requests/:id` when auth smoke runs |
 | E2E Playwright | `apps/web/e2e/`, `playwright.config.ts`, `scripts/e2e-playwright.sh` (`pnpm test:e2e`) |
 
-**Cache:** `fetchFeed` — `next: { revalidate: 60 }`; BFF `/api/feed` — `cache: 'no-store'`.
+**Cache:** the public server reads stay in the Next.js data cache: 60 seconds for the feed, help requests and resources, 5 minutes for subjects. Each carries a tag from `apps/web/lib/cache-tags.ts`. BFF reads (`/api/feed`…) use `cache: 'no-store'`.
+
+A BFF route that changes cached data passes its tags to `relayAuthenticatedFetch` (or calls `revalidateAfterChange`), so members see their change on the next page. The feed carries two tags, `help-requests` and `projects`. A new route that changes a help request, a project, its open spots or its team, a resource or a subject count must do the same, and be added to `apps/web/tests/bff-cache-tags.test.ts`. The cache lives in each web process: with several instances, the others keep the old version until it expires.
 
 ---
 

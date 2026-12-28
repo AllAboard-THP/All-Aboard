@@ -12,7 +12,17 @@ const meta = {
   argTypes: {
     variant: {
       control: "select",
-      options: ["default", "secondary", "destructive", "outline", "ghost", "link"],
+      options: [
+        "default",
+        "secondary",
+        "destructive",
+        "outline",
+        "honey",
+        "info",
+        "count",
+        "ghost",
+        "link",
+      ],
     },
   },
 } satisfies Meta<typeof Badge>;
@@ -48,6 +58,22 @@ export const Destructive: Story = {
   },
 };
 
+/** A state is a word in its colour, without a box. Honey is recognition only. */
+export const Honey: Story = {
+  args: {
+    variant: "honey",
+    children: "Expérience validée",
+  },
+};
+
+/** Neutral information: pending, in progress. */
+export const Info: Story = {
+  args: {
+    variant: "info",
+    children: "En attente",
+  },
+};
+
 export const TagList: Story = {
   render: () => (
     <div className="flex flex-wrap gap-2 p-4">
@@ -65,6 +91,9 @@ export const AllVariants: Story = {
       <Badge variant="secondary">secondary</Badge>
       <Badge variant="outline">outline</Badge>
       <Badge variant="destructive">destructive</Badge>
+      <Badge variant="info">info</Badge>
+      <Badge variant="honey">honey</Badge>
+      <Badge variant="count">3</Badge>
     </div>
   ),
 };

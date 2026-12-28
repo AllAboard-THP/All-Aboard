@@ -13,42 +13,42 @@ export type LegalPageContent = {
 
 export const legacyLegalCguFr: LegalPageContent = {
   slug: "cgu",
-  title: "Conditions Générales d'Utilisation",
+  title: "Conditions Générales d’Utilisation",
   updatedAt: "19 mars 2026",
   sections: [
     {
       title: "1. Présentation du service",
       paragraphs: [
-        "AllAboard est une plateforme d'entraide étudiante permettant aux utilisateurs de publier des requêtes d'aide, de répondre à celles d'autres étudiants, et de communiquer en temps réel. Le service est accessible à toute personne disposant d'un compte valide.",
+        "AllAboard est une plateforme d’entraide étudiante permettant aux utilisateurs de publier des requêtes d’aide, de répondre à celles d’autres étudiants, et de communiquer en temps réel. Le service est accessible à toute personne disposant d’un compte valide.",
       ],
     },
     {
       title: "2. Acceptation des CGU",
       paragraphs: [
-        "L'utilisation de AllAboard implique l'acceptation pleine et entière des présentes Conditions Générales d'Utilisation. Tout utilisateur qui s'inscrit sur la plateforme s'engage à les respecter.",
+        "L’utilisation de AllAboard implique l’acceptation pleine et entière des présentes Conditions Générales d’Utilisation. Tout utilisateur qui s’inscrit sur la plateforme s’engage à les respecter.",
       ],
     },
     {
       title: "3. Inscription et compte utilisateur",
       paragraphs: [
-        "Pour accéder aux fonctionnalités de AllAboard, l'utilisateur doit créer un compte en fournissant une adresse e-mail valide et un mot de passe.",
-        "Toute utilisation du compte est sous la responsabilité exclusive de l'utilisateur.",
+        "Pour accéder aux fonctionnalités de AllAboard, l’utilisateur doit créer un compte en fournissant une adresse e-mail valide et un mot de passe.",
+        "Toute utilisation du compte est sous la responsabilité exclusive de l’utilisateur.",
       ],
     },
     {
       title: "4. Règles de conduite",
-      paragraphs: ["Les utilisateurs s'engagent à :"],
+      paragraphs: ["Les utilisateurs s’engagent à :"],
       listItems: [
         "Adopter un comportement respectueux envers les autres membres",
         "Ne pas publier de contenu offensant, diffamatoire, haineux ou illégal",
-        "Ne pas usurper l'identité d'une autre personne",
+        "Ne pas usurper l’identité d’une autre personne",
         "Respecter les droits de propriété intellectuelle des autres utilisateurs",
       ],
     },
     {
       title: "5. Contenu publié",
       paragraphs: [
-        "L'utilisateur est seul responsable des contenus qu'il publie sur AllAboard (posts, commentaires, messages).",
+        "L’utilisateur est seul responsable des contenus qu’il publie sur AllAboard (posts, commentaires, messages).",
         "AllAboard se réserve le droit de supprimer tout contenu ne respectant pas ces CGU, sans préavis.",
       ],
     },
@@ -61,13 +61,13 @@ export const legacyLegalCguFr: LegalPageContent = {
     {
       title: "7. Suspension et suppression de compte",
       paragraphs: [
-        "AllAboard se réserve le droit de suspendre ou supprimer le compte d'un utilisateur en cas de violation des présentes CGU.",
+        "AllAboard se réserve le droit de suspendre ou supprimer le compte d’un utilisateur en cas de violation des présentes CGU.",
       ],
     },
     {
       title: "8. Limitation de responsabilité",
       paragraphs: [
-        "AllAboard est une plateforme d'entraide entre étudiants. Les réponses publiées par les utilisateurs n'engagent pas la responsabilité de AllAboard.",
+        "AllAboard est une plateforme d’entraide entre étudiants. Les réponses publiées par les utilisateurs n’engagent pas la responsabilité de AllAboard.",
       ],
     },
     {
@@ -88,7 +88,7 @@ export const legacyLegalCguFr: LegalPageContent = {
 export const legacyLegalPrivacyFr: LegalPageContent = {
   slug: "privacy",
   title: "Politique de confidentialité",
-  updatedAt: "19 mars 2026",
+  updatedAt: "28 décembre 2026",
   sections: [
     {
       title: "1. Responsable du traitement",
@@ -100,15 +100,25 @@ export const legacyLegalPrivacyFr: LegalPageContent = {
       title: "2. Données collectées",
       paragraphs: ["Nous collectons les données suivantes :"],
       listItems: [
-        "Données d'identification : nom complet, adresse e-mail",
-        "Données de profil : headline, niveau d'études, bio",
+        "Données d’identification : nom complet, adresse e-mail",
+        "Données de profil : headline, niveau d’études, bio",
         "Contenus publiés : posts, commentaires, messages",
+        "Compte GitHub, si vous le connectez : identifiant et pseudo, pour vérifier les dépôts de vos projets. Ils sont effacés dès que vous le déconnectez depuis votre profil",
       ],
     },
     {
       title: "3. Finalités du traitement",
       paragraphs: [
         "Vos données sont utilisées pour fournir le service, personnaliser votre expérience et assurer la modération.",
+      ],
+    },
+    {
+      title: "4. Aide par IA pour présenter un projet",
+      paragraphs: [
+        "Dans le formulaire d’un projet, vous pouvez demander une proposition de résumé et de compétences. Rien n’est envoyé tant que vous ne cliquez pas sur le bouton.",
+        "Le texte de votre description est alors envoyé à Anthropic, l’entreprise qui fournit l’IA Claude, avec la langue du site et la liste des compétences. Nous n’ajoutons ni votre nom, ni votre e-mail, ni votre identifiant, mais votre texte peut en contenir : relisez-le avant de l’envoyer.",
+        "Ce texte est stocké aux États-Unis et peut être traité dans d’autres pays.",
+        "AllAboard ne garde pas ce texte tant que vous n’enregistrez pas le projet. Anthropic l’efface en principe sous 30 jours, ou plus tard s’il est signalé comme contraire à ses règles, et ne l’utilise pas pour entraîner ses modèles sans notre accord.",
       ],
     },
   ],
@@ -122,7 +132,7 @@ export const legacyLegalMentionsFr: LegalPageContent = {
     {
       title: "1. Éditeur du site",
       paragraphs: [
-        "AllAboard — plateforme d'entraide étudiante.",
+        "AllAboard — plateforme d’entraide étudiante.",
         "Contact : contact@allaboard.dev",
       ],
     },
@@ -191,7 +201,7 @@ export const legacyLegalCguEn: LegalPageContent = {
     {
       title: "8. Liability",
       paragraphs: [
-        "User-generated answers do not bind AllAboard's liability as a peer-help platform.",
+        "User-generated answers do not bind AllAboard’s liability as a peer-help platform.",
       ],
     },
     {
@@ -208,7 +218,7 @@ export const legacyLegalCguEn: LegalPageContent = {
 export const legacyLegalPrivacyEn: LegalPageContent = {
   slug: "privacy",
   title: "Privacy Policy",
-  updatedAt: "March 19, 2026",
+  updatedAt: "December 28, 2026",
   sections: [
     {
       title: "1. Data controller",
@@ -223,12 +233,22 @@ export const legacyLegalPrivacyEn: LegalPageContent = {
         "Identification data: full name, email address",
         "Profile data: headline, education level, bio",
         "Published content: posts, comments, messages",
+        "GitHub account, if you connect it: id and user name, to verify the repositories of your projects. Deleted as soon as you disconnect it from your profile",
       ],
     },
     {
       title: "3. Processing purposes",
       paragraphs: [
         "Your data is used to provide the service, personalize your experience and ensure moderation.",
+      ],
+    },
+    {
+      title: "4. AI help to present a project",
+      paragraphs: [
+        "In the form of a project, you can ask for a suggested summary and skills. Nothing is sent until you click the button.",
+        "The text of your description is then sent to Anthropic, the company that provides the AI Claude, with the language of the site and the list of skills. We do not add your name, email or id, but your text may hold some: read it before you send it.",
+        "This text is stored in the United States and may be processed in other countries.",
+        "AllAboard does not keep this text until you save the project. Anthropic normally deletes it within 30 days, or later if it is flagged as breaking its rules, and does not use it to train its models without our permission.",
       ],
     },
   ],

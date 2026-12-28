@@ -21,6 +21,7 @@ export type Subject = SubjectSummary & {
 export type HelpRequest = {
   id: string;
   title: string;
+  /** Author's user id. Old rows may give a short name (`bob`) instead. Never an email. */
   authorId: string;
   /** Public profile UUID (`users.id`) when the author is a registered user. */
   authorProfileId?: string;
@@ -65,9 +66,32 @@ export type FeedWidgets = {
   unanswered?: HelpRequest[];
 };
 
+/** What `GET /feed` lists. `requests` when absent; `subject` and `tag` give requests only. */
+export type FeedType = "all" | "requests" | "projects";
+
+/** The line of a project in the feed (projects.md, slice 18): its latest news. */
+export type FeedProject = {
+  project: Pick<
+    Project,
+    "id" | "title" | "skills" | "voteCount" | "lookingForHelp" | "openSpots"
+  >;
+  news: {
+    /**
+     * `created`: the text is the summary. `spot`: the title of the newest open
+     * spot. `update`: the latest update, by its author (slice 19).
+     */
+    kind: "created" | "spot" | "update";
+    text: string;
+    date: string;
+    person: MissionPerson;
+  };
+};
+
 /** JSON body of `GET /feed` from `apps/api`. */
 export type FeedResponse = {
   items: HelpRequest[];
+  /** With `type=all` or `projects`: those of this page. To sort with `items` by date. */
+  projects?: FeedProject[];
   pagination?: FeedPagination;
   widgets?: FeedWidgets;
 };
@@ -84,6 +108,7 @@ export type Response = {
   id: string;
   helpRequestId: string;
   body: string;
+  /** Author's user id. Old rows may give a short name (`bob`) instead. Never an email. */
   authorId: string;
   /** Public profile UUID (`users.id`) when the author is a registered user. */
   authorProfileId?: string;
@@ -193,12 +218,18 @@ export type MyHelpRequestsResponse = {
   items: HelpRequest[];
 };
 
-/** Sidebar counters (`GET /me/badges`): two counts, no list to download. */
+/** Sidebar counters (`GET /me/badges`): counts, no list to download. */
 export type MeBadgesResponse = {
   /** Unread messages across all of the viewer's conversations. */
   unreadMessages: number;
   /** The viewer's help requests that received at least one response. */
   answeredHelpRequests: number;
+  /** Projects the viewer is invited to contribute to (projects.md, slice 9). */
+  projectInvitations: number;
+  /** Applications waiting for the viewer's answer, on their projects (slice 16). */
+  projectApplications: number;
+  /** Answers to the viewer's own applications they have not seen yet (slice 16). */
+  projectAnswers: number;
 };
 
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
@@ -233,6 +264,8 @@ export type UserPublicProfile = {
   bio?: string;
   avatarUrl?: string;
   educationLevel?: string;
+  /** GitHub user name, when the member shows it. */
+  githubLogin?: string;
   competenceSubjects?: SubjectSummary[];
   stats: {
     postsCount: number;
@@ -503,12 +536,9 @@ export type OAuthNotConfiguredError = "oauth_not_configured";
 
 /** Réponse `GET /auth/me`. */
 export type AuthMeResponse = {
+  /** Account id (`users.id`), as in `/users/:id` and `authorProfileId`. */
   userId: string;
-  /** Internal user UUID (`users.id`) for public profile URLs. */
-  id?: string;
   role: UserRole;
-  email?: string;
-  createdAt?: string;
   displayName?: string;
   fullName?: string;
   headline?: string;
@@ -584,7 +614,10 @@ export type Resource = {
   id: string;
   title: string;
   body: string;
+  /** Author's user id (`users.id`), as in `/users/:id`. */
   authorId: string;
+  /** Author's display name (full name, or derived from the email). */
+  authorDisplayName?: string;
   status: ResourceStatus;
   subjectId?: string;
   subject?: SubjectSummary;
@@ -1181,6 +1214,7 @@ export type AdminDashboardStats = {
   flaggedCount: number;
   pendingSubjectRequests: number;
   pendingResources: number;
+  openProjectReports: number;
 };
 
 export type AdminDashboardResponse = {
@@ -1303,6 +1337,29 @@ export type AgentModerationEvaluateBody = {
 /** Réponse `POST /moderation/evaluate` — second avis Claude après hit regex/denylist. */
 export type AgentModerationEvaluateResponse = {
   flagged: boolean;
+};
+
+/** `GET /health` of `apps/agent` (internal). `ai`: it has a key for Claude. */
+export type AgentHealthResponse = {
+  status: "ok";
+  ai: boolean;
+};
+
+/** Body of `POST /projects/suggest` (`apps/agent`, internal; projects.md, slice 20). */
+export type AgentProjectSuggestBody = {
+  /** Description of the project, often a README. */
+  text: string;
+  /** Language of the summary. */
+  locale: "fr" | "en";
+  /** Active skills of the catalogue: the only ones Claude can answer with. */
+  skills: Array<{ slug: string; label: string }>;
+};
+
+export type AgentProjectSuggestResponse = {
+  /** Null when the text says too little. */
+  summary: string | null;
+  /** Slugs. */
+  skills: string[];
 };
 
 /** Payload outbox `help_request.created` (bridge Intuition #67). */
@@ -1643,6 +1700,68 @@ export type UserExperiencesResponse = {
 
 // --- Projects (Docs/product/projects.md) ---
 
+export type ProjectRepository = {
+  /** `owner/repo` today. */
+  fullName: string;
+  /** The repository it was copied from. */
+  forkOf?: string;
+  language?: string;
+  /** SPDX id, for example `MIT`. */
+  license?: string;
+  /** Last push, on any branch. */
+  lastActivityAt?: string;
+  archived?: boolean;
+};
+
+/**
+ * `owner`: the repository is on the member's own GitHub account, and is not a
+ * fork. `contributor`: it has commits of theirs.
+ */
+export type RepoProof = {
+  kind: "owner" | "contributor";
+  /** `contributor` only. */
+  commitCount?: number;
+  verifiedAt: string;
+};
+
+export type RepoCheckReason =
+  /** Private, deleted or misspelt. */
+  | "repository_missing"
+  /** On another account, without commits of the member. */
+  | "no_commits"
+  /** A fork without commits of the member. */
+  | "fork_without_commits"
+  /** The GitHub account no longer exists. */
+  | "account_missing";
+
+/**
+ * `failing`: the badge still shows, and the next check decides. `none`: GitHub
+ * found no link.
+ */
+export type ProjectRepoCheck = {
+  status: "not_connected" | "pending" | "verified" | "failing" | "none";
+  reason?: RepoCheckReason;
+};
+
+/** `GET /me/github`. `configured: false`: the feature is off on this server. */
+export type GithubAccountResponse = {
+  configured: boolean;
+  account: { login: string; showOnProfile: boolean; linkedAt: string } | null;
+};
+
+/** `PATCH /me/github`. */
+export type UpdateGithubAccountBody = { showOnProfile: boolean };
+
+/** `?github=` on the page the member comes back to. */
+export type GithubLinkResult = "linked" | "denied" | "already_linked" | "failed";
+
+export type ProjectCover = {
+  /** New at each upload. */
+  version: string;
+  /** Written by the owner, for screen readers. */
+  alt?: string;
+};
+
 /** A member's project: README-like page, optional GitHub repository. */
 export type Project = {
   id: string;
@@ -1651,9 +1770,33 @@ export type Project = {
   /** Markdown. Absent when the project is only a link. */
   bodyMarkdown?: string;
   githubRepoUrl?: string;
+  /** Where the project runs, `https` only (slice 12). */
+  demoUrl?: string;
+  /** What GitHub says of a public repository (slice 14). */
+  repository?: ProjectRepository;
+  /** Link of the project's owner with the repository, confirmed by GitHub. */
+  repoProof?: RepoProof;
+  /** For the owner and the co-contributors, on `GET /projects/:id`: where their own proof stands. */
+  repoCheck?: ProjectRepoCheck;
+  /** Files at `GET /projects/:id/cover/:version` (slice 13). */
+  cover?: ProjectCover;
+  /** For the owner, on `GET /projects/:id`: until they add another cover. */
+  coverRemovedByModeration?: boolean;
   readmeImportedAt?: string;
   skills: Skill[];
   owner: MissionPerson;
+  /** Co-contributors whose contribution is confirmed, in the order they joined (slice 9). */
+  contributors: ProjectContributor[];
+  /** On the team through a spot, not confirmed yet: no credit so far (slice 16). */
+  newContributors: ProjectContributor[];
+  /** Spots open now, on `GET /projects/:id` (slice 16). */
+  spots?: ProjectSpot[];
+  /** The same ones in short, in every project read (slice 17). None when the team is full. */
+  openSpots: ProjectOpenSpot[];
+  /** On `GET /projects/:id`: newest first, 20 at most (slice 19). */
+  updates?: ProjectUpdate[];
+  /** The signed-in viewer is invited to contribute, on `GET /projects/:id`. */
+  viewerInvitation?: { invitedAt: string; expiresAt: string };
   /** Active +1s (withdrawn ones excluded). */
   voteCount: number;
   /** Set on `GET /projects/:id` for a signed-in viewer. */
@@ -1664,6 +1807,10 @@ export type Project = {
   skillVouches: ProjectSkillVouch[];
   /** Skills the viewer vouches for, on `GET /projects/:id` with an active +1. */
   viewerVouchedSkillIds?: string[];
+  /** Co-contributors (user ids) who joined after the viewer's active +1 (slice 10). */
+  viewerVoteMissingIds?: string[];
+  /** The viewer is a co-contributor: the skills they worked with, on `GET /projects/:id`. */
+  viewerContributionSkillIds?: string[];
   /** Set once the project's terms are on Intuition. */
   proof?: ProjectProof;
   /** The owner has an open help request of less than 30 days for it (slice 8). */
@@ -1674,6 +1821,128 @@ export type Project = {
   updatedAt: string;
 };
 
+/**
+ * `declined` and `left` are listed for the 30 days during which the member
+ * cannot be invited again. Invitations are private: owner and admins only.
+ */
+export type ProjectTeamMemberStatus = "accepted" | "pending" | "expired" | "declined" | "left";
+
+export type ProjectTeamMember = {
+  person: MissionPerson;
+  status: ProjectTeamMemberStatus;
+  invitedAt: string;
+  /** `accepted` only. False: joined through a spot, waits for "Has contributed" (slice 16). */
+  confirmed?: boolean;
+  /** What they wrote to join, while they are on the team. */
+  application?: { spotTitle: string; message: string };
+  repoProof?: RepoProof;
+};
+
+/** `GET /projects/:id/contributors`, owner or admin. */
+export type ProjectTeamResponse = {
+  items: ProjectTeamMember[];
+  /** Co-contributors and live invitations count as taken. */
+  seats: { taken: number; max: number };
+};
+
+export type InviteContributorBody = { userId: string };
+
+/** `PATCH /projects/:id/contributors/me`: the member's own answer or departure. */
+export type UpdateMyContributionBody = {
+  status?: "accepted" | "declined" | "left";
+  /**
+   * Skills of the project the member worked with (slice 10): with `accepted`, or
+   * alone once on the team. Replaces the list.
+   */
+  skillIds?: string[];
+};
+
+/** An invitation waiting for the viewer's answer. */
+export type ProjectInvitation = {
+  project: { id: string; title: string; summary: string; skills: Skill[] };
+  owner: MissionPerson;
+  invitedAt: string;
+  expiresAt: string;
+  /** Accepting withdraws this +1: a team member cannot +1 their project. */
+  viewerHasVoted: boolean;
+};
+
+/** `GET /me/project-invitations` */
+export type ProjectInvitationsResponse = { items: ProjectInvitation[] };
+
+/** `PATCH /projects/:id/contributors/:userId`: the owner says they contributed. */
+export type ConfirmContributorBody = { confirmed: true };
+
+/** Someone a project looks for (projects.md, slice 16). */
+export type ProjectSpot = {
+  id: string;
+  title: string;
+  description: string;
+  /** Skills wanted, on the project or not. */
+  skills: Skill[];
+  openedAt: string;
+  /** The signed-in viewer's own application. Absent: they can apply. */
+  viewerApplication?: "pending" | "declined";
+};
+
+/** What someone of the team wrote on how the project is going (projects.md, slice 19). */
+export type ProjectUpdate = {
+  id: string;
+  /** Plain text, with line breaks. */
+  body: string;
+  author: MissionPerson;
+  createdAt: string;
+  editedAt?: string;
+};
+
+/** `POST /projects/:id/updates` and `PATCH /projects/:id/updates/:updateId`. */
+export type ProjectUpdateBody = { body: string };
+
+/** What a list says of an open spot. */
+export type ProjectOpenSpot = Pick<ProjectSpot, "id" | "title" | "skills">;
+
+export type CreateProjectSpotBody = { title: string; description: string; skillIds?: string[] };
+
+/** Fields of the spot, or `status`: opening again restarts its 30 days. */
+export type UpdateProjectSpotBody = Partial<CreateProjectSpotBody> | { status: "open" | "closed" };
+
+/** An application waiting for the owner. */
+export type ProjectSpotApplication = {
+  id: string;
+  applicant: MissionPerson;
+  message: string;
+  appliedAt: string;
+};
+
+/** A spot as its owner sees it. `expired`: open for more than 30 days. */
+export type OwnedProjectSpot = Omit<ProjectSpot, "viewerApplication"> & {
+  state: "open" | "expired" | "closed";
+  applications: ProjectSpotApplication[];
+};
+
+/** `GET /projects/:id/applications`, owner only. Filled spots are left out. */
+export type ProjectSpotsResponse = { items: OwnedProjectSpot[] };
+
+export type ApplyToProjectSpotBody = { message: string };
+export type AnswerProjectApplicationBody = { status: "accepted" | "declined" };
+
+/** An application of the viewer. `filled`: someone else has the spot. */
+export type MyProjectApplication = {
+  id: string;
+  project: { id: string; title: string };
+  owner: MissionPerson;
+  spot: { id: string; title: string };
+  state: "pending" | "expired" | "accepted" | "declined" | "filled" | "closed";
+  message?: string;
+  appliedAt: string;
+  answeredAt?: string;
+  /** An answer the viewer has not seen yet. */
+  unseen: boolean;
+};
+
+/** `GET /me/project-applications` */
+export type MyProjectApplicationsResponse = { items: MyProjectApplication[] };
+
 /** An active call for help, on the project page. */
 export type ProjectHelpRequest = {
   id: string;
@@ -1683,7 +1952,11 @@ export type ProjectHelpRequest = {
   urgent: boolean;
 };
 
-/** A member's +1 deposit: absent when member signing is off or nothing is queued. */
+/**
+ * A member's +1 deposits, one per person it supports: confirmed once they all
+ * are, with the transaction of the owner's. Absent when member signing is off
+ * or nothing is queued.
+ */
 export type ProjectVoteSignature = {
   /** `pending`: not signed yet; `submitted`: on its way; `confirmed`: on-chain. */
   status: "pending" | "submitted" | "confirmed";
@@ -1693,10 +1966,21 @@ export type ProjectVoteSignature = {
   txHash?: string;
 };
 
-/** The project's terms on Intuition (ADR 0011 §2c), created at its first +1. */
+/** A co-contributor. */
+export type ProjectContributor = MissionPerson & {
+  /** Their own claim, once a +1 included them (slice 11). */
+  proof?: ProjectProof;
+  /** Their own link with the repository, confirmed by GitHub (slice 15). */
+  repoProof?: RepoProof;
+};
+
+/**
+ * A claim on Intuition (ADR 0011 §2c), created at the project's first +1 for
+ * its owner, and at the first +1 that includes them for a co-contributor.
+ */
 export type ProjectProof = {
   network: "intuition-testnet";
-  /** `(owner) contributedTo (project)`: +1s deposit in its vault. */
+  /** `(owner or co-contributor) contributedTo (project)`: +1s deposit in its vault. */
   claimTripleId: string;
   /** Transaction that created the claim; absent if it already existed. */
   txHash?: string;
@@ -1713,6 +1997,8 @@ export type ProjectSkillVouch = {
 export type ProjectVoteBody = {
   /** Ids among the project's skills. Omitted: keep the current ones. */
   skillIds?: string[];
+  /** Adds to an active +1 who joined the team since. A new +1 always includes the team. */
+  includeTeam?: true;
 };
 
 /** `PUT /projects/:id/vote`: state after the +1. */
@@ -1722,6 +2008,8 @@ export type ProjectVoteResponse = {
   viewerVoteSignature?: ProjectVoteSignature;
   skillVouches: ProjectSkillVouch[];
   viewerVouchedSkillIds: string[];
+  /** Co-contributors (user ids) the viewer's active +1 does not include. */
+  viewerVoteMissingIds: string[];
 };
 
 /** `GET /users/:id/project-skill-vouches`: "Recognised through their projects". */
@@ -1750,6 +2038,10 @@ export type CreateProjectBody = {
   summary: string;
   bodyMarkdown?: string | null;
   githubRepoUrl?: string | null;
+  /** `https` only, 300 characters. `null` clears it. */
+  demoUrl?: string | null;
+  /** Description of the cover, 140 characters. The image goes to `PUT /projects/:id/cover`. */
+  coverAlt?: string | null;
   skillIds?: string[];
   /** The body was filled by the README import: the page says so. */
   readmeImported?: boolean;
@@ -1757,10 +2049,99 @@ export type CreateProjectBody = {
 
 export type UpdateProjectBody = Partial<CreateProjectBody>;
 
+/** `not_theirs`: the reporter says it is not the owner's work. */
+export type ProjectReportReason = "inappropriate" | "spam" | "not_theirs" | "other";
+
+export type ProjectReportStatus = "open" | "resolved" | "dismissed";
+
+/** `POST /projects/:id/reports`: any member who is not on the team. */
+export type CreateProjectReportBody = {
+  reason: ProjectReportReason;
+  details?: string;
+};
+
+export type CreateProjectReportResponse = {
+  item: { id: string; status: ProjectReportStatus; createdAt: string };
+};
+
+export type AdminProjectReportUser = {
+  id: string;
+  displayName: string;
+  email: string;
+};
+
+export type AdminProjectReport = {
+  id: string;
+  reason: ProjectReportReason;
+  details?: string;
+  status: ProjectReportStatus;
+  createdAt: string;
+  handledAt?: string;
+  /** Absent too when the owner deleted the project, which closes its reports. */
+  handledBy?: AdminProjectReportUser;
+  reporter: AdminProjectReportUser;
+  project: {
+    id: string;
+    /** Its title today. */
+    title: string;
+    owner: AdminProjectReportUser;
+    deleted: boolean;
+    /** Helps to judge `not_theirs`. */
+    repoProof?: RepoProof;
+  };
+  /** What the reporter saw. */
+  reported: {
+    title: string;
+    summary: string;
+    demoUrl?: string;
+    /** `current`: the project still shows it. Absent once its files are deleted. */
+    cover?: { version: string; current: boolean };
+    /** Newest first, 5 at most, even those deleted since (slice 19). No author: account deleted. */
+    updates: { body: string; createdAt: string; author?: AdminProjectReportUser }[];
+  };
+};
+
+/** `GET /admin/project-reports`: open ones first, then newest first. */
+export type AdminProjectReportsResponse = {
+  items: AdminProjectReport[];
+};
+
+/** `PATCH /admin/project-reports/:id`. */
+export type UpdateAdminProjectReportBody = {
+  status: ProjectReportStatus;
+  /** Delete the project and close its other open reports (resolving only). */
+  deleteProject?: boolean;
+  /** Remove the reported cover, if the project still shows it (resolving only). */
+  removeCover?: boolean;
+};
+
+export type UpdateAdminProjectReportResponse = {
+  item: AdminProjectReport;
+};
+
 /** `GET /projects/readme?repo=`: README of a public repository, links made absolute. */
 export type ProjectReadmeResponse = {
   markdown: string;
   /** Path in the repository, for example `README.md`. */
   path: string;
   htmlUrl: string;
+};
+
+/** `GET /projects/suggestions`: whether the AI help of the form can be offered (slice 20). */
+export type ProjectSuggestionsAvailabilityResponse = {
+  available: boolean;
+};
+
+/** `POST /projects/suggestions`: a summary and skills, from the description. Nothing is saved. */
+export type SuggestProjectBody = {
+  /** 100 to 20,000 characters. */
+  text: string;
+  locale: "fr" | "en";
+};
+
+export type SuggestProjectResponse = {
+  /** Null when the text says too little. */
+  summary: string | null;
+  /** Active skills of the catalogue, 10 at most. */
+  skillIds: string[];
 };

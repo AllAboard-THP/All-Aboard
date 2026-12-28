@@ -19,17 +19,15 @@ import {
 } from "../i18n/legacy-labels";
 import { cn } from "@allaboard/ui/lib/utils";
 import {
-  APP_GLASS_CARD_CLASS,
   LANDING_AUTH_CARD_WIDTH_CLASS,
   LANDING_AUTH_SUBMIT_BUTTON_CLASS,
-  LANDING_GLASS_INPUT_CLASS,
+  LANDING_INPUT_CLASS,
   LANDING_LOGIN_CARD_CLASS,
   LANDING_LOGIN_CARD_LAYOUT_CLASS,
   REGISTER_LANDING_CARD_LAYOUT_CLASS,
   REGISTER_LANDING_CARD_WIDTH_CLASS,
   REGISTER_LANDING_INPUT_CLASS,
   REGISTER_LANDING_SUBMIT_BUTTON_CLASS,
-  AUTH_LANDING_LABEL_INSET_CLASS,
 } from "./landing-layout";
 import {
   BrandLogo,
@@ -48,7 +46,7 @@ export function RegisterForm({
 }: {
   labels?: LegacyLabels;
   className?: string;
-  /** Landing hero — glass card aligned with `LandingLoginScreen`. */
+  /** `landing`: raised panel of the sign-in and sign-up pages. */
   variant?: "default" | "landing";
 }) {
   const isLanding = variant === "landing";
@@ -63,20 +61,20 @@ export function RegisterForm({
               LANDING_LOGIN_CARD_CLASS,
               "max-h-[min(90dvh,calc(100dvh-8rem))] overflow-y-auto",
             )
-          : "rounded-[2rem] p-8 md:p-10",
+          : "p-7 sm:p-8",
         className,
       )}
     >
       <CardHeader
         className={cn(
           "px-0 pb-0",
-          isLanding && "shrink-0 space-y-1 text-center sm:text-left",
+          isLanding && "shrink-0",
         )}
       >
-        <CardTitle className={isLanding ? "text-2xl sm:text-3xl" : "text-3xl"}>
+        <CardTitle className="text-title">
           {labels.auth.registerTitle}
         </CardTitle>
-        <p className="text-muted-foreground">{labels.auth.registerSubtitle}</p>
+        <p className="m-0 leading-relaxed text-copy">{labels.auth.registerSubtitle}</p>
       </CardHeader>
       <CardContent
         className={cn(
@@ -89,11 +87,7 @@ export function RegisterForm({
             <Label htmlFor="register-full-name">{labels.auth.fullName}</Label>
             <Input
               id="register-full-name"
-              className={
-                isLanding
-                  ? LANDING_GLASS_INPUT_CLASS
-                  : "rounded-xl border-white/10 bg-white/5"
-              }
+              className={isLanding ? LANDING_INPUT_CLASS : undefined}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -101,11 +95,7 @@ export function RegisterForm({
             <Input
               id="register-level"
               placeholder={labels.auth.educationLevelPlaceholder}
-              className={
-                isLanding
-                  ? LANDING_GLASS_INPUT_CLASS
-                  : "rounded-xl border-white/10 bg-white/5"
-              }
+              className={isLanding ? LANDING_INPUT_CLASS : undefined}
             />
           </div>
         </div>
@@ -114,11 +104,7 @@ export function RegisterForm({
           <Input
             id="register-headline"
             placeholder={labels.auth.headlinePlaceholder}
-            className={
-              isLanding
-                ? LANDING_GLASS_INPUT_CLASS
-                : "rounded-xl border-white/10 bg-white/5"
-            }
+            className={isLanding ? LANDING_INPUT_CLASS : undefined}
           />
         </div>
         <div className="flex flex-col gap-2">
@@ -126,11 +112,7 @@ export function RegisterForm({
           <Input
             id="register-email"
             type="email"
-            className={
-              isLanding
-                ? LANDING_GLASS_INPUT_CLASS
-                : "rounded-xl border-white/10 bg-white/5"
-            }
+            className={isLanding ? LANDING_INPUT_CLASS : undefined}
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -139,11 +121,7 @@ export function RegisterForm({
             <Input
               id="register-password"
               type="password"
-              className={
-                isLanding
-                  ? LANDING_GLASS_INPUT_CLASS
-                  : "rounded-xl border-white/10 bg-white/5"
-              }
+              className={isLanding ? LANDING_INPUT_CLASS : undefined}
             />
             <p className="text-xs text-muted-foreground">
               {labels.auth.passwordHint}
@@ -156,11 +134,7 @@ export function RegisterForm({
             <Input
               id="register-password-confirm"
               type="password"
-              className={
-                isLanding
-                  ? LANDING_GLASS_INPUT_CLASS
-                  : "rounded-xl border-white/10 bg-white/5"
-              }
+              className={isLanding ? LANDING_INPUT_CLASS : undefined}
             />
           </div>
         </div>
@@ -169,8 +143,8 @@ export function RegisterForm({
         className={cn("flex-col px-0", isLanding ? "shrink-0 gap-3 pt-0" : "gap-4")}
       >
         <Button
-          variant={isLanding ? "landingSubmit" : "default"}
-          className={isLanding ? LANDING_AUTH_SUBMIT_BUTTON_CLASS : "w-full rounded-xl"}
+          size="cta"
+          className={LANDING_AUTH_SUBMIT_BUTTON_CLASS}
           onClick={() => legacyDemoToast(labels.auth.registerSubmit)}
         >
           {labels.auth.registerSubmit}
@@ -179,7 +153,7 @@ export function RegisterForm({
           {labels.auth.hasAccount}{" "}
           <button
             type="button"
-            className="text-primary hover:underline"
+            className="link cursor-pointer"
             onClick={() => legacyDemoToast(labels.auth.signIn)}
           >
             {labels.auth.signIn}
@@ -194,10 +168,13 @@ export function ForgotPasswordForm({
   labels = legacyLabelsFr,
   className,
   variant = "default",
+  header = true,
 }: {
   labels?: LegacyLabels;
   className?: string;
-  /** Landing hero — glass card aligned with `LandingLoginScreen`. */
+  /** Off when the page shows the title itself (`AuthLayout`). */
+  header?: boolean;
+  /** `landing`: raised panel of the sign-in and sign-up pages. */
   variant?: "default" | "landing";
 }) {
   const isLanding = variant === "landing";
@@ -211,33 +188,27 @@ export function ForgotPasswordForm({
               REGISTER_LANDING_CARD_WIDTH_CLASS,
               LANDING_LOGIN_CARD_CLASS,
             )
-          : "w-full rounded-[2rem] p-8 md:p-10",
+          : "w-full p-7 sm:p-8",
         className,
       )}
     >
-      <CardHeader
-        className={cn(
-          "px-0 pb-0",
-          isLanding ? "shrink-0 space-y-1 text-center" : undefined,
-        )}
-      >
-        <CardTitle
+      {header ? (
+        <CardHeader
           className={cn(
-            isLanding ? "text-xl sm:text-2xl" : "text-3xl",
-            isLanding && "text-center",
+            "px-0 pb-0",
+            isLanding ? "shrink-0" : undefined,
           )}
         >
-          {labels.auth.forgotTitle}
-        </CardTitle>
-        <p
-          className={cn(
-            "text-muted-foreground",
-            isLanding && "text-center text-sm",
-          )}
-        >
-          {labels.auth.forgotSubtitle}
-        </p>
-      </CardHeader>
+          <CardTitle className="text-title">
+            {labels.auth.forgotTitle}
+          </CardTitle>
+          <p
+            className="m-0 leading-relaxed text-copy"
+          >
+            {labels.auth.forgotSubtitle}
+          </p>
+        </CardHeader>
+      ) : null}
       <CardContent
         className={cn(
           "flex flex-col px-0",
@@ -245,25 +216,16 @@ export function ForgotPasswordForm({
         )}
       >
         <div className="flex flex-col gap-2">
-          <Label
-            htmlFor="forgot-email"
-            className={isLanding ? AUTH_LANDING_LABEL_INSET_CLASS : undefined}
-          >
-            {labels.auth.email}
-          </Label>
+          <Label htmlFor="forgot-email">{labels.auth.email}</Label>
           <Input
             id="forgot-email"
             type="email"
-            className={
-              isLanding
-                ? REGISTER_LANDING_INPUT_CLASS
-                : "rounded-xl border-white/10 bg-white/5"
-            }
+            className={isLanding ? REGISTER_LANDING_INPUT_CLASS : undefined}
           />
         </div>
         {isLanding ? (
           <Button
-            variant="landingSubmit"
+            size="cta"
             className={REGISTER_LANDING_SUBMIT_BUTTON_CLASS}
             onClick={() => legacyDemoToast(labels.auth.forgotSubmit)}
           >
@@ -275,7 +237,7 @@ export function ForgotPasswordForm({
         <CardFooter className="flex-col gap-4 px-0">
           <Button
             variant="default"
-            className="w-full rounded-xl"
+            className="w-full"
             onClick={() => legacyDemoToast(labels.auth.forgotSubmit)}
           >
             {labels.auth.forgotSubmit}
@@ -283,7 +245,7 @@ export function ForgotPasswordForm({
           <p className="text-center text-sm text-muted-foreground">
             <button
               type="button"
-              className="text-primary hover:underline"
+              className="link cursor-pointer"
               onClick={() => legacyDemoToast(labels.auth.signIn)}
             >
               {labels.auth.signIn}
@@ -313,6 +275,7 @@ export function OAuthOnboardingForm({
   title,
   subtitle,
   submitLabel,
+  header = true,
   showCgu = true,
   fieldIdPrefix = "onboarding",
   initialFullName = "",
@@ -337,6 +300,8 @@ export function OAuthOnboardingForm({
   title?: string;
   subtitle?: string;
   submitLabel?: string;
+  /** Off when the page shows the title itself (`AuthLayout`). */
+  header?: boolean;
   showCgu?: boolean;
   fieldIdPrefix?: string;
   initialFullName?: string;
@@ -405,7 +370,7 @@ export function OAuthOnboardingForm({
     <Card
       className={cn(
         variant === "profile"
-          ? cn(APP_GLASS_CARD_CLASS, "w-full rounded-2xl p-6")
+          ? "w-full p-6"
           : cn(
               LANDING_LOGIN_CARD_LAYOUT_CLASS,
               LANDING_AUTH_CARD_WIDTH_CLASS,
@@ -414,15 +379,16 @@ export function OAuthOnboardingForm({
         className,
       )}
     >
-      <CardHeader
-        className={cn(
-          "shrink-0 px-0 pb-0",
-          variant === "profile" ? "text-left" : "text-center",
-        )}
-      >
-        <CardTitle className="text-2xl sm:text-3xl">{resolvedTitle}</CardTitle>
-        <p className="text-muted-foreground">{resolvedSubtitle}</p>
-      </CardHeader>
+      {header ? (
+        <CardHeader
+          className={cn(
+            "shrink-0 px-0 pb-0",
+          )}
+        >
+          <CardTitle className="text-title">{resolvedTitle}</CardTitle>
+          <p className="m-0 leading-relaxed text-copy">{resolvedSubtitle}</p>
+        </CardHeader>
+      ) : null}
       <CardContent className="flex flex-col gap-5 px-0">
         {showAvatarField ? (
           <ProfileAvatarUploadField
@@ -445,7 +411,7 @@ export function OAuthOnboardingForm({
               id={`${fieldIdPrefix}-full-name`}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className={LANDING_GLASS_INPUT_CLASS}
+              className={LANDING_INPUT_CLASS}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -457,7 +423,7 @@ export function OAuthOnboardingForm({
               value={educationLevel}
               onChange={(e) => setEducationLevel(e.target.value)}
               placeholder={labels.auth.educationLevelPlaceholder}
-              className={LANDING_GLASS_INPUT_CLASS}
+              className={LANDING_INPUT_CLASS}
             />
           </div>
           <div className="flex flex-col gap-2">
@@ -469,7 +435,7 @@ export function OAuthOnboardingForm({
               value={headline}
               onChange={(e) => setHeadline(e.target.value)}
               placeholder={labels.auth.headlinePlaceholder}
-              className={LANDING_GLASS_INPUT_CLASS}
+              className={LANDING_INPUT_CLASS}
             />
           </div>
         </div>
@@ -479,7 +445,7 @@ export function OAuthOnboardingForm({
               id={`${fieldIdPrefix}-cgu`}
               checked={acceptCgu}
               onCheckedChange={(checked) => setAcceptCgu(checked === true)}
-              className="mt-0.5 shrink-0 border-white/30 bg-white/5"
+              className="mt-0.5"
             />
             <label
               htmlFor={`${fieldIdPrefix}-cgu`}
@@ -490,11 +456,7 @@ export function OAuthOnboardingForm({
               </span>
               <LegalCguButton
                 label={labels.auth.acceptCguTermsLink}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  handleCguClick();
-                }}
+                onClick={handleCguClick}
                 className="inline align-baseline font-normal"
               />
             </label>
@@ -506,12 +468,8 @@ export function OAuthOnboardingForm({
       </CardContent>
       <CardFooter className="shrink-0 flex-col gap-3 px-0 pt-0">
         <Button
-          variant={variant === "profile" ? "default" : "landingSubmit"}
-          className={
-            variant === "profile"
-              ? "w-full"
-              : LANDING_AUTH_SUBMIT_BUTTON_CLASS
-          }
+          size={variant === "profile" ? "default" : "cta"}
+          className={LANDING_AUTH_SUBMIT_BUTTON_CLASS}
           disabled={submitting || !canSubmit}
           onClick={() =>
             void onSubmit({
@@ -540,10 +498,10 @@ export function RegisterHeroPanel({
     <div className={cn("space-y-6", className)}>
       <BrandLogo labels={labels} />
       <Eyebrow>{labels.auth.registerEyebrow}</Eyebrow>
-      <h1 className="text-4xl leading-tight font-extrabold md:text-5xl">
+      <h1 className="text-display m-0">
         {labels.auth.registerHeading}
       </h1>
-      <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
+      <p className="text-lead m-0 max-w-xl text-copy">
         {labels.auth.registerDescription}
       </p>
     </div>

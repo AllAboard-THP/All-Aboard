@@ -13,7 +13,7 @@ import {
 const labels = chatMessageExtrasLabelsFr;
 
 describe("chat message extras (#241 lot 2)", () => {
-  it("toggles the viewer's own reaction from a chip", () => {
+  it("toggles the viewer’s own reaction from a chip", () => {
     const onToggle = vi.fn();
     render(
       <ChatReactionBar

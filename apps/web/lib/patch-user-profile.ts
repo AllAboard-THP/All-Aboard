@@ -1,5 +1,4 @@
 import type {
-  AuthMeResponse,
   PublicUserResponse,
   UpdateUserMeBody,
 } from "@allaboard/types";
@@ -38,18 +37,6 @@ export async function patchUserProfile(
   }
 
   return { ok: true };
-}
-
-export async function fetchAuthMe(): Promise<AuthMeResponse | null> {
-  const res = await fetch("/api/auth/me", {
-    credentials: "include",
-    cache: "no-store",
-  });
-  if (res.status === 401) return null;
-  if (!res.ok) {
-    throw new Error("auth_me_failed");
-  }
-  return (await res.json()) as AuthMeResponse;
 }
 
 export class PublicProfileNotFoundError extends Error {

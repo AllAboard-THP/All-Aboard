@@ -62,13 +62,16 @@ Items still to harmonize **on the instance** (not in this matrix): Agent/Indexer
 | `STORAGE_ACCESS_KEY` |  | x | x |  | Yes if used |
 | `STORAGE_SECRET_KEY` |  | x | x |  | Yes if used |
 
-### Message media (API)
+### Message media and avatars (API)
 
-Chat audio and video. Local disk is the default for local development. Deployed environments (Dokploy dev, staging, production) use **Cloudflare R2** through the S3 API, with `S3_REGION=auto`. Do not keep video only on a container volume. Steps: [message-media-storage.md](message-media-storage.md#cloudflare-r2-deployed-environments). Decision: [ADR 0008](../adr/0008-message-media-object-storage.md).
+Chat audio and video, and profile photos. Local disk is the default for local development. Deployed environments (Dokploy dev, staging, production) use **Cloudflare R2** through the S3 API, with `S3_REGION=auto`. Do not keep video only on a container volume. Steps: [message-media-storage.md](message-media-storage.md#cloudflare-r2-deployed-environments). Decision: [ADR 0008](../adr/0008-message-media-object-storage.md).
 
 | Variable | Required | Default | Role |
 | --- | --- | --- | --- |
-| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3` |
+| `AVATAR_PUBLIC_BASE_URL` | **Yes when deployed** | API origin, outside production | Public address of the avatars, e.g. `https://api-dev.allaboard.fr/uploads/avatars`. Without it, avatar uploads answer 503 |
+| `AVATAR_STORAGE_DIR` | No | `data/uploads/avatars` | Local directory of the avatars |
+| `PROJECT_COVER_STORAGE_DIR` | No | `data/uploads/projects` | Local directory of the project covers |
+| `MESSAGE_MEDIA_STORAGE` | No | `local` | `local` or `s3`, for chat media, avatars and project covers |
 | `MESSAGE_MEDIA_STORAGE_DIR` | No | `data/uploads/messages` | Local directory |
 | `MESSAGE_MEDIA_PUBLIC_BASE_URL` | Behind a proxy, or public S3 | `http://127.0.0.1:$PORT/uploads/messages` | Public URL prefix. In S3 public-read mode the object key (`messages/...`) is appended |
 | `S3_ENDPOINT` | MinIO / non-AWS | unset | S3 API endpoint. Omit for AWS |
@@ -93,13 +96,27 @@ Off unless all three are set; the API logs `push: on` or `push: off` at startup 
 
 **Diagnosing.** Each chat activity logs one line, for example `push: message conversation=<id> outcome=sent targets=1 delivered=1 gone=0 failed=0`. Outcomes: `sent`, `watching` (the recipient has the conversation open), `throttled` (one push per recipient and conversation every 2 minutes), `no_subscription` (the recipient never turned the bell on, or did it as another account in that browser), `blocked`, `off`, `error`. A refused push logs `push: send failed host=… status=…` with the push service's answer. `push: subscribed user=<id> host=…` confirms a browser was saved. In the browser, the bell logs `push toggle failed` to the console; Chrome's `AbortError: Registration failed - push service error` means the browser cannot reach its push service (Brave's default setting, a VPN or a DNS blocker).
 
-### Projects (API)
+### GitHub
 
-README import on project forms ([projects.md](../product/projects.md)).
+Verified repositories and README import ([projects.md](../product/projects.md), slices 2 and 14). API only.
 
 | Variable | Required | Default | Role |
 | --- | --- | --- | --- |
-| `GITHUB_TOKEN` | No | unset | GitHub token without any scope, sent to `api.github.com` when reading a public README. Without it GitHub allows 60 requests per hour per server IP; with it, 5,000 |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | For verified repositories | unset | OAuth app. They also read public data at 5,000 requests per hour, instead of 60 |
+| `OAUTH_GITHUB_CALLBACK_URL` | With them | unset | `https://<web host>/api/me/github/callback`, the same as in the app |
+| `WEB_APP_URL` | With them | unset | Web origin, shared with Google sign-in |
+| `GITHUB_TOKEN` | No | unset | Token without scope for the README import, only useful without the OAuth app |
+
+When one of the first four is missing, the feature is hidden and the API logs `github: repository checks off` at startup.
+
+**Creating the OAuth app** (an owner of the GitHub organisation, once per environment):
+
+1. Organisation settings → Developer settings → OAuth Apps → New OAuth App.
+2. Homepage URL: the web origin. Authorization callback URL: `https://<web host>/api/me/github/callback`. Leave wildcard matching off.
+3. Generate a client secret, and add the variables to the API service.
+4. After the deployment, the startup log says `github: repository checks on`.
+
+The app asks members for no scope. After replacing the secret, delete the old one on GitHub.
 
 ### Auth / security variables
 
@@ -130,7 +147,7 @@ These variables concern **Phase 2** (API auth); see [ADR 0001](../adr/0001-authe
 | `INTUITION_MULTIVAULT_ADDRESS` |  | x |  |  | MultiVault override. Default `0x2Ece8D4dEdcB9918A398528f3fa4688b1d2CAB91`, the one the hosted testnet indexer tracks. Do not use the address from `@0xintuition/deployments` (retired) |
 | `INTUITION_PUBLISHER_ENABLED` |  | x |  |  | Default `true`; `false` to disable poll |
 | `INTUITION_PUBLISHER_POLL_MS` |  | x |  |  | Default `5000` |
-| `INTUITION_PROJECT_VOTES_ENABLED` |  | x |  |  | Project +1s on Intuition ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)): the operator creates a project's terms at its first +1 and +1s become member deposits. Default **on**; `false` keeps +1s in Postgres only. Needs member signing (`AA_*`) and the operator publisher to do anything |
+| `INTUITION_PROJECT_VOTES_ENABLED` |  | x |  |  | Project +1s on Intuition ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)): the operator creates a project's terms at its first +1, a co-contributor's claim at the first +1 that includes them, and +1s become member deposits, one per person. Default **on**; `false` keeps +1s in Postgres only. Needs member signing (`AA_*`) and the operator publisher to do anything |
 | `INTUITION_RESOURCE_VOTES_ENABLED` |  | x |  |  | Resource votes on Intuition ([ADR 0011 §2b](../adr/0011-member-smart-accounts.md)): the operator creates each published resource's terms and votes become member deposits. Default off; `true` to turn on. Off: votes stay in Postgres only |
 | `AA_BUNDLER_URL` |  | x |  |  | Member accounts ([ADR 0011](../adr/0011-member-smart-accounts.md)): Alto JSON-RPC, internal URL, e.g. `http://<alto-service>:4337/rpc`. Unset: member accounts stay off |
 | `AA_PAYMASTER_ADDRESS` |  | x |  |  | Verifying paymaster deployed with `pnpm --filter api aa:paymaster deploy` |

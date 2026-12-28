@@ -11,7 +11,7 @@ import {
   type AtomTerm,
   type TripleTerm,
 } from "@allaboard/blockchain";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, DrizzleQueryError, eq, inArray, isNull } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
 import { certifications, outboxEvents, skills } from "../db/schema.js";
 import type { IntuitionChain, TxReceipt } from "./chain.js";
@@ -39,7 +39,11 @@ export type CertificationPublishResult = {
   errors: number;
 };
 
-export async function markProcessed(db: AppDatabase, outboxId: string, at: Date) {
+export async function markProcessed(
+  db: Pick<AppDatabase, "update">,
+  outboxId: string,
+  at: Date,
+) {
   await db
     .update(outboxEvents)
     .set({ processedAt: at })
@@ -186,7 +190,8 @@ export async function processCertificationEvents(
         .update(certifications)
         .set({
           publishAttempts: attempts,
-          publishError: message,
+          // Shown on the admin page: no SQL there, the log below keeps it.
+          publishError: err instanceof DrizzleQueryError ? "database_error" : message,
           nextPublishAt: new Date(now().getTime() + publishBackoffMs(attempts)),
         })
         .where(eq(certifications.id, cert.id));

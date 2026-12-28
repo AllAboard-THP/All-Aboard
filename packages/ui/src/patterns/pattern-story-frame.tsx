@@ -28,7 +28,7 @@ export function PatternDemoCardShell({
   return (
     <div
       className={cn(
-        "inline-flex max-w-sm flex-col items-center gap-2 rounded-xl border bg-card px-4 py-3 text-center shadow-sm",
+        "inline-flex max-w-sm flex-col items-center gap-2 rounded-lg border bg-card px-4 py-3 text-center",
         className,
       )}
     >

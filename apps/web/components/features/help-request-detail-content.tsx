@@ -6,16 +6,15 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
-import { Button } from "@allaboard/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@allaboard/ui/components/card";
 import { Badge } from "@allaboard/ui/components/badge";
+import { Button } from "@allaboard/ui/components/button";
+import { EmptyState } from "@allaboard/ui/components/empty-state";
+import { Page, PageHeader } from "@allaboard/ui/components/page-header";
+import { RowMeta } from "@allaboard/ui/components/rows";
+import { SubjectTag } from "@allaboard/ui/components/subject";
+import { MemberText } from "@allaboard/ui/patterns/member-text";
 import { PostCardCodeBlock } from "@allaboard/ui/patterns/post-card";
+import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { HelpRequestDetailClient } from "@/components/features/help-request-detail-client";
 import { HelpRequestAiSummary } from "@/components/features/help-request-ai-summary";
@@ -25,6 +24,7 @@ import { PostSocialActions } from "@/components/features/post-social-actions";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDateTime } from "@/lib/format-datetime";
+import { REPLY_ANCHOR } from "@/lib/reply-anchor";
 
 type Props = {
   id: string;
@@ -43,131 +43,131 @@ export async function HelpRequestDetailContent({
   const tFeed = await getTranslations("feed");
   const tCommon = await getTranslations("common");
   const tForm = await getTranslations("helpForm");
-  const tProfile = await getTranslations("profile");
   const locale = (await getLocale()) as AppLocale;
+
+  const backLink = (
+    <Link href="/feed">
+      {tFeed("backToFeed")}
+    </Link>
+  );
 
   if (notFound) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
-        <Card data-testid="help-request-not-found">
-          <CardHeader>
-            <CardTitle className="text-2xl">{t("notFoundTitle")}</CardTitle>
-            <CardDescription>
-              {t("notFoundDescription", { id })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button variant="outline" asChild>
-              <Link href="/feed">{tFeed("backToFeed")}</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+      <Page>
+        <EmptyState
+          data-testid="help-request-not-found"
+          title={t("notFoundTitle")}
+          description={t("notFoundDescription")}
+          action={
+            <Link href="/feed" className="link">
+              {tFeed("backToFeed")}
+            </Link>
+          }
+        />
+      </Page>
     );
   }
 
   if (detailError || !detail) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-6">
+      <Page>
         <Alert variant="destructive" data-testid="help-request-error">
           <AlertTitle>{t("loadErrorTitle")}</AlertTitle>
           <AlertDescription>
             {detailError ?? tCommon("unknownError")}
           </AlertDescription>
         </Alert>
-        <div className="mt-4">
-          <Button variant="outline" asChild>
-            <Link href="/feed">{tFeed("backToFeed")}</Link>
-          </Button>
-        </div>
-      </div>
+        <div>{backLink}</div>
+      </Page>
     );
   }
 
   const { item } = detail;
+  const hasBody = Boolean(item.body?.trim());
+  const hasCode = Boolean(item.codeSnippet?.trim());
+  const state =
+    item.status === "resolved" ? t("statusResolved")
+    : (detail.responses?.length ?? 0) > 0 ? t("statusInDiscussion")
+    : null;
 
   return (
-    <div className="mx-auto w-full max-w-3xl p-6">
-      <header className="mb-6">
-        <p className="m-0 text-xs font-bold tracking-widest text-primary uppercase">
-          {t("eyebrow")}
-        </p>
-        <h1 className="mt-2 mb-2 text-3xl font-semibold text-foreground">
-          {item.title}
-        </h1>
-        <CardDescription className="flex flex-wrap gap-x-3 gap-y-1 text-base">
-          <span className="inline-flex flex-wrap items-center gap-x-1">
-            <span>{tCommon("authorLabel")}</span>
-            <AuthorName item={item} />
-          </span>
-          <span>{formatDateTime(item.createdAt, locale)}</span>
-        </CardDescription>
-        {item.project ? (
-          <p className="mt-2 mb-0 text-sm" data-testid="help-request-project">
-            <Link
-              href={`/projects/${item.project.id}`}
-              className="font-medium text-primary hover:underline"
-            >
-              {t("forProject", { title: item.project.title })}
-            </Link>
-          </p>
-        ) : null}
-        {item.tags && item.tags.length > 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {tCommon("tags", { tags: item.tags.join(", ") })}
-          </p>
-        ) : null}
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {item.subject ? (
-            <Badge variant="outline">{item.subject.name}</Badge>
-          ) : null}
-          {item.urgent ? (
-            <Badge variant="destructive">{tForm("urgent")}</Badge>
-          ) : null}
-          {item.status === "resolved" ? (
-            <Badge variant="secondary">{t("statusResolved")}</Badge>
-          ) : null}
-          {item.educationLevel ? (
-            <span className="text-sm text-muted-foreground">
-              {tProfile("educationLevel")}: {item.educationLevel}
+    <Page>
+      <PageHeader
+        back={backLink}
+        title={typesetTitle(item.title)}
+        status={
+          item.urgent || state ? (
+            <>
+              {item.urgent ? <Badge variant="destructive">{tForm("urgent")}</Badge> : null}
+              {state ? <Badge>{state}</Badge> : null}
+            </>
+          ) : undefined
+        }
+        meta={
+          <>
+            <span>
+              <span>{tCommon("authorLabel")}</span> <AuthorName item={item} />
             </span>
+            <span>{formatDateTime(item.createdAt, locale)}</span>
+            {item.educationLevel ? <span>{item.educationLevel}</span> : null}
+            {item.project ? (
+              <span data-testid="help-request-project">
+                <Link href={`/projects/${item.project.id}`} className="stat-link">
+                  {t("forProject", { title: item.project.title })}
+                </Link>
+              </span>
+            ) : null}
+          </>
+        }
+        actions={
+          item.status === "resolved" ? undefined : (
+            <Button asChild>
+              <a href={`#${REPLY_ANCHOR}`}>{t("replySection")}</a>
+            </Button>
+          )
+        }
+      />
+
+      {/* The question, set as the discussion panel of the landing. */}
+      <div className="offset-frame">
+        <article className="surface-card surface-card--raised flex flex-col gap-4 p-(--gutter)">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 className="text-label m-0 text-muted-foreground">{t("questionLabel")}</h2>
+            {item.subject ? (
+              <SubjectTag name={item.subject.name} className="text-primary" />
+            ) : null}
+          </div>
+
+          {hasBody ? (
+            <section data-testid="help-request-body">
+              <MemberText text={item.body ?? ""} copyLabel={t("copyCode")} />
+            </section>
           ) : null}
-        </div>
-      </header>
 
-      {item.body?.trim() ? (
-        <section className="mb-6" data-testid="help-request-body">
-          <h2 className="mb-2 text-lg font-semibold text-foreground">
-            {tForm("body")}
-          </h2>
-          <p className="m-0 whitespace-pre-wrap text-sm text-foreground">
-            {item.body}
-          </p>
-        </section>
-      ) : null}
+          {hasCode ? (
+            <section data-testid="help-request-code">
+              <PostCardCodeBlock
+                language={item.codeLanguage ?? "plaintext"}
+                snippet={item.codeSnippet!}
+                copyLabel={t("copyCode")}
+              />
+            </section>
+          ) : null}
 
-      {item.codeSnippet?.trim() ? (
-        <section className="mb-6" data-testid="help-request-code">
-          <PostCardCodeBlock
-            language={item.codeLanguage ?? "plaintext"}
-            snippet={item.codeSnippet}
-            copyLabel={t("copyCode")}
-          />
-        </section>
-      ) : null}
-
-      <HelpRequestAiSummary
-        requestId={id}
-        status={item.status}
-        initialAiSummary={item.aiSummary}
-      />
-
-      <PostSocialActions
-        helpRequestId={id}
-        initialLikesCount={item.likesCount ?? 0}
-        loginReturnPath={`/requests/${id}`}
-        className="mb-6"
-      />
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-border pt-4">
+            <RowMeta>
+              {item.tags?.map((tag) => (
+                <span key={tag}>#{tag}</span>
+              ))}
+            </RowMeta>
+            <PostSocialActions
+              helpRequestId={id}
+              initialLikesCount={item.likesCount ?? 0}
+              loginReturnPath={`/requests/${id}`}
+            />
+          </div>
+        </article>
+      </div>
 
       <HelpRequestOwnerActions
         requestId={id}
@@ -176,13 +176,13 @@ export async function HelpRequestDetailContent({
         mentorHelpRequested={item.mentorHelpRequested}
       />
 
-      <HelpRequestDetailClient initialDetail={detail} requestId={id} />
+      <HelpRequestAiSummary
+        requestId={id}
+        status={item.status}
+        initialAiSummary={item.aiSummary}
+      />
 
-      <div className="mt-6">
-        <Button variant="outline" asChild>
-          <Link href="/feed">{tFeed("backToFeed")}</Link>
-        </Button>
-      </div>
-    </div>
+      <HelpRequestDetailClient initialDetail={detail} requestId={id} />
+    </Page>
   );
 }

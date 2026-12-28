@@ -1,6 +1,7 @@
 "use client";
 
 import type { LegacyLabels } from "../i18n/legacy-labels";
+import { AuthLayout } from "./auth-layout";
 import {
   OAuthOnboardingForm,
   type OAuthOnboardingSubmitInput,
@@ -15,7 +16,7 @@ type LandingOnboardingBodyProps = {
   onCguClick?: () => void;
 };
 
-/** OAuth onboarding body — centered card on app mesh (post Google sign-in). */
+/** OAuth onboarding body (post Google sign-in), on the frame of the sign-in pages. */
 export function LandingOnboardingBody({
   labels,
   submitting = false,
@@ -34,14 +35,19 @@ export function LandingOnboardingBody({
     });
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-1 items-center justify-center px-4 py-4 sm:py-6">
+    <AuthLayout
+      title={labels.auth.onboardingTitle}
+      accent={labels.auth.onboardingTitleAccent}
+      description={labels.auth.onboardingSubtitle}
+    >
       <OAuthOnboardingForm
         labels={labels}
+        header={false}
         submitting={submitting}
         errorMessage={errorMessage}
         onSubmit={handleSubmit}
         onCguClick={onCguClick}
       />
-    </div>
+    </AuthLayout>
   );
 }

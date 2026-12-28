@@ -19,6 +19,8 @@ vi.mock("@/lib/api-server", async (importOriginal) => {
   };
 });
 
+vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
+
 vi.mock("next/headers", () => ({
   cookies: vi.fn(),
 }));
@@ -27,7 +29,8 @@ const sampleResource = {
   id: "res-1",
   title: "Guide React",
   body: "Contenu",
-  authorId: "bob@dev.local",
+  authorId: "7cc5b34a-a7d8-403a-a53c-6f8dfa2890dd",
+  authorDisplayName: "Bob Dev",
   status: "published" as const,
   subjectId: "sub-1",
   createdAt: "2026-01-01T00:00:00.000Z",

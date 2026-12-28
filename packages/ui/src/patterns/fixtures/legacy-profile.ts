@@ -40,7 +40,7 @@ export const legacyProfile: LegacyProfile = {
       id: "1",
       title: "Jointure SQL qui duplique mes lignes",
       excerpt:
-        "Quand je fais un LEFT JOIN sur deux tables, j'obtiens deux fois plus de résultats…",
+        "Quand je fais un LEFT JOIN sur deux tables, j’obtiens deux fois plus de résultats…",
       timeAgo: "il y a 4 jours",
     },
     {
