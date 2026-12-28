@@ -22,7 +22,7 @@ This document describes the **effective** All-Aboard configuration on Dokploy, a
 
 Git repos: `AllAboard-THP/All-Aboard` (MVP) and `AllAboard-THP/Projet-Final---All-aboard` (Rails, branch `deploy`).
 
-**Not on this instance:** Indexer, and Agent in production. Do not recreate the Indexer (legacy). The Agent is back on **dev** and prepared on **staging**, for the AI help of the project form (decided 2026-12-27): [setup](#agent-dev-and-staging). See [ADR 0004](../adr/0004-agent-indexer-architecture.md).
+**Not on this instance:** Indexer, and Agent in production. Do not recreate the Indexer (legacy). The Agent is back on **dev** and **staging**, for the AI help of the project form (decided 2026-12-27): [setup](#agent-dev-and-staging). See [ADR 0004](../adr/0004-agent-indexer-architecture.md).
 
 Postgres on Pretorya was created **empty** (migrations + seed). Mestryx dumps were not restored ([DECISIONS.md](migration-pretorya/DECISIONS.md)).
 
@@ -137,7 +137,7 @@ Decided 2026-12-27 for the [AI help of the project form](../product/projects.md#
 | Environment | App name | Branch | `AGENT_URL` on the API | State on 2026-12-28 |
 |-------------|----------|--------|------------------------|---------------------|
 | dev | `allaboard-agent-dev-dcfh6h` | `Dev` | `http://allaboard-agent-dev-dcfh6h:4100` | Runs, used from the form |
-| staging | `allaboard-agent-staging-4kg7be` | `staging` | `http://allaboard-agent-staging-4kg7be:4100` | Created, never deployed. Waits for its key and for the promotion of `Dev` |
+| staging | `allaboard-agent-staging-4kg7be` | `staging` | `http://allaboard-agent-staging-4kg7be:4100` | Runs, used from the form |
 
 The setup, to repeat for another environment:
 
@@ -152,7 +152,7 @@ With `AGENT_URL` set, tag suggestions, answer summaries and the Rubberduck hint 
 
 To turn it all off: remove `AGENT_URL` from the API and redeploy it.
 
-The [quality check](../product/projects-ai-help-quality.md) and the text of the privacy page were approved on 2026-12-28. Production waits for the check on staging.
+The [quality check](../product/projects-ai-help-quality.md) and the text of the privacy page were approved on 2026-12-28. Used on staging the same day, with its own key. Production is not decided yet.
 
 ---
 
@@ -176,7 +176,7 @@ Rails env keys: `RAILS_MASTER_KEY`, `DATABASE_URL` (internal Postgres).
 | staging | `done`, autoDeploy | `done`, autoDeploy | `done` | `DEV_SEED_PASSWORD`, no `MVP_LOGIN_PASSWORD` |
 | production | `done`, autoDeploy | `done`, autoDeploy | `done` | Git `main` (Phase 1 app until that branch is promoted) |
 
-Agent and Indexer: **absent** (not disabled leftovers). Since 2026-12-28 dev has an Agent, and staging has one that is not deployed yet: [setup](#agent-dev-and-staging).
+Agent and Indexer: **absent** (not disabled leftovers). Since 2026-12-28 dev and staging have an Agent: [setup](#agent-dev-and-staging).
 
 ---
 
