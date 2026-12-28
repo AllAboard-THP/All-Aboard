@@ -1212,6 +1212,7 @@ The other rules below were settled while writing this spec, and can be changed w
 - Sent to Anthropic: the text of the description, the language, and the list of skills. All-Aboard adds nothing about the member: no name, e-mail or id. The text itself can hold some, such as an e-mail or the links of the repository in a README: the line next to the button says that the text is sent.
 - Kept by All-Aboard: nothing before the member saves. The logs hold the duration, the size and the outcome, never the text.
 - Kept by Anthropic: [deleted within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) by default, longer when a text is flagged for breaking their rules, and [not used for training](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) without our permission.
+- Where: [stored in the United States](https://platform.claude.com/docs/en/manage-claude/data-residency), the only place Anthropic offers today, and processed in any country where it runs its models. The privacy page says so.
 - The privacy page gains a paragraph on this help. Its text is to be reviewed by the team before staging.
 
 ### The Agent
