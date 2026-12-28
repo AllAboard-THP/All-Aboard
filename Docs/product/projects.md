@@ -1157,7 +1157,7 @@ One PR each, in this order. Slice 18 is useful alone, with what projects already
 
 ## Slice 20 — AI help for the form, specified 2026-12-27
 
-**Built 2026-12-27, on dev since 2026-12-28** ([setup](../deployment/dokploy-instance.md#agent-dev-only)). The [quality check](projects-ai-help-quality.md) led to corrections, and its second round was approved on 2026-12-28. Before staging: the team reviews the privacy page.
+**Built 2026-12-27, on dev since 2026-12-28** ([setup](../deployment/dokploy-instance.md#agent-dev-and-staging)). The [quality check](projects-ai-help-quality.md) led to corrections, and its second round was approved on 2026-12-28, as was the text of the privacy page. Next: staging, with the promotion of `Dev`.
 
 **Why.** Adding a project asks for a title, a summary, a page and skills. The page can come from the README, but the summary is written by hand, and ten skills are easy to overlook at the bottom of a long form. A member who already wrote a README has said all of it once. This slice reads their text and proposes the summary and the skills. It is idea 9 of [projects-ideas.md](projects-ideas.md).
 
@@ -1213,7 +1213,7 @@ The other rules below were settled while writing this spec, and can be changed w
 - Kept by All-Aboard: nothing before the member saves. The logs hold the duration, the size and the outcome, never the text.
 - Kept by Anthropic: [deleted within 30 days](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) by default, longer when a text is flagged for breaking their rules, and [not used for training](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) without our permission.
 - Where: [stored in the United States](https://platform.claude.com/docs/en/manage-claude/data-residency), the only place Anthropic offers today, and processed in any country where it runs its models. The privacy page says so.
-- The privacy page gains a paragraph on this help. Its text is to be reviewed by the team before staging.
+- The privacy page gains a paragraph on this help. The team approved its text on 2026-12-28.
 
 ### The Agent
 
