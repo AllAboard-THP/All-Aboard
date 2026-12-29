@@ -3,9 +3,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AuthMeResponse,
+  CreateResponseBody,
   CreateResponseResponse,
   HelpRequestDetailResponse,
   Response,
+  UpdateResponseBody,
 } from "@allaboard/types";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -18,18 +20,23 @@ import {
 import { Button } from "@allaboard/ui/components/button";
 import { Card, CardContent } from "@allaboard/ui/components/card";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
-import { Label } from "@allaboard/ui/components/label";
 import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { SectionHeader } from "@allaboard/ui/components/page-header";
 import { Node } from "@allaboard/ui/components/rows";
 import { MemberText } from "@allaboard/ui/patterns/member-text";
 import { PostCardCodeBlock } from "@allaboard/ui/patterns/post-card";
-import { Textarea } from "@allaboard/ui/components/textarea";
 import {
   authorDisplayLabel,
   AuthorName,
   resolveAuthorProfileHref,
 } from "@/components/features/author-profile-link";
+import {
+  createResponseBody,
+  EMPTY_RESPONSE_DRAFT,
+  ResponseFields,
+  responseToDraft,
+  updateResponseBody,
+} from "@/components/features/response-fields";
 import { CERTIFICATIONS_ANCHOR } from "@/lib/certifications-anchor";
 import { formatDateTime } from "@/lib/format-datetime";
 import { Link } from "@/i18n/navigation";
@@ -72,8 +79,8 @@ async function fetchDetail(
 }
 
 async function createResponse(input: {
-  body: string;
   requestId: string;
+  body: CreateResponseBody;
 }): Promise<CreateResponseResponse> {
   const createRes = await fetch(
     `/api/help-requests/${encodeURIComponent(input.requestId)}/responses`,
@@ -81,7 +88,7 @@ async function createResponse(input: {
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ body: input.body }),
+      body: JSON.stringify(input.body),
     },
   );
   const createText = await createRes.text();
@@ -145,14 +152,14 @@ function ResponseItem({
   const tCommon = useTranslations("common");
   const tCertifications = useTranslations("profile.public.certifications");
   const [editing, setEditing] = useState(false);
-  const [editBody, setEditBody] = useState(response.body);
+  const [draft, setDraft] = useState(() => responseToDraft(response));
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const isAuthor = Boolean(currentUserId) && currentUserId === response.authorId;
 
   const updateMutation = useMutation({
-    mutationFn: (body: string) =>
-      updateResponse(requestId, response.id, { body }),
+    mutationFn: (body: UpdateResponseBody) =>
+      updateResponse(requestId, response.id, body),
     onSuccess: async () => {
       setEditing(false);
       await queryClient.invalidateQueries({ queryKey: ["help-request", requestId] });
@@ -213,22 +220,18 @@ function ResponseItem({
       <CardContent className="grid grid-cols-1 gap-3">
         {editing ? (
           <>
-            <Label htmlFor={`response-edit-${response.id}`}>
-              {t("replyBody")}
-            </Label>
-            <Textarea
+            <ResponseFields
               id={`response-edit-${response.id}`}
-              value={editBody}
-              onChange={(e) => setEditBody(e.target.value)}
-              rows={4}
-              data-testid="response-edit-textarea"
+              draft={draft}
+              onChange={setDraft}
+              bodyTestId="response-edit-textarea"
             />
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 size="sm"
-                disabled={updateMutation.isPending || !editBody.trim()}
-                onClick={() => updateMutation.mutate(editBody)}
+                disabled={updateMutation.isPending || !draft.body.trim()}
+                onClick={() => updateMutation.mutate(updateResponseBody(response, draft))}
                 data-testid="response-save-button"
               >
                 {updateMutation.isPending ? tCommon("sending") : t("responseSave")}
@@ -238,10 +241,7 @@ function ResponseItem({
                 variant="outline"
                 size="sm"
                 disabled={updateMutation.isPending}
-                onClick={() => {
-                  setEditing(false);
-                  setEditBody(response.body);
-                }}
+                onClick={() => setEditing(false)}
               >
                 {t("editCancel")}
               </Button>
@@ -257,7 +257,10 @@ function ResponseItem({
                 variant="outline"
                 size="sm"
                 disabled={deleteMutation.isPending}
-                onClick={() => setEditing(true)}
+                onClick={() => {
+                  setDraft(responseToDraft(response));
+                  setEditing(true);
+                }}
                 data-testid="response-edit-button"
               >
                 {t("responseEdit")}
@@ -321,7 +324,7 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
   const tErrors = useTranslations("errors");
   const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
-  const [body, setBody] = useState("");
+  const [draft, setDraft] = useState(EMPTY_RESPONSE_DRAFT);
   const [filterByCertifications, setFilterByCertifications] = useState(false);
 
   const authQuery = useQuery({
@@ -353,7 +356,7 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
   const mutation = useMutation({
     mutationFn: createResponse,
     onSuccess: async () => {
-      setBody("");
+      setDraft(EMPTY_RESPONSE_DRAFT);
       await queryClient.invalidateQueries({ queryKey: ["help-request", requestId] });
     },
   });
@@ -369,7 +372,7 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
 
   function submit() {
     if (!isAuthenticated) return;
-    mutation.mutate({ body, requestId });
+    mutation.mutate({ requestId, body: createResponseBody(draft) });
   }
 
   const errorMessage =
@@ -466,23 +469,15 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
           </Alert>
         ) : (
           <Card data-testid="response-form">
-            <CardContent className="grid gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="response-body">{t("replyBody")}</Label>
-                <Textarea
-                  id="response-body"
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  rows={4}
-                />
-              </div>
+            <CardContent className="grid grid-cols-1 gap-4">
+              <ResponseFields id="response-body" draft={draft} onChange={setDraft} />
               {errorMessage ? (
                 <p className="m-0 text-sm text-destructive">{errorMessage}</p>
               ) : null}
               <Button
                 type="button"
                 className="justify-self-start"
-                disabled={mutation.isPending || !body.trim()}
+                disabled={mutation.isPending || !draft.body.trim()}
                 onClick={() => submit()}
               >
                 {mutation.isPending ? tCommon("sending") : t("replySubmit")}
