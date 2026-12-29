@@ -136,7 +136,7 @@ The line shown on connection requests, message requests and the profile. The fir
 | 2 | Same mission: its author and an accepted applicant, or two accepted applicants | "You took part in the mission *Open data hackathon*" |
 | 3 | One answered the other's help request | "Answered your question *…*" or "You answered their question *…*" |
 
-- It is computed when read and never stored, so a deleted project or question disappears from it.
+- It is computed when read and never stored, so a deleted project or question, or a mission hidden by an admin, disappears from it.
 - Only the two people concerned see it.
 - It uses only content the viewer can already open, and never pending invitations or applications.
 
@@ -158,7 +158,7 @@ Two settings on `/profile`, saved with `PATCH /users/me`.
 - **A link shows to a third person only if both ends allow it.** If Alice shows her crew and Bob does not, Alice's list leaves Bob out, without saying that someone is missing.
 - No profile shows a number of connections, whatever the setting. A count invites collecting contacts, and would look like a score next to the skills.
 
-The setting `users.notify_on_message` ("message notifications" on `/profile`) is saved today, but nothing reads it: the chat push ignores it. Slice 1 fixes this, since it changes the same function.
+The setting `users.notify_on_message` ("Private messages", under "Email notifications" on `/profile`) is saved today, but nothing reads it: the app sends no e-mail, and the chat push ignores it. Slice 1 makes it control the chat push, since it changes the same function, and moves it next to the mission notifications. This is the second option of the note left in [missions.md](missions.md#found-while-writing-not-part-of-this-lot).
 
 ---
 
@@ -169,8 +169,8 @@ Blocking keeps its current rules: either person can block, only the blocker can 
 | Between the two members | Today | With this lot |
 | --- | --- | --- |
 | Messages, annotations, new conversations | Refused | Same |
-| Pending project invitations and spot applications | Cancelled | Same |
-| Existing project team | Kept | Same |
+| Pending project invitations, applications to a spot or a mission | Cancelled | Same |
+| Existing project team, participant accepted on a mission | Kept | Same |
 | Connection | — | Removed |
 | Pending connection request, either way | — | Cancelled, note erased. A new one is refused (**403** `blocked`) |
 | Pending message request received by the blocker | — | Moves to "Ignored" |
@@ -289,7 +289,7 @@ One branch and one pull request per step, API before web.
 
 Slice 1 is useful alone: it closes the open chat without waiting for connections. It needs the shared context for its request line, so that function is written there and reused in slice 3. The rows about connections in the "acted first" and blocking tables take effect with slice 3.
 
-With slice 1, update [messaging-essentials.md](messaging-essentials.md) and the [API guide](../guides/web-api-integration.md). With slice 3, the privacy policy must mention contacts: today it lists only account data.
+With slice 1, update [messaging-essentials.md](messaging-essentials.md) and the [API guide](../guides/web-api-integration.md). With slice 3, `/legal/privacy` must list connections and the notes of requests among the data collected.
 
 ---
 
