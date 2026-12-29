@@ -1789,13 +1789,14 @@ export async function fetchMissions(
   return mapData(result, (data) => ({ items: data.items.map(withMissionDefaults) }));
 }
 
+/** Public (missions.md, slice 3). A session adds the viewer's own application. */
 export async function fetchMission(
   id: string,
-  accessToken: string,
+  accessToken?: string,
 ): Promise<FetchJsonResult<MissionResponse>> {
   const result = await fetchTypedJson<MissionResponse>(
     `${getApiBaseUrl()}/missions/${encodeURIComponent(id)}`,
-    bearer(accessToken),
+    accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Mission",
   );
   return mapData(result, (data) => ({ item: withMissionDefaults(data.item) }));

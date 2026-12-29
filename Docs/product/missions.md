@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slice 2 (corrections) built.** **Specified, not built** (2026-12-29): slices 3 to 6, public page, proofs next to applications, counts and notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections) and 3 (public page) built.** **Specified, not built** (2026-12-29): slices 4 to 6, proofs next to applications, counts and notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -103,7 +103,7 @@ The list of types is an enum, so a new one means a migration. The page and the f
 | Route | Who | Content |
 | --- | --- | --- |
 | `/missions` | Everyone signed in | List with filters by type, skill and status. Next to the feed in the navigation |
-| `/missions/[id]` | Everyone signed in | Detail, repository link, Apply button (or the user's application status) |
+| `/missions/[id]` | Public (slice 3) | Detail, repository link, "Copy the link", Apply button (or the user's application status). Logged out: "Sign in to apply"; share metadata, `noindex` |
 | `/missions/new`, `/missions/[id]/edit` | Mentors | Create and edit form |
 | `/dashboard/missions` → "My missions" | Mission authors | One card per mission: applicants, accept / reject, deliverable links, Validate per participant |
 | `/dashboard/missions` → "My applications" | Everyone | Status of each application, deliverable link field once accepted |
@@ -229,7 +229,7 @@ Today only `status` counts, so a mission that is full or over still takes applic
 
 - Missions ignore blocks: someone blocked can still send a message to the author by applying. Same rule as open spots of projects: applying is refused when either one blocked the other (**403** `blocked`), and blocking withdraws the pending applications between the two. An accepted participant stays.
 
-### Slice 3 — Public mission page
+### Slice 3 — Public mission page (built)
 
 **Why.** The mission atom on Intuition is only a URL (ADR 0010 §2), and that URL leads to the login page for anyone outside All-Aboard. Projects had the same defect, fixed in their slice 5.
 

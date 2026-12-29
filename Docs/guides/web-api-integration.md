@@ -191,7 +191,7 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 | Route | Who | Notes |
 | --- | --- | --- |
 | `GET /missions?kind=&status=&skill=` | Signed in | Default status `open` + `in_progress`, without those past their last day; `status=completed` includes them; `status=all` hides only `cancelled`; `skill` = slug or id. Hidden missions are never listed |
-| `GET /missions/:id` | Signed in | Includes `viewerApplication`, `applicationsOpen` and `applicationsClosedReason?` (`started`, `closed`, `full`, `ended`). Hidden: **404**, except for its author and admins, who read `hidden: true` |
+| `GET /missions/:id` | Public | With a session, `viewerApplication`; an invalid token is ignored. `applicationCount` for the author only, here and in the lists. Includes `applicationsOpen` and `applicationsClosedReason?` (`started`, `closed`, `full`, `ended`). Hidden: **404**, except for its author and admins, who read `hidden: true` |
 | `POST /missions` | Mentor | **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
 | `PATCH /missions/:id` | Author | **409** `mission_closed`, `places_below_accepted`; `status` closes or cancels |
 | `DELETE /missions/:id` | Author | **409** `mission_has_certifications` once a validation exists |
@@ -210,7 +210,7 @@ Application messages are only returned to the mission's author and to the applic
 
 ### Projects (slices 1–4)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.43.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.44.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
 
 | Route | Who | Notes |
 | --- | --- | --- |

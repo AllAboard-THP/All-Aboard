@@ -87,7 +87,10 @@
     "unknownError": "Unknown error",
     "updating": "Updating…",
     "sending": "Sending…",
-    "authorProfile": "Author profile"
+    "authorProfile": "Author profile",
+    "copyLink": "Copy the link",
+    "linkCopied": "Link copied",
+    "copyLinkFailed": "Could not copy: use the address bar"
   },
   "errors": {
     "invalidCredentials": "Invalid credentials.",
@@ -1342,7 +1345,9 @@
       "hideCta": "Hide this mission",
       "hideConfirm": "Hide this mission? Only its author and admins will still be able to read it.",
       "showCta": "Show it again"
-    }
+    },
+    "signInToApply": "Sign in to apply",
+    "shareHint": "Anyone can read this mission, even without an account. Share its link to find applicants."
   },
   "memberSigning": {
     "pending": "{count, plural, one {# validation is not confirmed yet.} other {# validations are not confirmed yet.}} They already count here.",

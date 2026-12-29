@@ -1593,8 +1593,8 @@ export type Mission = {
   compensation?: string;
   places: number;
   acceptedCount: number;
-  /** Applications not withdrawn. */
-  applicationCount: number;
+  /** Applications not withdrawn. For the author only (missions.md, slice 3). */
+  applicationCount?: number;
   startsAt?: string;
   endsAt?: string;
   status: MissionStatus;
