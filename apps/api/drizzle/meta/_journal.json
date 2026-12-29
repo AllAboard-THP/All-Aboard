@@ -344,6 +344,13 @@
       "when": 1751299200000,
       "tag": "0047_mission_push",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1751385600000,
+      "tag": "0048_user_email_verified",
+      "breakpoints": true
     }
   ]
 }

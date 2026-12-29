@@ -33,6 +33,11 @@ export const helpRequestStatusEnum = pgEnum("help_request_status", [
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
+  /**
+   * When the member proved that the address is theirs. Null for an address typed
+   * at sign-up: it must never give access to the account (ADR 0007).
+   */
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   passwordHash: text("password_hash"),
   role: userRoleEnum("role").notNull(),
   fullName: text("full_name"),

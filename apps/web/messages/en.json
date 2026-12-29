@@ -185,7 +185,10 @@
     "noAccount": "No account yet?",
     "registerLink": "Register",
     "backHome": "Back to home",
-    "webauthnFailed": "Unable to use a passkey on this device."
+    "webauthnFailed": "Unable to use a passkey on this device.",
+    "googleAccountExistsTitle": "This address already has an account",
+    "googleAccountExists": "Sign in with your passkey, then connect Google from your profile.",
+    "googleAccountNotMine": "Not your account? Contact the team to get your address back."
   },
   "nav": {
     "ariaLabel": "Main navigation",
@@ -1774,6 +1777,19 @@
         "update_not_found": "This update no longer exists."
       },
       "hideEarlier": "Hide earlier updates"
+    }
+  },
+  "googleAccount": {
+    "title": "Google",
+    "description": "Another way to sign in to this account, besides your passkey.",
+    "connect": "Connect Google",
+    "connected": "Google account connected.",
+    "connectedAs": "Connected account: {email}",
+    "result": {
+      "linked": "Google is connected. You can now sign in with it.",
+      "denied": "You did not confirm on Google: nothing changed.",
+      "already_linked": "This Google account is already connected to another All-Aboard member.",
+      "failed": "The connection to Google did not go through. Try again."
     }
   },
   "githubAccount": {

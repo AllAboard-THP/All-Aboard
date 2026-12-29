@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.47.0
+  version: 0.48.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -329,7 +329,55 @@ paths:
             type: string
       responses:
         "302":
-          description: Redirect vers WEB_APP_URL (/onboarding ou /feed) avec Set-Cookie
+          description: >
+            Sign-in: `/onboarding` or `/feed` with Set-Cookie;
+            `/login?auth_error=google_account_exists` without a session when the
+            address is on an account that never proved it; `/?auth_error=oauth_failed`
+            otherwise. Connection from the profile: `/profile?google=` with `linked`,
+            `denied`, `already_linked` or `failed`; it needs the session that left.
+        "503":
+          description: "`oauth_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/google:
+    get:
+      operationId: getMyGoogleAccount
+      tags: [auth]
+      summary: Google account that signs in to the account of the member
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The account, and whether the server has Google sign-in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleAccountResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/google/connect:
+    get:
+      operationId: connectGoogle
+      tags: [auth]
+      summary: Leave for Google, to link it to the account of the member
+      description: Google sends the person back to `/auth/google/callback`, as for a sign-in.
+      security:
+        - bearerAuth: []
+      responses:
+        "302":
+          description: To Google
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: "`oauth_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /auth/me:
     get:
@@ -8649,6 +8697,23 @@ components:
         reason:
           type: string
           enum: [repository_missing, no_commits, fork_without_commits, account_missing]
+
+    GoogleAccountResponse:
+      type: object
+      required: [configured, account]
+      properties:
+        configured:
+          type: boolean
+          description: False when the server has no Google sign-in
+        account:
+          type: [object, "null"]
+          required: [email, linkedAt]
+          properties:
+            email:
+              type: [string, "null"]
+            linkedAt:
+              type: string
+              format: date-time
 
     GithubAccountResponse:
       type: object

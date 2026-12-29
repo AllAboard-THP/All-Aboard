@@ -536,8 +536,21 @@ export type LogoutResponse = {
   ok: true;
 };
 
-/** Erreurs OAuth query string landing (`?auth_error=`). */
-export type OAuthAuthError = "oauth_failed";
+/**
+ * `?auth_error=` after a Google sign-in: `oauth_failed` on the landing page,
+ * `google_account_exists` on `/login`, when the address is on an account whose
+ * member never proved that it is theirs.
+ */
+export type OAuthAuthError = "oauth_failed" | "google_account_exists";
+
+/** `GET /me/google`: the Google account that signs in to this account. */
+export type GoogleAccountResponse = {
+  configured: boolean;
+  account: { email: string | null; linkedAt: string } | null;
+};
+
+/** `?google=` on the profile, after connecting Google. */
+export type GoogleLinkResult = "linked" | "denied" | "already_linked" | "failed";
 
 /** Erreur API lorsque Google OAuth n'est pas configuré. */
 export type OAuthNotConfiguredError = "oauth_not_configured";

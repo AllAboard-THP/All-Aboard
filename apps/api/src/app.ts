@@ -46,6 +46,7 @@ import {
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerProjectRoutes } from "./routes/projects.js";
+import { registerGoogleOAuthRoutes } from "./auth/oauth/google-routes.js";
 import { registerGithubAccountRoutes } from "./routes/github-account.js";
 import { registerProjectCoverRoutes } from "./routes/project-cover.js";
 import { registerProjectReportRoutes } from "./routes/project-reports.js";
@@ -191,6 +192,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerSocialRoutes(app, db);
   registerMeRoutes(app, db);
   registerAuthRoutes(app, db);
+  registerGoogleOAuthRoutes(app, db);
   registerPasskeyRoutes(app, db);
   registerUserRoutes(app, db);
   registerCertificationRoutes(app, db, evaluateModeration);
