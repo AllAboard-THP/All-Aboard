@@ -53,22 +53,36 @@ describe.skipIf(!process.env.DATABASE_URL)("Google sign-in and link (database)",
       Response.json(url.includes("/token") ? { access_token: "token" } : person),
     );
   }
-  const get = (url: string, member?: Member) =>
+  const get = (url: string, member?: Member, cookie?: string) =>
     app.inject({
       method: "GET",
       url,
-      headers: member
-        ? { authorization: `Bearer ${app.jwt.sign({ sub: member.id, role: "student" })}` }
-        : {},
+      headers: {
+        ...(member && {
+          authorization: `Bearer ${app.jwt.sign({ sub: member.id, role: "student" })}`,
+        }),
+        ...(cookie && { cookie }),
+      },
     });
-  /** Leaves for Google and returns the signed state. */
+  /** Leaves for Google: the signed state, and the cookie that stays in the browser. */
   async function leave(url: string, member?: Member) {
     const res = await get(url, member);
     expect(res.statusCode).toBe(302);
-    return new URL(String(res.headers.location)).searchParams.get("state")!;
+    return {
+      state: new URL(String(res.headers.location)).searchParams.get("state")!,
+      cookie: res.headers["set-cookie"]?.toString().split(";")[0],
+    };
   }
-  const comeBack = (query: Record<string, string>, member?: Member) =>
-    get(`/auth/google/callback?${new URLSearchParams(query)}`, member);
+  const comeBack = (query: Record<string, string>, member?: Member, cookie?: string) =>
+    get(`/auth/google/callback?${new URLSearchParams(query)}`, member, cookie);
+  /** A sign-in that leaves and comes back in the same browser. */
+  async function signIn() {
+    const { state, cookie } = await leave("/auth/google");
+    return comeBack({ code: "c", state }, undefined, cookie);
+  }
+  /** The session that the answer opens, if any. */
+  const sessionIn = (res: Awaited<ReturnType<typeof get>>) =>
+    res.cookies.find((cookie) => cookie.name === "access_token")?.value;
   const linksOf = (member: Member) =>
     db.select().from(oauthAccounts).where(eq(oauthAccounts.userId, member.id));
   const account = async (member: Member) =>
@@ -78,12 +92,12 @@ describe.skipIf(!process.env.DATABASE_URL)("Google sign-in and link (database)",
     const member = await createMember();
     google(member.email);
 
-    const res = await comeBack({ code: "c", state: await leave("/auth/google") });
+    const res = await signIn();
 
     expect(res.headers.location).toBe(
       `${WEB}/login?auth_error=google_account_exists&returnTo=%2Fprofile`,
     );
-    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(sessionIn(res)).toBeUndefined();
     expect(await linksOf(member)).toHaveLength(0);
   });
 
@@ -91,12 +105,42 @@ describe.skipIf(!process.env.DATABASE_URL)("Google sign-in and link (database)",
     const email = `new-${randomUUID()}@example.com`;
     google(email);
 
-    const res = await comeBack({ code: "c", state: await leave("/auth/google") });
+    const res = await signIn();
 
     expect(res.headers.location).toBe(`${WEB}/onboarding`);
     const [user] = await db.select().from(users).where(eq(users.email, email));
-    const token = /access_token=([^;]+)/.exec(String(res.headers["set-cookie"]))![1]!;
-    expect(app.jwt.decode<{ sub: string }>(token)!.sub).toBe(user!.id);
+    expect(app.jwt.decode<{ sub: string }>(sessionIn(res)!)!.sub).toBe(user!.id);
+  });
+
+  it("keeps the proof in a short cookie for the callback only, and drops it after use", async () => {
+    google(`new-${randomUUID()}@example.com`);
+    const [left] = (await get("/auth/google")).cookies;
+    expect(left).toMatchObject({
+      name: "google_oauth",
+      path: "/api/auth/google/callback",
+      httpOnly: true,
+      sameSite: "Lax",
+      maxAge: 600,
+    });
+
+    const back = (await signIn()).cookies.find((cookie) => cookie.name === left!.name);
+    expect(back).toMatchObject({ value: "", path: left!.path });
+    expect(back!.expires!.getTime()).toBe(0);
+  });
+
+  it("opens no session in a browser that did not start the sign-in", async () => {
+    const email = `attacker-${randomUUID()}@example.com`;
+    google(email);
+    const { state } = await leave("/auth/google");
+    const victim = await leave("/auth/google");
+
+    for (const cookie of [undefined, victim.cookie]) {
+      const res = await comeBack({ code: "c", state }, undefined, cookie);
+      expect(res.headers.location).toBe(`${WEB}/?auth_error=oauth_failed`);
+      expect(sessionIn(res)).toBeUndefined();
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await db.select().from(users).where(eq(users.email, email))).toHaveLength(0);
   });
 
   it("connects Google from the profile, then signs in with it", async () => {
@@ -104,22 +148,19 @@ describe.skipIf(!process.env.DATABASE_URL)("Google sign-in and link (database)",
     expect(await account(member)).toEqual({ configured: true, account: null });
     google(member.email);
 
-    const linked = await comeBack(
-      { code: "c", state: await leave("/me/google/connect", member) },
-      member,
-    );
+    const { state } = await leave("/me/google/connect", member);
+    const linked = await comeBack({ code: "c", state }, member);
     expect(linked.headers.location).toBe(`${WEB}/profile?google=linked`);
     expect(await account(member)).toMatchObject({ account: { email: member.email } });
 
-    const signIn = await comeBack({ code: "c", state: await leave("/auth/google") });
-    expect(signIn.headers.location).toBe(`${WEB}/feed`);
+    expect((await signIn()).headers.location).toBe(`${WEB}/feed`);
   });
 
   it("connects nothing unless the same member comes back", async () => {
     const member = await createMember();
     const other = await createMember();
     google(`someone-${randomUUID()}@example.com`);
-    const state = await leave("/me/google/connect", member);
+    const { state } = await leave("/me/google/connect", member);
 
     for (const session of [undefined, other]) {
       const res = await comeBack({ code: "c", state }, session);
@@ -133,7 +174,7 @@ describe.skipIf(!process.env.DATABASE_URL)("Google sign-in and link (database)",
 
   it("says when the member declined on Google", async () => {
     const member = await createMember();
-    const state = await leave("/me/google/connect", member);
+    const { state } = await leave("/me/google/connect", member);
     const res = await comeBack({ error: "access_denied", state }, member);
     expect(res.headers.location).toBe(`${WEB}/profile?google=denied`);
   });

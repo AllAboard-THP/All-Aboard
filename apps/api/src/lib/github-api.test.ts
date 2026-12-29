@@ -86,7 +86,7 @@ describe("state of the connection", () => {
   });
 
   it("is not interchangeable with the Google sign-in", () => {
-    expect(readGithubLinkState(createOAuthState("v"))).toBeNull();
+    expect(readGithubLinkState(createOAuthState("v", { browserNonce: "n" }))).toBeNull();
     expect(parseOAuthState(createGithubLinkState(state))).toBeNull();
   });
 

@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as googleGet } from "@/app/api/auth/google/route";
 import { GET as googleCallbackGet } from "@/app/api/auth/google/callback/route";
 
-const token = vi.fn<() => string | undefined>();
+const browserCookies = new Map<string, string>();
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => (token() ? { value: token() } : undefined) }),
+  cookies: async () => ({
+    get: (name: string) =>
+      browserCookies.has(name) ? { value: browserCookies.get(name) } : undefined,
+  }),
 }));
 vi.mock("@/lib/api-server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api-server")>();
@@ -20,7 +23,7 @@ describe("BFF OAuth", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
-    token.mockReset();
+    browserCookies.clear();
   });
 
   afterEach(() => {
@@ -33,7 +36,7 @@ describe("BFF OAuth", () => {
       upstreamHeaders.set("location", "https://accounts.google.com/o/oauth2/v2/auth");
       upstreamHeaders.append(
         "set-cookie",
-        "oauth_state=abc; Path=/; HttpOnly",
+        "google_oauth=nonce; Path=/api/auth/google/callback; HttpOnly; SameSite=Lax",
       );
       fetchMock.mockResolvedValueOnce(
         new Response(null, { status: 302, headers: upstreamHeaders }),
@@ -42,6 +45,9 @@ describe("BFF OAuth", () => {
       const res = await googleGet();
       expect(res.status).toBe(302);
       expect(res.headers.get("location")).toContain("accounts.google.com");
+      expect(res.headers.getSetCookie()).toEqual([
+        "google_oauth=nonce; Path=/api/auth/google/callback; HttpOnly; SameSite=Lax",
+      ]);
       expect(fetchMock).toHaveBeenCalledWith(
         "http://api.test:4000/auth/google",
         expect.objectContaining({ redirect: "manual" }),
@@ -77,7 +83,7 @@ describe("BFF OAuth", () => {
     });
 
     it("forwards the session, which connecting Google from the profile needs", async () => {
-      token.mockReturnValue("jwt123");
+      browserCookies.set("access_token", "jwt123");
       fetchMock.mockResolvedValueOnce(
         new Response(null, {
           status: 302,
@@ -88,6 +94,21 @@ describe("BFF OAuth", () => {
       expect(fetchMock).toHaveBeenCalledWith(
         "http://api.test:4000/auth/google/callback?state=x",
         expect.objectContaining({ headers: { authorization: "Bearer jwt123" } }),
+      );
+    });
+
+    it("forwards the cookie of the browser that started the sign-in, and only that one", async () => {
+      browserCookies.set("google_oauth", "nonce; access_token=other");
+      browserCookies.set("unrelated", "x");
+      fetchMock.mockResolvedValueOnce(
+        new Response(null, { status: 302, headers: { location: "http://localhost:3000/feed" } }),
+      );
+      await googleCallbackGet(new Request("http://localhost/api/auth/google/callback?state=x"));
+      expect(fetchMock).toHaveBeenCalledWith(
+        "http://api.test:4000/auth/google/callback?state=x",
+        expect.objectContaining({
+          headers: { cookie: "google_oauth=nonce%3B%20access_token%3Dother" },
+        }),
       );
     });
   });
