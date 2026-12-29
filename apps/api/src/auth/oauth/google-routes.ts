@@ -18,13 +18,33 @@ import {
   linkGoogleUser,
   readGoogleAccount,
 } from "./link-user.js";
-import { createOAuthState, generatePkcePair, parseOAuthState } from "./oauth-state.js";
+import {
+  createBrowserNonce,
+  createOAuthState,
+  generatePkcePair,
+  isSameBrowser,
+  parseOAuthState,
+  STATE_TTL_SECONDS,
+} from "./oauth-state.js";
 import {
   buildGoogleAccountExistsRedirectUrl,
   buildGoogleLinkRedirectUrl,
   buildOAuthErrorRedirectUrl,
   buildPostOAuthRedirectUrl,
 } from "./post-login-redirect.js";
+
+/** Proof that the browser that comes back from Google is the one that left. */
+const BROWSER_COOKIE = "google_oauth";
+
+/** Sent to the callback only. Lax, because the person comes back from Google's site. */
+function browserCookieOptions(config: GoogleOAuthConfig) {
+  return {
+    path: new URL(config.callbackUrl).pathname,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  } as const;
+}
 
 export function registerGoogleOAuthRoutes(
   app: FastifyInstance,
@@ -37,8 +57,13 @@ export function registerGoogleOAuthRoutes(
     }
 
     const { codeVerifier, codeChallenge } = generatePkcePair();
-    const state = createOAuthState(codeVerifier);
+    const browserNonce = createBrowserNonce();
+    const state = createOAuthState(codeVerifier, { browserNonce });
     const url = buildGoogleAuthorizationUrl(config, state, codeChallenge);
+    void reply.setCookie(BROWSER_COOKIE, browserNonce, {
+      ...browserCookieOptions(config),
+      maxAge: STATE_TTL_SECONDS,
+    });
     return reply.redirect(url);
   });
 
@@ -64,7 +89,14 @@ export function registerGoogleOAuthRoutes(
       });
     }
 
-    if (query.error || !query.code || !parsedState) {
+    // Otherwise someone could send their own state and code to another person,
+    // who would be signed in to an account that is not theirs.
+    if (!parsedState || !isSameBrowser(parsedState, request.cookies[BROWSER_COOKIE])) {
+      return reply.redirect(buildOAuthErrorRedirectUrl(config.webAppUrl));
+    }
+    void reply.clearCookie(BROWSER_COOKIE, browserCookieOptions(config));
+
+    if (query.error || !query.code) {
       return reply.redirect(buildOAuthErrorRedirectUrl(config.webAppUrl));
     }
 
@@ -135,7 +167,7 @@ export function registerGoogleOAuthRoutes(
       const viewer = await sessionUser(request, db);
       if (!viewer) return reply.code(401).send({ error: "unauthorized" });
       const { codeVerifier, codeChallenge } = generatePkcePair();
-      const state = createOAuthState(codeVerifier, viewer.id);
+      const state = createOAuthState(codeVerifier, { linkUserId: viewer.id });
       return reply.redirect(
         buildGoogleAuthorizationUrl(config, state, codeChallenge),
       );

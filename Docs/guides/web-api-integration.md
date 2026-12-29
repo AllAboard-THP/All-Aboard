@@ -378,7 +378,8 @@ The browser calls **Web**; Route Handlers proxy to `API_URL` (server-side).
 | `GET /api/auth/me` | `GET /auth/me` | **401** `{ "error": "missing_token" }` when cookie is missing |
 | `POST /api/auth/login` | `POST /auth/login` | Forwards upstream `Set-Cookie` |
 | `GET /api/me/google`, `GET /api/me/google/connect` | `GET /me/google`, `GET /me/google/connect` | Connect Google from the profile. Back on `/profile?google=linked`, `denied`, `already_linked` or `failed` ([ADR 0007](../adr/0007-oauth-google-sso.md#linking-to-an-existing-account)) |
-| `GET /api/auth/google/callback` | `GET /auth/google/callback` | Forwards the session too: connecting from the profile needs it |
+| `GET /api/auth/google` | `GET /auth/google` | Leaves for Google. Relays the cookie `google_oauth`, which binds the sign-in to this browser ([ADR 0007](../adr/0007-oauth-google-sso.md), decision 3) |
+| `GET /api/auth/google/callback` | `GET /auth/google/callback` | Forwards the cookie `google_oauth`, which a sign-in needs, and the session, which connecting from the profile needs |
 | `POST /api/help-requests` | `POST /help-requests` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
 | `POST /api/help-requests/:id/responses` | `POST /help-requests/:id/responses` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
 | `POST /api/users/me/avatar` | `POST /users/me/avatar` | Multipart field `file` (JPG, PNG or WebP), sent on as base64 JSON; **400** `missing_file` or `invalid_file_type` |
