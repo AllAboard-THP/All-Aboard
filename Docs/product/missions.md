@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications) and 5 (counts) built.** **Specified, not built** (2026-12-29): slice 6, push notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -293,7 +293,7 @@ Today only `status` counts, so a mission that is full or over still takes applic
 - "Rejected" becomes **"Not selected"** in the interface, as for projects. No reason in this lot: it comes with the commitment to answer, for organisations.
 - The service worker learns to show mission notifications in this slice, although nothing sends them yet. The version in browsers today shows any other push as "New message" and opens the inbox, so it has to be replaced before slice 6.
 
-### Slice 6 — Push notifications
+### Slice 6 — Push notifications (built)
 
 It reuses what the chat has (`services/push.ts`, `push_subscriptions`). Nothing new to configure.
 
@@ -309,8 +309,9 @@ The title of the notification is the title of the mission. The text says what ha
 - **Accepted and not selected read the same.** A refusal should not show on a locked screen. Never the message, nor the comment.
 - At most one push every 15 minutes per person, mission and event. The counts say the rest.
 - Nothing when either one blocked the other, or when the mission is hidden.
+- Nothing when nothing changed: the same answer again, the same link, or a link removed. The same answer again does not light the count of slice 5 either.
 - A push that fails never makes the action fail, as in the chat.
-- **Turning them off**: a "Mission notifications" option on the profile, on at first. The browser's permission covers the whole site, so browsers that turned notifications on for messages get these too. The button of the inbox says so ("Turn on message and mission notifications") and also shows on the board.
+- **Turning them off**: a "Missions" option on the profile, under "Browser notifications", on at first. The browser's permission covers the whole site, so browsers that turned notifications on for messages get these too. The button of the inbox says so ("Turn on message and mission notifications") and also shows on the board.
 - No e-mail: the app cannot send any today. It becomes necessary with organisation accounts.
 
 ### Data model

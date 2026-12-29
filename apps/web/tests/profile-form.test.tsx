@@ -86,5 +86,19 @@ describe("ProfileForm", () => {
     expect(body.headline).toBe("Next.js fan");
     // The photo is saved on its own: an old address here would undo a new one.
     expect(body).not.toHaveProperty("avatarUrl");
+    // An API older than the site does not know this option: neither shown nor sent.
+    expect(body).not.toHaveProperty("notifyOnMission");
+    expect(screen.queryByLabelText(/^Missions/)).toBeNull();
+  });
+
+  it("turns mission notifications off", async () => {
+    renderProfileForm({ notifyOnMission: true });
+    const option = screen.getByLabelText<HTMLInputElement>(/^Missions/);
+    expect(option.checked).toBe(true);
+    fireEvent.click(option);
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({ notifyOnMission: false });
   });
 });

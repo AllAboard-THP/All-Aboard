@@ -30,6 +30,7 @@ import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { MissionAnswersSeen } from "@/components/features/mission-answers-seen";
 import { ApplicantProofs, countsMissions } from "@/components/features/mission-proofs";
+import { PushToggle } from "@/components/features/push-toggle";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatShortDateTime } from "@/lib/format-datetime";
@@ -567,7 +568,15 @@ export function MissionBoard({ authored: latest, applications, canPost }: Props)
     <Page>
       <PageHeader
         title={t("title")}
-        description={t("description")}
+        description={
+          // Not among the actions: a third one breaks the title in two.
+          <>
+            {t("description")}{" "}
+            <span className="inline-flex align-middle">
+              <PushToggle />
+            </span>
+          </>
+        }
         actions={
           <>
             <Button variant="outline" asChild>

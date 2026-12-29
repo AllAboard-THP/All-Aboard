@@ -43,6 +43,8 @@ export const users = pgTable("users", {
   cguAcceptedAt: timestamp("cgu_accepted_at", { withTimezone: true }),
   notifyOnComment: boolean("notify_on_comment").notNull().default(true),
   notifyOnMessage: boolean("notify_on_message").notNull().default(true),
+  /** Push notifications about missions (missions.md, slice 6). */
+  notifyOnMission: boolean("notify_on_mission").notNull().default(true),
   /** Tags domaine / stack pour filtrage réponses mentor (MOC étape 8). */
   certificationTags: text("certification_tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true })

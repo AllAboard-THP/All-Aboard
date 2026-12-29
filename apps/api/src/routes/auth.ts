@@ -132,6 +132,7 @@ export function registerAuthRoutes(
         cguAcceptedAt: profile.cguAcceptedAt,
         notifyOnComment: profile.notifyOnComment,
         notifyOnMessage: profile.notifyOnMessage,
+        notifyOnMission: profile.notifyOnMission,
         certificationTags: profile.certificationTags,
         competenceSubjects: profile.competenceSubjects,
       };

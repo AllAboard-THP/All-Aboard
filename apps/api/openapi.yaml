@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.46.0
+  version: 0.47.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -7599,6 +7599,9 @@ components:
           type: boolean
         notifyOnMessage:
           type: boolean
+        notifyOnMission:
+          type: boolean
+          description: Notifications push des missions (tranche 6)
         certificationTags:
           type: array
           items:
@@ -7684,6 +7687,9 @@ components:
           type: boolean
         notifyOnMessage:
           type: boolean
+        notifyOnMission:
+          type: boolean
+          description: Notifications push des missions (tranche 6)
         certificationTags:
           type: array
           items:
@@ -7720,6 +7726,9 @@ components:
           type: boolean
         notifyOnMessage:
           type: boolean
+        notifyOnMission:
+          type: boolean
+          description: Notifications push des missions (tranche 6)
         subjectIds:
           type: array
           items:

@@ -213,7 +213,7 @@ Application messages are only returned to the mission's author and to the applic
 
 ### Projects (slices 1–4)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.46.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.47.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
 
 | Route | Who | Notes |
 | --- | --- | --- |
@@ -321,6 +321,8 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 | `DELETE /me/push-subscriptions` | `{ endpoint }`, the viewer's own only. **204** |
 
 When a message, an annotation or a reply is created, the API pushes to the other participant's browsers unless: push is off, a block holds, they have that conversation open (a live socket on this API instance), or they got a push for that conversation less than 2 minutes ago. The payload is `{ type: "chat", conversationId, senderName, activity, messageKind, url }`, **never the text**. Subscriptions answered 404 or 410 by the push service are deleted.
+
+Missions use the same subscriptions ([missions.md](../product/missions.md#slice-6--push-notifications-built)). The API pushes when someone applies (to the author), an application is accepted or not selected (to the applicant, same payload for both), a deliverable link is added or changed (to the author) and work is validated (to the applicant), unless: push is off, the recipient turned `notifyOnMission` off (`PATCH /users/me`, on at first), the mission is hidden, a block holds, or they got a push for the same mission and event less than 15 minutes ago. The payload is `MissionPushPayload`: `{ type: "mission", missionId, missionTitle, event, actorName?, url }`, never a message, a comment or the answer.
 
 Web: `public/sw.js` shows the notification (French or English from the browser language, one per conversation, click opens or focuses the thread), `app/manifest.ts` lets iPhone users add the site to the home screen (push works there only), and a bell in the inbox header turns notifications on or off for this browser.
 

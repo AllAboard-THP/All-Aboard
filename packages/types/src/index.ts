@@ -255,6 +255,8 @@ export type UserProfile = {
   cguAcceptedAt?: string;
   notifyOnComment?: boolean;
   notifyOnMessage?: boolean;
+  /** Push notifications about missions (missions.md, slice 6). */
+  notifyOnMission?: boolean;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
   createdAt: string;
@@ -554,6 +556,8 @@ export type AuthMeResponse = {
   cguAcceptedAt?: string;
   notifyOnComment?: boolean;
   notifyOnMessage?: boolean;
+  /** Push notifications about missions (missions.md, slice 6). */
+  notifyOnMission?: boolean;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
 };
@@ -567,6 +571,8 @@ export type UpdateUserMeBody = {
   educationLevel?: string | null;
   notifyOnComment?: boolean;
   notifyOnMessage?: boolean;
+  /** Push notifications about missions (missions.md, slice 6). */
+  notifyOnMission?: boolean;
   subjectIds?: string[];
   certificationTags?: string[];
 };
@@ -1012,9 +1018,8 @@ export type PushNotificationPayload = {
 };
 
 /**
- * A push about a mission (missions.md, slices 5 and 6). The service worker reads
- * it; nothing sends it before slice 6. Accepted and not selected are one event:
- * a refusal does not show on a locked screen.
+ * A push about a mission (missions.md, slice 6). Accepted and not selected are
+ * one event: a refusal does not show on a locked screen.
  */
 export type MissionPushPayload = {
   type: "mission";
