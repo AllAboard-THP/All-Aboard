@@ -102,9 +102,6 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
   }));
   const [linkedProject, setLinkedProject] = useState(project);
   const [duplicateId, setDuplicateId] = useState<string | null>(null);
-  const [rubberduckMessage, setRubberduckMessage] = useState<string | null>(
-    null,
-  );
   const [suggestTagsError, setSuggestTagsError] = useState<string | null>(null);
 
   const authQuery = useQuery({
@@ -152,11 +149,11 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
     mutationFn: createHelpRequest,
     onSuccess: async (data) => {
       setDuplicateId(null);
-      setRubberduckMessage(null);
       await queryClient.invalidateQueries({ queryKey: ["feed"] });
       // A call for help on a project is for members: no Rubberduck handoff.
       if (data.hints?.rubberduckEligible && !linkedProject) {
-        const baseUrl = await fetchRubberduckRedirectUrl();
+        // Without a Rubberduck to go to, the author lands on their request like anyone.
+        const baseUrl = await fetchRubberduckRedirectUrl().catch(() => null);
         if (baseUrl) {
           window.location.assign(
             buildRubberduckRedirectUrl(baseUrl, {
@@ -166,14 +163,10 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
           );
           return;
         }
-        setRubberduckMessage(t("rubberduckHandoff"));
-        setValues(emptyValues);
-        return;
       }
       router.push(`/requests/${data.item.id}`);
     },
     onError: (err: Error) => {
-      setRubberduckMessage(null);
       if (err instanceof ApiRequestError && err.code === "duplicate" && err.existingId) {
         setDuplicateId(err.existingId);
       } else {
@@ -189,7 +182,6 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
       return;
     }
     setDuplicateId(null);
-    setRubberduckMessage(null);
     const payload = buildHelpRequestPayload(
       values,
       authQuery.data.educationLevel,
@@ -271,14 +263,6 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
           >
             {t("viewExisting")}
           </Link>
-        </p>
-      ) : null}
-      {rubberduckMessage ? (
-        <p
-          className="m-0 text-sm text-primary"
-          data-testid="rubberduck-handoff"
-        >
-          {rubberduckMessage}
         </p>
       ) : null}
       <Button

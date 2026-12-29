@@ -103,6 +103,7 @@ Type source of truth: [packages/types/src/index.ts](../packages/types/src/index.
 - **200**: `FeedResponse` — `{ "items": HelpRequest[], "pagination": { page, limit, total }, "widgets"?: { "unanswered": HelpRequest[] } }`.
 - **Projects** ([slice 18](../product/projects.md#slice-18--projects-in-the-feed-built)): with `type=all` or `projects`, the answer gains `projects`: `{ project: { id, title, skills, voteCount, lookingForHelp, openSpots }, news: { kind, text, date, person } }[]`, one line per project for its latest news (`created`, `spot` or `update`). A page is cut from requests and projects sorted together: the site puts them back in order with `createdAt` and `news.date` (`lib/feed-entries.ts`). `total` counts both. `subject` and `tag` give requests only, without `projects`. The `/feed` page asks for `type=all`; its address only says `requests` or `projects`.
 - **HelpRequest** (base + optional Phase 1 fields): `id`, `title`, `authorId`, `createdAt`; `tags?`; `body?`, `codeSnippet?`, `codeLanguage?`, `urgent?`, `status?`, `mentorHelpRequested?`, `subjectId?`, `subject?`, `educationLevel?`, `likesCount?`, `responsesCount?`, `bookmarksCount?`, `updatedAt?`; `project?` `{ id, title }` (project the request is for, also on `GET /help-requests/:id`; absent once deleted).
+- **Author rights:** a member owns a request, response, like or bookmark only when the row holds their account id. Never compare an email or the part before `@`: sign-up does not verify the address. Migration `0049` gave the rows written before 15 June 2026 to their account. A row without a known account stays readable, and only an admin can edit or delete the request.
 - **503**: `{ "error": "database_unavailable" }`
 - Public (no JWT).
 
@@ -145,7 +146,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 
 ### `GET /mentor/feed`
 
-- **200**: `{ "items": HelpRequest[] }` — requests with **at least one tag** or `mentorHelpRequested=true` (compat #82 / Phase 1).
+- **200**: `{ "items": HelpRequest[] }` — **open** requests with **at least one tag** or `mentorHelpRequested=true` (compat #82 / Phase 1). Resolved, deleted and moderated requests are left out, here and in the queue of `GET /mentor/dashboard`; replies under moderation are not counted.
 - **503**: `{ "error": "database_unavailable" }`
 - Mentor JWT (UI guard on Web via `/api/auth/me`).
 
@@ -180,9 +181,9 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **Auth:** `Authorization: Bearer <jwt>` header (BFF reads `access_token` cookie on Next and forwards Bearer).
 - **Body:** `CreateHelpRequestBody` — `{ "title": string, "tags"?: string[], "body"?, "codeSnippet"?, "codeLanguage"?, "subjectId"?, "urgent"?, "educationLevel"?, "projectId"? }` (`title` 1–500 chars; only `title` required — retrocompat).
 - **201**: `CreateHelpRequestResponse` — `{ "item": HelpRequest, "hints"?: { "rubberduckEligible": true } }`  
-  - `hints.rubberduckEligible`: MOC stub when title has **≤ 6 words**; absent otherwise.
+  - `hints.rubberduckEligible`: MOC stub when the title has **≤ 6 words** and the request has neither a description nor code; absent otherwise.
 - **400** / **401** / **503**: see table above. With `projectId`: **400** `invalid_project` (unknown or deleted), **403** `project_not_owned` (not the owner nor a co-contributor, admins included).
-- **409**: `{ "error": "duplicate", "existingId": string }` (whitespace / case normalization on title).
+- **409**: `{ "error": "duplicate", "existingId": string }` (whitespace / case normalization on title). Deleted requests do not count, nor do those under moderation, except for their author.
 
 ### Missions (#193, ADR 0010)
 
@@ -378,7 +379,8 @@ The browser calls **Web**; Route Handlers proxy to `API_URL` (server-side).
 | `GET /api/auth/me` | `GET /auth/me` | **401** `{ "error": "missing_token" }` when cookie is missing |
 | `POST /api/auth/login` | `POST /auth/login` | Forwards upstream `Set-Cookie` |
 | `GET /api/me/google`, `GET /api/me/google/connect` | `GET /me/google`, `GET /me/google/connect` | Connect Google from the profile. Back on `/profile?google=linked`, `denied`, `already_linked` or `failed` ([ADR 0007](../adr/0007-oauth-google-sso.md#linking-to-an-existing-account)) |
-| `GET /api/auth/google/callback` | `GET /auth/google/callback` | Forwards the session too: connecting from the profile needs it |
+| `GET /api/auth/google` | `GET /auth/google` | Leaves for Google. Relays the cookie `google_oauth`, which binds the sign-in to this browser ([ADR 0007](../adr/0007-oauth-google-sso.md), decision 3) |
+| `GET /api/auth/google/callback` | `GET /auth/google/callback` | Forwards the cookie `google_oauth`, which a sign-in needs, and the session, which connecting from the profile needs |
 | `POST /api/help-requests` | `POST /help-requests` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
 | `POST /api/help-requests/:id/responses` | `POST /help-requests/:id/responses` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
 | `POST /api/users/me/avatar` | `POST /users/me/avatar` | Multipart field `file` (JPG, PNG or WebP), sent on as base64 JSON; **400** `missing_file` or `invalid_file_type` |

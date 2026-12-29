@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-06-09. Decision 7 changed on 2026-12-29: see [Linking to an existing account](#linking-to-an-existing-account).
+Accepted — 2026-06-09. Changed on 2026-12-29: decision 3 (a sign-in is bound to its browser) and decision 7 (see [Linking to an existing account](#linking-to-an-existing-account)).
 
 ## Context
 
@@ -12,7 +12,11 @@ Accepted — 2026-06-09. Decision 7 changed on 2026-12-29: see [Linking to an ex
 
 1. **OAuth 2.0 authorization code + PKCE flow** on the Fastify API (official Google endpoints, config via `@fastify/oauth2` `GOOGLE_CONFIGURATION`).
 2. **Same-origin web callback**: URI registered in Google Cloud Console points to BFF `GET /api/auth/google/callback`; BFF relays to API and propagates `Set-Cookie` (ADR 0001 pattern unchanged).
-3. **CSRF state**: signed (`JWT_SECRET`), embeds the PKCE `code_verifier`, and the member id when Google is being connected from a profile — no cross-domain API/web OAuth cookie.
+3. **CSRF state**: signed (`JWT_SECRET`), valid for 10 minutes. It embeds the PKCE `code_verifier` and who may come back with it. Before 2026-12-29 a sign-in state was accepted from any browser, so a person could be signed in to someone else's account without noticing (login CSRF).
+   - **Sign-in: the browser that started it.** `GET /auth/google` puts a random nonce in the cookie `google_oauth` (httpOnly, `SameSite=Lax`, `Secure` in production, 10 minutes, sent to the callback path only). The state holds only the SHA-256 hash of the nonce. If the cookie is missing or does not match, the callback redirects to `/?auth_error=oauth_failed` without calling Google. Once matched, the cookie is cleared.
+   - **Connecting from a profile: the member.** The state holds their id, and their session must come back. This flow does not use the cookie.
+   - The BFF relays the cookie both ways, so it belongs to the web origin: there is still no cross-domain API/web OAuth cookie.
+   - A browser has one sign-in in progress at a time: starting a second one, for example in another tab, makes the first one fail.
 4. **`oauth_accounts` table**: link `(provider, provider_account_id)` → `users.id`.
 5. **Nullable `users.password_hash`**: OAuth-only accounts without local password.
 6. **First Google login**: auto-create (`role: student`, `email_verified_at` set); if `cguAcceptedAt` missing → redirect `/onboarding` (minimal profile + legal acceptance via `POST /legal/accept`).

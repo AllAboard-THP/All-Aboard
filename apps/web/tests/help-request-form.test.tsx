@@ -19,9 +19,13 @@ const returnTo = "/help/new?project=p-1";
 
 let signedIn = true;
 let posted: Record<string, unknown>[] = [];
+let rubberduckUrl: string | null = null;
+let duplicateOf: string | null = null;
 
 beforeEach(() => {
   signedIn = true;
+  rubberduckUrl = null;
+  duplicateOf = null;
   posted = [];
   mockPush.mockReset();
   vi.stubGlobal(
@@ -33,7 +37,11 @@ beforeEach(() => {
           : new Response(null, { status: 401 });
       }
       if (url === "/api/subjects") return Response.json({ items: [] });
+      if (url === "/api/rubberduck/redirect") return Response.json({ url: rubberduckUrl });
       posted.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      if (duplicateOf) {
+        return Response.json({ error: "duplicate", existingId: duplicateOf }, { status: 409 });
+      }
       // Short titles get the Rubberduck hint; a project request ignores it.
       return Response.json(
         { item: { id: "req-1" }, hints: { rubberduckEligible: true } },
@@ -62,6 +70,39 @@ async function publish(title: string) {
   fireEvent.click(submit);
   await waitFor(() => expect(posted).toHaveLength(1));
 }
+
+describe("HelpRequestForm after publishing", () => {
+  it("opens the request when no Rubberduck is configured", async () => {
+    renderForm({});
+    await publish("Aide React");
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/requests/req-1"));
+    expect(document.body.textContent).not.toContain("RUBBERDUCK_URL");
+  });
+
+  it("hands a short question over to Rubberduck when it is configured", async () => {
+    rubberduckUrl = "https://rubberduck.example/help";
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    renderForm({});
+    await publish("Aide React");
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith(
+        "https://rubberduck.example/help?requestId=req-1&title=Aide+React",
+      ),
+    );
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("links to the request that already has this title", async () => {
+    duplicateOf = "req-0";
+    renderForm({});
+    await publish("Aide React");
+    expect(await screen.findByText("Une demande porte déjà ce titre.")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Voir la demande existante" }).getAttribute("href"),
+    ).toBe("/requests/req-0");
+  });
+});
 
 describe("HelpRequestForm for a project", () => {
   it("names the project, fills its skills as tags and sends its id", async () => {

@@ -168,38 +168,33 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
     });
 
     it("never gives the email stored on old help requests and responses", async () => {
-      type Item = { id: string; authorId: string };
-      const gone = `gone-${run}`;
+      type Item = { id: string; authorId: string; authorProfileId?: string };
+      const shortName = (member: Member) => member.email.split("@")[0]!;
       const title = `Old request ${run}`;
-      const [asked, orphan] = await db
+      const [asked] = await db
         .insert(helpRequests)
-        .values([
-          { title, authorId: author.email },
-          { title: `${title} without account`, authorId: `${gone}@test.local` },
-        ])
+        .values({ title, authorId: author.email })
         .returning({ id: helpRequests.id });
-      await db.insert(responses).values([
-        { helpRequestId: asked!.id, body: "Old answer", authorId: mentor.email },
-        { helpRequestId: asked!.id, body: "Lost answer", authorId: `${gone}@test.local` },
-      ]);
+      await db
+        .insert(responses)
+        .values({ helpRequestId: asked!.id, body: "Old answer", authorId: mentor.email });
 
       const feed = await call<{ items: Item[] }>("GET", `/feed?q=${encodeURIComponent(title)}`);
-      expect(feed.items.find((item) => item.id === asked!.id)?.authorId).toBe(author.id);
-      expect(feed.items.find((item) => item.id === orphan!.id)?.authorId).toBe(gone);
-
       const detail = await call<{ item: Item; responses: Item[] }>(
         "GET",
         `/help-requests/${asked!.id}`,
       );
-      expect(detail.item.authorId).toBe(author.id);
-      expect(detail.responses.map((item) => item.authorId).sort()).toEqual(
-        [gone, mentor.id].sort(),
-      );
+      for (const item of [feed.items.find(({ id }) => id === asked!.id), detail.item]) {
+        expect(item?.authorId).toBe(shortName(author));
+        expect(item).not.toHaveProperty("authorProfileId");
+      }
+      expect(detail.responses.map((item) => item.authorId)).toEqual([shortName(mentor)]);
 
+      // Left out of the migration: it belongs to no account.
       const posts = await call<{ items: Item[] }>("GET", `/users/${author.id}`);
-      expect(posts.items.map((item) => item.authorId)).toEqual([author.id]);
+      expect(posts.items).toEqual([]);
       const answers = await call<{ items: Item[] }>("GET", `/users/${mentor.id}?tab=responses`);
-      expect(answers.items.map((item) => item.authorId)).toEqual([mentor.id]);
+      expect(answers.items).toEqual([]);
     });
   },
 );

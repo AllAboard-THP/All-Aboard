@@ -1,7 +1,6 @@
-import { and, count, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, count, eq, inArray, isNull } from "drizzle-orm";
 import type { SubjectSummary } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
-import { authorIdKeysFromRow } from "../lib/auth-helpers.js";
 import { isUuid } from "../auth/passkey/config.js";
 import {
   helpRequests,
@@ -62,48 +61,25 @@ export async function loadCompetenceSubjects(
 export type AuthorProfile = { id: string; displayName: string };
 
 /**
- * Resolves `author_id` values to registered users. `author_id` is text and may
- * hold the user uuid, the email, or a legacy short name (`bob`), so the map is
- * keyed by every lower-cased form of each user (see `authorIdKeysFromRow`).
+ * Profiles of the registered authors among these `author_id` values. The column
+ * is text: an old row without a known account keeps an email or a short name
+ * (migration 0049), which must never be matched to a member.
  */
 export async function loadAuthorProfiles(
   db: AppDatabase,
   authorIds: string[],
 ): Promise<Map<string, AuthorProfile>> {
-  const keys = [...new Set(authorIds.map((id) => id.trim().toLowerCase()))].filter(
-    Boolean,
-  );
-  if (keys.length === 0) {
+  const ids = [...new Set(authorIds)].filter((id) => isUuid(id));
+  if (ids.length === 0) {
     return new Map();
   }
-
-  const ids = keys.filter((key) => isUuid(key));
-  const emails = keys
-    .filter((key) => !isUuid(key))
-    .map((key) => (key.includes("@") ? key : (LEGACY_USER_EMAIL[key] ?? null)))
-    .filter((email): email is string => Boolean(email));
-
-  const conditions = [
-    ...(ids.length > 0 ? [inArray(users.id, ids)] : []),
-    ...(emails.length > 0 ? [inArray(users.email, emails)] : []),
-  ];
-  if (conditions.length === 0) {
-    return new Map();
-  }
-
   const rows = await db
     .select({ id: users.id, email: users.email, fullName: users.fullName })
     .from(users)
-    .where(conditions.length === 1 ? conditions[0] : or(...conditions));
-
-  const byKey = new Map<string, AuthorProfile>();
-  for (const row of rows) {
-    const profile = { id: row.id, displayName: displayNameFromUser(row) };
-    for (const key of authorIdKeysFromRow(row)) {
-      byKey.set(key.toLowerCase(), profile);
-    }
-  }
-  return byKey;
+    .where(inArray(users.id, ids));
+  return new Map(
+    rows.map((row) => [row.id, { id: row.id, displayName: displayNameFromUser(row) }]),
+  );
 }
 
 /** Looks up one `author_id` in a map from {@link loadAuthorProfiles}. */
@@ -111,7 +87,7 @@ export function authorProfileFor(
   profiles: Map<string, AuthorProfile>,
   authorId: string,
 ): AuthorProfile | undefined {
-  return profiles.get(authorId.trim().toLowerCase());
+  return profiles.get(authorId);
 }
 
 export async function syncMentorSubjects(
@@ -155,15 +131,14 @@ export async function syncMentorSubjects(
 
 export async function countUserPosts(
   db: AppDatabase,
-  user: { id: string; email: string },
+  userId: string,
 ): Promise<number> {
-  const keys = authorIdKeysFromRow(user);
   const rows = await db
     .select({ value: count() })
     .from(helpRequests)
     .where(
       and(
-        inArray(helpRequests.authorId, keys),
+        eq(helpRequests.authorId, userId),
         isNull(helpRequests.deletedAt),
         eq(helpRequests.flaggedForModeration, false),
       ),
@@ -173,12 +148,11 @@ export async function countUserPosts(
 
 export async function countUserResponses(
   db: AppDatabase,
-  user: { id: string; email: string },
+  userId: string,
 ): Promise<number> {
-  const keys = authorIdKeysFromRow(user);
   const rows = await db
     .select({ value: count() })
     .from(responses)
-    .where(inArray(responses.authorId, keys));
+    .where(eq(responses.authorId, userId));
   return Number(rows[0]?.value ?? 0);
 }

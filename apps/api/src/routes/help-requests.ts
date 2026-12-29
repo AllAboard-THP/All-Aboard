@@ -16,15 +16,12 @@ import {
   enqueueHelpRequestSummaryRequested,
 } from "../intuition/outbox.js";
 import {
-  authorIdKeysFromRow,
-  authorIdMatchesUser,
   getJwtUser,
   isAdminRole,
   normalizeTitle,
   resolveAuthenticatedUser,
   responseVisibleUnderCertificationFilter,
   roleFromJwtClaims,
-  userAuthorIdKeys,
 } from "../lib/auth-helpers.js";
 import { isUuid } from "../auth/passkey/config.js";
 import { verifySession } from "../auth/session.js";
@@ -74,55 +71,17 @@ async function subjectExists(
   return rows.length > 0;
 }
 
-const LEGACY_AUTHOR_EMAIL: Record<string, string> = {
-  bob: "bob@dev.local",
-  alice: "alice@dev.local",
-};
-
 async function certificationTagsByAuthorIds(
   db: AppDatabase,
   authorIds: string[],
 ): Promise<Map<string, string[]>> {
-  const result = new Map<string, string[]>();
-  const unique = [...new Set(authorIds)];
-  if (unique.length === 0) return result;
-
-  const uuidKeys = unique.filter((k) => isUuid(k));
-  const emailKeys = unique.filter((k) => k.includes("@"));
-  const legacyKeys = unique.filter((k) => !isUuid(k) && !k.includes("@"));
-  const legacyEmails = legacyKeys.map(
-    (k) => LEGACY_AUTHOR_EMAIL[k] ?? k,
-  );
-  const emails = [
-    ...new Set([
-      ...emailKeys,
-      ...legacyEmails.filter((e) => e.includes("@")),
-    ]),
-  ];
-
-  const clauses = [];
-  if (uuidKeys.length > 0) clauses.push(inArray(users.id, uuidKeys));
-  if (emails.length > 0) clauses.push(inArray(users.email, emails));
-  if (clauses.length === 0) return result;
-
-  const userRows = await db
-    .select({
-      id: users.id,
-      email: users.email,
-      certificationTags: users.certificationTags,
-    })
+  const ids = [...new Set(authorIds)].filter((id) => isUuid(id));
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: users.id, certificationTags: users.certificationTags })
     .from(users)
-    .where(clauses.length === 1 ? clauses[0]! : or(...clauses));
-
-  for (const u of userRows) {
-    const tags = u.certificationTags ?? [];
-    for (const key of authorIdKeysFromRow(u)) {
-      if (unique.includes(key)) {
-        result.set(key, tags);
-      }
-    }
-  }
-  return result;
+    .where(inArray(users.id, ids));
+  return new Map(rows.map((row) => [row.id, row.certificationTags ?? []]));
 }
 
 export function registerHelpRequestRoutes(
@@ -157,7 +116,7 @@ export function registerHelpRequestRoutes(
         return reply.code(404).send({ error: "not_found" });
       }
 
-      let viewerAuthorKeys: string[] | undefined;
+      let viewerId: string | undefined;
       let viewerIsAdmin = false;
       if (filterByCertifications) {
         const jwtUser = getJwtUser(request);
@@ -167,7 +126,7 @@ export function registerHelpRequestRoutes(
           jwtUser.role,
         );
         if (authUser) {
-          viewerAuthorKeys = userAuthorIdKeys(authUser);
+          viewerId = authUser.id;
         }
         viewerIsAdmin = isAdminRole(
           roleFromJwtClaims(jwtUser.sub, jwtUser.role),
@@ -182,7 +141,7 @@ export function registerHelpRequestRoutes(
               jwtUser.role,
             );
             if (authUser) {
-              viewerAuthorKeys = userAuthorIdKeys(authUser);
+              viewerId = authUser.id;
             }
             viewerIsAdmin = isAdminRole(
               roleFromJwtClaims(jwtUser.sub, jwtUser.role),
@@ -196,8 +155,7 @@ export function registerHelpRequestRoutes(
       if (
         loaded.helpRequest.flaggedForModeration &&
         !viewerIsAdmin &&
-        (!viewerAuthorKeys ||
-          !viewerAuthorKeys.includes(loaded.helpRequest.authorId))
+        viewerId !== loaded.helpRequest.authorId
       ) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -205,8 +163,7 @@ export function registerHelpRequestRoutes(
       if (
         loaded.helpRequest.deletedAt &&
         !viewerIsAdmin &&
-        (!viewerAuthorKeys ||
-          !viewerAuthorKeys.includes(loaded.helpRequest.authorId))
+        viewerId !== loaded.helpRequest.authorId
       ) {
         return reply.code(404).send({ error: "not_found" });
       }
@@ -315,7 +272,15 @@ export function registerHelpRequestRoutes(
         .select({ id: helpRequests.id })
         .from(helpRequests)
         .where(
-          sql`regexp_replace(lower(trim(${helpRequests.title})), '[[:space:]]+', ' ', 'g') = ${norm}`,
+          and(
+            sql`regexp_replace(lower(trim(${helpRequests.title})), '[[:space:]]+', ' ', 'g') = ${norm}`,
+            // The author is sent to the existing request: they must be able to open it.
+            isNull(helpRequests.deletedAt),
+            or(
+              eq(helpRequests.flaggedForModeration, false),
+              eq(helpRequests.authorId, authUser.id),
+            ),
+          ),
         )
         .limit(1);
       if (dup.length > 0) {
@@ -384,12 +349,17 @@ export function registerHelpRequestRoutes(
         undefined,
         project,
       );
-      const routing = await evaluateRouting({
-        title: parsed.data.title.trim(),
-        ...(tags.length ? { tags } : {}),
-        authorId: authUser.id,
-      });
-      const hints = routing.suggestRubberduckRedirect
+      // The routing only reads the title. A request with a description or code is
+      // not a quick question, however short its title is: it stays with the members.
+      const titleOnly = !body && !parsed.data.codeSnippet?.trim();
+      const routing = titleOnly
+        ? await evaluateRouting({
+            title,
+            ...(tags.length ? { tags } : {}),
+            authorId: authUser.id,
+          })
+        : undefined;
+      const hints = routing?.suggestRubberduckRedirect
         ? { rubberduckEligible: true as const }
         : undefined;
       void reply.code(201);
@@ -424,10 +394,7 @@ export function registerHelpRequestRoutes(
         return reply.code(404).send({ error: "not_found" });
       }
       const role = roleFromJwtClaims(jwtUser.sub, jwtUser.role);
-      const isAuthor = authorIdMatchesUser(
-        loaded.helpRequest.authorId,
-        authUser,
-      );
+      const isAuthor = loaded.helpRequest.authorId === authUser.id;
       if (!isAuthor && !isAdminRole(role)) {
         return reply.code(403).send({ error: "forbidden" });
       }
@@ -546,7 +513,7 @@ export function registerHelpRequestRoutes(
       if (!loaded) {
         return reply.code(404).send({ error: "not_found" });
       }
-      if (!authorIdMatchesUser(loaded.helpRequest.authorId, authUser)) {
+      if (loaded.helpRequest.authorId !== authUser.id) {
         return reply.code(403).send({ error: "forbidden" });
       }
 
@@ -677,7 +644,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      if (!authorIdMatchesUser(row.authorId, authUser)) {
+      if (row.authorId !== authUser.id) {
         return reply.code(403).send({ error: "forbidden" });
       }
       const nextBody =
@@ -737,10 +704,7 @@ export function registerHelpRequestRoutes(
         return reply.code(404).send({ error: "not_found" });
       }
       const role = roleFromJwtClaims(jwtUser.sub, jwtUser.role);
-      const isAuthor = authorIdMatchesUser(
-        loaded.helpRequest.authorId,
-        authUser,
-      );
+      const isAuthor = loaded.helpRequest.authorId === authUser.id;
       if (!isAuthor && !isAdminRole(role)) {
         return reply.code(403).send({ error: "forbidden" });
       }
@@ -790,7 +754,7 @@ export function registerHelpRequestRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      if (!authorIdMatchesUser(row.authorId, authUser)) {
+      if (row.authorId !== authUser.id) {
         return reply.code(403).send({ error: "forbidden" });
       }
       await db.delete(responses).where(eq(responses.id, responseId));

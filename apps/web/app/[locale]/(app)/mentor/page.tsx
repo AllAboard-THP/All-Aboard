@@ -55,14 +55,7 @@ export default async function MentorDashboardPage() {
         <Alert variant="destructive" data-testid="mentor-forbidden">
           <AlertTitle>{t("forbiddenTitle")}</AlertTitle>
           <AlertDescription>
-            {t.rich("forbiddenDescription", {
-              alice: (chunks) => (
-                <code className="text-foreground">{chunks}</code>
-              ),
-              envVar: (chunks) => (
-                <code className="text-foreground">{chunks}</code>
-              ),
-            })}
+            {t("forbiddenDescription")}
           </AlertDescription>
         </Alert>
         <div>

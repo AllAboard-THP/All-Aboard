@@ -96,7 +96,9 @@ describe("agent", () => {
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.payload) as { summary: string };
     expect(body.summary).toContain("Problème");
-    expect(body.summary).toContain("Solution");
+    // The last reply is not always the solution: the text does not claim it.
+    expect(body.summary).toContain("Dernière réponse : Alice : Utilise un callback.");
+    expect(body.summary).not.toContain("Solution");
     await app.close();
   });
 

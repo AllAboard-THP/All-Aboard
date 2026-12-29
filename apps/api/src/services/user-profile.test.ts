@@ -29,8 +29,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       await pool.end();
     });
 
-    it("resolves author_id given as uuid, email or legacy short name", async () => {
-      const email = `author-${randomUUID().slice(0, 8)}@test.local`;
+    it("resolves account ids only, never an email or a short name", async () => {
+      const shortName = `author-${randomUUID().slice(0, 8)}`;
+      const email = `${shortName}@test.local`;
       await seedUsers(db, [
         { email, role: "student", password: seedPassword, fullName: "Ada Lovelace" },
       ]);
@@ -39,28 +40,16 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         .from(users)
         .where(eq(users.email, email))
         .limit(1);
-      const [bob] = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.email, "bob@dev.local"))
-        .limit(1);
 
-      const profiles = await loadAuthorProfiles(db, [
-        row!.id,
-        email.toUpperCase(),
-        "bob",
-        "not-a-user",
-      ]);
+      const profiles = await loadAuthorProfiles(db, [row!.id, email, shortName, "bob"]);
 
       expect(authorProfileFor(profiles, row!.id)).toEqual({
         id: row!.id,
         displayName: "Ada Lovelace",
       });
-      expect(authorProfileFor(profiles, email.toUpperCase())?.id).toBe(row!.id);
-      if (bob) {
-        expect(authorProfileFor(profiles, "bob")?.id).toBe(bob.id);
+      for (const old of [email, shortName, "bob"]) {
+        expect(authorProfileFor(profiles, old)).toBeUndefined();
       }
-      expect(authorProfileFor(profiles, "not-a-user")).toBeUndefined();
     });
 
     it("returns an empty map without querying for no ids", async () => {

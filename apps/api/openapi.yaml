@@ -303,7 +303,9 @@ paths:
       summary: Démarre le flux OAuth Google (redirect)
       responses:
         "302":
-          description: Redirect vers Google OAuth
+          description: >
+            Redirect vers Google OAuth. Sets the cookie `google_oauth` (10 minutes),
+            which the callback needs to open a session.
         "503":
           description: OAuth non configuré
           content:
@@ -333,8 +335,10 @@ paths:
             Sign-in: `/onboarding` or `/feed` with Set-Cookie;
             `/login?auth_error=google_account_exists` without a session when the
             address is on an account that never proved it; `/?auth_error=oauth_failed`
-            otherwise. Connection from the profile: `/profile?google=` with `linked`,
-            `denied`, `already_linked` or `failed`; it needs the session that left.
+            otherwise, including when the cookie `google_oauth` of the browser that
+            started the sign-in is missing or different. Connection from the profile:
+            `/profile?google=` with `linked`, `denied`, `already_linked` or `failed`;
+            it needs the session that left.
         "503":
           description: "`oauth_not_configured`"
           content:
@@ -1863,7 +1867,7 @@ paths:
     get:
       operationId: getMentorFeed
       tags: [mentor]
-      summary: Demandes taguées pour le mentor connecté
+      summary: Demandes ouvertes et taguées pour le mentor connecté
       security:
         - bearerAuth: []
       responses:
@@ -6551,7 +6555,7 @@ components:
           type: string
         authorId:
           type: string
-          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
+          description: Author's user id. An old row without a known account gives a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid
@@ -6676,7 +6680,7 @@ components:
           type: string
         authorId:
           type: string
-          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
+          description: Author's user id. An old row without a known account gives a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid
@@ -7118,7 +7122,8 @@ components:
           type: object
           description: >
             Présent si l'agent All-Aboard (`POST /routing/evaluate`, via `AGENT_URL`)
-            suggère un handoff Rubberduck (service externe).
+            suggère un handoff Rubberduck (service externe). Jamais présent quand la
+            demande contient une description ou du code.
           properties:
             rubberduckEligible:
               type: boolean
