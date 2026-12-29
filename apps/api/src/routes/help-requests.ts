@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type {
   CreateHelpRequestResponse,
   CreateResponseResponse,
@@ -272,7 +272,15 @@ export function registerHelpRequestRoutes(
         .select({ id: helpRequests.id })
         .from(helpRequests)
         .where(
-          sql`regexp_replace(lower(trim(${helpRequests.title})), '[[:space:]]+', ' ', 'g') = ${norm}`,
+          and(
+            sql`regexp_replace(lower(trim(${helpRequests.title})), '[[:space:]]+', ' ', 'g') = ${norm}`,
+            // The author is sent to the existing request: they must be able to open it.
+            isNull(helpRequests.deletedAt),
+            or(
+              eq(helpRequests.flaggedForModeration, false),
+              eq(helpRequests.authorId, authUser.id),
+            ),
+          ),
         )
         .limit(1);
       if (dup.length > 0) {
@@ -341,12 +349,17 @@ export function registerHelpRequestRoutes(
         undefined,
         project,
       );
-      const routing = await evaluateRouting({
-        title: parsed.data.title.trim(),
-        ...(tags.length ? { tags } : {}),
-        authorId: authUser.id,
-      });
-      const hints = routing.suggestRubberduckRedirect
+      // The routing only reads the title. A request with a description or code is
+      // not a quick question, however short its title is: it stays with the members.
+      const titleOnly = !body && !parsed.data.codeSnippet?.trim();
+      const routing = titleOnly
+        ? await evaluateRouting({
+            title,
+            ...(tags.length ? { tags } : {}),
+            authorId: authUser.id,
+          })
+        : undefined;
+      const hints = routing?.suggestRubberduckRedirect
         ? { rubberduckEligible: true as const }
         : undefined;
       void reply.code(201);

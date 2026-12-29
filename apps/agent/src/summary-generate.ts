@@ -15,7 +15,7 @@ export const summaryGenerateBodySchema = z.object({
     .optional(),
 });
 
-/** Stub sans LLM — format Problème / Solution (Rails-like). */
+/** Without a model: the problem, then the last reply, which may not be the solution. */
 export function generateSummaryFallback(input: {
   title: string;
   body?: string;
@@ -24,11 +24,11 @@ export function generateSummaryFallback(input: {
 }): string {
   const problem = [input.title, input.body?.trim()].filter(Boolean).join(" — ");
   const lastResponse = input.responses?.at(-1);
-  const solution = lastResponse
+  const lastReply = lastResponse
     ? `${lastResponse.authorName} : ${lastResponse.body.trim().slice(0, 300)}`
-    : "Aucune réponse enregistrée.";
+    : "aucune.";
   const codeNote = input.codeSnippet?.trim()
     ? " Un extrait de code accompagnait la demande."
     : "";
-  return `Problème : ${problem}.${codeNote} Solution : ${solution}`;
+  return `Problème : ${problem}.${codeNote} Dernière réponse : ${lastReply}`;
 }

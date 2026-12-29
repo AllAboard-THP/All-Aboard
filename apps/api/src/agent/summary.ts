@@ -6,11 +6,11 @@ const DEFAULT_AGENT_TIMEOUT_MS = 10_000;
 function stubSummary(body: AgentSummaryGenerateBody): AgentSummaryGenerateResponse {
   const problem = [body.title, body.body?.trim()].filter(Boolean).join(" — ");
   const last = body.responses?.at(-1);
-  const solution = last
+  const lastReply = last
     ? `${last.authorName} : ${last.body.trim().slice(0, 300)}`
-    : "Aucune réponse enregistrée.";
+    : "aucune.";
   return {
-    summary: `Problème : ${problem}. Solution : ${solution}`,
+    summary: `Problème : ${problem}. Dernière réponse : ${lastReply}`,
   };
 }
 

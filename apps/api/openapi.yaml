@@ -1863,7 +1863,7 @@ paths:
     get:
       operationId: getMentorFeed
       tags: [mentor]
-      summary: Demandes taguées pour le mentor connecté
+      summary: Demandes ouvertes et taguées pour le mentor connecté
       security:
         - bearerAuth: []
       responses:
@@ -7118,7 +7118,8 @@ components:
           type: object
           description: >
             Présent si l'agent All-Aboard (`POST /routing/evaluate`, via `AGENT_URL`)
-            suggère un handoff Rubberduck (service externe).
+            suggère un handoff Rubberduck (service externe). Jamais présent quand la
+            demande contient une description ou du code.
           properties:
             rubberduckEligible:
               type: boolean

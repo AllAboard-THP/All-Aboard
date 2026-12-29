@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { HelpRequestDetailResponse } from "@allaboard/types";
 import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
 
 import {
   Card,
@@ -17,6 +18,9 @@ type Props = {
   status?: string;
   initialAiSummary?: string;
 };
+
+/** The worker runs every 5 s. Past this, it is off: stop announcing a summary. */
+const SUMMARY_WAIT_MS = 30_000;
 
 async function fetchDetail(id: string): Promise<HelpRequestDetailResponse> {
   const res = await fetch(`/api/help-requests/${encodeURIComponent(id)}`, {
@@ -36,11 +40,22 @@ export function HelpRequestAiSummary({
   const t = useTranslations("helpRequest");
   const isResolved = status === "resolved";
   const hasSummary = Boolean(initialAiSummary?.trim());
+  // Only the reader who has just resolved the request waits for its summary. An
+  // older request without one will not get it.
+  const [openedUnresolved] = useState(!isResolved);
+  const [gaveUp, setGaveUp] = useState(false);
+  const awaited = openedUnresolved && isResolved && !hasSummary && !gaveUp;
+
+  useEffect(() => {
+    if (!awaited) return;
+    const timer = setTimeout(() => setGaveUp(true), SUMMARY_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [awaited]);
 
   const q = useQuery({
     queryKey: ["help-request-ai-summary", requestId],
     queryFn: () => fetchDetail(requestId),
-    enabled: isResolved && !hasSummary,
+    enabled: awaited,
     refetchInterval: (query) => {
       const summary = query.state.data?.item.aiSummary?.trim();
       return summary ? false : 3_000;
@@ -56,6 +71,7 @@ export function HelpRequestAiSummary({
   const aiSummary = initialAiSummary?.trim() || q.data?.item.aiSummary?.trim();
 
   if (!aiSummary) {
+    if (!awaited) return null;
     return (
       <Card data-testid="help-request-ai-summary-pending">
         <CardHeader>

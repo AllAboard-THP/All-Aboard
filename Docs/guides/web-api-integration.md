@@ -146,7 +146,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 
 ### `GET /mentor/feed`
 
-- **200**: `{ "items": HelpRequest[] }` — requests with **at least one tag** or `mentorHelpRequested=true` (compat #82 / Phase 1).
+- **200**: `{ "items": HelpRequest[] }` — **open** requests with **at least one tag** or `mentorHelpRequested=true` (compat #82 / Phase 1). Resolved, deleted and moderated requests are left out, here and in the queue of `GET /mentor/dashboard`; replies under moderation are not counted.
 - **503**: `{ "error": "database_unavailable" }`
 - Mentor JWT (UI guard on Web via `/api/auth/me`).
 
@@ -181,9 +181,9 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **Auth:** `Authorization: Bearer <jwt>` header (BFF reads `access_token` cookie on Next and forwards Bearer).
 - **Body:** `CreateHelpRequestBody` — `{ "title": string, "tags"?: string[], "body"?, "codeSnippet"?, "codeLanguage"?, "subjectId"?, "urgent"?, "educationLevel"?, "projectId"? }` (`title` 1–500 chars; only `title` required — retrocompat).
 - **201**: `CreateHelpRequestResponse` — `{ "item": HelpRequest, "hints"?: { "rubberduckEligible": true } }`  
-  - `hints.rubberduckEligible`: MOC stub when title has **≤ 6 words**; absent otherwise.
+  - `hints.rubberduckEligible`: MOC stub when the title has **≤ 6 words** and the request has neither a description nor code; absent otherwise.
 - **400** / **401** / **503**: see table above. With `projectId`: **400** `invalid_project` (unknown or deleted), **403** `project_not_owned` (not the owner nor a co-contributor, admins included).
-- **409**: `{ "error": "duplicate", "existingId": string }` (whitespace / case normalization on title).
+- **409**: `{ "error": "duplicate", "existingId": string }` (whitespace / case normalization on title). Deleted requests do not count, nor do those under moderation, except for their author.
 
 ### Missions (#193, ADR 0010)
 

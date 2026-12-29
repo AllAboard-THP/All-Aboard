@@ -20,6 +20,12 @@ export const feedPublicVisibility = and(
   isNull(helpRequests.deletedAt),
 )!;
 
+/** Requests that still wait for help: visible to members and not solved. */
+export const openRequests = and(
+  feedPublicVisibility,
+  eq(helpRequests.status, "open"),
+)!;
+
 export function buildFeedConditions(params: FeedQueryParams): SQL | undefined {
   const conditions: SQL[] = [feedPublicVisibility];
 
@@ -108,8 +114,7 @@ export async function fetchUnansweredRows(db: AppDatabase, limit = 5) {
     .leftJoin(subjects, eq(helpRequests.subjectId, subjects.id))
     .where(
       and(
-        feedPublicVisibility,
-        eq(helpRequests.status, "open"),
+        openRequests,
         eq(helpRequests.responsesCount, 0),
       ),
     )
@@ -117,10 +122,13 @@ export async function fetchUnansweredRows(db: AppDatabase, limit = 5) {
     .limit(limit);
 }
 
-export const mentorFeedWhere = sql`(
-  cardinality(${helpRequests.tags}) > 0
-  OR ${helpRequests.mentorHelpRequested} = true
-)`;
+export const mentorFeedWhere = and(
+  openRequests,
+  sql`(
+    cardinality(${helpRequests.tags}) > 0
+    OR ${helpRequests.mentorHelpRequested} = true
+  )`,
+)!;
 
 /** These requests with their subject, newest first. */
 export async function fetchFeedRowsById(db: AppDatabase, ids: string[]) {
