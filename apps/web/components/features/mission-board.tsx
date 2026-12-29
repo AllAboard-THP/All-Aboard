@@ -28,10 +28,14 @@ import {
 import { Textarea } from "@allaboard/ui/components/textarea";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { MissionAnswersSeen } from "@/components/features/mission-answers-seen";
+import { ApplicantProofs, countsMissions } from "@/components/features/mission-proofs";
+import { PushToggle } from "@/components/features/push-toggle";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatShortDateTime } from "@/lib/format-datetime";
 import { certificationProofUrl } from "@/lib/intuition-proof";
+import { shownApplicationStatus } from "@/lib/mission-application-status";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import {
   decideApplication,
@@ -89,9 +93,11 @@ function ProofLink({ application }: { application: MissionApplication }) {
 
 /** Where an application stands. Once the work is validated, that is what counts, in honey. */
 function ApplicationState({
+  mission,
   application,
   validatedTestId,
 }: {
+  mission: Mission;
   application: MissionApplication;
   validatedTestId?: string;
 }) {
@@ -103,11 +109,12 @@ function ApplicationState({
       </Badge>
     );
   }
+  const status = shownApplicationStatus(mission, application.status);
   const variant =
-    application.status === "accepted" ? "default"
-    : application.status === "pending" ? "info"
+    status === "accepted" ? "default"
+    : status === "pending" ? "info"
     : "outline";
-  return <Badge variant={variant}>{t(`applicationStatus.${application.status}`)}</Badge>;
+  return <Badge variant={variant}>{t(`applicationStatus.${status}`)}</Badge>;
 }
 
 function DeliverableLink({ href }: { href: string }) {
@@ -146,8 +153,11 @@ function ApplicantRow({
   const unvalidate = useAction(() => withdrawValidation(mission.id, application.id));
   const pending = decide.pending || validate.pending || unvalidate.pending;
 
-  const closed = mission.status === "completed" || mission.status === "cancelled";
+  /** Nobody can be accepted: the mission is over, or hidden by moderation. */
+  const closed =
+    mission.status === "completed" || mission.status === "cancelled" || mission.hidden === true;
   const canValidate =
+    !mission.hidden &&
     application.status === "accepted" &&
     !application.validation &&
     (mission.status !== "cancelled" || Boolean(application.deliverableUrl));
@@ -166,6 +176,7 @@ function ApplicantRow({
         }
         status={
           <ApplicationState
+            mission={mission}
             application={application}
             validatedTestId="mission-applicant-validated"
           />
@@ -283,6 +294,9 @@ function ApplicantRow({
           </>
         }
       >
+        {application.proofs ?
+          <ApplicantProofs proofs={application.proofs} folded={application.status !== "pending"} />
+        : null}
         <RowText className="mt-1 whitespace-pre-line">{application.message}</RowText>
         {application.validation?.comment ?
           <RowText className="mt-1">{t("commentQuote", { comment: application.validation.comment })}</RowText>
@@ -302,7 +316,7 @@ function AuthoredMissionCard({
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const setStatus = useAction((status: "completed" | "cancelled") =>
+  const setStatus = useAction((status: "open" | "in_progress" | "completed" | "cancelled") =>
     updateMission(mission.id, { status }),
   );
   const remove = useAction(() => deleteMission(mission.id));
@@ -328,6 +342,11 @@ function AuthoredMissionCard({
               {tMissions(`status.${mission.status}`)}
             </Badge>
           </span>
+          {mission.hidden ?
+            <span>
+              <Badge variant="destructive">{tMissions("moderation.hidden")}</Badge>
+            </span>
+          : null}
           <span>{tMissions(`kind.${mission.kind}`)}</span>
           <span>
             {tMissions("places", { accepted: mission.acceptedCount, places: mission.places })}
@@ -340,6 +359,17 @@ function AuthoredMissionCard({
             <Button size="sm" variant="outline" asChild>
               <Link href={`/missions/${mission.id}/edit`}>{tMissions("editCta")}</Link>
             </Button>
+            {mission.status === "open" && mission.acceptedCount > 0 ?
+              <Button
+                size="sm"
+                variant="soft"
+                disabled={setStatus.pending}
+                data-testid="mission-start"
+                onClick={() => setStatus.run("in_progress")}
+              >
+                {t("start")}
+              </Button>
+            : null}
             <Button
               size="sm"
               variant="outline"
@@ -352,6 +382,11 @@ function AuthoredMissionCard({
         )
       }
     >
+      {mission.hidden ?
+        <PanelNote>{tMissions("moderation.hiddenNote")}</PanelNote>
+      : mission.applicationsClosedReason === "ended" ?
+        <PanelNote data-testid="mission-ended-note">{t("endedNote")}</PanelNote>
+      : null}
       {applications.length === 0 ?
         <PanelNote>{t("noApplicants")}</PanelNote>
       : <Rows bare>
@@ -360,6 +395,9 @@ function AuthoredMissionCard({
           ))}
         </Rows>
       }
+      {applications.some((one) => one.status === "pending" && countsMissions(one.proofs)) ?
+        <PanelNote className="text-meta">{tMissions("proofs.missionsNote")}</PanelNote>
+      : null}
 
       {!closed ?
         <div className="inset-rule flex flex-wrap items-center gap-2 px-(--gutter) py-3">
@@ -379,6 +417,17 @@ function AuthoredMissionCard({
               </Button>
             </>
           : <>
+              {mission.status === "in_progress" ?
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  disabled={setStatus.pending}
+                  data-testid="mission-reopen"
+                  onClick={() => setStatus.run("open")}
+                >
+                  {t("reopen")}
+                </Button>
+              : null}
               <Button
                 size="sm"
                 variant="quiet"
@@ -434,7 +483,7 @@ function MyApplicationRow({
           <Link href={`/missions/${mission.id}`}>{typesetTitle(mission.title)}</Link>
         </RowTitle>
       }
-      status={<ApplicationState application={application} />}
+      status={<ApplicationState mission={mission} application={application} />}
       footer={
         <RowFooter
           meta={
@@ -496,7 +545,22 @@ type Props = {
   canPost: boolean;
 };
 
-export function MissionBoard({ authored, applications, canPost }: Props) {
+/**
+ * What waits for the author comes first when the page opens, then nothing moves:
+ * a mission must not jump away under the pointer as soon as it is answered.
+ */
+function useSteadyOrder(entries: Props["authored"]): Props["authored"] {
+  const [places] = useState(
+    () => new Map(entries?.map((entry, index) => [entry.mission.id, index])),
+  );
+  if (!entries) return null;
+  // A mission posted since then goes first.
+  const place = (entry: (typeof entries)[number]) => places.get(entry.mission.id) ?? -1;
+  return [...entries].sort((a, b) => place(a) - place(b));
+}
+
+export function MissionBoard({ authored: latest, applications, canPost }: Props) {
+  const authored = useSteadyOrder(latest);
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
 
@@ -504,7 +568,15 @@ export function MissionBoard({ authored, applications, canPost }: Props) {
     <Page>
       <PageHeader
         title={t("title")}
-        description={t("description")}
+        description={
+          // Not among the actions: a third one breaks the title in two.
+          <>
+            {t("description")}{" "}
+            <span className="inline-flex align-middle">
+              <PushToggle />
+            </span>
+          </>
+        }
         actions={
           <>
             <Button variant="outline" asChild>
@@ -537,6 +609,9 @@ export function MissionBoard({ authored, applications, canPost }: Props) {
         </section>
       : null}
 
+      {applications?.some((entry) => entry.application.unseen) ?
+        <MissionAnswersSeen />
+      : null}
       <Panel
         title={t("applicationsTitle")}
         empty={applications?.length === 0 ? t("applicationsEmpty") : undefined}

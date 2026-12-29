@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-06-09.
+Accepted — 2026-06-09. Decision 7 changed on 2026-12-29: see [Linking to an existing account](#linking-to-an-existing-account).
 
 ## Context
 
@@ -12,12 +12,33 @@ Accepted — 2026-06-09.
 
 1. **OAuth 2.0 authorization code + PKCE flow** on the Fastify API (official Google endpoints, config via `@fastify/oauth2` `GOOGLE_CONFIGURATION`).
 2. **Same-origin web callback**: URI registered in Google Cloud Console points to BFF `GET /api/auth/google/callback`; BFF relays to API and propagates `Set-Cookie` (ADR 0001 pattern unchanged).
-3. **CSRF state**: JWT signed (`JWT_SECRET`) embedding PKCE `code_verifier` — no cross-domain API/web OAuth cookie.
+3. **CSRF state**: signed (`JWT_SECRET`), embeds the PKCE `code_verifier`, and the member id when Google is being connected from a profile — no cross-domain API/web OAuth cookie.
 4. **`oauth_accounts` table**: link `(provider, provider_account_id)` → `users.id`.
 5. **Nullable `users.password_hash`**: OAuth-only accounts without local password.
-6. **First Google login**: auto-create (`role: student`); if `cguAcceptedAt` missing → redirect `/onboarding` (minimal profile + legal acceptance via `POST /legal/accept`).
-7. **Existing email**: link Google account to existing user (no duplicate).
+6. **First Google login**: auto-create (`role: student`, `email_verified_at` set); if `cguAcceptedAt` missing → redirect `/onboarding` (minimal profile + legal acceptance via `POST /legal/accept`).
+7. **Existing email**: link the Google account only when the address of the existing account is proven (`users.email_verified_at`). Otherwise refuse, and ask the member to connect Google from their profile.
 8. **No NextAuth**: API remains sole source of `access_token` JWT.
+
+## Linking to an existing account
+
+Until 2026-12-29, a Google sign-in was linked to any account with the same address. But sign-up, with a passkey or a password, stores the address as typed and never checks it. The account could belong to someone else, who could still open it.
+
+**Rule: an address gives access to an account only once a member proved that it is theirs.** `users.email_verified_at` stores that proof.
+
+| Account with the address | `email_verified_at` | Google sign-in with this address |
+|---|---|---|
+| Created by Google | Set at creation | Found by its Google id. Another Google account with the same address is linked, as before |
+| Passkey or password, address typed at sign-up | Null | Refused: `/login?auth_error=google_account_exists` |
+| Same, after connecting Google with the same address from the profile | Set then | Found by its Google id |
+| Passkey without address (`<uuid>@passkey.local`), seeds (`*@dev.local`) | Null | Never happens: Google cannot present these addresses |
+
+- **Connecting from the profile** (`GET /me/google/connect`): the member is signed in, so the two addresses may differ. The session that comes back must be the one that left. One Google account per member, one member per Google account. It uses the same callback URL as the sign-in: nothing to add in the Google console.
+- **The first account keeps the address**, because `users.email` is unique and nothing is moved automatically. If the address is not theirs, its owner cannot use Google with it until the team frees it: [runbook](../deployment/runbooks/free-account-email.md). They can still sign up with a passkey, without an address.
+- **Connecting Google no longer recovers a lost passkey** for a member who only typed their address. They must have connected Google before.
+- **Sessions** opened by Google carry the account id, as for passkeys (ADR 0006 §3), no longer the address. A freed address cannot lead an old session to the new account.
+- No e-mail is sent to prove an address ([ADR 0006](0006-authentication-passkeys.md) cancelled phase 3b). If that comes back, it must set the same column.
+
+Options not kept: let the person choose on a page between linking and taking the address back (more code, and old content stored by address to move); always create a second account that takes the address (members who typed their own address would end up with two accounts).
 
 ## Environment variables (API)
 
@@ -44,12 +65,15 @@ Without these variables, `GET /auth/google` responds `503 oauth_not_configured`.
 ## Consequences
 
 - Migration `0015_oauth_accounts.sql` (replaces `0012_oauth_accounts.sql`, which was missing from the Drizzle journal and never applied).
-- API routes: `GET /auth/google`, `GET /auth/google/callback`.
-- BFF routes: `GET /api/auth/google`, `GET /api/auth/google/callback`.
-- UI: Google branding button on login card; `/onboarding` page for new OAuth accounts.
+- Migration `0048_user_email_verified.sql`: adds `users.email_verified_at`, set for accounts already linked to a Google account with the same address.
+- API routes: `GET /auth/google`, `GET /auth/google/callback`, `GET /me/google`, `GET /me/google/connect`. The first two had been missing from `app.ts` since a merge of 2026-06-17 (`e52c7e3`), and answered 404 until 2026-12-29.
+- BFF routes: `GET /api/auth/google`, `GET /api/auth/google/callback`, `GET /api/me/google`, `GET /api/me/google/connect`.
+- UI: Google button on the sign-up page; `/onboarding` page for new OAuth accounts; Google section on `/profile`; message on `/login` when the link is refused.
 
 ## Links
 
 - [ADR 0001](0001-authentication-strategy.md)
 - [ADR 0003](0003-authentication-users-production.md)
+- [ADR 0006](0006-authentication-passkeys.md)
 - [Deployment matrix](../deployment/environment-variables.md)
+- [Runbook: free an address](../deployment/runbooks/free-account-email.md)

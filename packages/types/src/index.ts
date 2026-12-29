@@ -230,6 +230,12 @@ export type MeBadgesResponse = {
   projectApplications: number;
   /** Answers to the viewer's own applications they have not seen yet (slice 16). */
   projectAnswers: number;
+  /** Applications to the viewer's missions they can still accept (missions.md, slice 5). */
+  missionApplications: number;
+  /** Deliverables on the viewer's missions waiting to be validated. */
+  missionDeliverables: number;
+  /** Answers and validations the viewer has not seen, on their applications to missions. */
+  missionAnswers: number;
 };
 
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
@@ -249,6 +255,8 @@ export type UserProfile = {
   cguAcceptedAt?: string;
   notifyOnComment?: boolean;
   notifyOnMessage?: boolean;
+  /** Push notifications about missions (missions.md, slice 6). */
+  notifyOnMission?: boolean;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
   createdAt: string;
@@ -528,8 +536,21 @@ export type LogoutResponse = {
   ok: true;
 };
 
-/** Erreurs OAuth query string landing (`?auth_error=`). */
-export type OAuthAuthError = "oauth_failed";
+/**
+ * `?auth_error=` after a Google sign-in: `oauth_failed` on the landing page,
+ * `google_account_exists` on `/login`, when the address is on an account whose
+ * member never proved that it is theirs.
+ */
+export type OAuthAuthError = "oauth_failed" | "google_account_exists";
+
+/** `GET /me/google`: the Google account that signs in to this account. */
+export type GoogleAccountResponse = {
+  configured: boolean;
+  account: { email: string | null; linkedAt: string } | null;
+};
+
+/** `?google=` on the profile, after connecting Google. */
+export type GoogleLinkResult = "linked" | "denied" | "already_linked" | "failed";
 
 /** Erreur API lorsque Google OAuth n'est pas configuré. */
 export type OAuthNotConfiguredError = "oauth_not_configured";
@@ -548,6 +569,8 @@ export type AuthMeResponse = {
   cguAcceptedAt?: string;
   notifyOnComment?: boolean;
   notifyOnMessage?: boolean;
+  /** Push notifications about missions (missions.md, slice 6). */
+  notifyOnMission?: boolean;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
 };
@@ -561,6 +584,8 @@ export type UpdateUserMeBody = {
   educationLevel?: string | null;
   notifyOnComment?: boolean;
   notifyOnMessage?: boolean;
+  /** Push notifications about missions (missions.md, slice 6). */
+  notifyOnMission?: boolean;
   subjectIds?: string[];
   certificationTags?: string[];
 };
@@ -1001,6 +1026,21 @@ export type PushNotificationPayload = {
   senderName: string;
   activity: "message" | "annotation" | "reply";
   messageKind: MessageKind;
+  /** Path to open, without locale. */
+  url: string;
+};
+
+/**
+ * A push about a mission (missions.md, slice 6). Accepted and not selected are
+ * one event: a refusal does not show on a locked screen.
+ */
+export type MissionPushPayload = {
+  type: "mission";
+  missionId: string;
+  missionTitle: string;
+  event: "application" | "answer" | "deliverable" | "validated";
+  /** Who applied or delivered. */
+  actorName?: string;
   /** Path to open, without locale. */
   url: string;
 };
@@ -1559,6 +1599,17 @@ export type MissionApplicationStatus =
   | "rejected"
   | "withdrawn";
 
+/** Why a mission takes no application (missions.md, slice 2). */
+export type MissionClosedReason =
+  /** The author started it. */
+  | "started"
+  /** Completed, cancelled or hidden. */
+  | "closed"
+  /** Every place is taken. Opens again when one is free. */
+  | "full"
+  /** Its last day has passed. */
+  | "ended";
+
 /** A person as shown on missions: author, applicant, validator. */
 export type MissionPerson = {
   id: string;
@@ -1582,16 +1633,23 @@ export type Mission = {
   compensation?: string;
   places: number;
   acceptedCount: number;
-  /** Applications not withdrawn. */
-  applicationCount: number;
+  /** Applications not withdrawn. For the author only (missions.md, slice 3). */
+  applicationCount?: number;
   startsAt?: string;
   endsAt?: string;
   status: MissionStatus;
+  /** Computed on read from the status, the places and the end date. */
+  applicationsOpen: boolean;
+  applicationsClosedReason?: MissionClosedReason;
+  /** Hidden by moderation. Only its author and admins can read it. */
+  hidden?: true;
   skills: Skill[];
   author: MissionPerson;
   createdAt: string;
   updatedAt: string;
   viewerApplication?: MissionViewerApplication;
+  /** On `GET /missions/:id`, for a member who can apply: what the author will see. */
+  viewerProofs?: MissionProofs;
 };
 
 export type MissionsResponse = {
@@ -1638,6 +1696,38 @@ export type MissionValidation = {
   proof?: ExperienceProof;
 };
 
+/**
+ * What All-Aboard knows of a member for the skills a mission wants (missions.md,
+ * slice 4). Everything is public on their profile. Facts, never a score: the
+ * sources are not added together.
+ */
+export type MissionProofs = {
+  /** One per skill of the mission, in the order the mission lists them. */
+  skills: {
+    skill: Skill;
+    /** Active peer +1s. */
+    peers: number;
+    /** Distinct members vouching for it through their projects. */
+    projectVoters: number;
+    /** Validated missions that wanted this skill. */
+    missions: number;
+  }[];
+  /** Skills with at least one peer +1, and distinct people who gave them. */
+  skillsWithPeers: number;
+  peers: number;
+  /** Validated missions, whatever their skills: the total and the 3 latest. */
+  missions: {
+    total: number;
+    latest: (
+      | { id: string; title: string; author: MissionPerson; validatedAt: string; hidden?: undefined }
+      /** Hidden by moderation: it counts, without its title or a link. */
+      | { hidden: true; author: MissionPerson; validatedAt: string }
+    )[];
+  };
+  /** Projects with a wanted skill, or all of them when the mission has none. */
+  projects: { total: number; best: { id: string; title: string; repoProof?: RepoProof }[] };
+};
+
 /** Visible to the mission's author and to the applicant only. */
 export type MissionApplication = {
   id: string;
@@ -1649,6 +1739,10 @@ export type MissionApplication = {
   decidedAt?: string;
   createdAt: string;
   validation?: MissionValidation;
+  /** On the author's board, while the mission is open or in progress. */
+  proofs?: MissionProofs;
+  /** On the applicant's own list: an answer, or a validation, they have not read. */
+  unseen?: true;
 };
 
 export type CreateMissionApplicationBody = {
@@ -1686,7 +1780,10 @@ export type MyMissionApplicationsResponse = {
 /** One experience certification on a profile (`GET /users/:id/experiences`). */
 export type ExperienceCertification = {
   id: string;
-  mission: { id: string; kind: MissionKind; title: string };
+  mission:
+    | { id: string; kind: MissionKind; title: string; hidden?: undefined }
+    /** Hidden by moderation: the work stays, without the title or a link. */
+    | { kind: MissionKind; hidden: true };
   attester: MissionPerson;
   comment?: string;
   deliverableUrl?: string;

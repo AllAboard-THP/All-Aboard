@@ -46,7 +46,7 @@ Nouvelles tables (Drizzle) :
 Évolution `users` :
 
 - `password_hash` → **nullable** (legacy dev/CI uniquement).
-- `email` → **conservé** (affichage, notifications, profil) — **pas** facteur d’authentification en prod.
+- `email` → **conservé** (affichage, notifications, profil) — **pas** facteur d’authentification en prod. L’adresse saisie à l’inscription n’est **pas vérifiée** : `email_verified_at` reste nul, et une connexion Google avec la même adresse n’ouvre pas le compte ([ADR 0007](0007-oauth-google-sso.md#linking-to-an-existing-account)).
 
 ### 5. Routes API
 

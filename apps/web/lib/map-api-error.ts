@@ -60,8 +60,10 @@ export type ApiErrorMessageKey =
   | "mentorOnly"
   | "missionCancelled"
   | "missionClosed"
+  | "missionEnded"
   | "missionFull"
   | "missionHasCertifications"
+  | "missionHidden"
   | "missionNotFound"
   | "missionNotOpen"
   | "ownMission"
@@ -155,6 +157,8 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   application_not_found: "applicationNotFound",
   validation_not_found: "notFound",
   mission_full: "missionFull",
+  mission_ended: "missionEnded",
+  mission_hidden: "missionHidden",
   mission_closed: "missionClosed",
   mission_not_open: "missionNotOpen",
   mission_cancelled: "missionCancelled",

@@ -219,6 +219,8 @@ export async function seedUsers(db: AppDatabase, specs: SeedUserSpec[]): Promise
     const fullName = spec.fullName?.trim() || null;
     const profileFields = {
       passwordHash,
+      // A linked Google account proves the address, as in a real sign-in.
+      emailVerifiedAt: spec.googleSubject ? cguAcceptedAt : null,
       role: spec.role,
       certificationTags,
       fullName,

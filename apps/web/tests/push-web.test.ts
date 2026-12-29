@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cookies } from "next/headers";
 
+import type { MissionPushPayload } from "@allaboard/types";
 import { GET as configGet } from "@/app/api/push/config/route";
 import { DELETE as unsubscribe, POST as subscribe } from "@/app/api/me/push-subscriptions/route";
 import manifest from "@/app/manifest";
@@ -57,6 +58,36 @@ describe("web push on the web (#241 lot 3)", () => {
     expect(odd.options).toMatchObject({ data: { url: "/messages" } });
     expect(loadServiceWorker("fr").listeners).toHaveProperty("push");
     expect(loadServiceWorker("fr").listeners).toHaveProperty("notificationclick");
+  });
+
+  it("shows a push about a mission, and opens the board", () => {
+    const payload: MissionPushPayload = {
+      type: "mission",
+      missionId: "m1",
+      missionTitle: "Booking form",
+      event: "application",
+      actorName: "Alice",
+      url: "/dashboard/missions",
+    };
+    const fr = loadServiceWorker("fr-FR").build(payload);
+    expect(fr.title).toBe("Booking form");
+    expect(fr.options).toMatchObject({
+      body: "Alice a candidaté",
+      tag: "mission-m1-application",
+      data: { url: "/dashboard/missions" },
+    });
+    const en = loadServiceWorker("en-GB");
+    const said = (event: MissionPushPayload["event"]) => en.build({ ...payload, event }).options;
+    expect(said("answer")).toMatchObject({
+      body: "There is an answer to your application",
+      data: { url: "/en/dashboard/missions" },
+    });
+    expect(said("deliverable").body).toBe("Alice added a deliverable");
+    expect(said("validated").body).toBe("Your work was validated");
+    // Unknown event, or an address outside missions: the usual fallback.
+    for (const odd of [{ event: "toString" }, { url: "/missionsevil" }, { url: "https://evil.example" }]) {
+      expect(en.build({ ...payload, ...odd }).options).toMatchObject({ data: { url: "/messages" } });
+    }
   });
 
   it("detects support, and asks iPhone users to add the site to the home screen", () => {

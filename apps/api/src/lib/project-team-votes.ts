@@ -3,7 +3,7 @@
  * always, and the co-contributors listed in `project_vote_contributors`. A +1
  * never extends by itself to someone who joins later.
  */
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import type { Skill } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import {
@@ -18,6 +18,7 @@ import {
 } from "../db/schema.js";
 
 type Reader = Pick<AppDatabase, "select">;
+type DistinctReader = Pick<AppDatabase, "select" | "selectDistinct">;
 type Writer = Pick<AppDatabase, "select" | "insert" | "update" | "delete">;
 
 /**
@@ -120,18 +121,56 @@ export async function setContributorSkills(
 }
 
 /**
- * "Recognised through their projects": distinct members vouching for each
- * skill, over the projects the member owns (every skill) and those they
- * contribute to (the skills they ticked, on the +1s that include them).
+ * Who vouches for each skill of some members, over the projects they own (every
+ * skill) and those they contribute to (the skills they ticked, on the +1s that
+ * include them). One row per member, skill and voter.
  */
-export async function countMemberVouches(
-  db: Reader,
-  userId: string,
-): Promise<{ skill: Skill; voters: number }[]> {
-  const contributed = exists(
+export async function loadVouchers(
+  db: DistinctReader,
+  userIds: string[],
+  /** Only these skills. */
+  skillIds?: string[],
+): Promise<{ userId: string; skillId: string; voterId: string }[]> {
+  if (userIds.length === 0 || skillIds?.length === 0) return [];
+  const live = and(
+    isNull(projects.deletedAt),
+    isNull(projectVotes.revokedAt),
+    skillIds ? inArray(projectVoteSkills.skillId, skillIds) : undefined,
+  );
+  const skillStillOnProject = and(
+    eq(projectSkills.projectId, projects.id),
+    eq(projectSkills.skillId, projectVoteSkills.skillId),
+  );
+  const [owned, contributed] = await Promise.all([
     db
-      .select({ one: sql`1` })
+      .selectDistinct({
+        userId: projects.ownerId,
+        skillId: projectVoteSkills.skillId,
+        voterId: projectVotes.voterId,
+      })
+      .from(projects)
+      .innerJoin(projectVotes, eq(projectVotes.projectId, projects.id))
+      .innerJoin(projectVoteSkills, eq(projectVoteSkills.voteId, projectVotes.id))
+      .innerJoin(projectSkills, skillStillOnProject)
+      .where(and(inArray(projects.ownerId, userIds), live)),
+    db
+      .selectDistinct({
+        userId: projectContributors.userId,
+        skillId: projectVoteSkills.skillId,
+        voterId: projectVotes.voterId,
+      })
       .from(projectContributors)
+      .innerJoin(projects, eq(projectContributors.projectId, projects.id))
+      .innerJoin(
+        projectVoteContributors,
+        and(
+          eq(projectVoteContributors.contributorId, projectContributors.id),
+          isNull(projectVoteContributors.revokedAt),
+        ),
+      )
+      .innerJoin(projectVotes, eq(projectVoteContributors.voteId, projectVotes.id))
+      .innerJoin(projectVoteSkills, eq(projectVoteSkills.voteId, projectVotes.id))
+      .innerJoin(projectSkills, skillStillOnProject)
       .innerJoin(
         projectContributorSkills,
         and(
@@ -139,60 +178,40 @@ export async function countMemberVouches(
           eq(projectContributorSkills.skillId, projectVoteSkills.skillId),
         ),
       )
-      .innerJoin(
-        projectVoteContributors,
-        and(
-          eq(projectVoteContributors.contributorId, projectContributors.id),
-          eq(projectVoteContributors.voteId, projectVotes.id),
-          isNull(projectVoteContributors.revokedAt),
-        ),
-      )
       .where(
         and(
-          eq(projectContributors.projectId, projects.id),
-          eq(projectContributors.userId, userId),
+          inArray(projectContributors.userId, userIds),
           eq(projectContributors.status, "accepted"),
+          live,
         ),
       ),
+  ]);
+  // The same person can vouch through a project they own and another one.
+  const seen = new Map(
+    [...owned, ...contributed].map((row) => [`${row.userId} ${row.skillId} ${row.voterId}`, row]),
   );
-  const voters = sql<number>`count(distinct ${projectVotes.voterId})::int`;
+  return [...seen.values()];
+}
+
+/** "Recognised through their projects": distinct members vouching for each skill. */
+export async function countMemberVouches(
+  db: DistinctReader,
+  userId: string,
+): Promise<{ skill: Skill; voters: number }[]> {
+  const voters = new Map<string, number>();
+  for (const { skillId } of await loadVouchers(db, [userId])) {
+    voters.set(skillId, (voters.get(skillId) ?? 0) + 1);
+  }
+  if (voters.size === 0) return [];
   const rows = await db
-    .select({ skill: skills, voters })
-    .from(projectVoteSkills)
-    .innerJoin(projectVotes, eq(projectVoteSkills.voteId, projectVotes.id))
-    .innerJoin(projects, eq(projectVotes.projectId, projects.id))
-    .innerJoin(
-      projectSkills,
-      and(
-        eq(projectSkills.projectId, projects.id),
-        eq(projectSkills.skillId, projectVoteSkills.skillId),
-      ),
-    )
-    .innerJoin(skills, eq(projectVoteSkills.skillId, skills.id))
-    .where(
-      and(
-        // Narrow to the member's projects first: the vote tables have no user index for this.
-        or(
-          eq(projects.ownerId, userId),
-          and(
-            inArray(
-              projects.id,
-              db
-                .select({ id: projectContributors.projectId })
-                .from(projectContributors)
-                .where(eq(projectContributors.userId, userId)),
-            ),
-            contributed,
-          ),
-        ),
-        isNull(projects.deletedAt),
-        isNull(projectVotes.revokedAt),
-      ),
-    )
-    .groupBy(skills.id)
-    .orderBy(desc(sql`count(distinct ${projectVotes.voterId})`), asc(skills.label));
-  return rows.map(({ skill, voters: value }) => ({
-    skill: { id: skill.id, slug: skill.slug, label: skill.label, active: skill.active },
-    voters: value,
-  }));
+    .select()
+    .from(skills)
+    .where(inArray(skills.id, [...voters.keys()]))
+    .orderBy(asc(skills.label));
+  return rows
+    .map(({ id, slug, label, active }) => ({
+      skill: { id, slug, label, active },
+      voters: voters.get(id)!,
+    }))
+    .sort((a, b) => b.voters - a.voters);
 }

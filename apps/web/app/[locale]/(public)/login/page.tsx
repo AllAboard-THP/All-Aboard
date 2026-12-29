@@ -7,7 +7,7 @@ import { sanitizeReturnTo } from "@/lib/sanitize-return-to";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ returnTo?: string }>;
+  searchParams: Promise<{ returnTo?: string; auth_error?: string }>;
 };
 
 export default async function PublicLoginPage({
@@ -16,12 +16,17 @@ export default async function PublicLoginPage({
 }: PageProps) {
   const { locale } = await params;
   initPageLocale(locale);
-  const { returnTo: returnToParam } = await searchParams;
+  const { returnTo: returnToParam, auth_error: authError } = await searchParams;
   const returnTo = sanitizeReturnTo(returnToParam) ?? DEFAULT_POST_LOGIN_PATH;
 
   if (await hasValidSession()) {
     redirect({ href: returnTo, locale });
   }
 
-  return <LandingAuthLoginPage returnTo={returnTo} />;
+  return (
+    <LandingAuthLoginPage
+      returnTo={returnTo}
+      googleAccountExists={authError === "google_account_exists"}
+    />
+  );
 }
