@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Specified, not built** (2026-12-29): slices 2 to 6, corrections, public page, proofs next to applications, counts and notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slice 2 (corrections) built.** **Specified, not built** (2026-12-29): slices 3 to 6, public page, proofs next to applications, counts and notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -137,7 +137,7 @@ Shape ([ADR 0010](../adr/0010-experience-certifications-missions.md) §2):
 
 ## Moderation
 
-Title, description, application messages and the optional validation comment go through `services/profanity.ts` (denylist, then Claude moderation when enabled), like help requests and +1 comments. Admins can hide a mission (**not built yet**: [slice 2](#slice-2--corrections)). A hidden mission keeps the certifications already published on-chain, as with a withdrawn +1.
+Title, description, application messages and the optional validation comment go through `services/profanity.ts` (denylist, then Claude moderation when enabled), like help requests and +1 comments. Admins can hide a mission ([slice 2](#slice-2--corrections-built)). A hidden mission keeps the certifications already published on-chain, as with a withdrawn +1.
 
 ---
 
@@ -185,7 +185,7 @@ The other rules below were settled while writing this spec, and can be changed w
 6. Alice reads "There is an answer to your application" on her phone. Sofia clicks "Start the mission": applications close.
 7. Alice adds her deliverable link. Sofia is told, and validates the work.
 
-### Slice 2 — Corrections
+### Slice 2 — Corrections (built)
 
 It comes first: a page must be removable before it is public.
 
@@ -219,9 +219,9 @@ Today only `status` counts, so a mission that is full or over still takes applic
 
 **Hiding a mission**
 
-- [Moderation](#moderation) says that admins can hide a mission. It is not built. An admin gets "Hide this mission" on its page, with a confirmation, and "Show it again".
+- [Moderation](#moderation) says that admins can hide a mission. It was not built before this slice. An admin gets "Hide this mission" on its page, with a confirmation, and "Show it again".
 - Hidden: **404** for everyone but its author and admins, absent from every list, no applications. The author keeps it on their board, marked "Hidden by moderation". They can edit it, or delete it if nobody was validated. Only an admin shows it again.
-- No new validation while it is hidden (**409** `mission_hidden`). Validations already given stay, on the profile and on Intuition.
+- Nobody is accepted or validated while it is hidden (**409** `mission_hidden`). Validations already given stay, on the profile and on Intuition.
 - On profiles, its experiences read "Mission removed by moderation", with the type, the author, the date and the proof, but neither title nor link (decision 15). The comment stays.
 - `/m/<id>` leads to the 404, as ADR 0010 accepts.
 
@@ -326,7 +326,7 @@ An answer is unseen when `decided_at`, or the date of the active validation, is 
 | Every mission read | 2 | `Mission` gains `applicationsOpen` and `applicationsClosedReason?` (`started` \| `closed` \| `full` \| `ended`), and `hidden?` for its author and admins |
 | `GET /missions` | 2 | Hidden missions left out. By default, ended ones too; `status=completed` includes them |
 | `POST /missions/:id/applications` | 2 | **409** `mission_full`, `mission_ended`; **403** `blocked` |
-| `POST …/validate` | 2 | **409** `mission_hidden` |
+| `POST …/decision` (accepting), `POST …/validate` | 2 | **409** `mission_hidden` |
 | `PUT` / `DELETE /admin/missions/:id/hidden` | 2 | Admin: hide, show again. Doing it twice changes nothing. **403**; **404** `mission_not_found` |
 | `GET /users/:id/experiences` | 2 | For a hidden mission, `mission` has only `kind`, and `hidden: true` |
 | `GET /missions/:id` | 3 | Public. `applicationCount` becomes optional, for the author only, here and in the list |

@@ -158,7 +158,9 @@
     "invitationDeclined": "Cette personne a refusé ou quitté le projet il y a moins de 30 jours.",
     "invitationNotPending": "Cette invitation n’est plus valable.",
     "notContributor": "Tu ne fais pas partie de l’équipe de ce projet.",
-    "contributorNotFound": "Cette personne n’est plus dans l’équipe."
+    "contributorNotFound": "Cette personne n’est plus dans l’équipe.",
+    "missionEnded": "La date de fin de cette mission est passée.",
+    "missionHidden": "Cette mission est masquée par la modération."
   },
   "auth": {
     "loginTitle": "Se connecter avec une passkey",
@@ -827,7 +829,8 @@
         "deliverable": "Livrable",
         "proofLink": "Preuve sur Intuition",
         "proofPublished": "Publiée sur Intuition",
-        "proofNote": "All-Aboard enregistre chaque validation sur Intuition au nom du mentor. Une validation retirée reste sur la chaîne comme historique."
+        "proofNote": "All-Aboard enregistre chaque validation sur Intuition au nom du mentor. Une validation retirée reste sur la chaîne comme historique.",
+        "hiddenMission": "Mission retirée par la modération"
       },
       "projects": {
         "title": "Projets",
@@ -1255,7 +1258,8 @@
       "pending": "En attente",
       "accepted": "Acceptée",
       "rejected": "Refusée",
-      "withdrawn": "Retirée"
+      "withdrawn": "Retirée",
+      "mission_closed": "Mission close"
     },
     "form": {
       "newTitle": "Publier une mission",
@@ -1313,7 +1317,31 @@
       "proofPending": "Publication sur Intuition en attente",
       "proofLink": "Preuve sur Intuition",
       "proofPublished": "Publiée sur Intuition",
-      "commentQuote": "« {comment} »"
+      "commentQuote": "« {comment} »",
+      "start": "Démarrer la mission",
+      "reopen": "Rouvrir les candidatures",
+      "endedNote": "La date de fin est passée. Valide le travail rendu, puis marque la mission comme terminée."
+    },
+    "skill": "Compétence",
+    "skillsAria": "Filtrer par compétence",
+    "allSkills": "Toutes les compétences",
+    "emptySkillTitle": "Aucune mission en {skill} pour l’instant",
+    "applyBlocked": "Un blocage empêche cette candidature.",
+    "closedReason": {
+      "started": "Les candidatures sont fermées : la mission a commencé.",
+      "full": "Toutes les places sont prises.",
+      "ended": "Cette mission s’est terminée le {date}."
+    },
+    "closedState": {
+      "full": "Complète",
+      "ended": "Date de fin passée"
+    },
+    "moderation": {
+      "hidden": "Masquée par la modération",
+      "hiddenNote": "Personne d’autre que toi et les admins ne voit cette mission. Les candidatures et les validations sont suspendues.",
+      "hideCta": "Masquer cette mission",
+      "hideConfirm": "Masquer cette mission ? Seuls son auteur et les admins pourront encore la lire.",
+      "showCta": "Rendre la mission visible"
     }
   },
   "memberSigning": {

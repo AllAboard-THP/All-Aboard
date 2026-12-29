@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.42.0
+  version: 0.43.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -4402,7 +4402,7 @@ paths:
             $ref: "#/components/schemas/MissionKind"
         - name: status
           in: query
-          description: "Par défaut `open` et `in_progress`. `all` = tout sauf `cancelled`."
+          description: "Par défaut `open` et `in_progress`, dernier jour non passé. `completed` ajoute celles dont la date de fin est passée. `all` = tout sauf `cancelled`. Une mission masquée n'est jamais listée."
           schema:
             type: string
             enum: [open, in_progress, completed, all]
@@ -4576,7 +4576,9 @@ paths:
       operationId: applyToMission
       tags: [missions]
       summary: Candidater (toute personne connectée sauf l'auteur)
-      description: Mission `open` uniquement. Une candidature retirée peut être renvoyée (elle redevient `pending`).
+      description: |
+        Mission `open`, avec une place libre et un dernier jour non passé (jours de Paris, le dernier compte en entier).
+        Une candidature retirée peut être renvoyée (elle redevient `pending`).
       security:
         - bearerAuth: []
       requestBody:
@@ -4600,10 +4602,16 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`blocked` — un blocage entre le membre et l'auteur"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_not_open` ou `already_applied`"
+          description: "`mission_not_open`, `mission_full`, `mission_ended` ou `already_applied`"
           content:
             application/json:
               schema:
@@ -4717,7 +4725,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_full`, `mission_closed`, `application_withdrawn` ou `already_validated`"
+          description: "`mission_full`, `mission_closed`, `mission_hidden`, `application_withdrawn` ou `already_validated`"
           content:
             application/json:
               schema:
@@ -4763,7 +4771,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`application_not_accepted`, `mission_cancelled` ou `already_validated`"
+          description: "`application_not_accepted`, `mission_cancelled`, `mission_hidden` ou `already_validated`"
           content:
             application/json:
               schema:
@@ -4803,6 +4811,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /admin/missions/{id}/hidden:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+    put:
+      operationId: hideMission
+      tags: [missions]
+      summary: Masquer une mission (admin)
+      description: |
+        404 pour tous sauf son auteur et les admins, absente des listes, ni candidature ni validation.
+        Les validations déjà données restent. Le refaire ne change rien.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Mission masquée
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: showMission
+      tags: [missions]
+      summary: Rendre une mission visible (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Mission visible
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -9412,7 +9457,7 @@ components:
 
     Mission:
       type: object
-      required: [id, kind, title, description, places, acceptedCount, applicationCount, status, skills, author, createdAt, updatedAt]
+      required: [id, kind, title, description, places, acceptedCount, applicationCount, status, applicationsOpen, skills, author, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -9445,6 +9490,17 @@ components:
           format: date-time
         status:
           $ref: "#/components/schemas/MissionStatus"
+        applicationsOpen:
+          type: boolean
+          description: Calculé à la lecture (statut, places, date de fin, modération)
+        applicationsClosedReason:
+          type: string
+          enum: [started, closed, full, ended]
+          description: Absent quand `applicationsOpen` est vrai
+        hidden:
+          type: boolean
+          enum: [true]
+          description: Masquée par la modération. Lisible par son auteur et les admins seulement.
         skills:
           type: array
           items:
@@ -9704,7 +9760,8 @@ components:
           format: uuid
         mission:
           type: object
-          required: [id, kind, title]
+          description: Une mission masquée par la modération n'a ni `id` ni `title`.
+          required: [kind]
           properties:
             id:
               type: string
@@ -9713,6 +9770,9 @@ components:
               $ref: "#/components/schemas/MissionKind"
             title:
               type: string
+            hidden:
+              type: boolean
+              enum: [true]
         attester:
           $ref: "#/components/schemas/MissionPerson"
         comment:

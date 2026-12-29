@@ -12,7 +12,9 @@ import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import { shownApplicationStatus } from "@/lib/mission-application-status";
 import { applyToMission, withdrawMyApplication } from "@/lib/mission-client";
+import { useMissionClosedReason } from "@/lib/use-mission-closed-reason";
 
 const MESSAGE_MAX = 2000;
 
@@ -47,7 +49,10 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
     mutationFn: () => withdrawMyApplication(mission.id),
     onSuccess: () => router.refresh(),
   });
-  const applyError = useErrorText(apply.error);
+  const refusal = useErrorText(apply.error);
+  const blocked = apply.error instanceof ApiRequestError && apply.error.code === "blocked";
+  const applyError = blocked ? t("applyBlocked") : refusal;
+  const closedReason = useMissionClosedReason(mission);
   const withdrawError = useErrorText(withdraw.error);
 
   if (mission.author.id === viewerId) {
@@ -72,7 +77,7 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
       <div className="flex flex-col gap-3" data-testid="mission-application-status">
         <p className="m-0 text-sm">
           {t("yourApplication", {
-            status: t(`applicationStatus.${application.status}`),
+            status: t(`applicationStatus.${shownApplicationStatus(mission, application.status)}`),
           })}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -99,10 +104,10 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
     );
   }
 
-  if (mission.status !== "open") {
+  if (!mission.applicationsOpen) {
     return (
       <p className="m-0 text-sm text-muted-foreground" data-testid="mission-closed">
-        {t("applicationsClosed")}
+        {closedReason}
       </p>
     );
   }

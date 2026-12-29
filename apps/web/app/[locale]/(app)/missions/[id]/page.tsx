@@ -27,6 +27,7 @@ export default async function MissionPage({ params }: Props) {
     <MissionDetailContent
       mission={result.data.item}
       viewerId={me.ok ? me.data.userId : ""}
+      viewerIsAdmin={me.ok && me.data.role === "admin"}
     />
   );
 }

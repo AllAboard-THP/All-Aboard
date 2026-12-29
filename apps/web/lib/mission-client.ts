@@ -63,6 +63,17 @@ export function deleteMission(id: string): Promise<void> {
   return sendDelete(missionPath(id));
 }
 
+/** Admin: hide a mission, or show it again. */
+export async function setMissionHidden(id: string, hidden: boolean): Promise<void> {
+  const res = await fetch(`/api/admin/missions/${encodeURIComponent(id)}/hidden`, {
+    method: hidden ? "PUT" : "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
+}
+
 export function applyToMission(
   missionId: string,
   body: CreateMissionApplicationBody,

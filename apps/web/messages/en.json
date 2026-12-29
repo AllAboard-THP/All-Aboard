@@ -158,7 +158,9 @@
     "invitationDeclined": "This person declined or left the project less than 30 days ago.",
     "invitationNotPending": "This invitation is no longer valid.",
     "notContributor": "You are not on this project’s team.",
-    "contributorNotFound": "This person is no longer on the team."
+    "contributorNotFound": "This person is no longer on the team.",
+    "missionEnded": "The end date of this mission has passed.",
+    "missionHidden": "This mission is hidden by moderation."
   },
   "auth": {
     "loginTitle": "Sign in with a passkey",
@@ -827,7 +829,8 @@
         "deliverable": "Deliverable",
         "proofLink": "Proof on Intuition",
         "proofPublished": "Published on Intuition",
-        "proofNote": "All-Aboard records each validation on Intuition on the mentor’s behalf. A withdrawn validation stays on the chain as history."
+        "proofNote": "All-Aboard records each validation on Intuition on the mentor’s behalf. A withdrawn validation stays on the chain as history.",
+        "hiddenMission": "Mission removed by moderation"
       },
       "projects": {
         "title": "Projects",
@@ -1255,7 +1258,8 @@
       "pending": "Pending",
       "accepted": "Accepted",
       "rejected": "Rejected",
-      "withdrawn": "Withdrawn"
+      "withdrawn": "Withdrawn",
+      "mission_closed": "Mission closed"
     },
     "form": {
       "newTitle": "Post a mission",
@@ -1313,7 +1317,31 @@
       "proofPending": "Waiting to be published on Intuition",
       "proofLink": "Proof on Intuition",
       "proofPublished": "Published on Intuition",
-      "commentQuote": "“{comment}”"
+      "commentQuote": "“{comment}”",
+      "start": "Start the mission",
+      "reopen": "Reopen applications",
+      "endedNote": "The end date has passed. Validate the work, then mark the mission as completed."
+    },
+    "skill": "Skill",
+    "skillsAria": "Filter by skill",
+    "allSkills": "All skills",
+    "emptySkillTitle": "No mission for {skill} right now",
+    "applyBlocked": "A block prevents this application.",
+    "closedReason": {
+      "started": "Applications are closed: the mission has started.",
+      "full": "Every place is taken.",
+      "ended": "This mission ended on {date}."
+    },
+    "closedState": {
+      "full": "Full",
+      "ended": "Past its end date"
+    },
+    "moderation": {
+      "hidden": "Hidden by moderation",
+      "hiddenNote": "Nobody but you and the admins can see this mission. Applications and validations are on hold.",
+      "hideCta": "Hide this mission",
+      "hideConfirm": "Hide this mission? Only its author and admins will still be able to read it.",
+      "showCta": "Show it again"
     }
   },
   "memberSigning": {

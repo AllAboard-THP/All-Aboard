@@ -28,6 +28,7 @@ import type {
   MentorDashboardResponse,
   MentorFeedItem,
   MentorFeedResponse,
+  Mission,
   MissionResponse,
   Project,
   MyProjectApplicationsResponse,
@@ -1764,27 +1765,40 @@ function bearer(accessToken: string): RequestInit {
   };
 }
 
+/**
+ * The site and the API deploy separately, as for projects below: before slice 2
+ * the API says nothing about applications, and the status alone decides.
+ */
+function withMissionDefaults(mission: Mission): Mission {
+  return {
+    ...mission,
+    applicationsOpen: mission.applicationsOpen ?? mission.status === "open",
+  };
+}
+
 /** Missions list (`GET /missions`), with the query already built by the caller. */
-export function fetchMissions(
+export async function fetchMissions(
   accessToken: string,
   query: string,
 ): Promise<FetchJsonResult<MissionsResponse>> {
-  return fetchTypedJson<MissionsResponse>(
+  const result = await fetchTypedJson<MissionsResponse>(
     `${getApiBaseUrl()}/missions${query}`,
     bearer(accessToken),
     "Missions",
   );
+  return mapData(result, (data) => ({ items: data.items.map(withMissionDefaults) }));
 }
 
-export function fetchMission(
+export async function fetchMission(
   id: string,
   accessToken: string,
 ): Promise<FetchJsonResult<MissionResponse>> {
-  return fetchTypedJson<MissionResponse>(
+  const result = await fetchTypedJson<MissionResponse>(
     `${getApiBaseUrl()}/missions/${encodeURIComponent(id)}`,
     bearer(accessToken),
     "Mission",
   );
+  return mapData(result, (data) => ({ item: withMissionDefaults(data.item) }));
 }
 
 /** Dashboard board of a mission author (`GET /me/missions`). */
