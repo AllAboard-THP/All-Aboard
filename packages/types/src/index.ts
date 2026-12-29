@@ -220,8 +220,10 @@ export type MyHelpRequestsResponse = {
 
 /** Sidebar counters (`GET /me/badges`): counts, no list to download. */
 export type MeBadgesResponse = {
-  /** Unread messages across all of the viewer's conversations. */
+  /** Unread messages across the viewer's inbox. Message requests are not counted. */
   unreadMessages: number;
+  /** Message requests the viewer has neither accepted nor ignored (connections.md). */
+  messageRequests: number;
   /** The viewer's help requests that received at least one response. */
   answeredHelpRequests: number;
   /** Projects the viewer is invited to contribute to (projects.md, slice 9). */
@@ -931,7 +933,34 @@ export type MessageDeletedSocketEvent = {
   deletedAt: string;
 };
 
-export type ConversationInboxItem = {
+/**
+ * What the viewer did with a conversation someone else started (connections.md,
+ * slice 1). `pending`: a message request. `ignored`: set aside, still readable.
+ */
+export type ConversationRequestState = "accepted" | "pending" | "ignored";
+
+/** Why the viewer cannot send. `request_pending`: one message, until the other person answers. */
+export type ConversationSendBlocker = "blocked" | "request_pending";
+
+/** The most telling thing two members share in the app. */
+export type SharedContext =
+  | { kind: "project" | "mission"; id: string; title: string }
+  /** A help request one of them answered for the other. */
+  | { kind: "help"; id: string; title: string; answeredBy: "me" | "them" };
+
+/** Request fields of a conversation, on the inbox and on the thread. */
+export type ConversationRequestFields = {
+  /** Missing on an older API: read as `accepted`. */
+  requestState?: ConversationRequestState;
+  /** What the two share, on a pending or ignored request. */
+  context?: SharedContext;
+  /** Set when `canSend` is false. */
+  sendBlocker?: ConversationSendBlocker;
+  /** The viewer's next message waits as a request: text only, 500 characters at most. */
+  nextMessageIsRequest?: boolean;
+};
+
+export type ConversationInboxItem = ConversationRequestFields & {
   id: string;
   topic?: string;
   updatedAt: string;
@@ -940,9 +969,14 @@ export type ConversationInboxItem = {
   unreadCount: number;
   /** #241: the viewer blocked the other participant. */
   blockedByMe?: boolean;
-  /** #241: false while a block holds in either direction. */
+  /** #241: false while a block holds in either direction, or a request waits. */
   canSend?: boolean;
 };
+
+/** `PATCH /conversations/:id/request`, by the person who received it. */
+export type UpdateConversationRequestBody = { status: "accepted" | "ignored" };
+
+export type UpdateConversationRequestResponse = { requestState: ConversationRequestState };
 
 export type ConversationSummary = {
   id: string;
@@ -964,12 +998,12 @@ export type CreateConversationResponse = {
   item: ConversationSummary;
 };
 
-export type MessagesListResponse = {
+export type MessagesListResponse = ConversationRequestFields & {
   items: ChatMessage[];
   pagination: FeedPagination;
   /** #241: the viewer blocked the other participant. */
   blockedByMe?: boolean;
-  /** #241: false while a block holds in either direction. */
+  /** #241: false while a block holds in either direction, or a request waits. */
   canSend?: boolean;
   /** #241 lot 2: when the other participant last read the conversation ("Seen"). */
   peerLastReadAt?: string;
@@ -1214,6 +1248,12 @@ export type MessageAnnotationReplySocketEvent = {
   reply: MessageAnnotationReply;
 };
 
+/** The recipient accepted the request: the sender can write again. */
+export type ConversationRequestAcceptedSocketEvent = {
+  type: "conversation.request_accepted";
+  conversationId: string;
+};
+
 export type ChatSocketEvent =
   | ChatMessage
   | MessageDeletedSocketEvent
@@ -1221,6 +1261,7 @@ export type ChatSocketEvent =
   | MessageReactionsSocketEvent
   | ConversationReadSocketEvent
   | ConversationTypingSocketEvent
+  | ConversationRequestAcceptedSocketEvent
   | MessageAnnotationSocketEvent
   | MessageAnnotationReplySocketEvent;
 

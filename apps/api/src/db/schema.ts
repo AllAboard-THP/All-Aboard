@@ -362,6 +362,13 @@ export const conversations = pgTable(
   ],
 );
 
+/** What a participant did with the conversation (connections.md, slice 1). */
+export const conversationRequestStateEnum = pgEnum("conversation_request_state", [
+  "accepted",
+  "pending",
+  "ignored",
+]);
+
 export const conversationParticipants = pgTable(
   "conversation_participants",
   {
@@ -373,6 +380,10 @@ export const conversationParticipants = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+    /** `pending` or `ignored`: the other person wrote first, to someone who had not dealt with them. */
+    requestState: conversationRequestStateEnum("request_state").notNull().default("accepted"),
+    /** When a message last arrived as a request. Start of the sender's daily limit. */
+    requestedAt: timestamp("requested_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -385,6 +396,9 @@ export const conversationParticipants = pgTable(
       table.conversationId,
       table.userId,
     ),
+    index("conversation_participants_pending_idx")
+      .on(table.userId)
+      .where(sql`${table.requestState} = 'pending'`),
   ],
 );
 

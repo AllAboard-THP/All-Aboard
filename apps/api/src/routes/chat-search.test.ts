@@ -15,6 +15,7 @@ import { seedUsers } from "../db/seed";
 import { users } from "../db/schema";
 import { insertMessage, loadMessagesAround } from "../services/conversations";
 import { ensureMigrated } from "../test/ensure-migrated.js";
+import { openConversation } from "../test/open-conversation.js";
 
 const seedPassword =
   process.env.DEV_SEED_PASSWORD?.trim() ||
@@ -67,6 +68,8 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         ) as { item: { id: string } }).item.id;
       withBob = await open(bob);
       withCarol = await open(carol);
+      await openConversation(db, withBob);
+      await openConversation(db, withCarol);
     });
 
     afterAll(async () => {

@@ -15,6 +15,7 @@ import {
   isConversationParticipant,
   loadOtherParticipant,
 } from "../services/conversations.js";
+import { isOpenForBoth } from "../services/message-requests.js";
 
 /** At most one relayed "typing" per socket in this window (#241 lot 2). */
 export const TYPING_RELAY_INTERVAL_MS = 3_000;
@@ -119,6 +120,8 @@ export async function registerConversationWsRoutes(
           if (other && !canSendWith(await loadBlockState(db, user.id, other.id))) {
             return;
           }
+          // Writing an answer to a request does not show before it is accepted.
+          if (!(await isOpenForBoth(db, conversationId))) return;
           broadcastChatEventExcept(
             conversationId,
             { type: "conversation.typing", conversationId, userId: user.id },

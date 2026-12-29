@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.48.0
+  version: 0.49.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -1824,8 +1824,9 @@ paths:
       tags: [me]
       summary: Compteurs de la barre latérale (JWT)
       description: >-
-        Messages non lus, demandes d'aide ayant reçu une réponse et invitations
-        à contribuer, calculés par des requêtes COUNT, sans charger les listes.
+        Messages non lus, demandes de message en attente, demandes d'aide ayant
+        reçu une réponse et invitations à contribuer, calculés par des requêtes
+        COUNT, sans charger les listes.
       security:
         - bearerAuth: []
       responses:
@@ -2382,8 +2383,19 @@ paths:
       operationId: listConversations
       tags: [conversations]
       summary: Boîte de réception (conversations récentes)
+      description: >
+        Accepted conversations, and the message requests that wait for the
+        viewer (`requestState: pending`). Requests they ignored are only listed
+        with `requests=ignored`. Spec: Docs/product/connections.md.
       security:
         - bearerAuth: []
+      parameters:
+        - name: requests
+          in: query
+          description: "`ignored`: only the message requests the viewer set aside"
+          schema:
+            type: string
+            enum: [ignored]
       responses:
         "200":
           description: Liste inbox
@@ -2732,7 +2744,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/CreateMessageResponse"
         "400":
-          description: "Corps invalide, ou `invalid_reply_to` (#241) : le message cité n'est pas dans cette conversation"
+          description: >
+            Corps invalide, ou `invalid_reply_to` (#241) : le message cité n'est
+            pas dans cette conversation. For a message request: `request_text_only`
+            (attachment), `request_too_long` (more than 500 characters)
           content:
             application/json:
               schema:
@@ -2750,13 +2765,101 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: "`forbidden` (non participant) ou `blocked` (#241) : un blocage existe entre les participants"
+          description: >
+            `forbidden` (non participant) ou `blocked` (#241) : un blocage existe
+            entre les participants. `request_pending`: the viewer's message request
+            waits for an answer, one message is allowed
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: "`conversation_not_found`: the id is not a UUID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`: 10 message requests in 24 hours"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Base indisponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /conversations/{id}/request:
+    patch:
+      operationId: updateConversationRequest
+      tags: [conversations]
+      summary: Accept a message request, or set it aside
+      description: >
+        For its recipient. Accepting moves the conversation to the inbox and
+        pushes `conversation.request_accepted` on the conversation WebSocket.
+        Ignoring tells the sender nothing; an ignored request can still be
+        accepted. Replying accepts too. Spec: Docs/product/connections.md.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [accepted, ignored]
+      responses:
+        "200":
+          description: The new state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requestState]
+                properties:
+                  requestState:
+                    $ref: "#/components/schemas/ConversationRequestState"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: JWT absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden`: not a participant. `blocked`: accepting while a block holds"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found`: the id is not a UUID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`request_not_pending`: nothing to accept or to ignore"
           content:
             application/json:
               schema:
@@ -3650,7 +3753,9 @@ paths:
         `conversation.read` (a participant's read marker, for "Seen") and
         `conversation.typing`. The client may send `{"type":"typing"}`: it is
         relayed to the other participant at most every 3 s, never stored, and
-        dropped while a block holds; other frames are ignored.
+        dropped while a block holds or a message request waits; other frames are
+        ignored. Since 0.49.0: `conversation.request_accepted`
+        (`{ type, conversationId }`), when the recipient accepts a request.
         Clients ignore unknown `type` values.
         Fermeture : `4401` non authentifié, `4403` non participant, `4503` base indisponible.
         Since 0.30.0: `1011` `internal_error` on an unexpected error, with the details in the server log only.
@@ -7212,10 +7317,16 @@ components:
         - missionApplications
         - missionDeliverables
         - missionAnswers
+        - messageRequests
       properties:
         unreadMessages:
           type: integer
           minimum: 0
+          description: In the inbox. Message requests are not counted
+        messageRequests:
+          type: integer
+          minimum: 0
+          description: Message requests the viewer has neither accepted nor ignored
         answeredHelpRequests:
           type: integer
           minimum: 0
@@ -7972,6 +8083,33 @@ components:
           items:
             $ref: "#/components/schemas/ChatMessageReaction"
 
+    ConversationRequestState:
+      type: string
+      enum: [accepted, pending, ignored]
+      description: >
+        The viewer's answer to a conversation someone else started. The sender
+        always reads `accepted`, and never learns that a request was read or ignored
+
+    SharedContext:
+      type: object
+      description: >
+        On a pending or ignored request: the most telling thing the two members
+        share, computed on read. For its recipient only
+      required: [kind, id, title]
+      properties:
+        kind:
+          type: string
+          enum: [project, mission, help]
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        answeredBy:
+          type: string
+          enum: [me, them]
+          description: "`help` only: who answered the other's help request"
+
     ConversationInboxItem:
       type: object
       required: [id, updatedAt, otherParticipant, unreadCount]
@@ -7996,7 +8134,18 @@ components:
           description: "#241. The viewer blocked the other participant"
         canSend:
           type: boolean
-          description: "#241. False while a block holds in either direction"
+          description: "#241. False while a block holds in either direction, or while the viewer's request waits (see `sendBlocker`)"
+        requestState:
+          $ref: "#/components/schemas/ConversationRequestState"
+        context:
+          $ref: "#/components/schemas/SharedContext"
+        sendBlocker:
+          type: string
+          enum: [blocked, request_pending]
+          description: Why `canSend` is false
+        nextMessageIsRequest:
+          type: boolean
+          description: "The viewer's next message waits as a request: text only, 500 characters at most"
 
     ConversationsListResponse:
       type: object
@@ -8060,7 +8209,18 @@ components:
           description: "#241. The viewer blocked the other participant"
         canSend:
           type: boolean
-          description: "#241. False while a block holds in either direction"
+          description: "#241. False while a block holds in either direction, or while the viewer's request waits (see `sendBlocker`)"
+        requestState:
+          $ref: "#/components/schemas/ConversationRequestState"
+        context:
+          $ref: "#/components/schemas/SharedContext"
+        sendBlocker:
+          type: string
+          enum: [blocked, request_pending]
+          description: Why `canSend` is false
+        nextMessageIsRequest:
+          type: boolean
+          description: "The viewer's next message waits as a request: text only, 500 characters at most"
         peerLastReadAt:
           type: string
           format: date-time

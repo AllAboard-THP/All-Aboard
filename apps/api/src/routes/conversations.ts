@@ -8,6 +8,7 @@ import type {
   ConversationSearchResponse,
   MarkConversationReadResponse,
   MessageReactionsResponse,
+  UpdateConversationRequestResponse,
   UpdateMessageResponse,
   MessagesListResponse,
 } from "@allaboard/types";
@@ -19,6 +20,7 @@ import {
   createConversationBodySchema,
   createMessageBodySchema,
   parseMessagesListQuery,
+  updateConversationRequestBodySchema,
 } from "../lib/schemas.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
 import { isUuid } from "../auth/passkey/config.js";
@@ -39,6 +41,7 @@ import {
   loadMessagesPage,
   loadOtherParticipant,
   loadParticipantForUser,
+  loadThreadRequestFields,
   markConversationReadForUser,
   removeMessageMedia,
   resolveHelpRequestTopic,
@@ -64,6 +67,15 @@ import {
   loadBlockState,
 } from "../services/chat-safety.js";
 import {
+  MESSAGE_REQUEST_MAX_LENGTH,
+  claimMessageRequest,
+  isOpenForBoth,
+  loadRequestStates,
+  openActedRequests,
+  recipientActedFirst,
+  setRequestState,
+} from "../services/message-requests.js";
+import {
   createMediaMessage,
   isMultipartMessageRequest,
   parseMessageMediaMultipart,
@@ -86,7 +98,13 @@ export function registerConversationRoutes(
       if (!viewer) {
         return reply.code(404).send({ error: "user_not_found" });
       }
-      const items = await loadInboxForUser(db, viewer.id);
+      await openRequestsOf(viewer.id);
+      const { requests } = request.query as { requests?: unknown };
+      const items = await loadInboxForUser(
+        db,
+        viewer.id,
+        requests === "ignored" ? "ignored" : "inbox",
+      );
       return { items };
     },
   );
@@ -262,13 +280,23 @@ export function registerConversationRoutes(
         );
       }
       const { items, total, hasOlder, hasNewer } = loaded;
+      await openRequestsOf(viewer.id);
       const other = await loadOtherParticipant(db, conversationId, viewer.id);
       const blocks = other
         ? await loadBlockState(db, viewer.id, other.id)
         : { blockedByMe: false, blockedByOther: false };
-      const peerRead = other
+      const states = await loadRequestStates(db, conversationId);
+      const mine = states.get(viewer.id) ?? "accepted";
+      const theirs = (other && states.get(other.id)) ?? "accepted";
+      // Someone who has not accepted a request never shows that they read it.
+      const peerRead = other && theirs === "accepted"
         ? (await loadParticipantForUser(db, conversationId, other.id))?.lastReadAt
         : null;
+      const requestInfo = await loadThreadRequestFields(
+        db,
+        { conversationId, viewerId: viewer.id, otherId: other?.id ?? "", mine, theirs },
+        !canSendWith(blocks),
+      );
 
       return {
         items,
@@ -280,7 +308,7 @@ export function registerConversationRoutes(
         hasOlder,
         hasNewer,
         blockedByMe: blocks.blockedByMe,
-        canSend: canSendWith(blocks),
+        ...requestInfo,
         ...(peerRead ? { peerLastReadAt: peerRead.toISOString() } : {}),
       };
     },
@@ -319,6 +347,19 @@ export function registerConversationRoutes(
         return reply.code(403).send({ error: "blocked" });
       }
 
+      const states = await loadRequestStates(db, conversationId);
+      const answersRequest = (states.get(sender.id) ?? "accepted") !== "accepted";
+      let asRequest = other !== null && (states.get(other.id) ?? "accepted") !== "accepted";
+      if (
+        asRequest &&
+        other &&
+        states.get(other.id) === "pending" &&
+        (await recipientActedFirst(db, { recipientId: other.id, senderId: sender.id }))
+      ) {
+        await setRequestState(db, conversationId, other.id, "accepted", ["pending"]);
+        asRequest = false;
+      }
+
       const contentType = request.headers["content-type"];
       let message;
 
@@ -332,6 +373,9 @@ export function registerConversationRoutes(
       }
 
       if (isMultipartMessageRequest(contentType)) {
+        if (asRequest) {
+          return reply.code(400).send({ error: "request_text_only" });
+        }
         const parsed = await parseMessageMediaMultipart(request);
         if (!parsed.ok) {
           return reply.code(400).send({ error: parsed.error });
@@ -355,18 +399,38 @@ export function registerConversationRoutes(
         if (replyError) {
           return reply.code(replyError.code).send({ error: replyError.error });
         }
-        message = await insertMessage(
-          db,
-          conversationId,
-          sender.id,
-          {
-            kind: "text",
-            body: parsed.data.body,
-            replyToMessageId: parsed.data.replyToMessageId,
-          },
-        );
+        const text = {
+          kind: "text" as const,
+          body: parsed.data.body,
+          replyToMessageId: parsed.data.replyToMessageId,
+        };
+        if (asRequest && other) {
+          if (text.body.trim().length > MESSAGE_REQUEST_MAX_LENGTH) {
+            return reply.code(400).send({ error: "request_too_long" });
+          }
+          const sent = await db.transaction(async (tx) => {
+            const claim = await claimMessageRequest(tx, {
+              conversationId,
+              senderId: sender.id,
+              recipientId: other.id,
+            });
+            if (claim === "request_pending" || claim === "rate_limited") return claim;
+            return insertMessage(tx, conversationId, sender.id, text);
+          });
+          if (sent === "request_pending") {
+            return reply.code(403).send({ error: "request_pending" });
+          }
+          if (sent === "rate_limited") {
+            return reply.code(429).send({ error: "rate_limited" });
+          }
+          message = sent;
+        } else {
+          message = await insertMessage(db, conversationId, sender.id, text);
+        }
       }
 
+      // Answering a request accepts it.
+      if (answersRequest) await acceptRequest(conversationId, sender.id);
       await markConversationReadForUser(db, conversationId, sender.id);
       broadcastChatMessage(conversationId, message);
       await broadcastRead(conversationId, sender.id);
@@ -449,10 +513,38 @@ export function registerConversationRoutes(
     broadcastInboxChanged(other ? [userId, other.id] : [userId], conversationId);
   }
 
-  /** Pushes `conversation.read` for `userId` with their stored read marker. */
+  /** Opens the requests whose recipient has dealt with the sender since, and tells both. */
+  async function openRequestsOf(viewerId: string) {
+    for (const opened of await openActedRequests(db!, viewerId)) {
+      broadcastRequestAccepted(opened.conversationId, [opened.recipientId, opened.senderId]);
+    }
+  }
+
+  function broadcastRequestAccepted(conversationId: string, userIds: string[]) {
+    broadcastChatEvent(conversationId, { type: "conversation.request_accepted", conversationId });
+    broadcastInboxChanged(userIds, conversationId);
+  }
+
+  /** False when there was nothing to accept. */
+  async function acceptRequest(conversationId: string, recipientId: string): Promise<boolean> {
+    const accepted = await setRequestState(db!, conversationId, recipientId, "accepted", [
+      "pending",
+      "ignored",
+    ]);
+    if (accepted) {
+      const other = await loadOtherParticipant(db!, conversationId, recipientId);
+      broadcastRequestAccepted(conversationId, other ? [recipientId, other.id] : [recipientId]);
+    }
+    return accepted;
+  }
+
+  /**
+   * Pushes `conversation.read` for `userId` with their stored read marker, unless
+   * they have a request to answer: the sender must not learn that it was opened.
+   */
   async function broadcastRead(conversationId: string, userId: string) {
     const participant = await loadParticipantForUser(db!, conversationId, userId);
-    if (!participant?.lastReadAt) return;
+    if (!participant?.lastReadAt || participant.requestState !== "accepted") return;
     broadcastChatEvent(conversationId, {
       type: "conversation.read",
       conversationId,
@@ -495,6 +587,11 @@ export function registerConversationRoutes(
     const other = await loadOtherParticipant(db!, conversationId, viewer.id);
     if (other && !canSendWith(await loadBlockState(db!, viewer.id, other.id))) {
       await reply.code(403).send({ error: "blocked" });
+      return null;
+    }
+    // A request is one message, as it was sent, until it is accepted.
+    if (!(await isOpenForBoth(db!, conversationId))) {
+      await reply.code(403).send({ error: "request_pending" });
       return null;
     }
     return { viewer, row, conversationId };
@@ -618,6 +715,50 @@ export function registerConversationRoutes(
     },
   );
 
+  /** connections.md, slice 1: the recipient accepts a message request, or sets it aside. */
+  app.patch(
+    "/conversations/:id/request",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<UpdateConversationRequestResponse | void> => {
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const { id: conversationId } = request.params as { id: string };
+      const viewer = await loadUserFromJwtSub(db, getJwtUser(request).sub);
+      if (!viewer) {
+        return reply.code(404).send({ error: "user_not_found" });
+      }
+      if (!isUuid(conversationId)) {
+        return reply.code(404).send({ error: "conversation_not_found" });
+      }
+      if (!(await isConversationParticipant(db, conversationId, viewer.id))) {
+        return reply.code(403).send({ error: "forbidden" });
+      }
+      const parsed = updateConversationRequestBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_body" });
+      }
+
+      if (parsed.data.status === "ignored") {
+        if (!(await setRequestState(db, conversationId, viewer.id, "ignored", ["pending"]))) {
+          return reply.code(409).send({ error: "request_not_pending" });
+        }
+        // The sender is not told.
+        broadcastInboxChanged([viewer.id], conversationId);
+        return { requestState: "ignored" };
+      }
+
+      const other = await loadOtherParticipant(db, conversationId, viewer.id);
+      if (other && !canSendWith(await loadBlockState(db, viewer.id, other.id))) {
+        return reply.code(403).send({ error: "blocked" });
+      }
+      if (!(await acceptRequest(conversationId, viewer.id))) {
+        return reply.code(409).send({ error: "request_not_pending" });
+      }
+      return { requestState: "accepted" };
+    },
+  );
+
   app.patch(
     "/conversations/:id/read",
     { preHandler: [app.authenticate] },
@@ -651,14 +792,7 @@ export function registerConversationRoutes(
         viewer.id,
       );
       // #241 lot 2: the other participant shows "Seen".
-      if (participant?.lastReadAt) {
-        broadcastChatEvent(conversationId, {
-          type: "conversation.read",
-          conversationId,
-          userId: viewer.id,
-          lastReadAt: participant.lastReadAt.toISOString(),
-        });
-      }
+      await broadcastRead(conversationId, viewer.id);
       // Only the viewer's own unread count moved.
       broadcastInboxChanged([viewer.id], conversationId);
 

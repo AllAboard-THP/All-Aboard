@@ -8,6 +8,7 @@ import { pushSubscriptions } from "../db/schema.js";
 import { isUserWatchingConversation } from "./chat-broadcast.js";
 import { canSendWith, loadBlockState } from "./chat-safety.js";
 import { loadOtherParticipant } from "./conversations.js";
+import { isOpenForBoth } from "./message-requests.js";
 
 /**
  * #241 lot 3 — web push for the chat. The payload never carries message
@@ -195,16 +196,19 @@ export type PushOutcome =
   | "error"
   | "off"
   | "no_recipient"
+  | "option_off"
   | "blocked"
+  | "request"
   | "watching"
   | "throttled"
   | "no_subscription";
 
 /**
  * Tells the other participant about new activity in a conversation, unless
- * push is off, a block holds, they have the conversation open, or they got
- * a push for it less than 2 minutes ago. Subscriptions the push service
- * reports as gone are deleted. Never throws.
+ * push is off, they turned the option off, a block holds, the message waits as
+ * a request, they have the conversation open, or they got a push for it less
+ * than 2 minutes ago. Subscriptions the push service reports as gone are
+ * deleted. Never throws.
  */
 export async function notifyChatActivity(
   db: AppDatabase,
@@ -229,7 +233,9 @@ async function decideAndSend(
   if (!getPushSender()) return { outcome: "off" };
   const recipient = await loadOtherParticipant(db, input.conversationId, input.senderId);
   if (!recipient) return { outcome: "no_recipient" };
+  if (!recipient.notifyOnMessage) return { outcome: "option_off" };
   if (!canSendWith(await loadBlockState(db, input.senderId, recipient.id))) return { outcome: "blocked" };
+  if (!(await isOpenForBoth(db, input.conversationId))) return { outcome: "request" };
   if (isUserWatchingConversation(input.conversationId, recipient.id)) return { outcome: "watching" };
   const key = `${recipient.id}:${input.conversationId}`;
   const last = lastPushAt.get(key);

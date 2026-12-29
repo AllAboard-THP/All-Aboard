@@ -1272,6 +1272,7 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
     missionApplications: count("missionApplications"),
     missionDeliverables: count("missionDeliverables"),
     missionAnswers: count("missionAnswers"),
+    messageRequests: count("messageRequests"),
   };
 }
 

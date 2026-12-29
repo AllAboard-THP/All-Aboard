@@ -22,6 +22,7 @@ import {
   type PushSender,
 } from "../services/push";
 import { ensureMigrated } from "../test/ensure-migrated.js";
+import { openConversation } from "../test/open-conversation.js";
 
 describe("push endpoint allowlist (#241 lot 3)", () => {
   it("accepts the browsers' push services over https only", () => {
@@ -88,7 +89,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)("chat web push (data
     const alice = await createUser("alice");
     const bob = await createUser("bob");
     const conv = await app.inject({ method: "POST", url: "/conversations", headers: auth(alice), payload: { recipientId: bob.id } });
-    return { alice, bob, conversationId: (JSON.parse(conv.payload) as { item: { id: string } }).item.id };
+    const conversationId = (JSON.parse(conv.payload) as { item: { id: string } }).item.id;
+    await openConversation(db, conversationId);
+    return { alice, bob, conversationId };
   }
 
   beforeAll(async () => {

@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type {
   AdminChatReport,
@@ -8,7 +9,13 @@ import type {
 } from "@allaboard/types";
 
 import type { AppDatabase } from "../db/client.js";
-import { chatReports, messages, userBlocks, users } from "../db/schema.js";
+import {
+  chatReports,
+  conversationParticipants,
+  messages,
+  userBlocks,
+  users,
+} from "../db/schema.js";
 import { getMediaStorage } from "../lib/media-storage/index.js";
 import { withdrawMissionApplicationsBetween } from "../lib/missions-query.js";
 import { withdrawApplicationsBetween } from "../lib/project-spots.js";
@@ -116,6 +123,7 @@ export async function blockUser(
   blockerId: string,
   blockedId: string,
 ): Promise<void> {
+  const theirs = alias(conversationParticipants, "theirs");
   await db.transaction(async (tx) => {
     await tx
       .insert(userBlocks)
@@ -126,6 +134,23 @@ export async function blockUser(
     await withdrawApplicationsBetween(tx, blockerId, blockedId);
     // Missions too. A participant already accepted stays.
     await withdrawMissionApplicationsBetween(tx, blockerId, blockedId);
+    // A message request waiting for the blocker is set aside with the ignored ones.
+    await tx
+      .update(conversationParticipants)
+      .set({ requestState: "ignored", updatedAt: new Date() })
+      .where(
+        and(
+          eq(conversationParticipants.userId, blockerId),
+          eq(conversationParticipants.requestState, "pending"),
+          inArray(
+            conversationParticipants.conversationId,
+            tx
+              .select({ id: theirs.conversationId })
+              .from(theirs)
+              .where(eq(theirs.userId, blockedId)),
+          ),
+        ),
+      );
   });
 }
 
