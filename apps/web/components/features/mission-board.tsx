@@ -28,6 +28,7 @@ import {
 import { Textarea } from "@allaboard/ui/components/textarea";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { ApplicantProofs, countsMissions } from "@/components/features/mission-proofs";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatShortDateTime } from "@/lib/format-datetime";
@@ -291,6 +292,9 @@ function ApplicantRow({
           </>
         }
       >
+        {application.proofs ?
+          <ApplicantProofs proofs={application.proofs} folded={application.status !== "pending"} />
+        : null}
         <RowText className="mt-1 whitespace-pre-line">{application.message}</RowText>
         {application.validation?.comment ?
           <RowText className="mt-1">{t("commentQuote", { comment: application.validation.comment })}</RowText>
@@ -389,6 +393,9 @@ function AuthoredMissionCard({
           ))}
         </Rows>
       }
+      {applications.some((one) => one.status === "pending" && countsMissions(one.proofs)) ?
+        <PanelNote className="text-meta">{tMissions("proofs.missionsNote")}</PanelNote>
+      : null}
 
       {!closed ?
         <div className="inset-rule flex flex-wrap items-center gap-2 px-(--gutter) py-3">

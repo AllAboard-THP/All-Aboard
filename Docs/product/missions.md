@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections) and 3 (public page) built.** **Specified, not built** (2026-12-29): slices 4 to 6, proofs next to applications, counts and notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page) and 4 (proofs next to applications) built.** **Specified, not built** (2026-12-29): slices 5 and 6, counts and notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -242,7 +242,7 @@ Today only `status` counts, so a mission that is full or over still takes applic
 - Share metadata: mission title, then the first 200 characters of the description on one line. No author name, as decided for projects. The share image is the one of projects without a cover, with the title and the type.
 - `noindex` (decision 13). `/missions`, the list, still needs a session.
 
-### Slice 4 — Proofs next to each application
+### Slice 4 — Proofs next to each application (built)
 
 **What the author sees**, under the applicant's name and above their message:
 
@@ -264,7 +264,9 @@ Today only `status` counts, so a mission that is full or over still takes applic
 - **Sources are never added together**, as decided for resources (decision 15 of [resource-votes.md](resource-votes.md)) and for projects. The first line counts peer +1s only: a skill counts when it has one, and "4 people" are distinct people over the wanted skills.
 - "1 validated mission" next to a skill means that a validated mission asked for it, not that its author vouched for the skill. The help text says so. A validation that names skills is an idea for a later lot.
 - Nothing for a skill: "Nothing on All-Aboard yet". It does not mean that they do not know it, and the text must not suggest it.
-- A mission with no skills shows the missions and the total of projects only.
+- A mission with no skills shows the missions and the projects, whatever their skills.
+- A participant already validated on this mission does not get it as a proof: the author learns nothing from it.
+- Once the author has answered, the detail folds behind "See the proofs".
 - Each name, comment and proof on Intuition is one click away, on the profile.
 - **No score, no rank, no sorting or filtering by proofs.** Applications stay in the order they arrived. The author reads facts and decides. Beyond the red lines of [monetization-ideas.md](../vision/monetization-ideas.md), an AI system meant to filter applications or evaluate candidates is high-risk under the EU AI Act ([Annex III, point 4](https://artificialintelligenceact.eu/annex/3/)). To check with a lawyer before any automatic ranking.
 
@@ -331,7 +333,7 @@ An answer is unseen when `decided_at`, or the date of the active validation, is 
 | `GET /users/:id/experiences` | 2 | For a hidden mission, `mission` has only `kind`, and `hidden: true` |
 | `GET /missions/:id` | 3 | Public. `applicationCount` becomes optional, for the author only, here and in the list |
 | `GET /me/missions` | 4 | Each application gains `proofs?` on `open` and `in_progress` missions |
-| `GET /missions/:id` | 4 | Gains `viewerProofs?`: with a session, not the author, applications open |
+| `GET /missions/:id` | 4 | Gains `viewerProofs?`: with a session, not the author, applications open, and no application sent yet |
 | `GET /me/badges` | 5 | Gains `missionApplications`, `missionDeliverables`, `missionAnswers` |
 | `POST /me/mission-applications/seen` | 5 | Marks the answers as seen. **204** |
 | `PATCH /users/me` | 6 | `notifyOnMission` |

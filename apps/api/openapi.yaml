@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.44.0
+  version: 0.45.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -9525,6 +9525,89 @@ components:
               format: uuid
             status:
               $ref: "#/components/schemas/MissionApplicationStatus"
+        viewerProofs:
+          description: Sur `GET /missions/{id}`, pour un membre qui peut candidater — ce que l'auteur verra
+          allOf:
+            - $ref: "#/components/schemas/MissionProofs"
+
+    MissionProofs:
+      type: object
+      description: |
+        Ce que le profil public montre déjà, pour les compétences demandées (tranche 4). Des faits, jamais
+        de note ni de classement : les sources ne sont pas additionnées.
+      required: [skills, skillsWithPeers, peers, missions, projects]
+      properties:
+        skills:
+          type: array
+          description: Une ligne par compétence demandée
+          items:
+            type: object
+            required: [skill, peers, projectVoters, missions]
+            properties:
+              skill:
+                $ref: "#/components/schemas/Skill"
+              peers:
+                type: integer
+                description: "+1 de pairs actifs"
+              projectVoters:
+                type: integer
+                description: Membres distincts qui la soutiennent via ses projets
+              missions:
+                type: integer
+                description: Missions validées qui la demandaient
+        skillsWithPeers:
+          type: integer
+        peers:
+          type: integer
+          description: Personnes distinctes derrière les +1 de pairs
+        missions:
+          type: object
+          required: [total, latest]
+          properties:
+            total:
+              type: integer
+            latest:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                description: Une mission masquée par la modération n'a ni `id` ni `title`.
+                required: [author, validatedAt]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  hidden:
+                    type: boolean
+                    enum: [true]
+                  author:
+                    $ref: "#/components/schemas/MissionPerson"
+                  validatedAt:
+                    type: string
+                    format: date-time
+        projects:
+          type: object
+          description: Projets avec une compétence demandée, ou tous si la mission n'en demande aucune
+          required: [total, best]
+          properties:
+            total:
+              type: integer
+            best:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                required: [id, title]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  repoProof:
+                    $ref: "#/components/schemas/RepoProof"
 
     MissionsResponse:
       type: object
@@ -9681,6 +9764,10 @@ components:
           format: date-time
         validation:
           $ref: "#/components/schemas/MissionValidation"
+        proofs:
+          description: Sur `GET /me/missions` seulement, tant que la mission est `open` ou `in_progress`
+          allOf:
+            - $ref: "#/components/schemas/MissionProofs"
 
     MissionApplicationResponse:
       type: object

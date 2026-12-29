@@ -1608,6 +1608,8 @@ export type Mission = {
   createdAt: string;
   updatedAt: string;
   viewerApplication?: MissionViewerApplication;
+  /** On `GET /missions/:id`, for a member who can apply: what the author will see. */
+  viewerProofs?: MissionProofs;
 };
 
 export type MissionsResponse = {
@@ -1654,6 +1656,38 @@ export type MissionValidation = {
   proof?: ExperienceProof;
 };
 
+/**
+ * What All-Aboard knows of a member for the skills a mission wants (missions.md,
+ * slice 4). Everything is public on their profile. Facts, never a score: the
+ * sources are not added together.
+ */
+export type MissionProofs = {
+  /** One per skill of the mission, in the order the mission lists them. */
+  skills: {
+    skill: Skill;
+    /** Active peer +1s. */
+    peers: number;
+    /** Distinct members vouching for it through their projects. */
+    projectVoters: number;
+    /** Validated missions that wanted this skill. */
+    missions: number;
+  }[];
+  /** Skills with at least one peer +1, and distinct people who gave them. */
+  skillsWithPeers: number;
+  peers: number;
+  /** Validated missions, whatever their skills: the total and the 3 latest. */
+  missions: {
+    total: number;
+    latest: (
+      | { id: string; title: string; author: MissionPerson; validatedAt: string; hidden?: undefined }
+      /** Hidden by moderation: it counts, without its title or a link. */
+      | { hidden: true; author: MissionPerson; validatedAt: string }
+    )[];
+  };
+  /** Projects with a wanted skill, or all of them when the mission has none. */
+  projects: { total: number; best: { id: string; title: string; repoProof?: RepoProof }[] };
+};
+
 /** Visible to the mission's author and to the applicant only. */
 export type MissionApplication = {
   id: string;
@@ -1665,6 +1699,8 @@ export type MissionApplication = {
   decidedAt?: string;
   createdAt: string;
   validation?: MissionValidation;
+  /** On the author's board, while the mission is open or in progress. */
+  proofs?: MissionProofs;
 };
 
 export type CreateMissionApplicationBody = {

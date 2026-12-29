@@ -1347,7 +1347,28 @@
       "showCta": "Show it again"
     },
     "signInToApply": "Sign in to apply",
-    "shareHint": "Anyone can read this mission, even without an account. Share its link to find applicants."
+    "shareHint": "Anyone can read this mission, even without an account. Share its link to find applicants.",
+    "proofs": {
+      "summary": "{count} of the {total} wanted {total, plural, one {skill} other {skills}} {count, plural, one {has} other {have}} a +1, from {peers, plural, one {# person} other {# people}}",
+      "summaryNone": "No +1 on the wanted skills yet",
+      "colon": ": ",
+      "peers": "{count, plural, one {+1 from # peer} other {+1 from # peers}}",
+      "projectVoters": "{count, plural, one {# person through their projects} other {# people through their projects}}",
+      "skillMissions": "{count, plural, one {# validated mission} other {# validated missions}}",
+      "nothingYet": "nothing on All-Aboard yet",
+      "missions": "{count, plural, one {# validated mission} other {# validated missions, the latest}}",
+      "mission": "<title></title>, by {author} ({date})",
+      "hiddenMission": "mission removed by moderation, by {author} ({date})",
+      "matchingProjects": "{count, plural, one {# project with these skills} other {# projects with these skills}}",
+      "projects": "{count, plural, one {# project} other {# projects}}",
+      "badge": "({badge})",
+      "nobodyYet": "Nothing on All-Aboard for this mission yet. It does not mean that they cannot do it.",
+      "show": "See the proofs",
+      "missionsNote": "Next to a skill, “validated mission” means that the mission wanted it. Its author validated the work, not each skill.",
+      "ownTitle": "What the author will see next to your message",
+      "ownHint": "All of it is already public on your profile. Nothing is scored or ranked.",
+      "ownNothing": "Nothing for this mission yet. A member you helped can give you a +1 on <profile>your profile</profile>. You can apply all the same."
+    }
   },
   "memberSigning": {
     "pending": "{count, plural, one {# validation is not confirmed yet.} other {# validations are not confirmed yet.}} They already count here.",
