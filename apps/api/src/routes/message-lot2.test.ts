@@ -22,6 +22,7 @@ import {
 } from "../services/chat-broadcast";
 import { insertMessage } from "../services/conversations";
 import { ensureMigrated } from "../test/ensure-migrated.js";
+import { openConversation } from "../test/open-conversation.js";
 
 const seedPassword =
   process.env.DEV_SEED_PASSWORD?.trim() ||
@@ -70,6 +71,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       const bob = await createUser("bob");
       const conv = await call(alice, "POST", "/conversations", { recipientId: bob.id });
       const conversationId = (JSON.parse(conv.payload) as { item: { id: string } }).item.id;
+      await openConversation(db, conversationId);
       return { alice, bob, conversationId, base: `/conversations/${conversationId}/messages` };
     }
 

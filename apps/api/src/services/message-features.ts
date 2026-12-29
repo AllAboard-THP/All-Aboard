@@ -49,7 +49,7 @@ function excerptOf(text: string | null): string | undefined {
 
 /** Excerpts of the quoted messages, by id. */
 export async function loadReplyExcerpts(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   ids: string[],
 ): Promise<Map<string, ChatMessageReplyExcerpt>> {
   const unique = [...new Set(ids)];
@@ -77,7 +77,7 @@ export async function loadReplyExcerpts(
 
 /** Reactions per message, with `mine` for the viewer, in picker order. */
 export async function loadReactions(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   messageIds: string[],
   viewerId: string | undefined,
 ): Promise<Map<string, ChatMessageReaction[]>> {
@@ -122,7 +122,7 @@ export async function loadReactions(
  * Deleted messages keep neither.
  */
 export async function enrichChatMessages(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   items: ChatMessage[],
   rows: MessageRow[],
   viewerId: string | undefined,

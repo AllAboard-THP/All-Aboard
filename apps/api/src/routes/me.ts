@@ -18,6 +18,7 @@ import {
 } from "../lib/mission-counts.js";
 import { countInvitations } from "../lib/project-team.js";
 import { countUnreadMessagesForUser } from "../services/conversations.js";
+import { countMessageRequests } from "../services/message-requests.js";
 
 export function registerMeRoutes(
   app: FastifyInstance,
@@ -72,6 +73,7 @@ export function registerMeRoutes(
         missionApplications,
         missionDeliverables,
         missionAnswers,
+        messageRequests,
       ] = await Promise.all([
         countUnreadMessagesForUser(db, authUser.id),
         countAnsweredHelpRequestsForAuthor(db, authUser.id),
@@ -81,6 +83,7 @@ export function registerMeRoutes(
         countMissionApplicationsToAnswer(db, authUser.id),
         countMissionDeliverables(db, authUser.id),
         unseenMissionAnswers(db, authUser.id).then((ids) => ids.size),
+        countMessageRequests(db, authUser.id),
       ]);
       return {
         unreadMessages,
@@ -91,6 +94,7 @@ export function registerMeRoutes(
         missionApplications,
         missionDeliverables,
         missionAnswers,
+        messageRequests,
       };
     },
   );

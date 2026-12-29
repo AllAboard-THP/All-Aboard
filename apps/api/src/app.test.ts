@@ -32,6 +32,7 @@ import {
 import { processPendingSummaryEvents } from "./services/ai-summary-worker";
 import { isOpenApiDocsEnabled } from "./openapi";
 import { MESSAGE_AUDIO_MAX_BYTES } from "./services/message-media-upload-rules.js";
+import { openConversation } from "./test/open-conversation.js";
 
 function buildMultipartMessagePayload(
   fields: Record<string, string>,
@@ -1564,6 +1565,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         missionApplications: 0,
         missionDeliverables: 0,
         missionAnswers: 0,
+        messageRequests: 0,
       });
 
       const anonymous = await app.inject({ method: "GET", url: "/me/badges" });
@@ -1991,6 +1993,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         item: { id: string; otherParticipant: { id: string; displayName: string } };
       };
       expect(conv.item.otherParticipant.id).toBe(aliceId);
+      await openConversation(db, conv.item.id);
 
       const msgRes = await app.inject({
         method: "POST",
@@ -2066,6 +2069,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         missionApplications: 0,
         missionDeliverables: 0,
         missionAnswers: 0,
+        messageRequests: 0,
       });
 
       const readRes = await app.inject({
@@ -2116,6 +2120,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         missionApplications: 0,
         missionDeliverables: 0,
         missionAnswers: 0,
+        messageRequests: 0,
       });
 
       const historyRes = await app.inject({
@@ -2172,6 +2177,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         const conv = JSON.parse(createConvRes.payload) as {
           item: { id: string };
         };
+        await openConversation(db, conv.item.id);
 
         const audioPayload = buildMultipartMessagePayload(
           {
@@ -2300,6 +2306,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         const conv = JSON.parse(createConvRes.payload) as {
           item: { id: string };
         };
+        await openConversation(db, conv.item.id);
 
         const oversizePayload = buildMultipartMessagePayload(
           {

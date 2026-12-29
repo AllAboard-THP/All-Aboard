@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 
 const loginPassword =
   process.env.MVP_LOGIN_PASSWORD ?? "ci-test-login-password";
@@ -24,18 +24,35 @@ async function fetchUserId(
   return me.userId;
 }
 
+/**
+ * Bob's conversation with Alice, whom she has already accepted: without that, his
+ * first message would wait as a request.
+ */
+async function bobWritesTo(request: APIRequestContext, aliceId: string): Promise<string> {
+  const as = async (email: string) =>
+    expect(
+      (await request.post("/api/auth/login", { data: { email, password: loginPassword } })).ok(),
+    ).toBeTruthy();
+  await as("bob@dev.local");
+  const opened = await request.post("/api/conversations", { data: { recipientId: aliceId } });
+  expect(opened.ok()).toBeTruthy();
+  const { item } = (await opened.json()) as { item: { id: string } };
+  await as("alice@dev.local");
+  const accepted = await request.patch(`/api/conversations/${item.id}/request`, {
+    data: { status: "accepted" },
+  });
+  // 409: an earlier test accepted it.
+  expect([200, 409]).toContain(accepted.status());
+  await as("bob@dev.local");
+  return item.id;
+}
+
 test.describe("chat — inbox et thread REST", () => {
   test("bob envoie un message et alice voit le badge non lu", async ({
     page,
   }) => {
     const aliceId = await fetchUserId(page, "alice@dev.local");
-    await login(page, "bob@dev.local");
-
-    const convRes = await page.request.post("/api/conversations", {
-      data: { recipientId: aliceId },
-    });
-    expect(convRes.ok()).toBeTruthy();
-    const conv = (await convRes.json()) as { item: { id: string } };
+    const conv = { item: { id: await bobWritesTo(page.request, aliceId) } };
 
     const messageBody = `Message E2E chat ${Date.now()}`;
     await page.goto(`/messages/${conv.item.id}`);
@@ -64,13 +81,7 @@ test.describe("chat — inbox et thread REST", () => {
     page,
   }) => {
     const aliceId = await fetchUserId(page, "alice@dev.local");
-    await login(page, "bob@dev.local");
-
-    const convRes = await page.request.post("/api/conversations", {
-      data: { recipientId: aliceId },
-    });
-    expect(convRes.ok()).toBeTruthy();
-    const conv = (await convRes.json()) as { item: { id: string } };
+    const conv = { item: { id: await bobWritesTo(page.request, aliceId) } };
 
     const upload = await page.request.post(
       `/api/conversations/${conv.item.id}/messages`,
@@ -122,13 +133,7 @@ test.describe("chat — inbox et thread REST", () => {
     page,
   }) => {
     const aliceId = await fetchUserId(page, "alice@dev.local");
-    await login(page, "bob@dev.local");
-
-    const convRes = await page.request.post("/api/conversations", {
-      data: { recipientId: aliceId },
-    });
-    expect(convRes.ok()).toBeTruthy();
-    const conv = (await convRes.json()) as { item: { id: string } };
+    const conv = { item: { id: await bobWritesTo(page.request, aliceId) } };
 
     await page.routeWebSocket(/\/conversations\/[^/]+\/ws/, async (ws) => {
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -192,17 +197,12 @@ async function holdRequests(page: Page, url: string) {
 async function aliceWithBobWriting(page: Page, browser: Browser) {
   const aliceId = await fetchUserId(page, "alice@dev.local");
   const bob = await browser.newPage();
-  await login(bob, "bob@dev.local");
-  const convRes = await bob.request.post("/api/conversations", {
-    data: { recipientId: aliceId },
-  });
-  expect(convRes.ok()).toBeTruthy();
-  const { item } = (await convRes.json()) as { item: { id: string } };
+  const conversationId = await bobWritesTo(bob.request, aliceId);
   return {
-    conversationId: item.id,
+    conversationId,
     /** Returns the message, with its BFF path to edit or delete it as Bob. */
     async bobSends(body: string, replyToMessageId?: string) {
-      const messages = `/api/conversations/${item.id}/messages`;
+      const messages = `/api/conversations/${conversationId}/messages`;
       const res = await bob.request.post(messages, { data: { body, replyToMessageId } });
       expect(res.ok()).toBeTruthy();
       const { item: message } = (await res.json()) as { item: { id: string } };

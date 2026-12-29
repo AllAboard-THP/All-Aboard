@@ -139,6 +139,11 @@ export const createConversationBodySchema = z.object({
   helpRequestId: z.string().uuid().optional(),
 });
 
+/** connections.md, slice 1: the recipient's answer to a message request. */
+export const updateConversationRequestBodySchema = z
+  .object({ status: z.enum(["accepted", "ignored"]) })
+  .strict();
+
 export const createMessageBodySchema = z.object({
   body: z.string().min(1).max(10_000),
   /** #241 lot 2: reply to a message of the same conversation. */

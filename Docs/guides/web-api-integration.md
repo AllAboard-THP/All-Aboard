@@ -302,6 +302,27 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 
 While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
 
+### Message requests
+
+Product: [connections.md](../product/connections.md) (slice 1). OpenAPI 0.49.0.
+
+A first message to someone who has not dealt with the sender waits as a **request**. The rule ("the recipient acted first") is in `apps/api/src/services/message-requests.ts`.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `PATCH /conversations/:id/request` | Recipient | `{ status: "accepted" \| "ignored" }`. Returns `{ requestState }`. **403** `blocked` (accepting while a block holds); **409** `request_not_pending`. An ignored request can still be accepted |
+| `GET /conversations` | Participant | Accepted conversations and waiting requests; `?requests=ignored` for the ones set aside. A conversation without a message left is not a request |
+| `POST /conversations/:id/messages` | Sender | As a request: one text message until there is an answer (**403** `request_pending`), **400** `request_text_only`, `request_too_long` (500 characters), **429** `rate_limited` (10 requests in 24 hours). A recipient who writes accepts |
+
+`GET /conversations` items and `GET …/messages` carry:
+
+- `requestState`, the viewer's own answer: `accepted`, `pending` or `ignored`. The sender always reads `accepted`.
+- `context`, for the recipient: what the two share (`project`, `mission` or `help`).
+- `sendBlocker`, when `canSend` is false: `blocked` or `request_pending`.
+- `nextMessageIsRequest`: hide the attachments and limit the text.
+
+Until both have accepted, `peerLastReadAt`, `conversation.read` and `conversation.typing` are not sent, edits and reactions answer **403** `request_pending`, and nothing is pushed. The sender reads the same thing whether the request is unopened, read or ignored. The conversation socket pushes `{ type: "conversation.request_accepted", conversationId }` once it is accepted. `GET /me/badges` has `messageRequests`, and `unreadMessages` leaves requests out.
+
 ### Live chat channels (#241)
 
 | Socket | Token | Events |
@@ -321,7 +342,7 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 | `POST /me/push-subscriptions` | `PushSubscription.toJSON()` (`{ endpoint, expirationTime, keys: { p256dh, auth } }`; `expirationTime` is accepted and ignored). One row per endpoint, moved to the latest account that subscribes from that browser. **400** `push_endpoint_not_allowed` unless the endpoint is `https` on a known push service (FCM, Mozilla, Windows, Apple), so the API never posts to arbitrary URLs; **503** `push_disabled` |
 | `DELETE /me/push-subscriptions` | `{ endpoint }`, the viewer's own only. **204** |
 
-When a message, an annotation or a reply is created, the API pushes to the other participant's browsers unless: push is off, a block holds, they have that conversation open (a live socket on this API instance), or they got a push for that conversation less than 2 minutes ago. The payload is `{ type: "chat", conversationId, senderName, activity, messageKind, url }`, **never the text**. Subscriptions answered 404 or 410 by the push service are deleted.
+When a message, an annotation or a reply is created, the API pushes to the other participant's browsers unless: push is off, they turned `notifyOnMessage` off (`PATCH /users/me`, on at first), a block holds, the message waits as a request, they have that conversation open (a live socket on this API instance), or they got a push for that conversation less than 2 minutes ago. The payload is `{ type: "chat", conversationId, senderName, activity, messageKind, url }`, **never the text**. Subscriptions answered 404 or 410 by the push service are deleted.
 
 Missions use the same subscriptions ([missions.md](../product/missions.md#slice-6--push-notifications-built)). The API pushes when someone applies (to the author), an application is accepted or not selected (to the applicant, same payload for both), a deliverable link is added or changed (to the author) and work is validated (to the applicant), unless: push is off, the recipient turned `notifyOnMission` off (`PATCH /users/me`, on at first), the mission is hidden, a block holds, or they got a push for the same mission and event less than 15 minutes ago. The payload is `MissionPushPayload`: `{ type: "mission", missionId, missionTitle, event, actorName?, url }`, never a message, a comment or the answer.
 
