@@ -12,6 +12,7 @@ import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { GithubAccountCard } from "@/components/features/github-account-card";
+import { GoogleAccountCard } from "@/components/features/google-account-card";
 import { MemberAccountCard } from "@/components/features/member-account-card";
 import { PasskeyManager } from "@/components/features/passkey-manager";
 import { ProfileAvatarField } from "@/components/features/profile-avatar-field";
@@ -248,6 +249,7 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       </form>
 
       <PasskeyManager locale={locale} />
+      <GoogleAccountCard />
       <MemberAccountCard />
       <GithubAccountCard />
     </div>

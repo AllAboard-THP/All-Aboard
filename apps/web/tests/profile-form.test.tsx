@@ -14,6 +14,10 @@ vi.mock("@/components/features/member-account-card", () => ({
   MemberAccountCard: () => <div data-testid="member-account-card-stub" />,
 }));
 
+vi.mock("@/components/features/google-account-card", () => ({
+  GoogleAccountCard: () => <div data-testid="google-account-card-stub" />,
+}));
+
 vi.mock("@/components/features/github-account-card", () => ({
   GithubAccountCard: () => <div data-testid="github-account-card-stub" />,
 }));

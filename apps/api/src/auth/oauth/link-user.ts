@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm";
-import type { UserRole } from "@allaboard/types";
+import { and, eq, isNull } from "drizzle-orm";
+import type { GoogleLinkResult, UserRole } from "@allaboard/types";
 import type { AppDatabase } from "../../db/client.js";
 import { oauthAccounts, users } from "../../db/schema.js";
 import {
@@ -19,8 +19,15 @@ export type LinkGoogleUserResult = {
 
 export type LinkGoogleUserError =
   | "email_not_verified"
+  /** The address is on an account whose member never proved that it is theirs. */
+  | "account_exists"
   | "database_unavailable";
 
+/**
+ * Account of a Google sign-in: the one already linked, or a new one. An existing
+ * account with the same address is only linked when that address was proven:
+ * anyone can type an address at sign-up (ADR 0007).
+ */
 export async function linkGoogleUser(
   db: AppDatabase,
   profile: GoogleUserProfile,
@@ -44,7 +51,7 @@ export async function linkGoogleUser(
     const user = await loadUserById(db, linked[0].userId);
     if (!user) return "database_unavailable";
     return {
-      userId: user.email,
+      userId: user.id,
       role: user.role,
       cguAcceptedAt: user.cguAcceptedAt,
       isNewUser: false,
@@ -54,6 +61,7 @@ export async function linkGoogleUser(
   const email = profile.email.trim().toLowerCase();
   const existing = await loadUserByEmail(db, email);
   if (existing) {
+    if (!existing.emailVerifiedAt) return "account_exists";
     await db.insert(oauthAccounts).values({
       userId: existing.id,
       provider: GOOGLE_OAUTH_PROVIDER,
@@ -61,7 +69,7 @@ export async function linkGoogleUser(
       email,
     });
     return {
-      userId: existing.email,
+      userId: existing.id,
       role: existing.role,
       cguAcceptedAt: existing.cguAcceptedAt,
       isNewUser: false,
@@ -73,6 +81,7 @@ export async function linkGoogleUser(
     .insert(users)
     .values({
       email,
+      emailVerifiedAt: now,
       passwordHash: null,
       role: "student",
       fullName: profile.name?.trim() || null,
@@ -82,7 +91,6 @@ export async function linkGoogleUser(
     })
     .returning({
       id: users.id,
-      email: users.email,
       role: users.role,
       cguAcceptedAt: users.cguAcceptedAt,
     });
@@ -98,9 +106,80 @@ export async function linkGoogleUser(
   });
 
   return {
-    userId: row.email,
+    userId: row.id,
     role: row.role,
     cguAcceptedAt: row.cguAcceptedAt,
     isNewUser: true,
   };
+}
+
+/** Google account linked to a member, for their profile. */
+export async function readGoogleAccount(
+  db: Pick<AppDatabase, "select">,
+  userId: string,
+) {
+  const rows = await db
+    .select({
+      sub: oauthAccounts.providerAccountId,
+      email: oauthAccounts.email,
+      linkedAt: oauthAccounts.createdAt,
+    })
+    .from(oauthAccounts)
+    .where(
+      and(
+        eq(oauthAccounts.provider, GOOGLE_OAUTH_PROVIDER),
+        eq(oauthAccounts.userId, userId),
+      ),
+    )
+    .orderBy(oauthAccounts.createdAt)
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * Links Google to the account of a signed-in member, whatever its address. One
+ * Google account per member, one member per Google account.
+ */
+export async function connectGoogleAccount(
+  db: AppDatabase,
+  userId: string,
+  profile: GoogleUserProfile,
+): Promise<GoogleLinkResult> {
+  if (!profile.emailVerified) return "failed";
+  const email = profile.email.trim().toLowerCase();
+
+  return db.transaction(async (tx) => {
+    // Two connections of the same member wait for each other.
+    const [user] = await tx
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for("update");
+    if (!user) return "failed";
+
+    const current = await readGoogleAccount(tx, userId);
+    if (current) return current.sub === profile.sub ? "linked" : "failed";
+
+    const [row] = await tx
+      .insert(oauthAccounts)
+      .values({
+        userId,
+        provider: GOOGLE_OAUTH_PROVIDER,
+        providerAccountId: profile.sub,
+        email,
+      })
+      // One member per Google account: the unique index decides.
+      .onConflictDoNothing()
+      .returning({ id: oauthAccounts.id });
+    if (!row) return "already_linked";
+
+    if (user.email === email) {
+      const now = new Date();
+      await tx
+        .update(users)
+        .set({ emailVerifiedAt: now, updatedAt: now })
+        .where(and(eq(users.id, userId), isNull(users.emailVerifiedAt)));
+    }
+    return "linked";
+  });
 }

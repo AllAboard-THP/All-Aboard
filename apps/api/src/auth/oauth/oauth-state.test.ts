@@ -14,6 +14,11 @@ describe("oauth-state", () => {
     const state = createOAuthState(codeVerifier);
     const parsed = parseOAuthState(state);
     expect(parsed?.codeVerifier).toBe(codeVerifier);
+    expect(parsed?.linkUserId).toBeUndefined();
+    expect(parseOAuthState(createOAuthState(codeVerifier, "user-1"))).toEqual({
+      codeVerifier,
+      linkUserId: "user-1",
+    });
   });
 
   it("rejects tampered state", () => {

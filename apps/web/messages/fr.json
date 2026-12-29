@@ -185,7 +185,10 @@
     "noAccount": "Pas encore de compte ?",
     "registerLink": "S’inscrire",
     "backHome": "Retour à l’accueil",
-    "webauthnFailed": "Impossible d’utiliser la passkey sur cet appareil."
+    "webauthnFailed": "Impossible d’utiliser la passkey sur cet appareil.",
+    "googleAccountExistsTitle": "Cette adresse a déjà un compte",
+    "googleAccountExists": "Connectez-vous avec votre passkey, puis connectez Google depuis votre profil.",
+    "googleAccountNotMine": "Ce compte n’est pas le vôtre ? Contactez l’équipe pour récupérer votre adresse."
   },
   "nav": {
     "ariaLabel": "Navigation principale",
@@ -1774,6 +1777,19 @@
         "update_not_found": "Cette nouvelle n’existe plus."
       },
       "hideEarlier": "Masquer les nouvelles précédentes"
+    }
+  },
+  "googleAccount": {
+    "title": "Google",
+    "description": "Un autre moyen de se connecter à ce compte, en plus de votre passkey.",
+    "connect": "Connecter Google",
+    "connected": "Compte Google connecté.",
+    "connectedAs": "Compte connecté : {email}",
+    "result": {
+      "linked": "Google est connecté. Vous pouvez maintenant l’utiliser pour vous connecter.",
+      "denied": "Pas de confirmation sur Google : rien n’a changé.",
+      "already_linked": "Ce compte Google est déjà connecté à un autre membre d’All-Aboard.",
+      "failed": "La connexion à Google n’a pas abouti. Il faut recommencer."
     }
   },
   "githubAccount": {
