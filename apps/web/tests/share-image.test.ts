@@ -1,7 +1,7 @@
-import type { Project } from "@allaboard/types";
+import type { Mission, Project } from "@allaboard/types";
 import { describe, expect, it } from "vitest";
 
-import { drawableText, projectShareImage, requestOrigin } from "@/lib/share-image";
+import { drawableText, missionShareImage, projectShareImage, requestOrigin } from "@/lib/share-image";
 
 const origin = (values: Record<string, string>) =>
   requestOrigin({ get: (name) => values[name] ?? null });
@@ -35,6 +35,23 @@ describe("requestOrigin", () => {
     for (const host of ["evil.example/path", "user@evil.example", "a b", "x?y", ""]) {
       expect(origin({ host }), host).toBeNull();
     }
+  });
+});
+
+describe("missionShareImage", () => {
+  it("changes address with the text and the language", () => {
+    const mission = {
+      id: "m-1",
+      title: "Booking form",
+      updatedAt: "2026-12-29T10:00:00.000Z",
+    } as Mission;
+    expect(missionShareImage(mission, "https://allaboard.fr", "en")).toEqual({
+      url: `https://allaboard.fr/api/missions/m-1/share-image?locale=en&v=${Date.parse(mission.updatedAt)}`,
+      width: 1200,
+      height: 630,
+      type: "image/png",
+      alt: "Booking form",
+    });
   });
 });
 

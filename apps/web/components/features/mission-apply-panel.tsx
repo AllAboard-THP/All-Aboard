@@ -10,15 +10,19 @@ import { Button } from "@allaboard/ui/components/button";
 import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
+import { OwnProofs } from "@/components/features/mission-proofs";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
+import { shownApplicationStatus } from "@/lib/mission-application-status";
 import { applyToMission, withdrawMyApplication } from "@/lib/mission-client";
+import { useMissionClosedReason } from "@/lib/use-mission-closed-reason";
 
 const MESSAGE_MAX = 2000;
 
 type Props = {
   mission: Mission;
   viewerId: string;
+  signedIn?: boolean;
 };
 
 function useErrorText(error: unknown): string | null {
@@ -31,7 +35,7 @@ function useErrorText(error: unknown): string | null {
 }
 
 /** Apply, see one's application status, or (for the author) jump to the board. */
-export function MissionApplyPanel({ mission, viewerId }: Props) {
+export function MissionApplyPanel({ mission, viewerId, signedIn = true }: Props) {
   const t = useTranslations("missions");
   const router = useRouter();
   const [message, setMessage] = useState("");
@@ -47,7 +51,10 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
     mutationFn: () => withdrawMyApplication(mission.id),
     onSuccess: () => router.refresh(),
   });
-  const applyError = useErrorText(apply.error);
+  const refusal = useErrorText(apply.error);
+  const blocked = apply.error instanceof ApiRequestError && apply.error.code === "blocked";
+  const applyError = blocked ? t("applyBlocked") : refusal;
+  const closedReason = useMissionClosedReason(mission);
   const withdrawError = useErrorText(withdraw.error);
 
   if (mission.author.id === viewerId) {
@@ -72,7 +79,7 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
       <div className="flex flex-col gap-3" data-testid="mission-application-status">
         <p className="m-0 text-sm">
           {t("yourApplication", {
-            status: t(`applicationStatus.${application.status}`),
+            status: t(`applicationStatus.${shownApplicationStatus(mission, application.status)}`),
           })}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -99,11 +106,26 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
     );
   }
 
-  if (mission.status !== "open") {
+  if (!mission.applicationsOpen) {
     return (
       <p className="m-0 text-sm text-muted-foreground" data-testid="mission-closed">
-        {t("applicationsClosed")}
+        {closedReason}
       </p>
+    );
+  }
+
+  if (!signedIn) {
+    return (
+      <div>
+        <Button asChild>
+          <Link
+            href={`/login?returnTo=${encodeURIComponent(`/missions/${mission.id}`)}`}
+            data-testid="mission-sign-in"
+          >
+            {t("signInToApply")}
+          </Link>
+        </Button>
+      </div>
     );
   }
 
@@ -116,6 +138,9 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
         if (message.trim()) apply.mutate();
       }}
     >
+      {mission.viewerProofs ?
+        <OwnProofs proofs={mission.viewerProofs} viewerId={viewerId} />
+      : null}
       <Label htmlFor="mission-apply-message" className="text-heading mb-1.5">
         {t("applyLabel")}
       </Label>

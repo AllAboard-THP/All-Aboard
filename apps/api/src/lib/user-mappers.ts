@@ -42,6 +42,7 @@ export function rowToUserProfile(
     cguAcceptedAt: row.cguAcceptedAt?.toISOString(),
     notifyOnComment: row.notifyOnComment,
     notifyOnMessage: row.notifyOnMessage,
+    notifyOnMission: row.notifyOnMission,
     certificationTags: row.certificationTags,
     competenceSubjects:
       competenceSubjects.length > 0 ? competenceSubjects : undefined,

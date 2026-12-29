@@ -23,7 +23,7 @@ Accepted — 2026-05-28 (MVP implementation: `users` table, hash login, dev/CI s
 - Drizzle migration `0001_users.sql` + `db:seed` script.
 - ADR 0001 remains valid for transport (cookie, BFF, Bearer).
 - `MVP_MENTOR_USER_IDS`: obsolete for role when DB is available (role read from `users.role`).
-- THP SSO: supplementary ADR if OAuth required.
+- THP SSO: supplementary ADR if OAuth required. Done for Google: [ADR 0007](0007-oauth-google-sso.md). An address given to `POST /auth/register` is not verified, so Google cannot open that account until the member connects it from their profile.
 
 ## Alternatives not chosen (for now)
 

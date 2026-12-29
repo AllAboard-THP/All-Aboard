@@ -23,15 +23,21 @@ type OAuthStatePayload = {
   cv: string;
   n: string;
   exp: number;
+  /** Member who connects Google from their profile. Absent for a sign-in. */
+  uid?: string;
 };
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 
-export function createOAuthState(codeVerifier: string): string {
+export function createOAuthState(
+  codeVerifier: string,
+  linkUserId?: string,
+): string {
   const payload: OAuthStatePayload = {
     cv: codeVerifier,
     n: randomBytes(16).toString("base64url"),
     exp: Date.now() + STATE_TTL_MS,
+    ...(linkUserId ? { uid: linkUserId } : {}),
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = createHmac("sha256", jwtSecret())
@@ -42,7 +48,7 @@ export function createOAuthState(codeVerifier: string): string {
 
 export function parseOAuthState(
   state: string,
-): { codeVerifier: string } | null {
+): { codeVerifier: string; linkUserId?: string } | null {
   const dot = state.lastIndexOf(".");
   if (dot <= 0) return null;
   const encoded = state.slice(0, dot);
@@ -65,7 +71,7 @@ export function parseOAuthState(
     ) {
       return null;
     }
-    return { codeVerifier: payload.cv };
+    return { codeVerifier: payload.cv, linkUserId: payload.uid };
   } catch {
     return null;
   }

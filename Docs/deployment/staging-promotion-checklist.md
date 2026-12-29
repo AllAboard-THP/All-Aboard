@@ -43,15 +43,15 @@ Setup and checks: [message-media-storage.md](message-media-storage.md#cloudflare
 - [x] staging: same with `allaboard-media-staging` on the staging API (promotion #202; deploy log 2026-11-25, manual checks confirmed 2026-12-18: narrated screen recording, live annotations, upload above 50 MB)
 
 - [ ] dev: `AVATAR_PUBLIC_BASE_URL=https://api-dev.allaboard.fr/uploads/avatars` set on the API; deploy log shows `avatars: upload on`; a photo added on `/profile` shows on the public profile and survives a redeploy
-- [ ] staging: same with `https://api-staging.allaboard.fr/uploads/avatars`, set before the promotion
+- [x] staging: same with `https://api-staging.allaboard.fr/uploads/avatars`, set before the promotion ([#316](https://github.com/AllAboard-THP/All-Aboard/pull/316)). Deploy log 2026-12-28; a profile photo and a project cover checked by hand the same day. Not checked after a redeploy yet
 
 ## AI help for the project form
 
 Setup: [dokploy-instance.md](dokploy-instance.md#agent-dev-and-staging). Without it, the form has no button and the rest works.
 
 - [x] dev: key on the Agent, `AGENT_URL` on the API; a suggestion asked from the form (2026-12-28)
-- [ ] staging: `ANTHROPIC_API_KEY` on the Agent, from a workspace of its own with a monthly spend limit; `AGENT_URL=http://allaboard-agent-staging-4kg7be:4100` on the API; both set before the promotion
-- [ ] staging, after the promotion: the Agent logs `agent listening`, and a suggestion asked from the form logs `project suggestion ok`
+- [x] staging: `ANTHROPIC_API_KEY` on the Agent, from a workspace of its own with a monthly spend limit; `AGENT_URL=http://allaboard-agent-staging-4kg7be:4100` on the API; both set before the promotion
+- [x] staging, after the promotion ([#316](https://github.com/AllAboard-THP/All-Aboard/pull/316)): the Agent logs `agent listening`, and a suggestion asked from the form logs `project suggestion ok` (2026-12-28)
 
 ## Verified GitHub repositories (optional)
 
