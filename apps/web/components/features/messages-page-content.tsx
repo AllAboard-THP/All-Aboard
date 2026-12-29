@@ -100,6 +100,7 @@ export async function MessagesPageContent({
             <MessagesInbox
               items={inboxItems}
               selectedId={selectedConversationId}
+              selectedState={messages?.requestState}
               locale={locale}
             />
           )}
@@ -143,6 +144,10 @@ export async function MessagesPageContent({
                 }
                 blockedByMe={messages?.blockedByMe ?? selectedItem?.blockedByMe ?? false}
                 canSend={messages?.canSend ?? selectedItem?.canSend ?? true}
+                requestState={messages?.requestState}
+                requestContext={messages?.context}
+                sendBlocker={messages?.sendBlocker}
+                nextMessageIsRequest={messages?.nextMessageIsRequest}
                 peerLastReadAt={messages?.peerLastReadAt}
                 focusMessageId={focusMessageId}
                 hasOlder={messages?.hasOlder ?? false}

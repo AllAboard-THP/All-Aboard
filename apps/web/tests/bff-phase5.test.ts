@@ -87,7 +87,7 @@ describe("BFF Phase 5 (W-P2-05)", () => {
     it("returns 401 missing_token when no cookie", async () => {
       mockNoToken();
 
-      const res = await conversationsGet();
+      const res = await conversationsGet(new Request("http://localhost/api/conversations"));
       expect(res.status).toBe(401);
       expect(fetchMock).not.toHaveBeenCalled();
     });
@@ -101,7 +101,7 @@ describe("BFF Phase 5 (W-P2-05)", () => {
         }),
       );
 
-      const res = await conversationsGet();
+      const res = await conversationsGet(new Request("http://localhost/api/conversations"));
       expect(res.status).toBe(200);
       expect(fetchMock).toHaveBeenCalledWith(
         "http://api.test:4000/conversations",
@@ -124,7 +124,7 @@ describe("BFF Phase 5 (W-P2-05)", () => {
         }),
       );
 
-      const res = await conversationsGet();
+      const res = await conversationsGet(new Request("http://localhost/api/conversations"));
       expect(res.status).toBe(502);
     });
 
@@ -137,7 +137,7 @@ describe("BFF Phase 5 (W-P2-05)", () => {
         }),
       );
 
-      const res = await conversationsGet();
+      const res = await conversationsGet(new Request("http://localhost/api/conversations"));
       expect(res.status).toBe(403);
     });
   });

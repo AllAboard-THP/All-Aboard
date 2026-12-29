@@ -1,6 +1,12 @@
 "use client";
 
-import type { ChatMessage } from "@allaboard/types";
+import type {
+  ChatMessage,
+  ConversationRequestFields,
+  ConversationRequestState,
+  ConversationSendBlocker,
+  SharedContext,
+} from "@allaboard/types";
 import type { RecordedMedia } from "@allaboard/ui/hooks/media-recorder";
 import { Button } from "@allaboard/ui/components/button";
 import { cn } from "@allaboard/ui/lib/utils";
@@ -24,6 +30,7 @@ import {
   type ChatReactionChoice,
   type ChatReplyView,
 } from "@allaboard/ui/patterns/chat-message-extras";
+import { ChatRequestNote, ChatRequestPanel } from "@allaboard/ui/patterns/chat-request";
 import {
   ChatBlockedNotice,
   ChatConversationMenu,
@@ -58,6 +65,12 @@ import {
   sendChatMediaMessage,
   sendChatMessage,
 } from "@/lib/chat-client";
+import {
+  MESSAGE_REQUEST_MAX_LENGTH,
+  answerMessageRequest,
+  parseRequestAcceptedEvent,
+  requestContextKey,
+} from "@/lib/chat-request-client";
 import {
   CHAT_REACTION_EMOJIS,
   applyMessageDeletion,
@@ -107,6 +120,13 @@ type Props = {
   peerId?: string;
   blockedByMe?: boolean;
   canSend?: boolean;
+  /** connections.md, slice 1: a stranger's request to the viewer, waiting or ignored. */
+  requestState?: ConversationRequestState;
+  requestContext?: SharedContext;
+  /** `request_pending`: the viewer wrote once and waits for an answer. */
+  sendBlocker?: ConversationSendBlocker;
+  /** The viewer's next message is a request: text only, 500 characters. */
+  nextMessageIsRequest?: boolean;
   /** #241 lot 2: the other participant's read marker, for "Seen". */
   peerLastReadAt?: string;
   /** #241 lot 3: open on this message (search hit) instead of the bottom. */
@@ -124,8 +144,12 @@ const TYPING_SEND_INTERVAL_MS = 2_500;
 
 type ReportTarget = { kind: "message"; messageId: string } | { kind: "person" };
 
+function hasCode(error: unknown, code: string): boolean {
+  return error instanceof ApiRequestError && error.code === code;
+}
+
 function isBlockedError(error: unknown): boolean {
-  return error instanceof ApiRequestError && error.code === "blocked";
+  return hasCode(error, "blocked");
 }
 
 type DisplayMessage = ChatMessage & { optimistic?: boolean };
@@ -267,6 +291,10 @@ export function ChatThread({
   peerId,
   blockedByMe: initialBlockedByMe = false,
   canSend: initialCanSend = true,
+  requestState: initialRequestState = "accepted",
+  requestContext,
+  sendBlocker: initialSendBlocker,
+  nextMessageIsRequest: initialNextIsRequest = false,
   peerLastReadAt: initialPeerLastReadAt,
   focusMessageId,
   hasOlder: initialHasOlder = false,
@@ -275,9 +303,18 @@ export function ChatThread({
   const t = useTranslations("messages");
   const tErrors = useTranslations("errors");
   const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
   const [messages, setMessages] = useState<DisplayMessage[]>(initialMessages);
   const [blockedByMe, setBlockedByMe] = useState(initialBlockedByMe);
-  const [canSend, setCanSend] = useState(initialCanSend);
+  const initialWaiting = initialSendBlocker === "request_pending";
+  /** False while a block holds. Waiting for an answer is `waiting`. */
+  const [canSend, setCanSend] = useState(initialCanSend || initialWaiting);
+  const [requestState, setRequestState] = useState(initialRequestState);
+  const [waiting, setWaiting] = useState(initialWaiting);
+  const [nextIsRequest, setNextIsRequest] = useState(initialNextIsRequest);
+  /** Moves on each change above, so that an older response does not undo it. */
+  const requestVersionRef = useRef(0);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [actionPending, setActionPending] = useState(false);
@@ -426,8 +463,23 @@ export function ChatThread({
 
   useEffect(() => {
     setBlockedByMe(initialBlockedByMe);
-    setCanSend(initialCanSend);
-  }, [conversationId, initialBlockedByMe, initialCanSend]);
+    setCanSend(initialCanSend || initialWaiting);
+  }, [conversationId, initialBlockedByMe, initialCanSend, initialWaiting]);
+
+  const applyRequest = useCallback((fields: ConversationRequestFields) => {
+    requestVersionRef.current += 1;
+    setRequestState(fields.requestState ?? "accepted");
+    setWaiting(fields.sendBlocker === "request_pending");
+    setNextIsRequest(Boolean(fields.nextMessageIsRequest));
+  }, []);
+
+  useEffect(() => {
+    applyRequest({
+      requestState: initialRequestState,
+      sendBlocker: initialSendBlocker,
+      nextMessageIsRequest: initialNextIsRequest,
+    });
+  }, [applyRequest, conversationId, initialRequestState, initialSendBlocker, initialNextIsRequest]);
 
   useEffect(() => {
     setPeerLastReadAt(initialPeerLastReadAt);
@@ -505,17 +557,20 @@ export function ChatThread({
      * Loads what happened before the socket opened: since the server render the
      * first time, since the connection was lost after that. The block state is
      * left out: no socket event carries it, and the API checks it on sending.
+     * An answer to a request is not: the sender could not write again.
      */
     async function catchUp() {
       if (hasNewerRef.current) return;
       const changes: MessagesChange[] = [];
       changesSinceRequest = changes;
+      const requestVersion = requestVersionRef.current;
       const page = await fetchLatestMessages(conversationId).catch(() => null);
       // A later opening sent its own request.
       if (disposed || changesSinceRequest !== changes) return;
       changesSinceRequest = null;
       if (!page?.items) return;
       const { items, peerLastReadAt: readAt } = page;
+      if (requestVersionRef.current === requestVersion) applyRequest(page);
       const missed = missedMessages(messagesRef.current, items);
       setMessages((prev) => {
         const refreshed = refreshShown(prev, items);
@@ -595,6 +650,12 @@ export function ChatThread({
               }
               return;
             }
+            // Accepted, by either of them: "Seen" and the inbox change too.
+            if (parseRequestAcceptedEvent(payload)) {
+              applyRequest({});
+              routerRef.current.refresh();
+              return;
+            }
             const typing = parseConversationTypingEvent(payload);
             if (typing) {
               if (typing.userId !== currentUserIdRef.current) {
@@ -647,7 +708,22 @@ export function ChatThread({
       ws?.close();
       wsRef.current = null;
     };
-  }, [annotationBus, conversationId]);
+  }, [annotationBus, applyRequest, conversationId]);
+
+  /** A first message now waits for an answer; a message to a stranger who wrote accepts. */
+  const afterSending = useCallback(() => {
+    if (nextIsRequest) applyRequest({ sendBlocker: "request_pending" });
+    else if (requestState !== "accepted") applyRequest({});
+  }, [applyRequest, nextIsRequest, requestState]);
+
+  const afterSendingFailed = useCallback(
+    (error: unknown) => {
+      if (isBlockedError(error)) setCanSend(false);
+      if (hasCode(error, "request_pending")) applyRequest({ sendBlocker: "request_pending" });
+      if (nextIsRequest && hasCode(error, "rate_limited")) toast.error(t("requestLimit"));
+    },
+    [applyRequest, nextIsRequest, t],
+  );
 
   const sendText = useCallback(
     async (body: string) => {
@@ -673,18 +749,27 @@ export function ChatThread({
         const { item } = await sendChatMessage(conversationId, body, quoted?.id);
         if (conversationIdRef.current !== requestConversationId) return;
         setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+        afterSending();
         // Sent from a search window: show it with the latest messages.
         if (hasNewerRef.current) router.push(`/messages/${requestConversationId}`);
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
-          if (isBlockedError(error)) setCanSend(false);
+          afterSendingFailed(error);
           if (quoted) setReplyTo(quoted);
         }
         throw error;
       }
     },
-    [conversationId, currentUser, peerDisplayName, replyTo, router],
+    [
+      afterSending,
+      afterSendingFailed,
+      conversationId,
+      currentUser,
+      peerDisplayName,
+      replyTo,
+      router,
+    ],
   );
 
   const sendMedia = useCallback(
@@ -732,18 +817,27 @@ export function ChatThread({
         );
         if (conversationIdRef.current !== requestConversationId) return;
         setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+        afterSending();
         // Sent from a search window: show it with the latest messages.
         if (hasNewerRef.current) router.push(`/messages/${requestConversationId}`);
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
-          if (isBlockedError(error)) setCanSend(false);
+          afterSendingFailed(error);
           if (quoted) setReplyTo(quoted);
         }
         throw error;
       }
     },
-    [conversationId, currentUser, peerDisplayName, replyTo, router],
+    [
+      afterSending,
+      afterSendingFailed,
+      conversationId,
+      currentUser,
+      peerDisplayName,
+      replyTo,
+      router,
+    ],
   );
 
   /** #241 lot 3: an image (metadata stripped first) or a PDF. */
@@ -798,12 +892,13 @@ export function ChatThread({
         );
         if (conversationIdRef.current !== requestConversationId) return;
         setMessages((prev) => replaceOptimistic(prev, optimistic.id, item));
+        afterSending();
         // Sent from a search window: show it with the latest messages.
         if (hasNewerRef.current) router.push(`/messages/${requestConversationId}`);
       } catch (error) {
         if (conversationIdRef.current === requestConversationId) {
           setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
-          if (isBlockedError(error)) setCanSend(false);
+          afterSendingFailed(error);
           if (quoted) setReplyTo(quoted);
         }
         throw error;
@@ -811,7 +906,15 @@ export function ChatThread({
         if (localUrl) URL.revokeObjectURL(localUrl);
       }
     },
-    [conversationId, currentUser, peerDisplayName, replyTo, router],
+    [
+      afterSending,
+      afterSendingFailed,
+      conversationId,
+      currentUser,
+      peerDisplayName,
+      replyTo,
+      router,
+    ],
   );
 
   const sendTyping = useCallback(() => {
@@ -884,6 +987,8 @@ export function ChatThread({
     try {
       const { item } = await deleteChatMessage(conversationId, deleteTarget);
       setMessages((prev) => applyMessageDeletion(prev, item.id, item.deletedAt!));
+      // The request was taken back: another one can be written.
+      if (waiting) applyRequest({ nextMessageIsRequest: true });
       setDeleteTarget(null);
       router.refresh();
     } catch (error) {
@@ -947,7 +1052,25 @@ export function ChatThread({
     }
   }
 
+  async function answerRequest(status: "accepted" | "ignored") {
+    setActionPending(true);
+    try {
+      await answerMessageRequest(conversationId, status);
+      if (status === "accepted") applyRequest({});
+      else router.push("/messages");
+      router.refresh();
+    } catch (error) {
+      toast.error(errorText(error));
+      // Answered from another tab: show where it stands.
+      if (hasCode(error, "request_not_pending")) router.refresh();
+    } finally {
+      setActionPending(false);
+    }
+  }
+
   const peerAvatar = peerAvatarUrl?.trim() ? peerAvatarUrl.trim() : null;
+  /** The stranger's message, to report it rather than the person. */
+  const requestMessage = messages.find((m) => m.userId !== currentUser.userId && !m.deletedAt);
 
   // #241 lot 2: "Seen" under the viewer's last message the other person read.
   const seenMessageId = (() => {
@@ -1038,7 +1161,9 @@ export function ChatThread({
           const name = isMine ? currentUser.displayName : peerDisplayName;
           const deleted = Boolean(msg.deletedAt);
           const actionable = !msg.optimistic && !deleted;
-          const interactive = actionable && canSend;
+          // Until a request is accepted, it is read as it was sent.
+          const interactive =
+            actionable && canSend && !waiting && !nextIsRequest && requestState === "accepted";
           const editing = editingId === msg.id;
 
           return (
@@ -1227,13 +1352,53 @@ export function ChatThread({
         <ChatTypingIndicator name={peerDisplayName} labels={extrasLabels} />
       ) : null}
 
-      {canSend ? (
+      {requestState !== "accepted" && canSend ? (
+        <ChatRequestPanel
+          title={t("requestTitle", { name: peerDisplayName })}
+          context={
+            requestContext
+              ? t(requestContextKey(requestContext), { title: requestContext.title })
+              : undefined
+          }
+          description={t(
+            requestState === "ignored" ? "requestIgnoredDescription" : "requestDescription",
+            { name: peerDisplayName },
+          )}
+          labels={{
+            accept: t("requestAccept"),
+            ignore: t("requestIgnore"),
+            // The title names the person.
+            block: t("requestBlock"),
+            report: safetyLabels.reportMessage,
+          }}
+          onAccept={() => void answerRequest("accepted")}
+          onIgnore={requestState === "pending" ? () => void answerRequest("ignored") : undefined}
+          onReport={() => {
+            setActionError(null);
+            setReportTarget(
+              requestMessage
+                ? { kind: "message", messageId: requestMessage.id }
+                : { kind: "person" },
+            );
+          }}
+          onBlock={peerId ? () => void block() : undefined}
+          pending={actionPending}
+        />
+      ) : null}
+
+      {waiting && canSend ? (
+        <ChatRequestNote testId="chat-request-waiting">
+          {t("requestWaiting", { name: peerDisplayName })}
+        </ChatRequestNote>
+      ) : canSend ? (
         <ChatComposerSession
           key={conversationId}
           labels={composerLabels}
           onSendText={sendText}
           onSendMedia={sendMedia}
-          onSendFile={sendFile}
+          onSendFile={nextIsRequest ? undefined : sendFile}
+          textOnly={nextIsRequest}
+          maxLength={nextIsRequest ? MESSAGE_REQUEST_MAX_LENGTH : undefined}
           onTyping={sendTyping}
           header={
             replyTo ? (
@@ -1243,6 +1408,10 @@ export function ChatThread({
                 labels={extrasLabels}
                 onCancel={() => setReplyTo(null)}
               />
+            ) : nextIsRequest ? (
+              <ChatRequestNote>
+                {t("requestFirstMessage", { name: peerDisplayName })}
+              </ChatRequestNote>
             ) : null
           }
         />

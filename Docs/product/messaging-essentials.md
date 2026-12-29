@@ -19,6 +19,7 @@ This page is the product source of truth for the gaps and debts in the chat afte
 - `conversation_participants.last_read_at` exists and feeds the unread count, but the other person never sees it.
 - The conversation WebSocket is push-only: the server ignores what the client sends.
 - The recorder sets `attachment_duration_ms` from the wall clock (`Date.now()` at start and stop). MediaRecorder WebM files carry no duration and no seek index, so the player relies on that value. One local run stored 1664 ms for a ~4 s video (#201), not explained.
+- Anyone can write to anyone. Since [connections.md](connections.md) slice 1, a stranger's first message waits as a request.
 - Chat content is not moderated. Admins have a moderation page for help requests and responses (`/admin/moderation`), not for the chat. No email provider, no service worker, no web manifest.
 
 ---

@@ -15,6 +15,7 @@ import type {
   ChatMessageAttachment,
   ConversationInboxItem,
   ConversationParticipantSummary,
+  ConversationRequestFields,
   ConversationsListResponse,
   ConversationSummary,
   CreateConversationResponse,
@@ -50,6 +51,7 @@ import type {
   ResourcesListResponse,
   Response,
   SkillsResponse,
+  SharedContext,
   Subject,
   SubjectRequestStatus,
   SubjectSummary,
@@ -750,6 +752,32 @@ export function parseCreateConversationResponse(
   return { item: o.item };
 }
 
+function parseSharedContext(value: unknown): SharedContext | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { kind, id, title, answeredBy } = value as Record<string, unknown>;
+  if (typeof id !== "string" || typeof title !== "string") return null;
+  if (kind === "project" || kind === "mission") return { kind, id, title };
+  if (kind === "help" && (answeredBy === "me" || answeredBy === "them")) {
+    return { kind, id, title, answeredBy };
+  }
+  return null;
+}
+
+/** Message request fields (connections.md, slice 1). Missing on an older API. */
+function parseRequestFields(o: Record<string, unknown>): ConversationRequestFields {
+  const context = parseSharedContext(o.context);
+  return {
+    ...(o.requestState === "accepted" || o.requestState === "pending" || o.requestState === "ignored" ?
+      { requestState: o.requestState }
+    : {}),
+    ...(o.sendBlocker === "blocked" || o.sendBlocker === "request_pending" ?
+      { sendBlocker: o.sendBlocker }
+    : {}),
+    ...(o.nextMessageIsRequest === true ? { nextMessageIsRequest: true } : {}),
+    ...(context ? { context } : {}),
+  };
+}
+
 export function parseMessagesListResponse(data: unknown): MessagesListResponse {
   if (typeof data !== "object" || data === null) {
     throw new Error("Invalid messages list: expected object");
@@ -778,6 +806,7 @@ export function parseMessagesListResponse(data: unknown): MessagesListResponse {
     // #241: block state toward the other participant.
     ...(typeof o.blockedByMe === "boolean" ? { blockedByMe: o.blockedByMe } : {}),
     ...(typeof o.canSend === "boolean" ? { canSend: o.canSend } : {}),
+    ...parseRequestFields(o),
     // #241 lot 2: "Seen".
     ...(typeof o.peerLastReadAt === "string" ? { peerLastReadAt: o.peerLastReadAt } : {}),
     // #241 lot 3: older or newer messages outside this window.

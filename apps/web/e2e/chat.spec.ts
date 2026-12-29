@@ -26,7 +26,7 @@ async function fetchUserId(
 
 /**
  * Bob's conversation with Alice, whom she has already accepted: without that, his
- * first message would wait as a request.
+ * first message would wait as a request (e2e/message-requests.spec.ts).
  */
 async function bobWritesTo(request: APIRequestContext, aliceId: string): Promise<string> {
   const as = async (email: string) =>

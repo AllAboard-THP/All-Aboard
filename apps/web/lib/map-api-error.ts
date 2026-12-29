@@ -71,6 +71,10 @@ export type ApiErrorMessageKey =
   | "blocked"
   | "alreadyReported"
   | "messageDeleted"
+  | "requestPending"
+  | "requestTextOnly"
+  | "requestTooLong"
+  | "requestNotPending"
   | "imageTooSmall"
   | "coverChanged"
   | "invalidImage"
@@ -172,6 +176,10 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   blocked: "blocked",
   already_reported: "alreadyReported",
   message_deleted: "messageDeleted",
+  request_pending: "requestPending",
+  request_text_only: "requestTextOnly",
+  request_too_long: "requestTooLong",
+  request_not_pending: "requestNotPending",
   image_too_small: "imageTooSmall",
   cover_changed: "coverChanged",
   invalid_image: "invalidImage",
