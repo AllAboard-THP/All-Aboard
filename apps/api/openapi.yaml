@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.42.0
+  version: 0.46.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -4402,7 +4402,7 @@ paths:
             $ref: "#/components/schemas/MissionKind"
         - name: status
           in: query
-          description: "Par défaut `open` et `in_progress`. `all` = tout sauf `cancelled`."
+          description: "Par défaut `open` et `in_progress`, dernier jour non passé. `completed` ajoute celles dont la date de fin est passée. `all` = tout sauf `cancelled`. Une mission masquée n'est jamais listée."
           schema:
             type: string
             enum: [open, in_progress, completed, all]
@@ -4481,9 +4481,11 @@ paths:
     get:
       operationId: getMission
       tags: [missions]
-      summary: Détail d'une mission (avec la candidature de la personne connectée)
-      security:
-        - bearerAuth: []
+      summary: Détail d'une mission, public
+      description: |
+        Lisible sans session : `/m/<id>` sur Intuition doit s'ouvrir pour tout le monde. Une session valide
+        ajoute la candidature de la personne connectée ; un jeton invalide est ignoré. Aucun candidat ni
+        participant n'est nommé.
       responses:
         "200":
           description: Mission
@@ -4491,10 +4493,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MissionResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     patch:
       operationId: updateMission
       tags: [missions]
@@ -4576,7 +4578,9 @@ paths:
       operationId: applyToMission
       tags: [missions]
       summary: Candidater (toute personne connectée sauf l'auteur)
-      description: Mission `open` uniquement. Une candidature retirée peut être renvoyée (elle redevient `pending`).
+      description: |
+        Mission `open`, avec une place libre et un dernier jour non passé (jours de Paris, le dernier compte en entier).
+        Une candidature retirée peut être renvoyée (elle redevient `pending`).
       security:
         - bearerAuth: []
       requestBody:
@@ -4600,10 +4604,16 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`blocked` — un blocage entre le membre et l'auteur"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_not_open` ou `already_applied`"
+          description: "`mission_not_open`, `mission_full`, `mission_ended` ou `already_applied`"
           content:
             application/json:
               schema:
@@ -4717,7 +4727,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_full`, `mission_closed`, `application_withdrawn` ou `already_validated`"
+          description: "`mission_full`, `mission_closed`, `mission_hidden`, `application_withdrawn` ou `already_validated`"
           content:
             application/json:
               schema:
@@ -4763,7 +4773,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`application_not_accepted`, `mission_cancelled` ou `already_validated`"
+          description: "`application_not_accepted`, `mission_cancelled`, `mission_hidden` ou `already_validated`"
           content:
             application/json:
               schema:
@@ -4806,6 +4816,43 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /admin/missions/{id}/hidden:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+    put:
+      operationId: hideMission
+      tags: [missions]
+      summary: Masquer une mission (admin)
+      description: |
+        404 pour tous sauf son auteur et les admins, absente des listes, ni candidature ni validation.
+        Les validations déjà données restent. Le refaire ne change rien.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Mission masquée
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: showMission
+      tags: [missions]
+      summary: Rendre une mission visible (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Mission visible
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /me/missions:
     get:
       operationId: listMyMissions
@@ -4815,7 +4862,7 @@ paths:
         - bearerAuth: []
       responses:
         "200":
-          description: Missions de l'auteur, plus récentes d'abord
+          description: Missions de l'auteur. D'abord celles où quelque chose l'attend, puis les plus récentes
           content:
             application/json:
               schema:
@@ -4837,6 +4884,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MyMissionApplicationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/mission-applications/seen:
+    post:
+      operationId: markMissionAnswersSeen
+      tags: [missions]
+      summary: Marquer comme lues les réponses à mes candidatures
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Réponses lues
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -7096,6 +7156,9 @@ components:
         - projectInvitations
         - projectApplications
         - projectAnswers
+        - missionApplications
+        - missionDeliverables
+        - missionAnswers
       properties:
         unreadMessages:
           type: integer
@@ -7115,6 +7178,18 @@ components:
           type: integer
           minimum: 0
           description: Answers to the viewer's own applications, not seen yet
+        missionApplications:
+          type: integer
+          minimum: 0
+          description: Applications to the viewer's missions they can still accept
+        missionDeliverables:
+          type: integer
+          minimum: 0
+          description: Deliverables on the viewer's missions, not validated yet
+        missionAnswers:
+          type: integer
+          minimum: 0
+          description: Answers and validations on the viewer's applications to missions, not seen yet
 
     LoginBody:
       type: object
@@ -9412,7 +9487,7 @@ components:
 
     Mission:
       type: object
-      required: [id, kind, title, description, places, acceptedCount, applicationCount, status, skills, author, createdAt, updatedAt]
+      required: [id, kind, title, description, places, acceptedCount, status, applicationsOpen, skills, author, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -9436,7 +9511,7 @@ components:
           type: integer
         applicationCount:
           type: integer
-          description: Candidatures non retirées
+          description: Candidatures non retirées. Pour l'auteur de la mission seulement.
         startsAt:
           type: string
           format: date-time
@@ -9445,6 +9520,17 @@ components:
           format: date-time
         status:
           $ref: "#/components/schemas/MissionStatus"
+        applicationsOpen:
+          type: boolean
+          description: Calculé à la lecture (statut, places, date de fin, modération)
+        applicationsClosedReason:
+          type: string
+          enum: [started, closed, full, ended]
+          description: Absent quand `applicationsOpen` est vrai
+        hidden:
+          type: boolean
+          enum: [true]
+          description: Masquée par la modération. Lisible par son auteur et les admins seulement.
         skills:
           type: array
           items:
@@ -9467,6 +9553,89 @@ components:
               format: uuid
             status:
               $ref: "#/components/schemas/MissionApplicationStatus"
+        viewerProofs:
+          description: Sur `GET /missions/{id}`, pour un membre qui peut candidater — ce que l'auteur verra
+          allOf:
+            - $ref: "#/components/schemas/MissionProofs"
+
+    MissionProofs:
+      type: object
+      description: |
+        Ce que le profil public montre déjà, pour les compétences demandées (tranche 4). Des faits, jamais
+        de note ni de classement : les sources ne sont pas additionnées.
+      required: [skills, skillsWithPeers, peers, missions, projects]
+      properties:
+        skills:
+          type: array
+          description: Une ligne par compétence demandée
+          items:
+            type: object
+            required: [skill, peers, projectVoters, missions]
+            properties:
+              skill:
+                $ref: "#/components/schemas/Skill"
+              peers:
+                type: integer
+                description: "+1 de pairs actifs"
+              projectVoters:
+                type: integer
+                description: Membres distincts qui la soutiennent via ses projets
+              missions:
+                type: integer
+                description: Missions validées qui la demandaient
+        skillsWithPeers:
+          type: integer
+        peers:
+          type: integer
+          description: Personnes distinctes derrière les +1 de pairs
+        missions:
+          type: object
+          required: [total, latest]
+          properties:
+            total:
+              type: integer
+            latest:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                description: Une mission masquée par la modération n'a ni `id` ni `title`.
+                required: [author, validatedAt]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  hidden:
+                    type: boolean
+                    enum: [true]
+                  author:
+                    $ref: "#/components/schemas/MissionPerson"
+                  validatedAt:
+                    type: string
+                    format: date-time
+        projects:
+          type: object
+          description: Projets avec une compétence demandée, ou tous si la mission n'en demande aucune
+          required: [total, best]
+          properties:
+            total:
+              type: integer
+            best:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                required: [id, title]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  repoProof:
+                    $ref: "#/components/schemas/RepoProof"
 
     MissionsResponse:
       type: object
@@ -9623,6 +9792,14 @@ components:
           format: date-time
         validation:
           $ref: "#/components/schemas/MissionValidation"
+        unseen:
+          type: boolean
+          enum: [true]
+          description: Sur `GET /me/mission-applications` — une réponse ou une validation pas encore lue
+        proofs:
+          description: Sur `GET /me/missions` seulement, tant que la mission est `open` ou `in_progress`
+          allOf:
+            - $ref: "#/components/schemas/MissionProofs"
 
     MissionApplicationResponse:
       type: object
@@ -9704,7 +9881,8 @@ components:
           format: uuid
         mission:
           type: object
-          required: [id, kind, title]
+          description: Une mission masquée par la modération n'a ni `id` ni `title`.
+          required: [kind]
           properties:
             id:
               type: string
@@ -9713,6 +9891,9 @@ components:
               $ref: "#/components/schemas/MissionKind"
             title:
               type: string
+            hidden:
+              type: boolean
+              enum: [true]
         attester:
           $ref: "#/components/schemas/MissionPerson"
         comment:

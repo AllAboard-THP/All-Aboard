@@ -7,6 +7,7 @@ export const NO_BADGES: SidebarBadgeCounts = {
   feedCount: 0,
   dashboardCount: 0,
   projectCount: 0,
+  missionCount: 0,
 };
 
 /** Dashboard badge: up to 2 for answered requests, +1 when messages are unread, max 3. */
@@ -17,6 +18,9 @@ export function sidebarBadgesFromCounts({
   // Absent for a moment when the API is older than the site.
   projectApplications = 0,
   projectAnswers = 0,
+  missionApplications = 0,
+  missionDeliverables = 0,
+  missionAnswers = 0,
 }: MeBadgesResponse): SidebarBadgeCounts {
   let dashboardCount = 0;
   if (answeredHelpRequests > 0) dashboardCount += Math.min(answeredHelpRequests, 2);
@@ -27,5 +31,6 @@ export function sidebarBadgesFromCounts({
     feedCount: 0,
     dashboardCount: Math.min(dashboardCount, 3),
     projectCount: projectInvitations + projectApplications + projectAnswers,
+    missionCount: missionApplications + missionDeliverables + missionAnswers,
   };
 }

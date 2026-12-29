@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Specified, not built** (2026-12-29): slices 2 to 6, corrections, public page, proofs next to applications, counts and notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications) and 5 (counts) built.** **Specified, not built** (2026-12-29): slice 6, push notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -103,7 +103,7 @@ The list of types is an enum, so a new one means a migration. The page and the f
 | Route | Who | Content |
 | --- | --- | --- |
 | `/missions` | Everyone signed in | List with filters by type, skill and status. Next to the feed in the navigation |
-| `/missions/[id]` | Everyone signed in | Detail, repository link, Apply button (or the user's application status) |
+| `/missions/[id]` | Public (slice 3) | Detail, repository link, "Copy the link", Apply button (or the user's application status). Logged out: "Sign in to apply"; share metadata, `noindex` |
 | `/missions/new`, `/missions/[id]/edit` | Mentors | Create and edit form |
 | `/dashboard/missions` → "My missions" | Mission authors | One card per mission: applicants, accept / reject, deliverable links, Validate per participant |
 | `/dashboard/missions` → "My applications" | Everyone | Status of each application, deliverable link field once accepted |
@@ -137,7 +137,7 @@ Shape ([ADR 0010](../adr/0010-experience-certifications-missions.md) §2):
 
 ## Moderation
 
-Title, description, application messages and the optional validation comment go through `services/profanity.ts` (denylist, then Claude moderation when enabled), like help requests and +1 comments. Admins can hide a mission (**not built yet**: [slice 2](#slice-2--corrections)). A hidden mission keeps the certifications already published on-chain, as with a withdrawn +1.
+Title, description, application messages and the optional validation comment go through `services/profanity.ts` (denylist, then Claude moderation when enabled), like help requests and +1 comments. Admins can hide a mission ([slice 2](#slice-2--corrections-built)). A hidden mission keeps the certifications already published on-chain, as with a withdrawn +1.
 
 ---
 
@@ -185,7 +185,7 @@ The other rules below were settled while writing this spec, and can be changed w
 6. Alice reads "There is an answer to your application" on her phone. Sofia clicks "Start the mission": applications close.
 7. Alice adds her deliverable link. Sofia is told, and validates the work.
 
-### Slice 2 — Corrections
+### Slice 2 — Corrections (built)
 
 It comes first: a page must be removable before it is public.
 
@@ -219,9 +219,9 @@ Today only `status` counts, so a mission that is full or over still takes applic
 
 **Hiding a mission**
 
-- [Moderation](#moderation) says that admins can hide a mission. It is not built. An admin gets "Hide this mission" on its page, with a confirmation, and "Show it again".
+- [Moderation](#moderation) says that admins can hide a mission. It was not built before this slice. An admin gets "Hide this mission" on its page, with a confirmation, and "Show it again".
 - Hidden: **404** for everyone but its author and admins, absent from every list, no applications. The author keeps it on their board, marked "Hidden by moderation". They can edit it, or delete it if nobody was validated. Only an admin shows it again.
-- No new validation while it is hidden (**409** `mission_hidden`). Validations already given stay, on the profile and on Intuition.
+- Nobody is accepted or validated while it is hidden (**409** `mission_hidden`). Validations already given stay, on the profile and on Intuition.
 - On profiles, its experiences read "Mission removed by moderation", with the type, the author, the date and the proof, but neither title nor link (decision 15). The comment stays.
 - `/m/<id>` leads to the 404, as ADR 0010 accepts.
 
@@ -229,7 +229,7 @@ Today only `status` counts, so a mission that is full or over still takes applic
 
 - Missions ignore blocks: someone blocked can still send a message to the author by applying. Same rule as open spots of projects: applying is refused when either one blocked the other (**403** `blocked`), and blocking withdraws the pending applications between the two. An accepted participant stays.
 
-### Slice 3 — Public mission page
+### Slice 3 — Public mission page (built)
 
 **Why.** The mission atom on Intuition is only a URL (ADR 0010 §2), and that URL leads to the login page for anyone outside All-Aboard. Projects had the same defect, fixed in their slice 5.
 
@@ -242,7 +242,7 @@ Today only `status` counts, so a mission that is full or over still takes applic
 - Share metadata: mission title, then the first 200 characters of the description on one line. No author name, as decided for projects. The share image is the one of projects without a cover, with the title and the type.
 - `noindex` (decision 13). `/missions`, the list, still needs a session.
 
-### Slice 4 — Proofs next to each application
+### Slice 4 — Proofs next to each application (built)
 
 **What the author sees**, under the applicant's name and above their message:
 
@@ -264,7 +264,9 @@ Today only `status` counts, so a mission that is full or over still takes applic
 - **Sources are never added together**, as decided for resources (decision 15 of [resource-votes.md](resource-votes.md)) and for projects. The first line counts peer +1s only: a skill counts when it has one, and "4 people" are distinct people over the wanted skills.
 - "1 validated mission" next to a skill means that a validated mission asked for it, not that its author vouched for the skill. The help text says so. A validation that names skills is an idea for a later lot.
 - Nothing for a skill: "Nothing on All-Aboard yet". It does not mean that they do not know it, and the text must not suggest it.
-- A mission with no skills shows the missions and the total of projects only.
+- A mission with no skills shows the missions and the projects, whatever their skills.
+- A participant already validated on this mission does not get it as a proof: the author learns nothing from it.
+- Once the author has answered, the detail folds behind "See the proofs".
 - Each name, comment and proof on Intuition is one click away, on the profile.
 - **No score, no rank, no sorting or filtering by proofs.** Applications stay in the order they arrived. The author reads facts and decides. Beyond the red lines of [monetization-ideas.md](../vision/monetization-ideas.md), an AI system meant to filter applications or evaluate candidates is high-risk under the EU AI Act ([Annex III, point 4](https://artificialintelligenceact.eu/annex/3/)). To check with a lawyer before any automatic ranking.
 
@@ -277,7 +279,7 @@ Today only `status` counts, so a mission that is full or over still takes applic
 
 **Speed.** `GET /me/missions` loads every application of up to 200 missions. Proofs are computed for `open` and `in_progress` missions only, in a fixed number of grouped queries, never one per applicant.
 
-### Slice 5 — Counts
+### Slice 5 — Counts (built)
 
 - The "Missions" entry of the sidebar gets a count, like "Projects", and so does the "My missions board" button of `/missions`. It adds:
 
@@ -287,7 +289,7 @@ Today only `status` counts, so a mission that is full or over still takes applic
 | The author | Deliverable links of participants not validated yet, on `open` and `in_progress` missions | They validate, or close the mission |
 | The applicant | Answers not seen: accepted, not selected, work validated | They open `/dashboard/missions` |
 
-- On the board, missions with something waiting come first, then the others by date. Within a mission, the order of applications does not change.
+- On the board, missions with something waiting come first, then the others by date. The order does not move while the page is open: a mission must not jump away as soon as it is answered. Within a mission, the order of applications does not change.
 - "Rejected" becomes **"Not selected"** in the interface, as for projects. No reason in this lot: it comes with the commitment to answer, for organisations.
 - The service worker learns to show mission notifications in this slice, although nothing sends them yet. The version in browsers today shows any other push as "New message" and opens the inbox, so it has to be replaced before slice 6.
 
@@ -295,12 +297,14 @@ Today only `status` counts, so a mission that is full or over still takes applic
 
 It reuses what the chat has (`services/push.ts`, `push_subscriptions`). Nothing new to configure.
 
+The title of the notification is the title of the mission. The text says what happened. The service worker of slice 5 already reads these pushes (`MissionPushPayload`).
+
 | Event | To | Text | Opens |
 | --- | --- | --- | --- |
-| Application received | Author | "Alice applied to Accessible booking form" | Board |
-| Accepted, or not selected | Applicant | "There is an answer to your application: Accessible booking form" | Board |
-| Deliverable link added or changed | Author | "Alice added a deliverable: Accessible booking form" | Board |
-| Work validated | Applicant | "Your work was validated: Accessible booking form" | Board |
+| Application received | Author | "Alice applied" | Board |
+| Accepted, or not selected | Applicant | "There is an answer to your application" | Board |
+| Deliverable link added or changed | Author | "Alice added a deliverable" | Board |
+| Work validated | Applicant | "Your work was validated" | Board |
 
 - **Accepted and not selected read the same.** A refusal should not show on a locked screen. Never the message, nor the comment.
 - At most one push every 15 minutes per person, mission and event. The counts say the rest.
@@ -326,13 +330,14 @@ An answer is unseen when `decided_at`, or the date of the active validation, is 
 | Every mission read | 2 | `Mission` gains `applicationsOpen` and `applicationsClosedReason?` (`started` \| `closed` \| `full` \| `ended`), and `hidden?` for its author and admins |
 | `GET /missions` | 2 | Hidden missions left out. By default, ended ones too; `status=completed` includes them |
 | `POST /missions/:id/applications` | 2 | **409** `mission_full`, `mission_ended`; **403** `blocked` |
-| `POST …/validate` | 2 | **409** `mission_hidden` |
+| `POST …/decision` (accepting), `POST …/validate` | 2 | **409** `mission_hidden` |
 | `PUT` / `DELETE /admin/missions/:id/hidden` | 2 | Admin: hide, show again. Doing it twice changes nothing. **403**; **404** `mission_not_found` |
 | `GET /users/:id/experiences` | 2 | For a hidden mission, `mission` has only `kind`, and `hidden: true` |
 | `GET /missions/:id` | 3 | Public. `applicationCount` becomes optional, for the author only, here and in the list |
 | `GET /me/missions` | 4 | Each application gains `proofs?` on `open` and `in_progress` missions |
-| `GET /missions/:id` | 4 | Gains `viewerProofs?`: with a session, not the author, applications open |
+| `GET /missions/:id` | 4 | Gains `viewerProofs?`: with a session, not the author, applications open, and no application sent yet |
 | `GET /me/badges` | 5 | Gains `missionApplications`, `missionDeliverables`, `missionAnswers` |
+| `GET /me/mission-applications` | 5 | Each application gains `unseen?` |
 | `POST /me/mission-applications/seen` | 5 | Marks the answers as seen. **204** |
 | `PATCH /users/me` | 6 | `notifyOnMission` |
 

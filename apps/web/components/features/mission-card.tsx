@@ -14,10 +14,17 @@ import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { Link } from "@/i18n/navigation";
 import { excerpt } from "@/lib/excerpt";
+import { shownApplicationStatus } from "@/lib/mission-application-status";
 
 /** One mission in the `/missions` list. */
 export async function MissionCard({ mission }: { mission: Mission }) {
   const t = await getTranslations("missions");
+  const reason = mission.applicationsClosedReason;
+  /** Open, but full or past its end date: "Open" alone would mislead. */
+  const state =
+    reason === "ended" || reason === "full" ? t(`closedState.${reason}`)
+    : mission.status !== "open" ? t(`status.${mission.status}`)
+    : null;
 
   return (
     <Row
@@ -25,14 +32,14 @@ export async function MissionCard({ mission }: { mission: Mission }) {
       data-testid="mission-card"
       node={<Node on={mission.status === "completed"} />}
       status={
-        mission.status !== "open" || mission.viewerApplication ?
+        state || mission.viewerApplication ?
           <>
-            {mission.status !== "open" ?
-              <span>{t(`status.${mission.status}`)}</span>
-            : null}
+            {state ? <span data-testid="mission-card-state">{state}</span> : null}
             {mission.viewerApplication ?
               <Badge variant="info" data-testid="mission-card-applied">
-                {t(`applicationStatus.${mission.viewerApplication.status}`)}
+                {t(
+                  `applicationStatus.${shownApplicationStatus(mission, mission.viewerApplication.status)}`,
+                )}
               </Badge>
             : null}
           </>

@@ -28,6 +28,7 @@ import type {
   MentorDashboardResponse,
   MentorFeedItem,
   MentorFeedResponse,
+  Mission,
   MissionResponse,
   Project,
   MyProjectApplicationsResponse,
@@ -1253,22 +1254,21 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
   if (typeof json !== "object" || json === null) {
     throw new Error("Invalid badges payload");
   }
-  const {
-    unreadMessages,
-    answeredHelpRequests,
-    projectInvitations,
-    projectApplications,
-    projectAnswers,
-  } = json as Record<string, unknown>;
+  const { unreadMessages, answeredHelpRequests, ...rest } = json as Record<string, unknown>;
   if (typeof unreadMessages !== "number" || typeof answeredHelpRequests !== "number") {
     throw new Error("Invalid badges payload");
   }
+  // An API older than the site does not send the newest counts yet.
+  const count = (name: string) => (typeof rest[name] === "number" ? rest[name] : 0);
   return {
     unreadMessages,
     answeredHelpRequests,
-    projectInvitations: typeof projectInvitations === "number" ? projectInvitations : 0,
-    projectApplications: typeof projectApplications === "number" ? projectApplications : 0,
-    projectAnswers: typeof projectAnswers === "number" ? projectAnswers : 0,
+    projectInvitations: count("projectInvitations"),
+    projectApplications: count("projectApplications"),
+    projectAnswers: count("projectAnswers"),
+    missionApplications: count("missionApplications"),
+    missionDeliverables: count("missionDeliverables"),
+    missionAnswers: count("missionAnswers"),
   };
 }
 
@@ -1764,27 +1764,41 @@ function bearer(accessToken: string): RequestInit {
   };
 }
 
+/**
+ * The site and the API deploy separately, as for projects below: before slice 2
+ * the API says nothing about applications, and the status alone decides.
+ */
+function withMissionDefaults(mission: Mission): Mission {
+  return {
+    ...mission,
+    applicationsOpen: mission.applicationsOpen ?? mission.status === "open",
+  };
+}
+
 /** Missions list (`GET /missions`), with the query already built by the caller. */
-export function fetchMissions(
+export async function fetchMissions(
   accessToken: string,
   query: string,
 ): Promise<FetchJsonResult<MissionsResponse>> {
-  return fetchTypedJson<MissionsResponse>(
+  const result = await fetchTypedJson<MissionsResponse>(
     `${getApiBaseUrl()}/missions${query}`,
     bearer(accessToken),
     "Missions",
   );
+  return mapData(result, (data) => ({ items: data.items.map(withMissionDefaults) }));
 }
 
-export function fetchMission(
+/** Public (missions.md, slice 3). A session adds the viewer's own application. */
+export async function fetchMission(
   id: string,
-  accessToken: string,
+  accessToken?: string,
 ): Promise<FetchJsonResult<MissionResponse>> {
-  return fetchTypedJson<MissionResponse>(
+  const result = await fetchTypedJson<MissionResponse>(
     `${getApiBaseUrl()}/missions/${encodeURIComponent(id)}`,
-    bearer(accessToken),
+    accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Mission",
   );
+  return mapData(result, (data) => ({ item: withMissionDefaults(data.item) }));
 }
 
 /** Dashboard board of a mission author (`GET /me/missions`). */

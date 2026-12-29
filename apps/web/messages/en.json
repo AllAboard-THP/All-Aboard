@@ -87,7 +87,10 @@
     "unknownError": "Unknown error",
     "updating": "Updating…",
     "sending": "Sending…",
-    "authorProfile": "Author profile"
+    "authorProfile": "Author profile",
+    "copyLink": "Copy the link",
+    "linkCopied": "Link copied",
+    "copyLinkFailed": "Could not copy: use the address bar"
   },
   "errors": {
     "invalidCredentials": "Invalid credentials.",
@@ -158,7 +161,9 @@
     "invitationDeclined": "This person declined or left the project less than 30 days ago.",
     "invitationNotPending": "This invitation is no longer valid.",
     "notContributor": "You are not on this project’s team.",
-    "contributorNotFound": "This person is no longer on the team."
+    "contributorNotFound": "This person is no longer on the team.",
+    "missionEnded": "The end date of this mission has passed.",
+    "missionHidden": "This mission is hidden by moderation."
   },
   "auth": {
     "loginTitle": "Sign in with a passkey",
@@ -827,7 +832,8 @@
         "deliverable": "Deliverable",
         "proofLink": "Proof on Intuition",
         "proofPublished": "Published on Intuition",
-        "proofNote": "All-Aboard records each validation on Intuition on the mentor’s behalf. A withdrawn validation stays on the chain as history."
+        "proofNote": "All-Aboard records each validation on Intuition on the mentor’s behalf. A withdrawn validation stays on the chain as history.",
+        "hiddenMission": "Mission removed by moderation"
       },
       "projects": {
         "title": "Projects",
@@ -1254,8 +1260,9 @@
     "applicationStatus": {
       "pending": "Pending",
       "accepted": "Accepted",
-      "rejected": "Rejected",
-      "withdrawn": "Withdrawn"
+      "rejected": "Not selected",
+      "withdrawn": "Withdrawn",
+      "mission_closed": "Mission closed"
     },
     "form": {
       "newTitle": "Post a mission",
@@ -1291,7 +1298,7 @@
       "loadError": "Could not load this section.",
       "noApplicants": "No applications yet.",
       "accept": "Accept",
-      "reject": "Reject",
+      "reject": "Not selected",
       "validate": "Validate the work",
       "validateConfirm": "Confirm validation",
       "validateHint": "Validating creates an experience certification on their profile, published on Intuition by All-Aboard on your behalf.",
@@ -1313,8 +1320,56 @@
       "proofPending": "Waiting to be published on Intuition",
       "proofLink": "Proof on Intuition",
       "proofPublished": "Published on Intuition",
-      "commentQuote": "“{comment}”"
-    }
+      "commentQuote": "“{comment}”",
+      "start": "Start the mission",
+      "reopen": "Reopen applications",
+      "endedNote": "The end date has passed. Validate the work, then mark the mission as completed."
+    },
+    "skill": "Skill",
+    "skillsAria": "Filter by skill",
+    "allSkills": "All skills",
+    "emptySkillTitle": "No mission for {skill} right now",
+    "applyBlocked": "A block prevents this application.",
+    "closedReason": {
+      "started": "Applications are closed: the mission has started.",
+      "full": "Every place is taken.",
+      "ended": "This mission ended on {date}."
+    },
+    "closedState": {
+      "full": "Full",
+      "ended": "Past its end date"
+    },
+    "moderation": {
+      "hidden": "Hidden by moderation",
+      "hiddenNote": "Nobody but you and the admins can see this mission. Applications and validations are on hold.",
+      "hideCta": "Hide this mission",
+      "hideConfirm": "Hide this mission? Only its author and admins will still be able to read it.",
+      "showCta": "Show it again"
+    },
+    "signInToApply": "Sign in to apply",
+    "shareHint": "Anyone can read this mission, even without an account. Share its link to find applicants.",
+    "proofs": {
+      "summary": "{count} of the {total} wanted {total, plural, one {skill} other {skills}} {count, plural, one {has} other {have}} a +1, from {peers, plural, one {# person} other {# people}}",
+      "summaryNone": "No +1 on the wanted skills yet",
+      "colon": ": ",
+      "peers": "{count, plural, one {+1 from # peer} other {+1 from # peers}}",
+      "projectVoters": "{count, plural, one {# person through their projects} other {# people through their projects}}",
+      "skillMissions": "{count, plural, one {# validated mission} other {# validated missions}}",
+      "nothingYet": "nothing on All-Aboard yet",
+      "missions": "{count, plural, one {# validated mission} other {# validated missions, the latest}}",
+      "mission": "<title></title>, by {author} ({date})",
+      "hiddenMission": "mission removed by moderation, by {author} ({date})",
+      "matchingProjects": "{count, plural, one {# project with these skills} other {# projects with these skills}}",
+      "projects": "{count, plural, one {# project} other {# projects}}",
+      "badge": "({badge})",
+      "nobodyYet": "Nothing on All-Aboard for this mission yet. It does not mean that they cannot do it.",
+      "show": "See the proofs",
+      "missionsNote": "Next to a skill, “validated mission” means that the mission wanted it. Its author validated the work, not each skill.",
+      "ownTitle": "What the author will see next to your message",
+      "ownHint": "All of it is already public on your profile. Nothing is scored or ranked.",
+      "ownNothing": "Nothing for this mission yet. A member you helped can give you a +1 on <profile>your profile</profile>. You can apply all the same."
+    },
+    "dashboardLinkCount": "My missions board ({count})"
   },
   "memberSigning": {
     "pending": "{count, plural, one {# validation is not confirmed yet.} other {# validations are not confirmed yet.}} They already count here.",

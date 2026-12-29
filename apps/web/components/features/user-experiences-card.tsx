@@ -38,7 +38,12 @@ export async function UserExperiencesCard({ items, isOwnProfile }: Props) {
                   status={<Badge variant="honey">{tMissions(`kind.${item.mission.kind}`)}</Badge>}
                   head={
                     <RowTitle as="h3">
-                      <Link href={`/missions/${item.mission.id}`}>{typesetTitle(item.mission.title)}</Link>
+                      {item.mission.hidden ?
+                        <span className="text-muted-foreground">{t("hiddenMission")}</span>
+                      : <Link href={`/missions/${item.mission.id}`}>
+                          {typesetTitle(item.mission.title)}
+                        </Link>
+                      }
                     </RowTitle>
                   }
                 >

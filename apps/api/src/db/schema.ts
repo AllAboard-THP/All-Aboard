@@ -1051,6 +1051,9 @@ export const missions = pgTable(
     startsAt: timestamp("starts_at", { withTimezone: true }),
     endsAt: timestamp("ends_at", { withTimezone: true }),
     status: missionStatusEnum("status").notNull().default("open"),
+    /** An admin hid it (slice 2): 404 for everyone but its author and admins. */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    hiddenBy: uuid("hidden_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1098,6 +1101,8 @@ export const missionApplications = pgTable(
     status: missionApplicationStatusEnum("status").notNull().default("pending"),
     deliverableUrl: text("deliverable_url"),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    /** When the applicant last read their answers (slice 5). */
+    seenAt: timestamp("seen_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -190,26 +190,30 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 
 | Route | Who | Notes |
 | --- | --- | --- |
-| `GET /missions?kind=&status=&skill=` | Signed in | Default status `open` + `in_progress`; `status=all` hides only `cancelled`; `skill` = slug or id |
-| `GET /missions/:id` | Signed in | Includes `viewerApplication` |
+| `GET /missions?kind=&status=&skill=` | Signed in | Default status `open` + `in_progress`, without those past their last day; `status=completed` includes them; `status=all` hides only `cancelled`; `skill` = slug or id. Hidden missions are never listed |
+| `GET /missions/:id` | Public | With a session, `viewerApplication`, and `viewerProofs` for a member who can apply (what the author will see); an invalid token is ignored. `applicationCount` for the author only, here and in the lists. Includes `applicationsOpen` and `applicationsClosedReason?` (`started`, `closed`, `full`, `ended`). Hidden: **404**, except for its author and admins, who read `hidden: true` |
 | `POST /missions` | Mentor | **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
 | `PATCH /missions/:id` | Author | **409** `mission_closed`, `places_below_accepted`; `status` closes or cancels |
 | `DELETE /missions/:id` | Author | **409** `mission_has_certifications` once a validation exists |
-| `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `already_applied`; a withdrawn application can be sent again |
+| `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `mission_full`, `mission_ended`, `already_applied`; **403** `blocked`; a withdrawn application can be sent again |
 | `DELETE /missions/:id/applications/mine` | Applicant | **409** `already_validated` |
-| `POST /missions/:id/applications/:applicationId/decision` | Author | `{ decision: "accepted" \| "rejected" }`; **409** `mission_full` |
+| `POST /missions/:id/applications/:applicationId/decision` | Author | `{ decision: "accepted" \| "rejected" }`; **409** `mission_full`, `mission_hidden` |
 | `PATCH /missions/:id/applications/:applicationId` | Accepted applicant | `{ deliverableUrl: string \| null }` (https) |
-| `POST /missions/:id/applications/:applicationId/validate` | Author | Optional `comment` (280); **409** `application_not_accepted`, `mission_cancelled` (cancelled without deliverable), `already_validated`; writes `experience.attested` |
+| `POST /missions/:id/applications/:applicationId/validate` | Author | Optional `comment` (280); **409** `application_not_accepted`, `mission_cancelled` (cancelled without deliverable), `mission_hidden`, `already_validated`; writes `experience.attested` |
 | `DELETE /missions/:id/applications/:applicationId/validation` | Author | Postgres only; stays on-chain once published |
-| `GET /me/missions` | Signed in | Dashboard board: each mission with its applications (not withdrawn) |
-| `GET /me/mission-applications` | Signed in | Dashboard: the viewer's applications |
-| `GET /users/:id/experiences` | Public | Profile "Experience" card, with `proof` once published |
+| `GET /me/missions` | Signed in | Dashboard board: each mission with its applications (not withdrawn). On `open` and `in_progress` missions, each application has `proofs` (`MissionProofs`): peer +1s, project vouches and validated missions for each wanted skill, never added together, no score. Missions where something waits for the author come first |
+| `GET /me/mission-applications` | Signed in | Dashboard: the viewer's applications, with `unseen: true` on an answer or a validation they have not read |
+| `POST /me/mission-applications/seen` | Signed in | Marks these answers as read. **204** |
+| `GET /users/:id/experiences` | Public | Profile "Experience" card, with `proof` once published. A hidden mission has only `kind` and `hidden: true` |
+| `PUT`, `DELETE /admin/missions/:id/hidden` | Admin | Hide a mission, show it again. **204**; **404** `mission_not_found` |
 
 Application messages are only returned to the mission's author and to the applicant.
 
+`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet) and `missionAnswers` (not read by the applicant). The sidebar shows their sum on "Missions".
+
 ### Projects (slices 1–4)
 
-Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.42.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
+Product: [projects.md](../product/projects.md). Full schemas: `apps/api/openapi.yaml`, tag `projects`. Types: `@allaboard/types` (`Project`, `CreateProjectBody`…). OpenAPI 0.46.0. Single project pages are public (slice 5); the hub lists them (slice 6); a +1 can vouch for skills (slice 7); the owner can ask for help from the project (slice 8, `POST /help-requests` with `projectId`). With member signing on, a +1 is also a deposit from the voter's account on `(owner) contributedTo (project)`, and one more per co-contributor it supports, on their own claim ([ADR 0011 §2c](../adr/0011-member-smart-accounts.md)); `INTUITION_PROJECT_VOTES_ENABLED=false` keeps it in Postgres only.
 
 | Route | Who | Notes |
 | --- | --- | --- |
