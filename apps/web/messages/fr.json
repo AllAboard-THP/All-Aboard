@@ -87,7 +87,10 @@
     "unknownError": "Erreur inconnue",
     "updating": "Mise à jour…",
     "sending": "Envoi…",
-    "authorProfile": "Profil de l’auteur"
+    "authorProfile": "Profil de l’auteur",
+    "copyLink": "Copier le lien",
+    "linkCopied": "Lien copié",
+    "copyLinkFailed": "Copie impossible : utilise la barre d’adresse"
   },
   "errors": {
     "invalidCredentials": "Identifiants invalides.",
@@ -1342,7 +1345,9 @@
       "hideCta": "Masquer cette mission",
       "hideConfirm": "Masquer cette mission ? Seuls son auteur et les admins pourront encore la lire.",
       "showCta": "Rendre la mission visible"
-    }
+    },
+    "signInToApply": "Se connecter pour candidater",
+    "shareHint": "Tout le monde peut lire cette mission, même sans compte. Partage son lien pour trouver des candidats."
   },
   "memberSigning": {
     "pending": "{count, plural, one {# validation n’est pas encore confirmée.} other {# validations ne sont pas encore confirmées.}} Elles comptent déjà ici.",

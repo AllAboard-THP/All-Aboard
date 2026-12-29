@@ -1,5 +1,5 @@
-/** Picture shown when a project link is shared (projects.md, slice 13). */
-import type { Project } from "@allaboard/types";
+/** Picture shown when a project (projects.md, slice 13) or a mission is shared. */
+import type { Mission, Project } from "@allaboard/types";
 
 import { coverSrc } from "@/lib/project-cover";
 
@@ -41,6 +41,17 @@ export function projectShareImage(project: Project, origin: string) {
     ...SHARE_IMAGE_SIZE,
     type: project.cover ? "image/jpeg" : "image/png",
     alt: project.cover?.alt ?? project.title,
+  };
+}
+
+/** An image made from the title and the type (missions.md, slice 3). */
+export function missionShareImage(mission: Mission, origin: string, locale: string) {
+  const version = Date.parse(mission.updatedAt) || 0;
+  return {
+    url: `${origin}/api/missions/${encodeURIComponent(mission.id)}/share-image?locale=${locale}&v=${version}`,
+    ...SHARE_IMAGE_SIZE,
+    type: "image/png",
+    alt: mission.title,
   };
 }
 

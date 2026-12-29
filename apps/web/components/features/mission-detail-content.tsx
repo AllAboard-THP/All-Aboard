@@ -6,6 +6,7 @@ import { Card, CardContent } from "@allaboard/ui/components/card";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { typeset, typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { CopyLinkButton } from "@/components/features/copy-link-button";
 import { MissionApplyPanel } from "@/components/features/mission-apply-panel";
 import { MissionHideButton } from "@/components/features/mission-hide-button";
 import { Link } from "@/i18n/navigation";
@@ -16,9 +17,10 @@ type Props = {
   mission: Mission;
   viewerId: string;
   viewerIsAdmin: boolean;
+  signedIn: boolean;
 };
 
-export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin }: Props) {
+export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin, signedIn }: Props) {
   const t = await getTranslations("missions");
   const locale = (await getLocale()) as AppLocale;
 
@@ -26,9 +28,8 @@ export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin }:
     <Page>
       <PageHeader
         back={
-          <Link href="/missions">
-            {t("backToList")}
-          </Link>
+          // The list needs a session.
+          signedIn ? <Link href="/missions">{t("backToList")}</Link> : undefined
         }
         title={typesetTitle(mission.title)}
         titleTestId="mission-title"
@@ -61,7 +62,7 @@ export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin }:
         actions={
           mission.author.id === viewerId ?
             <MissionApplyPanel mission={mission} viewerId={viewerId} />
-          : undefined
+          : <CopyLinkButton />
         }
       />
       <Card>
@@ -123,10 +124,18 @@ export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin }:
       </Card>
 
       {mission.author.id === viewerId ?
-        null
+        // Hidden: the link opens for nobody else.
+        mission.hidden ? null : (
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <p className="m-0 max-w-[30rem] text-copy">{t("shareHint")}</p>
+              <CopyLinkButton />
+            </CardContent>
+          </Card>
+        )
       : <Card>
           <CardContent>
-            <MissionApplyPanel mission={mission} viewerId={viewerId} />
+            <MissionApplyPanel mission={mission} viewerId={viewerId} signedIn={signedIn} />
           </CardContent>
         </Card>
       }

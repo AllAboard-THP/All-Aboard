@@ -16,6 +16,7 @@ import type {
 } from "@allaboard/types";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   experienceCertifications,
@@ -248,16 +249,19 @@ export function registerMissionRoutes(
     },
   );
 
+  // Public (slice 3): `/m/<id>` on Intuition must resolve for anyone. A valid
+  // session adds the viewer's own application.
   app.get(
     "/missions/:id",
-    { preHandler: [app.authenticate] },
     async (request, reply): Promise<MissionResponse | void> => {
-      const viewer = await viewerOrReply(request, reply);
-      if (!viewer) return;
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const viewer = (await verifySession(request, db)) ? await resolveViewer(db, request) : null;
       const { id } = request.params as { id: string };
-      const mission = await findMission(db!, id);
+      const mission = await findMission(db, id);
       const item =
-        mission && canSee(mission, viewer) ? await loadMission(db!, id, viewer.id) : null;
+        mission && canSee(mission, viewer) ? await loadMission(db, id, viewer?.id) : null;
       if (!item) {
         return reply.code(404).send({ error: "mission_not_found" });
       }

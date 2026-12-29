@@ -21,6 +21,7 @@ const MESSAGE_MAX = 2000;
 type Props = {
   mission: Mission;
   viewerId: string;
+  signedIn?: boolean;
 };
 
 function useErrorText(error: unknown): string | null {
@@ -33,7 +34,7 @@ function useErrorText(error: unknown): string | null {
 }
 
 /** Apply, see one's application status, or (for the author) jump to the board. */
-export function MissionApplyPanel({ mission, viewerId }: Props) {
+export function MissionApplyPanel({ mission, viewerId, signedIn = true }: Props) {
   const t = useTranslations("missions");
   const router = useRouter();
   const [message, setMessage] = useState("");
@@ -109,6 +110,21 @@ export function MissionApplyPanel({ mission, viewerId }: Props) {
       <p className="m-0 text-sm text-muted-foreground" data-testid="mission-closed">
         {closedReason}
       </p>
+    );
+  }
+
+  if (!signedIn) {
+    return (
+      <div>
+        <Button asChild>
+          <Link
+            href={`/login?returnTo=${encodeURIComponent(`/missions/${mission.id}`)}`}
+            data-testid="mission-sign-in"
+          >
+            {t("signInToApply")}
+          </Link>
+        </Button>
+      </div>
     );
   }
 

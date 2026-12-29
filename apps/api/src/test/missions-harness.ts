@@ -82,6 +82,9 @@ export async function openMissionWorld() {
       headers: viewer ? { authorization: `Bearer ${app.jwt.sign({ sub: viewer.id })}` } : {},
       ...(payload ? { payload } : {}),
     });
+  /** Reads with any `authorization` header, valid or not. */
+  const callWith = (authorization: string, url: string) =>
+    app.inject({ method: "GET", url, headers: { authorization } });
   type Res = Awaited<ReturnType<typeof call>>;
 
   async function ok<T>(request: Promise<Res>): Promise<T> {
@@ -140,6 +143,7 @@ export async function openMissionWorld() {
     skill,
     mission,
     call,
+    callWith,
     ok,
     refused,
     read,

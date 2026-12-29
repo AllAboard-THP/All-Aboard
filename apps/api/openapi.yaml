@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.43.0
+  version: 0.44.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -4481,9 +4481,11 @@ paths:
     get:
       operationId: getMission
       tags: [missions]
-      summary: Détail d'une mission (avec la candidature de la personne connectée)
-      security:
-        - bearerAuth: []
+      summary: Détail d'une mission, public
+      description: |
+        Lisible sans session : `/m/<id>` sur Intuition doit s'ouvrir pour tout le monde. Une session valide
+        ajoute la candidature de la personne connectée ; un jeton invalide est ignoré. Aucun candidat ni
+        participant n'est nommé.
       responses:
         "200":
           description: Mission
@@ -4491,10 +4493,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MissionResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     patch:
       operationId: updateMission
       tags: [missions]
@@ -9457,7 +9459,7 @@ components:
 
     Mission:
       type: object
-      required: [id, kind, title, description, places, acceptedCount, applicationCount, status, applicationsOpen, skills, author, createdAt, updatedAt]
+      required: [id, kind, title, description, places, acceptedCount, status, applicationsOpen, skills, author, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -9481,7 +9483,7 @@ components:
           type: integer
         applicationCount:
           type: integer
-          description: Candidatures non retirées
+          description: Candidatures non retirées. Pour l'auteur de la mission seulement.
         startsAt:
           type: string
           format: date-time

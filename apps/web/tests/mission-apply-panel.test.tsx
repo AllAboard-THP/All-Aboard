@@ -32,13 +32,17 @@ const mission: Mission = {
   updatedAt: "2026-11-24T00:00:00.000Z",
 };
 
-function renderPanel(props: { mission?: Mission; viewerId?: string } = {}) {
+function renderPanel(props: { mission?: Mission; viewerId?: string; signedIn?: boolean } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return renderWithI18n(
     <QueryClientProvider client={queryClient}>
-      <MissionApplyPanel mission={props.mission ?? mission} viewerId={props.viewerId ?? "dev-1"} />
+      <MissionApplyPanel
+        mission={props.mission ?? mission}
+        viewerId={props.viewerId ?? "dev-1"}
+        signedIn={props.signedIn}
+      />
     </QueryClientProvider>,
   );
 }
@@ -61,6 +65,22 @@ describe("MissionApplyPanel", () => {
     renderPanel({ viewerId: "mentor-1" });
     expect(screen.getByTestId("mission-author-actions")).toBeTruthy();
     expect(screen.queryByTestId("mission-apply-form")).toBeNull();
+  });
+
+  it("sends a visitor to the login page and back", () => {
+    renderPanel({ viewerId: "", signedIn: false });
+    const signIn = () => screen.queryByRole("link", { name: "Se connecter pour candidater" });
+    expect(signIn()?.getAttribute("href")).toBe("/login?returnTo=%2Fmissions%2Fm1");
+    expect(screen.queryByTestId("mission-apply-form")).toBeNull();
+    cleanup();
+    // Nothing to sign in for when nobody can apply.
+    renderPanel({
+      viewerId: "",
+      signedIn: false,
+      mission: { ...mission, applicationsOpen: false, applicationsClosedReason: "full" },
+    });
+    expect(signIn()).toBeNull();
+    expect(screen.getByTestId("mission-closed")).toBeTruthy();
   });
 
   it("posts an application and refreshes", async () => {

@@ -157,7 +157,7 @@ export async function loadMissions(
       ...(mission.compensation ? { compensation: mission.compensation } : {}),
       places: mission.places,
       acceptedCount: c.accepted,
-      applicationCount: c.total,
+      ...(mission.authorId === options.viewerId ? { applicationCount: c.total } : {}),
       ...(mission.startsAt ? { startsAt: mission.startsAt.toISOString() } : {}),
       ...(mission.endsAt ? { endsAt: mission.endsAt.toISOString() } : {}),
       status: mission.status,
