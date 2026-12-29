@@ -19,7 +19,7 @@ export function MissionHideButton({ missionId, hidden }: { missionId: string; hi
   });
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col items-start gap-2">
       <Button
         size="sm"
         variant={hidden ? "outline" : "quietDanger"}
