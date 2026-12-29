@@ -23,9 +23,18 @@ type Props = {
   params: MissionsPageParams;
   canPost: boolean;
   skills: Skill[];
+  /** What waits for the viewer on their board. */
+  waiting: number;
 };
 
-export async function MissionsListContent({ items, error, params, canPost, skills }: Props) {
+export async function MissionsListContent({
+  items,
+  error,
+  params,
+  canPost,
+  skills,
+  waiting,
+}: Props) {
   const t = await getTranslations("missions");
 
   const filters: { label: string; href: string; active: boolean }[] = [
@@ -60,7 +69,9 @@ export async function MissionsListContent({ items, error, params, canPost, skill
         actions={
           <>
             <Button variant="outline" asChild>
-              <Link href="/dashboard/missions">{t("dashboardLink")}</Link>
+              <Link href="/dashboard/missions" data-testid="missions-board-link">
+                {waiting > 0 ? t("dashboardLinkCount", { count: waiting }) : t("dashboardLink")}
+              </Link>
             </Button>
             {canPost ?
               <Button asChild data-testid="missions-new-cta">

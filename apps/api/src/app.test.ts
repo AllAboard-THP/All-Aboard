@@ -1419,6 +1419,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         projectInvitations: 0,
         projectApplications: 0,
         projectAnswers: 0,
+        missionApplications: 0,
+        missionDeliverables: 0,
+        missionAnswers: 0,
       });
 
       const anonymous = await app.inject({ method: "GET", url: "/me/badges" });
@@ -1918,6 +1921,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         projectInvitations: 0,
         projectApplications: 0,
         projectAnswers: 0,
+        missionApplications: 0,
+        missionDeliverables: 0,
+        missionAnswers: 0,
       });
 
       const readRes = await app.inject({
@@ -1965,6 +1971,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         projectInvitations: 0,
         projectApplications: 0,
         projectAnswers: 0,
+        missionApplications: 0,
+        missionDeliverables: 0,
+        missionAnswers: 0,
       });
 
       const historyRes = await app.inject({

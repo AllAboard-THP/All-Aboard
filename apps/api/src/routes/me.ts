@@ -12,6 +12,11 @@ import {
   fetchHelpRequestsForAuthor,
 } from "../lib/help-request-query.js";
 import { countUnseenAnswers, countWaitingApplications } from "../lib/project-spots.js";
+import {
+  countMissionApplicationsToAnswer,
+  countMissionDeliverables,
+  unseenMissionAnswers,
+} from "../lib/mission-counts.js";
 import { countInvitations } from "../lib/project-team.js";
 import { countUnreadMessagesForUser } from "../services/conversations.js";
 
@@ -65,12 +70,18 @@ export function registerMeRoutes(
         projectInvitations,
         projectApplications,
         projectAnswers,
+        missionApplications,
+        missionDeliverables,
+        missionAnswers,
       ] = await Promise.all([
         countUnreadMessagesForUser(db, authUser.id),
         countAnsweredHelpRequestsForAuthor(db, userAuthorIdKeys(authUser)),
         countInvitations(db, authUser.id),
         countWaitingApplications(db, authUser.id),
         countUnseenAnswers(db, authUser.id),
+        countMissionApplicationsToAnswer(db, authUser.id),
+        countMissionDeliverables(db, authUser.id),
+        unseenMissionAnswers(db, authUser.id).then((ids) => ids.size),
       ]);
       return {
         unreadMessages,
@@ -78,6 +89,9 @@ export function registerMeRoutes(
         projectInvitations,
         projectApplications,
         projectAnswers,
+        missionApplications,
+        missionDeliverables,
+        missionAnswers,
       };
     },
   );

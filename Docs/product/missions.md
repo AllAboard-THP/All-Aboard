@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page) and 4 (proofs next to applications) built.** **Specified, not built** (2026-12-29): slices 5 and 6, counts and notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications) and 5 (counts) built.** **Specified, not built** (2026-12-29): slice 6, push notifications ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -279,7 +279,7 @@ Today only `status` counts, so a mission that is full or over still takes applic
 
 **Speed.** `GET /me/missions` loads every application of up to 200 missions. Proofs are computed for `open` and `in_progress` missions only, in a fixed number of grouped queries, never one per applicant.
 
-### Slice 5 — Counts
+### Slice 5 — Counts (built)
 
 - The "Missions" entry of the sidebar gets a count, like "Projects", and so does the "My missions board" button of `/missions`. It adds:
 
@@ -289,7 +289,7 @@ Today only `status` counts, so a mission that is full or over still takes applic
 | The author | Deliverable links of participants not validated yet, on `open` and `in_progress` missions | They validate, or close the mission |
 | The applicant | Answers not seen: accepted, not selected, work validated | They open `/dashboard/missions` |
 
-- On the board, missions with something waiting come first, then the others by date. Within a mission, the order of applications does not change.
+- On the board, missions with something waiting come first, then the others by date. The order does not move while the page is open: a mission must not jump away as soon as it is answered. Within a mission, the order of applications does not change.
 - "Rejected" becomes **"Not selected"** in the interface, as for projects. No reason in this lot: it comes with the commitment to answer, for organisations.
 - The service worker learns to show mission notifications in this slice, although nothing sends them yet. The version in browsers today shows any other push as "New message" and opens the inbox, so it has to be replaced before slice 6.
 
@@ -297,12 +297,14 @@ Today only `status` counts, so a mission that is full or over still takes applic
 
 It reuses what the chat has (`services/push.ts`, `push_subscriptions`). Nothing new to configure.
 
+The title of the notification is the title of the mission. The text says what happened. The service worker of slice 5 already reads these pushes (`MissionPushPayload`).
+
 | Event | To | Text | Opens |
 | --- | --- | --- | --- |
-| Application received | Author | "Alice applied to Accessible booking form" | Board |
-| Accepted, or not selected | Applicant | "There is an answer to your application: Accessible booking form" | Board |
-| Deliverable link added or changed | Author | "Alice added a deliverable: Accessible booking form" | Board |
-| Work validated | Applicant | "Your work was validated: Accessible booking form" | Board |
+| Application received | Author | "Alice applied" | Board |
+| Accepted, or not selected | Applicant | "There is an answer to your application" | Board |
+| Deliverable link added or changed | Author | "Alice added a deliverable" | Board |
+| Work validated | Applicant | "Your work was validated" | Board |
 
 - **Accepted and not selected read the same.** A refusal should not show on a locked screen. Never the message, nor the comment.
 - At most one push every 15 minutes per person, mission and event. The counts say the rest.
@@ -335,6 +337,7 @@ An answer is unseen when `decided_at`, or the date of the active validation, is 
 | `GET /me/missions` | 4 | Each application gains `proofs?` on `open` and `in_progress` missions |
 | `GET /missions/:id` | 4 | Gains `viewerProofs?`: with a session, not the author, applications open, and no application sent yet |
 | `GET /me/badges` | 5 | Gains `missionApplications`, `missionDeliverables`, `missionAnswers` |
+| `GET /me/mission-applications` | 5 | Each application gains `unseen?` |
 | `POST /me/mission-applications/seen` | 5 | Marks the answers as seen. **204** |
 | `PATCH /users/me` | 6 | `notifyOnMission` |
 

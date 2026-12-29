@@ -28,6 +28,7 @@ import {
 import { Textarea } from "@allaboard/ui/components/textarea";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { MissionAnswersSeen } from "@/components/features/mission-answers-seen";
 import { ApplicantProofs, countsMissions } from "@/components/features/mission-proofs";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -543,7 +544,22 @@ type Props = {
   canPost: boolean;
 };
 
-export function MissionBoard({ authored, applications, canPost }: Props) {
+/**
+ * What waits for the author comes first when the page opens, then nothing moves:
+ * a mission must not jump away under the pointer as soon as it is answered.
+ */
+function useSteadyOrder(entries: Props["authored"]): Props["authored"] {
+  const [places] = useState(
+    () => new Map(entries?.map((entry, index) => [entry.mission.id, index])),
+  );
+  if (!entries) return null;
+  // A mission posted since then goes first.
+  const place = (entry: (typeof entries)[number]) => places.get(entry.mission.id) ?? -1;
+  return [...entries].sort((a, b) => place(a) - place(b));
+}
+
+export function MissionBoard({ authored: latest, applications, canPost }: Props) {
+  const authored = useSteadyOrder(latest);
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
 
@@ -584,6 +600,9 @@ export function MissionBoard({ authored, applications, canPost }: Props) {
         </section>
       : null}
 
+      {applications?.some((entry) => entry.application.unseen) ?
+        <MissionAnswersSeen />
+      : null}
       <Panel
         title={t("applicationsTitle")}
         empty={applications?.length === 0 ? t("applicationsEmpty") : undefined}

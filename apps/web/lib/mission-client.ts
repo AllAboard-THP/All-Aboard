@@ -63,6 +63,17 @@ export function deleteMission(id: string): Promise<void> {
   return sendDelete(missionPath(id));
 }
 
+/** The answers to the viewer's applications are on screen. */
+export async function markMissionAnswersSeen(): Promise<void> {
+  const res = await fetch("/api/me/mission-applications/seen", {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
+}
+
 /** Admin: hide a mission, or show it again. */
 export async function setMissionHidden(id: string, hidden: boolean): Promise<void> {
   const res = await fetch(`/api/admin/missions/${encodeURIComponent(id)}/hidden`, {
