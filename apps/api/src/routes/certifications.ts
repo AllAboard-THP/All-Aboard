@@ -24,7 +24,6 @@ import {
   users,
 } from "../db/schema.js";
 import {
-  authorIdKeysFromRow,
   getJwtUser,
   resolveAuthenticatedUser,
   type AuthenticatedUser,
@@ -139,12 +138,11 @@ function rowToCertification(
 
 /**
  * The attester wrote a help request that the recipient answered (ADR 0009 §4).
- * `author_id` is text and may hold the uuid, email or short name.
  */
 export async function hasHelpedAttester(
   db: AppDatabase,
-  attester: { id: string; email: string },
-  recipient: { id: string; email: string },
+  attester: { id: string },
+  recipient: { id: string },
 ): Promise<boolean> {
   const rows = await db
     .select({ id: responses.id })
@@ -152,8 +150,8 @@ export async function hasHelpedAttester(
     .innerJoin(helpRequests, eq(responses.helpRequestId, helpRequests.id))
     .where(
       and(
-        inArray(helpRequests.authorId, authorIdKeysFromRow(attester)),
-        inArray(responses.authorId, authorIdKeysFromRow(recipient)),
+        eq(helpRequests.authorId, attester.id),
+        eq(responses.authorId, recipient.id),
         isNull(helpRequests.deletedAt),
         eq(responses.flaggedForModeration, false),
       ),

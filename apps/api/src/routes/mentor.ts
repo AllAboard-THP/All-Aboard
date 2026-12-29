@@ -19,7 +19,6 @@ import {
   getJwtUser,
   resolveAuthenticatedUser,
   roleFromJwtClaims,
-  userAuthorIdKeys,
 } from "../lib/auth-helpers.js";
 import { enqueueResourceTerms } from "../intuition/resource-publisher.js";
 import { mentorFeedWhere } from "../lib/feed-query.js";
@@ -64,7 +63,6 @@ export function registerMentorRoutes(
       if (!authUser) {
         return reply.code(401).send({ error: "unauthorized" });
       }
-      const mentorKeys = userAuthorIdKeys(authUser);
 
       const rows = await db
         .select({
@@ -114,7 +112,7 @@ export function registerMentorRoutes(
         if (responseCount > 0) {
           const last = requestResponses[responseCount - 1]!;
           lastResponseAt = last.createdAt.toISOString();
-          hasUnreadForMentor = !mentorKeys.includes(last.authorId);
+          hasUnreadForMentor = last.authorId !== authUser.id;
         }
         return {
           ...base,

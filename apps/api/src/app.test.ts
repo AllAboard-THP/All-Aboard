@@ -1402,7 +1402,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         .returning({ id: users.id });
       await db.insert(helpRequests).values([
         { title: "answered", authorId: author!.id, responsesCount: 2 },
-        { title: "answered too", authorId: email, responsesCount: 1 },
+        { title: "answered too", authorId: author!.id, responsesCount: 1 },
+        // An address is no proof of who wrote the row.
+        { title: "signed with an address", authorId: email, responsesCount: 1 },
         { title: "unanswered", authorId: author!.id, responsesCount: 0 },
       ]);
 
@@ -2669,8 +2671,8 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
 
       expect(inputs.find((input) => input.title === title)?.responses).toEqual([
         { authorName: "Alice Mentor", body: "Reply by user id" },
-        { authorName: "Alice Mentor", body: "Reply by email" },
-        { authorName: "Bob Dev", body: "Reply by short name" },
+        { authorName: "Alice", body: "Reply by email" },
+        { authorName: "Bob", body: "Reply by short name" },
         { authorName: "Grace Hopper", body: "Reply by unknown email" },
         { authorName: "Membre", body: "Reply by unknown id" },
       ]);

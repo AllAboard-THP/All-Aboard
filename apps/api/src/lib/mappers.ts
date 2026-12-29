@@ -25,9 +25,9 @@ type ResponseRow = typeof responses.$inferSelect;
 type SubjectRow = typeof subjects.$inferSelect;
 
 /**
- * Public `authorId` of a help request or response. `author_id` is text: rows
- * from before June 2026 hold an email or a short name (`bob`) instead of the
- * user id. Known authors get their id; an address is never published.
+ * Public `authorId` of a help request or response. `author_id` is text: an old
+ * row without a known account keeps an email or a short name (`bob`), see
+ * migration 0049. Known authors get their id; an address is never published.
  */
 function publicAuthorId(authorId: string, author?: AuthorProfile): string {
   return author?.id ?? authorId.split("@")[0]!;
