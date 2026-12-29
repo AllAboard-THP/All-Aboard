@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type {
   PublicUserResponse,
@@ -7,7 +7,7 @@ import type {
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import { githubAccounts, helpRequests, responses, subjects, users } from "../db/schema.js";
-import { getJwtUser, authorIdKeysFromRow } from "../lib/auth-helpers.js";
+import { getJwtUser } from "../lib/auth-helpers.js";
 import { getGithubConfig } from "../lib/github-api.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
 import {
@@ -112,8 +112,8 @@ export function registerUserRoutes(
       );
       const competenceSubjects = await loadCompetenceSubjects(db, row.id);
       const stats = {
-        postsCount: await countUserPosts(db, row),
-        responsesCount: await countUserResponses(db, row),
+        postsCount: await countUserPosts(db, row.id),
+        responsesCount: await countUserResponses(db, row.id),
       };
       const [github] =
         getGithubConfig() ?
@@ -126,15 +126,12 @@ export function registerUserRoutes(
         ...rowToUserPublicProfile(row, stats, competenceSubjects),
         ...(github ? { githubLogin: github.login } : {}),
       };
-      // Old rows hold the email or a short name in `author_id`: match every form,
-      // publish the user id.
-      const authorKeys = authorIdKeysFromRow(row);
 
       if (query.tab === "responses") {
         const responseRows = await db
           .select()
           .from(responses)
-          .where(inArray(responses.authorId, authorKeys))
+          .where(eq(responses.authorId, row.id))
           .orderBy(desc(responses.createdAt))
           .limit(query.limit)
           .offset(query.offset);
@@ -162,7 +159,7 @@ export function registerUserRoutes(
         .leftJoin(subjects, eq(helpRequests.subjectId, subjects.id))
         .where(
           and(
-            inArray(helpRequests.authorId, authorKeys),
+            eq(helpRequests.authorId, row.id),
             isNull(helpRequests.deletedAt),
             eq(helpRequests.flaggedForModeration, false),
           ),

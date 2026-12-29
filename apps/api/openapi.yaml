@@ -6555,7 +6555,7 @@ components:
           type: string
         authorId:
           type: string
-          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
+          description: Author's user id. An old row without a known account gives a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid
@@ -6680,7 +6680,7 @@ components:
           type: string
         authorId:
           type: string
-          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
+          description: Author's user id. An old row without a known account gives a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid

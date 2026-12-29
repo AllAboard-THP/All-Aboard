@@ -4,7 +4,6 @@ import type { AppDatabase } from "../db/client.js";
 import {
   getJwtUser,
   resolveAuthenticatedUser,
-  userAuthorIdKeys,
 } from "../lib/auth-helpers.js";
 import {
   countAnsweredHelpRequestsForAuthor,
@@ -42,7 +41,7 @@ export function registerMeRoutes(
       }
       const items = await fetchHelpRequestsForAuthor(
         db,
-        userAuthorIdKeys(authUser),
+        authUser.id,
       );
       return { items };
     },
@@ -75,7 +74,7 @@ export function registerMeRoutes(
         missionAnswers,
       ] = await Promise.all([
         countUnreadMessagesForUser(db, authUser.id),
-        countAnsweredHelpRequestsForAuthor(db, userAuthorIdKeys(authUser)),
+        countAnsweredHelpRequestsForAuthor(db, authUser.id),
         countInvitations(db, authUser.id),
         countWaitingApplications(db, authUser.id),
         countUnseenAnswers(db, authUser.id),
@@ -114,7 +113,7 @@ export function registerMeRoutes(
       }
       const items = await fetchBookmarkedHelpRequests(
         db,
-        userAuthorIdKeys(authUser),
+        authUser.id,
       );
       return { items };
     },

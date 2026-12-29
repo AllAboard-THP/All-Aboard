@@ -23,7 +23,6 @@ import {
   responses,
 } from "../db/schema.js";
 import {
-  authorIdKeysFromRow,
   getJwtUser,
   resolveAuthenticatedUser,
   type AuthenticatedUser,
@@ -96,18 +95,17 @@ async function optionalViewer(
  */
 export async function isEligibleVoter(
   db: AppDatabase,
-  voter: { id: string; email: string },
+  voter: { id: string },
   subjectId: string | null,
 ): Promise<boolean> {
   if (!subjectId) return false;
-  const keys = authorIdKeysFromRow(voter);
   const asked = await db
     .select({ id: helpRequests.id })
     .from(helpRequests)
     .where(
       and(
         eq(helpRequests.subjectId, subjectId),
-        inArray(helpRequests.authorId, keys),
+        eq(helpRequests.authorId, voter.id),
         isNull(helpRequests.deletedAt),
         eq(helpRequests.flaggedForModeration, false),
       ),
@@ -121,7 +119,7 @@ export async function isEligibleVoter(
     .where(
       and(
         eq(helpRequests.subjectId, subjectId),
-        inArray(responses.authorId, keys),
+        eq(responses.authorId, voter.id),
         isNull(helpRequests.deletedAt),
         eq(responses.flaggedForModeration, false),
       ),

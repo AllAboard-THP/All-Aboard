@@ -21,7 +21,7 @@ export type Subject = SubjectSummary & {
 export type HelpRequest = {
   id: string;
   title: string;
-  /** Author's user id. Old rows may give a short name (`bob`) instead. Never an email. */
+  /** Author's user id. An old row without a known account gives a short name (`bob`) instead. Never an email. */
   authorId: string;
   /** Public profile UUID (`users.id`) when the author is a registered user. */
   authorProfileId?: string;
@@ -108,7 +108,7 @@ export type Response = {
   id: string;
   helpRequestId: string;
   body: string;
-  /** Author's user id. Old rows may give a short name (`bob`) instead. Never an email. */
+  /** Author's user id. An old row without a known account gives a short name (`bob`) instead. Never an email. */
   authorId: string;
   /** Public profile UUID (`users.id`) when the author is a registered user. */
   authorProfileId?: string;
