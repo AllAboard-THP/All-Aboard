@@ -10,6 +10,7 @@ import { Button } from "@allaboard/ui/components/button";
 import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
+import { OwnProofs } from "@/components/features/mission-proofs";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { shownApplicationStatus } from "@/lib/mission-application-status";
@@ -137,6 +138,9 @@ export function MissionApplyPanel({ mission, viewerId, signedIn = true }: Props)
         if (message.trim()) apply.mutate();
       }}
     >
+      {mission.viewerProofs ?
+        <OwnProofs proofs={mission.viewerProofs} viewerId={viewerId} />
+      : null}
       <Label htmlFor="mission-apply-message" className="text-heading mb-1.5">
         {t("applyLabel")}
       </Label>

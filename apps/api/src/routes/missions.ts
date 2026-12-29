@@ -31,6 +31,7 @@ import {
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import { loadMissionProofs } from "../lib/mission-proofs.js";
 import { endedMission, liveMission, missionHasEnded } from "../lib/mission-state.js";
 import {
   loadApplications,
@@ -264,6 +265,14 @@ export function registerMissionRoutes(
         mission && canSee(mission, viewer) ? await loadMission(db, id, viewer?.id) : null;
       if (!item) {
         return reply.code(404).send({ error: "mission_not_found" });
+      }
+      // Slice 4: before applying, a member reads what the author will see.
+      const applied = item.viewerApplication && item.viewerApplication.status !== "withdrawn";
+      if (viewer && viewer.id !== item.author.id && item.applicationsOpen && !applied) {
+        const [viewerProofs] = await loadMissionProofs(db, [
+          { missionId: item.id, memberId: viewer.id, skills: item.skills },
+        ]);
+        return { item: { ...item, viewerProofs: viewerProofs! } };
       }
       return { item };
     },
@@ -909,10 +918,31 @@ export function registerMissionRoutes(
               )!,
             )
           : [];
+      // Slice 4: proofs help to choose, so only while there is a choice to make.
+      const live = new Map(
+        items
+          .filter((mission) => mission.status === "open" || mission.status === "in_progress")
+          .map((mission) => [mission.id, mission]),
+      );
+      const judged = applications.filter((a) => live.has(a.missionId));
+      const proofs = await loadMissionProofs(
+        db!,
+        judged.map((a) => ({
+          missionId: a.missionId,
+          memberId: a.applicant.id,
+          skills: live.get(a.missionId)!.skills,
+        })),
+      );
+      const proofsOf = new Map(judged.map((a, index) => [a.id, proofs[index]!]));
       return {
         items: items.map((mission) => ({
           mission,
-          applications: applications.filter((a) => a.missionId === mission.id),
+          applications: applications
+            .filter((a) => a.missionId === mission.id)
+            .map((a) => {
+              const found = proofsOf.get(a.id);
+              return found ? { ...a, proofs: found } : a;
+            }),
         })),
       };
     },

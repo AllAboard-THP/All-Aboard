@@ -1347,7 +1347,28 @@
       "showCta": "Rendre la mission visible"
     },
     "signInToApply": "Se connecter pour candidater",
-    "shareHint": "Tout le monde peut lire cette mission, même sans compte. Partage son lien pour trouver des candidats."
+    "shareHint": "Tout le monde peut lire cette mission, même sans compte. Partage son lien pour trouver des candidats.",
+    "proofs": {
+      "summary": "{count, plural, one {# compétence demandée sur {total} a un +1} other {# compétences demandées sur {total} ont un +1}}, de {peers, plural, one {# personne} other {# personnes}}",
+      "summaryNone": "Pas encore de +1 sur les compétences demandées",
+      "colon": " : ",
+      "peers": "{count, plural, one {+1 d’un pair} other {+1 de # pairs}}",
+      "projectVoters": "{count, plural, one {# personne via ses projets} other {# personnes via ses projets}}",
+      "skillMissions": "{count, plural, one {# mission validée} other {# missions validées}}",
+      "nothingYet": "rien sur All-Aboard pour l’instant",
+      "missions": "{count, plural, one {# mission validée} other {# missions validées, les dernières}}",
+      "mission": "<title></title>, par {author} ({date})",
+      "hiddenMission": "mission retirée par la modération, par {author} ({date})",
+      "matchingProjects": "{count, plural, one {# projet avec ces compétences} other {# projets avec ces compétences}}",
+      "projects": "{count, plural, one {# projet} other {# projets}}",
+      "badge": "({badge})",
+      "nobodyYet": "Rien sur All-Aboard pour cette mission pour l’instant. Ça ne veut pas dire que cette personne ne sait pas faire.",
+      "show": "Voir les preuves",
+      "missionsNote": "À côté d’une compétence, « mission validée » veut dire que la mission la demandait. Son auteur a validé le travail, pas chaque compétence.",
+      "ownTitle": "Ce que l’auteur verra à côté de ton message",
+      "ownHint": "Tout est déjà public sur ton profil. Rien n’est noté ni classé.",
+      "ownNothing": "Rien pour cette mission pour l’instant. Un membre que tu as aidé peut te donner un +1 sur <profile>ton profil</profile>. Tu peux candidater quand même."
+    }
   },
   "memberSigning": {
     "pending": "{count, plural, one {# validation n’est pas encore confirmée.} other {# validations ne sont pas encore confirmées.}} Elles comptent déjà ici.",

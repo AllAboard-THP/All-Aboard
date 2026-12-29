@@ -138,6 +138,7 @@ export async function openMissionWorld() {
 
   return {
     db,
+    pool,
     run,
     user,
     skill,
