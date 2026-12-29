@@ -25,6 +25,7 @@ const mission: Mission = {
   acceptedCount: 0,
   applicationCount: 0,
   status: "open",
+  applicationsOpen: true,
   skills: [],
   author: { id: "mentor-1", displayName: "Alice" },
   createdAt: "2026-11-24T00:00:00.000Z",
@@ -105,9 +106,45 @@ describe("MissionApplyPanel", () => {
     );
   });
 
-  it("says when a mission no longer takes applications", () => {
-    renderPanel({ mission: { ...mission, status: "in_progress" } });
-    expect(screen.getByTestId("mission-closed")).toBeTruthy();
+  it("says why a mission no longer takes applications", () => {
+    const closed = (more: Partial<Mission>) => {
+      renderPanel({ mission: { ...mission, applicationsOpen: false, ...more } });
+      const text = screen.getByTestId("mission-closed").textContent;
+      cleanup();
+      return text;
+    };
+    expect(closed({ status: "in_progress", applicationsClosedReason: "started" })).toBe(
+      "Les candidatures sont fermées : la mission a commencé.",
+    );
+    expect(closed({ applicationsClosedReason: "full" })).toBe("Toutes les places sont prises.");
+    expect(
+      closed({ applicationsClosedReason: "ended", endsAt: "2027-01-10T00:00:00.000Z" }),
+    ).toBe("Cette mission s’est terminée le 10 janv. 2027.");
+    expect(closed({ status: "completed", applicationsClosedReason: "closed" })).toBe(
+      "Cette mission n’accepte plus de candidatures.",
+    );
+  });
+
+  it("does not leave an application waiting on a mission that is over", () => {
+    renderPanel({
+      mission: {
+        ...mission,
+        status: "completed",
+        applicationsOpen: false,
+        viewerApplication: { id: "a1", status: "pending" },
+      },
+    });
+    expect(screen.getByText("Ta candidature : Mission close")).toBeTruthy();
+  });
+
+  it("names the application, not the chat, when a block refuses it", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "blocked" }), { status: 403 }),
+    );
+    renderPanel();
+    fireEvent.change(screen.getByLabelText("Pourquoi toi ?"), { target: { value: "Me" } });
+    fireEvent.click(screen.getByRole("button", { name: "Candidater" }));
+    expect(await screen.findByText("Un blocage empêche cette candidature.")).toBeTruthy();
   });
 });
 

@@ -23,4 +23,11 @@ describe("missions search params", () => {
       "/missions?kind=hackathon&status=completed",
     );
   });
+
+  it("keeps the skill with the other filters", () => {
+    const params = parseMissionsSearchParams({ skill: " react ", kind: "freelance" });
+    expect(params).toEqual({ skill: "react", kind: "freelance" });
+    expect(missionsHref(params)).toBe("/missions?kind=freelance&skill=react");
+    expect(parseMissionsSearchParams({ skill: " " })).toEqual({});
+  });
 });

@@ -7,6 +7,7 @@ import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { typeset, typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { MissionApplyPanel } from "@/components/features/mission-apply-panel";
+import { MissionHideButton } from "@/components/features/mission-hide-button";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format-datetime";
@@ -14,9 +15,10 @@ import { formatDate } from "@/lib/format-datetime";
 type Props = {
   mission: Mission;
   viewerId: string;
+  viewerIsAdmin: boolean;
 };
 
-export async function MissionDetailContent({ mission, viewerId }: Props) {
+export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin }: Props) {
   const t = await getTranslations("missions");
   const locale = (await getLocale()) as AppLocale;
 
@@ -37,6 +39,13 @@ export async function MissionDetailContent({ mission, viewerId }: Props) {
                 {t(`status.${mission.status}`)}
               </Badge>
             </span>
+            {mission.hidden ?
+              <span>
+                <Badge variant="destructive" data-testid="mission-hidden">
+                  {t("moderation.hidden")}
+                </Badge>
+              </span>
+            : null}
             <span>{t(`kind.${mission.kind}`)}</span>
             <span>
               {t.rich("postedBy", {
@@ -121,6 +130,9 @@ export async function MissionDetailContent({ mission, viewerId }: Props) {
           </CardContent>
         </Card>
       }
+      {viewerIsAdmin ?
+        <MissionHideButton missionId={mission.id} hidden={mission.hidden === true} />
+      : null}
     </Page>
   );
 }

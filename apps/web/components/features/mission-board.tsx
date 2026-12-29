@@ -32,6 +32,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatShortDateTime } from "@/lib/format-datetime";
 import { certificationProofUrl } from "@/lib/intuition-proof";
+import { shownApplicationStatus } from "@/lib/mission-application-status";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import {
   decideApplication,
@@ -89,9 +90,11 @@ function ProofLink({ application }: { application: MissionApplication }) {
 
 /** Where an application stands. Once the work is validated, that is what counts, in honey. */
 function ApplicationState({
+  mission,
   application,
   validatedTestId,
 }: {
+  mission: Mission;
   application: MissionApplication;
   validatedTestId?: string;
 }) {
@@ -103,11 +106,12 @@ function ApplicationState({
       </Badge>
     );
   }
+  const status = shownApplicationStatus(mission, application.status);
   const variant =
-    application.status === "accepted" ? "default"
-    : application.status === "pending" ? "info"
+    status === "accepted" ? "default"
+    : status === "pending" ? "info"
     : "outline";
-  return <Badge variant={variant}>{t(`applicationStatus.${application.status}`)}</Badge>;
+  return <Badge variant={variant}>{t(`applicationStatus.${status}`)}</Badge>;
 }
 
 function DeliverableLink({ href }: { href: string }) {
@@ -146,8 +150,11 @@ function ApplicantRow({
   const unvalidate = useAction(() => withdrawValidation(mission.id, application.id));
   const pending = decide.pending || validate.pending || unvalidate.pending;
 
-  const closed = mission.status === "completed" || mission.status === "cancelled";
+  /** Nobody can be accepted: the mission is over, or hidden by moderation. */
+  const closed =
+    mission.status === "completed" || mission.status === "cancelled" || mission.hidden === true;
   const canValidate =
+    !mission.hidden &&
     application.status === "accepted" &&
     !application.validation &&
     (mission.status !== "cancelled" || Boolean(application.deliverableUrl));
@@ -166,6 +173,7 @@ function ApplicantRow({
         }
         status={
           <ApplicationState
+            mission={mission}
             application={application}
             validatedTestId="mission-applicant-validated"
           />
@@ -302,7 +310,7 @@ function AuthoredMissionCard({
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const setStatus = useAction((status: "completed" | "cancelled") =>
+  const setStatus = useAction((status: "open" | "in_progress" | "completed" | "cancelled") =>
     updateMission(mission.id, { status }),
   );
   const remove = useAction(() => deleteMission(mission.id));
@@ -328,6 +336,11 @@ function AuthoredMissionCard({
               {tMissions(`status.${mission.status}`)}
             </Badge>
           </span>
+          {mission.hidden ?
+            <span>
+              <Badge variant="destructive">{tMissions("moderation.hidden")}</Badge>
+            </span>
+          : null}
           <span>{tMissions(`kind.${mission.kind}`)}</span>
           <span>
             {tMissions("places", { accepted: mission.acceptedCount, places: mission.places })}
@@ -340,6 +353,17 @@ function AuthoredMissionCard({
             <Button size="sm" variant="outline" asChild>
               <Link href={`/missions/${mission.id}/edit`}>{tMissions("editCta")}</Link>
             </Button>
+            {mission.status === "open" && mission.acceptedCount > 0 ?
+              <Button
+                size="sm"
+                variant="soft"
+                disabled={setStatus.pending}
+                data-testid="mission-start"
+                onClick={() => setStatus.run("in_progress")}
+              >
+                {t("start")}
+              </Button>
+            : null}
             <Button
               size="sm"
               variant="outline"
@@ -352,6 +376,11 @@ function AuthoredMissionCard({
         )
       }
     >
+      {mission.hidden ?
+        <PanelNote>{tMissions("moderation.hiddenNote")}</PanelNote>
+      : mission.applicationsClosedReason === "ended" ?
+        <PanelNote data-testid="mission-ended-note">{t("endedNote")}</PanelNote>
+      : null}
       {applications.length === 0 ?
         <PanelNote>{t("noApplicants")}</PanelNote>
       : <Rows bare>
@@ -379,6 +408,17 @@ function AuthoredMissionCard({
               </Button>
             </>
           : <>
+              {mission.status === "in_progress" ?
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  disabled={setStatus.pending}
+                  data-testid="mission-reopen"
+                  onClick={() => setStatus.run("open")}
+                >
+                  {t("reopen")}
+                </Button>
+              : null}
               <Button
                 size="sm"
                 variant="quiet"
@@ -434,7 +474,7 @@ function MyApplicationRow({
           <Link href={`/missions/${mission.id}`}>{typesetTitle(mission.title)}</Link>
         </RowTitle>
       }
-      status={<ApplicationState application={application} />}
+      status={<ApplicationState mission={mission} application={application} />}
       footer={
         <RowFooter
           meta={

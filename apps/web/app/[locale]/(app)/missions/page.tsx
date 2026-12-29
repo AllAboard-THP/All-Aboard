@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { MissionsListContent } from "@/components/features/missions-list-content";
 import { redirect } from "@/i18n/navigation";
 import { getLocale } from "next-intl/server";
-import { fetchAuthMe, fetchMissions } from "@/lib/api-server";
+import { fetchAuthMe, fetchMissions, fetchSkills } from "@/lib/api-server";
 import {
   buildMissionsQuery,
   parseMissionsSearchParams,
@@ -23,9 +23,10 @@ export default async function MissionsPage({ searchParams }: Props) {
     redirect({ href: "/login?returnTo=%2Fmissions", locale });
   }
 
-  const [result, me] = await Promise.all([
+  const [result, me, skills] = await Promise.all([
     fetchMissions(token!, buildMissionsQuery(params)),
     fetchAuthMe(token!),
+    fetchSkills(),
   ]);
 
   return (
@@ -33,6 +34,7 @@ export default async function MissionsPage({ searchParams }: Props) {
       items={result.ok ? result.data.items : []}
       error={result.ok ? null : result.error}
       params={params}
+      skills={skills.ok ? skills.data.items : []}
       canPost={me.ok && me.data.role === "mentor"}
     />
   );

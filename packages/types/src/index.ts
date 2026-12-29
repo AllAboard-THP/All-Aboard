@@ -1559,6 +1559,17 @@ export type MissionApplicationStatus =
   | "rejected"
   | "withdrawn";
 
+/** Why a mission takes no application (missions.md, slice 2). */
+export type MissionClosedReason =
+  /** The author started it. */
+  | "started"
+  /** Completed, cancelled or hidden. */
+  | "closed"
+  /** Every place is taken. Opens again when one is free. */
+  | "full"
+  /** Its last day has passed. */
+  | "ended";
+
 /** A person as shown on missions: author, applicant, validator. */
 export type MissionPerson = {
   id: string;
@@ -1587,6 +1598,11 @@ export type Mission = {
   startsAt?: string;
   endsAt?: string;
   status: MissionStatus;
+  /** Computed on read from the status, the places and the end date. */
+  applicationsOpen: boolean;
+  applicationsClosedReason?: MissionClosedReason;
+  /** Hidden by moderation. Only its author and admins can read it. */
+  hidden?: true;
   skills: Skill[];
   author: MissionPerson;
   createdAt: string;
@@ -1686,7 +1702,10 @@ export type MyMissionApplicationsResponse = {
 /** One experience certification on a profile (`GET /users/:id/experiences`). */
 export type ExperienceCertification = {
   id: string;
-  mission: { id: string; kind: MissionKind; title: string };
+  mission:
+    | { id: string; kind: MissionKind; title: string; hidden?: undefined }
+    /** Hidden by moderation: the work stays, without the title or a link. */
+    | { kind: MissionKind; hidden: true };
   attester: MissionPerson;
   comment?: string;
   deliverableUrl?: string;
