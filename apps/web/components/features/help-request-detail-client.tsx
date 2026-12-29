@@ -7,7 +7,7 @@ import type {
   HelpRequestDetailResponse,
   Response,
 } from "@allaboard/types";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import {
@@ -23,6 +23,7 @@ import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { SectionHeader } from "@allaboard/ui/components/page-header";
 import { Node } from "@allaboard/ui/components/rows";
 import { MemberText } from "@allaboard/ui/patterns/member-text";
+import { PostCardCodeBlock } from "@allaboard/ui/patterns/post-card";
 import { Textarea } from "@allaboard/ui/components/textarea";
 import {
   authorDisplayLabel,
@@ -30,7 +31,9 @@ import {
   resolveAuthorProfileHref,
 } from "@/components/features/author-profile-link";
 import { CERTIFICATIONS_ANCHOR } from "@/lib/certifications-anchor";
+import { formatDateTime } from "@/lib/format-datetime";
 import { Link } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
 import {
   deleteResponse,
   updateResponse,
@@ -86,6 +89,42 @@ async function createResponse(input: {
     throwFromApiResponse(createRes.status, createText);
   }
   return JSON.parse(createText) as CreateResponseResponse;
+}
+
+/** Who replied and when. */
+function ResponseHeader({ response }: { response: Response }) {
+  const locale = useLocale() as AppLocale;
+  return (
+    <p className="facts m-0 text-meta text-muted-foreground">
+      <span data-testid="response-author">
+        <AuthorName item={response} className="link-quiet text-sm font-[600]" />
+      </span>
+      {response.createdAt ? (
+        <time dateTime={response.createdAt} data-testid="response-date">
+          {formatDateTime(response.createdAt, locale)}
+        </time>
+      ) : null}
+    </p>
+  );
+}
+
+/** The text of a reply, then the code sent with it. */
+function ResponseContent({ response }: { response: Response }) {
+  const t = useTranslations("helpRequest");
+  return (
+    <>
+      <MemberText text={response.body} copyLabel={t("copyCode")} />
+      {response.codeSnippet?.trim() ? (
+        <div data-testid="response-code">
+          <PostCardCodeBlock
+            language={response.codeLanguage ?? "plaintext"}
+            snippet={response.codeSnippet}
+            copyLabel={t("copyCode")}
+          />
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 function ResponseItem({
@@ -148,13 +187,11 @@ function ResponseItem({
   if (!isAuthor) {
     return (
       <Card>
-        <CardContent>
-          <p className="mt-0 mb-2 text-sm" data-testid="response-author">
-            <AuthorName item={response} className="link-quiet font-[600]" />
-          </p>
-          <MemberText text={response.body} copyLabel={t("copyCode")} />
+        <CardContent className="grid grid-cols-1 gap-3">
+          <ResponseHeader response={response} />
+          <ResponseContent response={response} />
           {viewerAskedRequest && response.authorProfileId ? (
-            <Button variant="outline" size="sm" className="mt-3" asChild>
+            <Button variant="outline" size="sm" className="justify-self-start" asChild>
               <Link
                 href={`${resolveAuthorProfileHref(
                   response.authorId,
@@ -173,7 +210,7 @@ function ResponseItem({
 
   return (
     <Card data-testid="response-item-owned">
-      <CardContent className="grid gap-3">
+      <CardContent className="grid grid-cols-1 gap-3">
         {editing ? (
           <>
             <Label htmlFor={`response-edit-${response.id}`}>
@@ -212,10 +249,8 @@ function ResponseItem({
           </>
         ) : (
           <>
-            <p className="-mb-1 mt-0 text-sm" data-testid="response-author">
-              <AuthorName item={response} className="link-quiet font-[600]" />
-            </p>
-            <MemberText text={response.body} copyLabel={t("copyCode")} />
+            <ResponseHeader response={response} />
+            <ResponseContent response={response} />
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"

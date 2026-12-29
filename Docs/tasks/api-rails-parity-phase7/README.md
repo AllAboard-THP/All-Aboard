@@ -59,8 +59,10 @@ flowchart LR
 | [`apps/api/src/intuition/outbox.ts`](../../../apps/api/src/intuition/outbox.ts) | `enqueueHelpRequestSummaryRequested` |
 | [`apps/api/src/services/ai-summary-worker.ts`](../../../apps/api/src/services/ai-summary-worker.ts) | Poll outbox, call agent, `UPDATE ai_summary` |
 | [`apps/api/src/index.ts`](../../../apps/api/src/index.ts) | Starts worker when `AI_SUMMARY_ENABLED=true` |
-| [`apps/agent/src/summary-generate.ts`](../../../apps/agent/src/summary-generate.ts) | Stub "Problem / Solution" |
+| [`apps/agent/src/summary-generate.ts`](../../../apps/agent/src/summary-generate.ts) | Text without a model: the problem, then the last reply (which may not be the solution) |
 | [`apps/api/src/agent/summary.ts`](../../../apps/api/src/agent/summary.ts) | Agent proxy |
+
+**On the page:** the card is titled "Automatic summary", since no model writes it yet. Only the author who has just resolved the request sees "being generated", for 30 seconds at most: the worker can be off.
 
 **Idempotence:** no re-enqueue if `ai_summary` already set; `onConflictDoNothing` on outbox.
 

@@ -255,7 +255,7 @@ It reuses help requests as they are instead of adding a second help system: answ
 - An unknown or deleted project, or one the viewer does not own, is ignored: the plain form opens.
 - Logged out, the login link must keep the query (`returnTo=/help/new?project=<id>`). Today the form hard-codes `/help/new`.
 - `POST /help-requests` takes an optional `projectId`. Unknown or deleted project: **400** `invalid_project`. Project of another member, admins included: **403** `project_not_owned`.
-- Once published, the member lands on the request. Short titles normally go to Rubberduck; a request for a project does not, since it calls for other members.
+- Once published, the member lands on the request. A short title without a description or code normally goes to Rubberduck, when one is configured; a request for a project does not, since it calls for other members.
 - The link is set at creation and does not change afterwards. A project can have several requests; there is no new limit.
 
 **Showing**

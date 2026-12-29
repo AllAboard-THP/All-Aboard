@@ -54,12 +54,6 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
   const [educationLevel, setEducationLevel] = useState(
     initialProfile.educationLevel ?? "",
   );
-  const [notifyOnComment, setNotifyOnComment] = useState(
-    initialProfile.notifyOnComment ?? true,
-  );
-  const [notifyOnMessage, setNotifyOnMessage] = useState(
-    initialProfile.notifyOnMessage ?? true,
-  );
   /** Undefined for a moment when the API is older than the site: no option then. */
   const [notifyOnMission, setNotifyOnMission] = useState(initialProfile.notifyOnMission);
   const [subjectIds, setSubjectIds] = useState<string[]>(
@@ -105,8 +99,6 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       headline: headline.trim() || null,
       bio: bio.trim() || null,
       educationLevel: educationLevel.trim() || null,
-      notifyOnComment,
-      notifyOnMessage,
       ...(notifyOnMission === undefined ? {} : { notifyOnMission }),
       ...(isMentor ? { subjectIds } : {}),
     });
@@ -192,24 +184,6 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
             </div>
           </fieldset>
         ) : null}
-
-        <fieldset className="m-0 grid gap-3 border-0 p-0">
-          <legend className="mb-3 p-0 text-sm font-[600]">{t("notifications")}</legend>
-          <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
-            <NativeCheck
-              checked={notifyOnMessage}
-              onChange={(e) => setNotifyOnMessage(e.target.checked)}
-            />
-            <span>{t("notifyOnMessage")}</span>
-          </label>
-          <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
-            <NativeCheck
-              checked={notifyOnComment}
-              onChange={(e) => setNotifyOnComment(e.target.checked)}
-            />
-            <span>{t("notifyOnComment")}</span>
-          </label>
-        </fieldset>
 
         {notifyOnMission === undefined ? null : (
           <fieldset className="m-0 grid gap-3 border-0 p-0">

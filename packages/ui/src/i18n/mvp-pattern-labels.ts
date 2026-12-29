@@ -134,7 +134,7 @@ export const mvpPatternLabelsFr: MvpPatternLabels = {
     descriptionLabel: "Description détaillée",
     descriptionPlaceholder: "Contexte, étapes déjà tentées…",
     invalidCredentials: "Identifiants invalides.",
-    duplicateTitle: "Doublon détecté (MOC)",
+    duplicateTitle: "Une demande porte déjà ce titre",
     duplicateLink: "Voir la demande existante",
     rubberduckTitle: "Rubberduck (stub)",
     rubberduckDescription:
@@ -246,7 +246,7 @@ export const mvpPatternLabelsEn: MvpPatternLabels = {
     descriptionLabel: "Detailed description",
     descriptionPlaceholder: "Context, steps already tried…",
     invalidCredentials: "Invalid credentials.",
-    duplicateTitle: "Duplicate detected (MOC)",
+    duplicateTitle: "A request already has this title",
     duplicateLink: "View existing request",
     rubberduckTitle: "Rubberduck (stub)",
     rubberduckDescription:
