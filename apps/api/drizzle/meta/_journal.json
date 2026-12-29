@@ -337,6 +337,13 @@
       "when": 1751212800000,
       "tag": "0046_mission_answers_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1751299200000,
+      "tag": "0047_mission_push",
+      "breakpoints": true
     }
   ]
 }

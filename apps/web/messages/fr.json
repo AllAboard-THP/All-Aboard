@@ -850,7 +850,10 @@
         "value": "+{up} / -{down}",
         "empty": "Aucun vote pour l’instant."
       }
-    }
+    },
+    "pushNotifications": "Notifications du navigateur",
+    "notifyOnMission": "Missions : candidatures, réponses, livrables et validations",
+    "notifyOnMissionHint": "Active-les d’abord sur chaque navigateur, avec la cloche de la messagerie ou de « Mes missions »."
   },
   "social": {
     "eyebrow": "Espace perso",
@@ -1021,7 +1024,7 @@
     "loadOlderError": "Les messages précédents n’ont pas pu être chargés.",
     "newerHidden": "Des messages plus récents ne sont pas affichés.",
     "goToLatest": "Aller aux derniers messages",
-    "pushOff": "Activer les notifications des messages",
+    "pushOff": "Activer les notifications des messages et des missions",
     "pushOn": "Notifications activées : cliquer pour les couper",
     "pushEnabled": "Notifications activées sur ce navigateur.",
     "pushDisabled": "Notifications coupées sur ce navigateur.",

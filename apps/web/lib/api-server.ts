@@ -279,6 +279,9 @@ export function parseAuthMeResponse(data: unknown): AuthMeResponse {
   if (typeof o.notifyOnMessage === "boolean") {
     result.notifyOnMessage = o.notifyOnMessage;
   }
+  if (typeof o.notifyOnMission === "boolean") {
+    result.notifyOnMission = o.notifyOnMission;
+  }
   if (
     Array.isArray(o.certificationTags) &&
     o.certificationTags.every((t) => typeof t === "string")

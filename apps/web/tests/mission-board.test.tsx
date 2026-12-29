@@ -15,6 +15,11 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
+// Its own tests are in push-web.test.ts: here it would ask the API whether push is on.
+vi.mock("@/components/features/push-toggle", () => ({
+  PushToggle: () => <button type="button">push</button>,
+}));
+
 const mission: Mission = {
   id: "m1",
   kind: "freelance",

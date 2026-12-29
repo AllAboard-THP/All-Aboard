@@ -56,6 +56,7 @@ import {
   validateMissionApplicationBodySchema,
 } from "../lib/schemas.js";
 import { canSendWith, loadBlockState } from "../services/chat-safety.js";
+import { notifyMission } from "../services/mission-push.js";
 import {
   contentShouldBeFlagged,
   moderationContentFromFields,
@@ -529,6 +530,13 @@ export function registerMissionRoutes(
       }
 
       const [item] = await loadApplications(db!, eq(missionApplications.id, applicationId));
+      // Slice 6: web push. Never blocks the reply, never throws.
+      void notifyMission(db!, {
+        event: "application",
+        mission,
+        recipientId: mission.authorId,
+        actor: { id: viewer.id, name: item!.applicant.displayName },
+      });
       void reply.code(201);
       return { item: item! };
     },
@@ -600,6 +608,8 @@ export function registerMissionRoutes(
       if (application.status === "withdrawn") {
         return reply.code(409).send({ error: "application_withdrawn" });
       }
+      /** The same answer again is not news: no count, no push. */
+      const changed = application.status !== decision;
 
       try {
         await db!.transaction(async (tx) => {
@@ -641,6 +651,7 @@ export function registerMissionRoutes(
               .limit(1);
             if (validation) throw new ConflictError("already_validated");
           }
+          if (!changed) return;
           await tx
             .update(missionApplications)
             .set({ status: decision, decidedAt: new Date(), updatedAt: new Date() })
@@ -653,6 +664,14 @@ export function registerMissionRoutes(
         throw error;
       }
 
+      if (changed) {
+        void notifyMission(db!, {
+          event: "answer",
+          mission,
+          recipientId: application.applicantId,
+          actor: { id: viewer.id, name: "" },
+        });
+      }
       const [item] = await loadApplications(db!, eq(missionApplications.id, application.id));
       return { item: item! };
     },
@@ -689,6 +708,16 @@ export function registerMissionRoutes(
         .where(eq(missionApplications.id, application.id));
 
       const [item] = await loadApplications(db!, eq(missionApplications.id, application.id));
+      const { deliverableUrl } = parsed.data;
+      const mission = await findMission(db!, application.missionId);
+      if (mission && deliverableUrl && deliverableUrl !== application.deliverableUrl) {
+        void notifyMission(db!, {
+          event: "deliverable",
+          mission,
+          recipientId: mission.authorId,
+          actor: { id: viewer.id, name: item!.applicant.displayName },
+        });
+      }
       return { item: item! };
     },
   );
@@ -827,6 +856,12 @@ export function registerMissionRoutes(
         throw error;
       }
 
+      void notifyMission(db!, {
+        event: "validated",
+        mission,
+        recipientId: application.applicantId,
+        actor: { id: viewer.id, name: "" },
+      });
       const [item] = await loadApplications(db!, eq(missionApplications.id, application.id));
       void reply.code(201);
       return { item: item! };

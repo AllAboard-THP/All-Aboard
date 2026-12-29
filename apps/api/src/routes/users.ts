@@ -70,6 +70,9 @@ export function registerUserRoutes(
       if (data.notifyOnMessage !== undefined) {
         patch.notifyOnMessage = data.notifyOnMessage;
       }
+      if (data.notifyOnMission !== undefined) {
+        patch.notifyOnMission = data.notifyOnMission;
+      }
       if (data.certificationTags !== undefined) {
         patch.certificationTags = data.certificationTags.map((t) =>
           t.trim().toLowerCase(),
