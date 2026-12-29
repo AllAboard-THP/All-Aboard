@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as googleGet } from "@/app/api/auth/google/route";
 import { GET as googleCallbackGet } from "@/app/api/auth/google/callback/route";
 
+const token = vi.fn<() => string | undefined>();
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => (token() ? { value: token() } : undefined) }),
+}));
 vi.mock("@/lib/api-server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api-server")>();
   return {
@@ -16,6 +20,7 @@ describe("BFF OAuth", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset();
+    token.mockReset();
   });
 
   afterEach(() => {
@@ -69,6 +74,21 @@ describe("BFF OAuth", () => {
       );
       const setCookies = res.headers.getSetCookie();
       expect(setCookies.some((c) => c.includes("access_token="))).toBe(true);
+    });
+
+    it("forwards the session, which connecting Google from the profile needs", async () => {
+      token.mockReturnValue("jwt123");
+      fetchMock.mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { location: "http://localhost:3000/profile?google=linked" },
+        }),
+      );
+      await googleCallbackGet(new Request("http://localhost/api/auth/google/callback?state=x"));
+      expect(fetchMock).toHaveBeenCalledWith(
+        "http://api.test:4000/auth/google/callback?state=x",
+        expect.objectContaining({ headers: { authorization: "Bearer jwt123" } }),
+      );
     });
   });
 });

@@ -10,6 +10,7 @@ import type {
 import type { AppDatabase } from "../db/client.js";
 import { chatReports, messages, userBlocks, users } from "../db/schema.js";
 import { getMediaStorage } from "../lib/media-storage/index.js";
+import { withdrawMissionApplicationsBetween } from "../lib/missions-query.js";
 import { withdrawApplicationsBetween } from "../lib/project-spots.js";
 import { cancelInvitationsBetween } from "../lib/project-team.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
@@ -123,6 +124,8 @@ export async function blockUser(
     // An existing team stays: either can leave, or the owner can remove the other.
     await cancelInvitationsBetween(tx, blockerId, blockedId);
     await withdrawApplicationsBetween(tx, blockerId, blockedId);
+    // Missions too. A participant already accepted stays.
+    await withdrawMissionApplicationsBetween(tx, blockerId, blockedId);
   });
 }
 

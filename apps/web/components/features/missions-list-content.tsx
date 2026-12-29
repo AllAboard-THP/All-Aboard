@@ -1,4 +1,4 @@
-import type { Mission } from "@allaboard/types";
+import type { Mission, Skill } from "@allaboard/types";
 import { getTranslations } from "next-intl/server";
 
 import { Alert, AlertDescription, AlertTitle } from "@allaboard/ui/components/alert";
@@ -8,6 +8,7 @@ import { EmptyState } from "@allaboard/ui/components/empty-state";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 import { Rows } from "@allaboard/ui/components/rows";
 
+import { FilterMenu } from "@/components/features/filter-menu";
 import { MissionCard } from "@/components/features/mission-card";
 import { Link } from "@/i18n/navigation";
 import {
@@ -21,19 +22,44 @@ type Props = {
   error: string | null;
   params: MissionsPageParams;
   canPost: boolean;
+  skills: Skill[];
+  /** What waits for the viewer on their board. */
+  waiting: number;
 };
 
-export async function MissionsListContent({ items, error, params, canPost }: Props) {
+export async function MissionsListContent({
+  items,
+  error,
+  params,
+  canPost,
+  skills,
+  waiting,
+}: Props) {
   const t = await getTranslations("missions");
 
   const filters: { label: string; href: string; active: boolean }[] = [
-    { label: t("filterAll"), href: missionsHref({ status: params.status }), active: !params.kind },
+    { label: t("filterAll"), href: missionsHref({ ...params, kind: undefined }), active: !params.kind },
     ...MISSION_KINDS.map((kind) => ({
       label: t(`kind.${kind}`),
       href: missionsHref({ ...params, kind }),
       active: params.kind === kind,
     })),
   ];
+  const skillFilters = [
+    {
+      key: "all",
+      label: t("allSkills"),
+      href: missionsHref({ ...params, skill: undefined }),
+      active: !params.skill,
+    },
+    ...skills.map((skill) => ({
+      key: skill.id,
+      label: skill.label,
+      href: missionsHref({ ...params, skill: skill.slug }),
+      active: params.skill === skill.slug,
+    })),
+  ];
+  const skillLabel = skills.find((skill) => skill.slug === params.skill)?.label ?? params.skill;
 
   return (
     <Page>
@@ -43,7 +69,9 @@ export async function MissionsListContent({ items, error, params, canPost }: Pro
         actions={
           <>
             <Button variant="outline" asChild>
-              <Link href="/dashboard/missions">{t("dashboardLink")}</Link>
+              <Link href="/dashboard/missions" data-testid="missions-board-link">
+                {waiting > 0 ? t("dashboardLinkCount", { count: waiting }) : t("dashboardLink")}
+              </Link>
             </Button>
             {canPost ?
               <Button asChild data-testid="missions-new-cta">
@@ -54,30 +82,35 @@ export async function MissionsListContent({ items, error, params, canPost }: Pro
         }
       />
 
-      <ChoiceRow as="nav" aria-label={t("filtersAria")}>
-        {filters.map((filter) => (
-          <Button
-            key={filter.href}
-            size="sm"
-            variant="choice"
-            asChild
-          >
-            <Link href={filter.href} aria-current={filter.active ? "page" : undefined}>
-              {filter.label}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <ChoiceRow as="nav" aria-label={t("filtersAria")}>
+          {filters.map((filter) => (
+            <Button
+              key={filter.href}
+              size="sm"
+              variant="choice"
+              asChild
+            >
+              <Link href={filter.href} aria-current={filter.active ? "page" : undefined}>
+                {filter.label}
+              </Link>
+            </Button>
+          ))}
+          <Button size="sm" variant="quiet" asChild>
+            <Link
+              href={missionsHref({
+                ...params,
+                status: params.status === "completed" ? undefined : "completed",
+              })}
+            >
+              {params.status === "completed" ? t("showCurrent") : t("showCompleted")}
             </Link>
           </Button>
-        ))}
-        <Button size="sm" variant="quiet" className="sm:ml-auto!" asChild>
-          <Link
-            href={missionsHref({
-              ...params,
-              status: params.status === "completed" ? undefined : "completed",
-            })}
-          >
-            {params.status === "completed" ? t("showCurrent") : t("showCompleted")}
-          </Link>
-        </Button>
-      </ChoiceRow>
+        </ChoiceRow>
+        {skills.length > 0 ?
+          <FilterMenu name={t("skill")} label={t("skillsAria")} options={skillFilters} size="sm" />
+        : null}
+      </div>
 
       {error ?
         <Alert variant="destructive" data-testid="missions-load-error">
@@ -89,8 +122,8 @@ export async function MissionsListContent({ items, error, params, canPost }: Pro
       {!error && items.length === 0 ?
         <EmptyState
           data-testid="missions-empty"
-          title={t("emptyTitle")}
-          description={canPost ? t("emptyDescriptionMentor") : t("emptyDescription")}
+          title={skillLabel ? t("emptySkillTitle", { skill: skillLabel }) : t("emptyTitle")}
+          description={canPost && !skillLabel ? t("emptyDescriptionMentor") : t("emptyDescription")}
         />
       : null}
 

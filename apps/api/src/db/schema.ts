@@ -33,6 +33,11 @@ export const helpRequestStatusEnum = pgEnum("help_request_status", [
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
+  /**
+   * When the member proved that the address is theirs. Null for an address typed
+   * at sign-up: it must never give access to the account (ADR 0007).
+   */
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   passwordHash: text("password_hash"),
   role: userRoleEnum("role").notNull(),
   fullName: text("full_name"),
@@ -43,6 +48,8 @@ export const users = pgTable("users", {
   cguAcceptedAt: timestamp("cgu_accepted_at", { withTimezone: true }),
   notifyOnComment: boolean("notify_on_comment").notNull().default(true),
   notifyOnMessage: boolean("notify_on_message").notNull().default(true),
+  /** Push notifications about missions (missions.md, slice 6). */
+  notifyOnMission: boolean("notify_on_mission").notNull().default(true),
   /** Tags domaine / stack pour filtrage réponses mentor (MOC étape 8). */
   certificationTags: text("certification_tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -1051,6 +1058,9 @@ export const missions = pgTable(
     startsAt: timestamp("starts_at", { withTimezone: true }),
     endsAt: timestamp("ends_at", { withTimezone: true }),
     status: missionStatusEnum("status").notNull().default("open"),
+    /** An admin hid it (slice 2): 404 for everyone but its author and admins. */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    hiddenBy: uuid("hidden_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1098,6 +1108,8 @@ export const missionApplications = pgTable(
     status: missionApplicationStatusEnum("status").notNull().default("pending"),
     deliverableUrl: text("deliverable_url"),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    /** When the applicant last read their answers (slice 5). */
+    seenAt: timestamp("seen_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

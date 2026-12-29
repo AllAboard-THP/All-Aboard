@@ -12,6 +12,7 @@ import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { GithubAccountCard } from "@/components/features/github-account-card";
+import { GoogleAccountCard } from "@/components/features/google-account-card";
 import { MemberAccountCard } from "@/components/features/member-account-card";
 import { PasskeyManager } from "@/components/features/passkey-manager";
 import { ProfileAvatarField } from "@/components/features/profile-avatar-field";
@@ -59,6 +60,8 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
   const [notifyOnMessage, setNotifyOnMessage] = useState(
     initialProfile.notifyOnMessage ?? true,
   );
+  /** Undefined for a moment when the API is older than the site: no option then. */
+  const [notifyOnMission, setNotifyOnMission] = useState(initialProfile.notifyOnMission);
   const [subjectIds, setSubjectIds] = useState<string[]>(
     initialProfile.competenceSubjects?.map((s) => s.id) ?? [],
   );
@@ -104,6 +107,7 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       educationLevel: educationLevel.trim() || null,
       notifyOnComment,
       notifyOnMessage,
+      ...(notifyOnMission === undefined ? {} : { notifyOnMission }),
       ...(isMentor ? { subjectIds } : {}),
     });
   }
@@ -207,6 +211,23 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
           </label>
         </fieldset>
 
+        {notifyOnMission === undefined ? null : (
+          <fieldset className="m-0 grid gap-3 border-0 p-0">
+            <legend className="mb-3 p-0 text-sm font-[600]">{t("pushNotifications")}</legend>
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
+              <NativeCheck
+                checked={notifyOnMission}
+                aria-describedby="notify-on-mission-hint"
+                onChange={(e) => setNotifyOnMission(e.target.checked)}
+              />
+              <span>{t("notifyOnMission")}</span>
+            </label>
+            <p id="notify-on-mission-hint" className="m-0 text-sm text-muted-foreground">
+              {t("notifyOnMissionHint")}
+            </p>
+          </fieldset>
+        )}
+
         {errorMessage ? (
           <p className="m-0 text-sm text-destructive" role="alert">
             {errorMessage}
@@ -228,6 +249,7 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       </form>
 
       <PasskeyManager locale={locale} />
+      <GoogleAccountCard />
       <MemberAccountCard />
       <GithubAccountCard />
     </div>

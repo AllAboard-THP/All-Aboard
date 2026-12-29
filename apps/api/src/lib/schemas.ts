@@ -70,6 +70,7 @@ export const updateUserMeBodySchema = z
     educationLevel: z.string().max(64).nullable().optional(),
     notifyOnComment: z.boolean().optional(),
     notifyOnMessage: z.boolean().optional(),
+    notifyOnMission: z.boolean().optional(),
     subjectIds: z.array(z.string().uuid()).max(32).optional(),
     certificationTags: z.array(z.string().max(64)).max(32).optional(),
   })

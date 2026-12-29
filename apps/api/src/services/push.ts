@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
 import { z } from "zod";
-import type { MessageKind, PushNotificationPayload } from "@allaboard/types";
+import type { MessageKind, MissionPushPayload, PushNotificationPayload } from "@allaboard/types";
 
 import type { AppDatabase } from "../db/client.js";
 import { pushSubscriptions } from "../db/schema.js";
@@ -12,6 +12,7 @@ import { loadOtherParticipant } from "./conversations.js";
 /**
  * #241 lot 3 — web push for the chat. The payload never carries message
  * text: lock screens show it. Spec: Docs/product/messaging-essentials.md 3.3.
+ * `pushToUser` also serves missions (services/mission-push.ts).
  */
 
 export type PushConfig = {
@@ -109,7 +110,7 @@ export async function deletePushSubscription(
  * One line per push decision in the API logs (Fastify runs with logger off).
  * Ids and status codes only: never the message text or the endpoint token.
  */
-function pushLog(line: string): void {
+export function pushLog(line: string): void {
   if (process.env.VITEST) return;
   console.info(`push: ${line}`);
 }
@@ -225,8 +226,7 @@ async function decideAndSend(
   input: ChatActivityInput,
   now = Date.now(),
 ): Promise<{ outcome: PushOutcome; detail?: string }> {
-  const push = getPushSender();
-  if (!push) return { outcome: "off" };
+  if (!getPushSender()) return { outcome: "off" };
   const recipient = await loadOtherParticipant(db, input.conversationId, input.senderId);
   if (!recipient) return { outcome: "no_recipient" };
   if (!canSendWith(await loadBlockState(db, input.senderId, recipient.id))) return { outcome: "blocked" };
@@ -234,13 +234,6 @@ async function decideAndSend(
   const key = `${recipient.id}:${input.conversationId}`;
   const last = lastPushAt.get(key);
   if (last !== undefined && now - last < PUSH_INTERVAL_MS) return { outcome: "throttled" };
-
-  const targets = await db
-    .select()
-    .from(pushSubscriptions)
-    .where(eq(pushSubscriptions.userId, recipient.id));
-  if (targets.length === 0) return { outcome: "no_subscription" };
-  lastPushAt.set(key, now);
 
   const payload: PushNotificationPayload = {
     type: "chat",
@@ -250,6 +243,29 @@ async function decideAndSend(
     messageKind: input.messageKind,
     url: `/messages/${input.conversationId}`,
   };
+  return pushToUser(db, recipient.id, payload, now, () => lastPushAt.set(key, now));
+}
+
+/**
+ * Sends to every browser of a member. Subscriptions the push service reports as
+ * gone are deleted. `onSending` runs only when there is a browser to tell.
+ */
+export async function pushToUser(
+  db: AppDatabase,
+  userId: string,
+  payload: PushNotificationPayload | MissionPushPayload,
+  now: number,
+  onSending: () => void,
+): Promise<{ outcome: "off" | "no_subscription" | "sent"; detail?: string }> {
+  const push = getPushSender();
+  if (!push) return { outcome: "off" };
+  const targets = await db
+    .select()
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.userId, userId));
+  if (targets.length === 0) return { outcome: "no_subscription" };
+  onSending();
+
   const body = JSON.stringify(payload);
   const results = await Promise.all(
     targets.map(async (t) => ({

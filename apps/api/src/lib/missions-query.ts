@@ -2,7 +2,7 @@
  * Read side of missions (#193, ADR 0010): rows to API shapes, with skills,
  * counts and the viewer's own application loaded in a few batched queries.
  */
-import { and, asc, count, desc, eq, inArray, isNull, ne, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, or, type SQL } from "drizzle-orm";
 import type {
   ExperienceCertification,
   ExperienceProof,
@@ -21,11 +21,14 @@ import {
   skills,
   users,
 } from "../db/schema.js";
+import { closedReason } from "./mission-state.js";
 import { displayNameFromUser } from "./user-mappers.js";
 
 export type MissionRow = typeof missions.$inferSelect;
 export type MissionApplicationRow = typeof missionApplications.$inferSelect;
 export type ExperienceCertificationRow = typeof experienceCertifications.$inferSelect;
+
+type Writer = Pick<AppDatabase, "select" | "update">;
 
 type PersonRow = Pick<typeof users.$inferSelect, "id" | "fullName" | "email" | "avatarUrl">;
 
@@ -144,6 +147,7 @@ export async function loadMissions(
   return rows.map(({ mission, author }) => {
     const c = counts.get(mission.id) ?? { total: 0, accepted: 0 };
     const viewerApp = viewerApps.get(mission.id);
+    const reason = closedReason(mission, c.accepted);
     return {
       id: mission.id,
       kind: mission.kind,
@@ -153,10 +157,13 @@ export async function loadMissions(
       ...(mission.compensation ? { compensation: mission.compensation } : {}),
       places: mission.places,
       acceptedCount: c.accepted,
-      applicationCount: c.total,
+      ...(mission.authorId === options.viewerId ? { applicationCount: c.total } : {}),
       ...(mission.startsAt ? { startsAt: mission.startsAt.toISOString() } : {}),
       ...(mission.endsAt ? { endsAt: mission.endsAt.toISOString() } : {}),
       status: mission.status,
+      applicationsOpen: reason === null,
+      ...(reason ? { applicationsClosedReason: reason } : {}),
+      ...(mission.hiddenAt ? { hidden: true as const } : {}),
       skills: skillsByMission.get(mission.id) ?? [],
       author: rowToPerson(author),
       createdAt: mission.createdAt.toISOString(),
@@ -179,6 +186,34 @@ export async function loadMission(
     limit: 1,
   });
   return item ?? null;
+}
+
+/** A block withdraws the applications waiting between the two members, whoever is the author. */
+export async function withdrawMissionApplicationsBetween(
+  tx: Writer,
+  firstId: string,
+  secondId: string,
+): Promise<void> {
+  const missionsBy = (authorId: string) =>
+    tx.select({ id: missions.id }).from(missions).where(eq(missions.authorId, authorId));
+  await tx
+    .update(missionApplications)
+    .set({ status: "withdrawn", updatedAt: new Date() })
+    .where(
+      and(
+        eq(missionApplications.status, "pending"),
+        or(
+          and(
+            eq(missionApplications.applicantId, secondId),
+            inArray(missionApplications.missionId, missionsBy(firstId)),
+          ),
+          and(
+            eq(missionApplications.applicantId, firstId),
+            inArray(missionApplications.missionId, missionsBy(secondId)),
+          ),
+        ),
+      ),
+    );
 }
 
 /** Applications with applicant and active validation. */
@@ -233,6 +268,7 @@ export async function loadUserExperiences(
         id: missions.id,
         kind: missions.kind,
         title: missions.title,
+        hiddenAt: missions.hiddenAt,
       },
       deliverableUrl: missionApplications.deliverableUrl,
       attester: personColumns,
@@ -256,7 +292,10 @@ export async function loadUserExperiences(
     const proof = proofOf(certification);
     return {
       id: certification.id,
-      mission,
+      mission:
+        mission.hiddenAt ?
+          { kind: mission.kind, hidden: true as const }
+        : { id: mission.id, kind: mission.kind, title: mission.title },
       attester: rowToPerson(attester),
       ...(certification.comment ? { comment: certification.comment } : {}),
       ...(deliverableUrl ? { deliverableUrl } : {}),
