@@ -1260,7 +1260,7 @@
     "applicationStatus": {
       "pending": "Pending",
       "accepted": "Accepted",
-      "rejected": "Rejected",
+      "rejected": "Not selected",
       "withdrawn": "Withdrawn",
       "mission_closed": "Mission closed"
     },
@@ -1298,7 +1298,7 @@
       "loadError": "Could not load this section.",
       "noApplicants": "No applications yet.",
       "accept": "Accept",
-      "reject": "Reject",
+      "reject": "Not selected",
       "validate": "Validate the work",
       "validateConfirm": "Confirm validation",
       "validateHint": "Validating creates an experience certification on their profile, published on Intuition by All-Aboard on your behalf.",
@@ -1368,7 +1368,8 @@
       "ownTitle": "What the author will see next to your message",
       "ownHint": "All of it is already public on your profile. Nothing is scored or ranked.",
       "ownNothing": "Nothing for this mission yet. A member you helped can give you a +1 on <profile>your profile</profile>. You can apply all the same."
-    }
+    },
+    "dashboardLinkCount": "My missions board ({count})"
   },
   "memberSigning": {
     "pending": "{count, plural, one {# validation is not confirmed yet.} other {# validations are not confirmed yet.}} They already count here.",

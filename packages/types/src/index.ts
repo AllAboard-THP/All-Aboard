@@ -230,6 +230,12 @@ export type MeBadgesResponse = {
   projectApplications: number;
   /** Answers to the viewer's own applications they have not seen yet (slice 16). */
   projectAnswers: number;
+  /** Applications to the viewer's missions they can still accept (missions.md, slice 5). */
+  missionApplications: number;
+  /** Deliverables on the viewer's missions waiting to be validated. */
+  missionDeliverables: number;
+  /** Answers and validations the viewer has not seen, on their applications to missions. */
+  missionAnswers: number;
 };
 
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
@@ -1005,6 +1011,22 @@ export type PushNotificationPayload = {
   url: string;
 };
 
+/**
+ * A push about a mission (missions.md, slices 5 and 6). The service worker reads
+ * it; nothing sends it before slice 6. Accepted and not selected are one event:
+ * a refusal does not show on a locked screen.
+ */
+export type MissionPushPayload = {
+  type: "mission";
+  missionId: string;
+  missionTitle: string;
+  event: "application" | "answer" | "deliverable" | "validated";
+  /** Who applied or delivered. */
+  actorName?: string;
+  /** Path to open, without locale. */
+  url: string;
+};
+
 /** #241 — reports and blocks in the chat. */
 export type ChatReportReason = "spam" | "harassment" | "inappropriate" | "other";
 export type ChatReportStatus = "open" | "resolved" | "dismissed";
@@ -1701,6 +1723,8 @@ export type MissionApplication = {
   validation?: MissionValidation;
   /** On the author's board, while the mission is open or in progress. */
   proofs?: MissionProofs;
+  /** On the applicant's own list: an answer, or a validation, they have not read. */
+  unseen?: true;
 };
 
 export type CreateMissionApplicationBody = {

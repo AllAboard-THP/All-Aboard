@@ -1254,22 +1254,21 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
   if (typeof json !== "object" || json === null) {
     throw new Error("Invalid badges payload");
   }
-  const {
-    unreadMessages,
-    answeredHelpRequests,
-    projectInvitations,
-    projectApplications,
-    projectAnswers,
-  } = json as Record<string, unknown>;
+  const { unreadMessages, answeredHelpRequests, ...rest } = json as Record<string, unknown>;
   if (typeof unreadMessages !== "number" || typeof answeredHelpRequests !== "number") {
     throw new Error("Invalid badges payload");
   }
+  // An API older than the site does not send the newest counts yet.
+  const count = (name: string) => (typeof rest[name] === "number" ? rest[name] : 0);
   return {
     unreadMessages,
     answeredHelpRequests,
-    projectInvitations: typeof projectInvitations === "number" ? projectInvitations : 0,
-    projectApplications: typeof projectApplications === "number" ? projectApplications : 0,
-    projectAnswers: typeof projectAnswers === "number" ? projectAnswers : 0,
+    projectInvitations: count("projectInvitations"),
+    projectApplications: count("projectApplications"),
+    projectAnswers: count("projectAnswers"),
+    missionApplications: count("missionApplications"),
+    missionDeliverables: count("missionDeliverables"),
+    missionAnswers: count("missionAnswers"),
   };
 }
 

@@ -1101,6 +1101,8 @@ export const missionApplications = pgTable(
     status: missionApplicationStatusEnum("status").notNull().default("pending"),
     deliverableUrl: text("deliverable_url"),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    /** When the applicant last read their answers (slice 5). */
+    seenAt: timestamp("seen_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

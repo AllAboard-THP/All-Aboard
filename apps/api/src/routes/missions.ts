@@ -31,6 +31,11 @@ import {
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import {
+  markMissionAnswersSeen,
+  unseenMissionAnswers,
+  waitsForAuthor,
+} from "../lib/mission-counts.js";
 import { loadMissionProofs } from "../lib/mission-proofs.js";
 import { endedMission, liveMission, missionHasEnded } from "../lib/mission-state.js";
 import {
@@ -934,17 +939,19 @@ export function registerMissionRoutes(
         })),
       );
       const proofsOf = new Map(judged.map((a, index) => [a.id, proofs[index]!]));
-      return {
-        items: items.map((mission) => ({
-          mission,
-          applications: applications
-            .filter((a) => a.missionId === mission.id)
-            .map((a) => {
-              const found = proofsOf.get(a.id);
-              return found ? { ...a, proofs: found } : a;
-            }),
-        })),
-      };
+      const board = items.map((mission) => ({
+        mission,
+        applications: applications
+          .filter((a) => a.missionId === mission.id)
+          .map((a) => {
+            const found = proofsOf.get(a.id);
+            return found ? { ...a, proofs: found } : a;
+          }),
+      }));
+      // Slice 5: what waits for the author first, then by date.
+      const waiting = board.filter((one) => waitsForAuthor(one.mission, one.applications));
+      const rest = board.filter((one) => !waiting.includes(one));
+      return { items: [...waiting, ...rest] };
     },
   );
 
@@ -975,15 +982,28 @@ export function registerMissionRoutes(
           })
         ).map((m) => [m.id, m]),
       );
+      const unseen = await unseenMissionAnswers(db!, viewer.id);
       return {
         items: applications
           .filter((application) => missionsById.has(application.missionId))
           .reverse()
           .map((application) => ({
             mission: missionsById.get(application.missionId)!,
-            application,
+            application:
+              unseen.has(application.id) ? { ...application, unseen: true as const } : application,
           })),
       };
+    },
+  );
+
+  app.post(
+    "/me/mission-applications/seen",
+    { preHandler: [app.authenticate] },
+    async (request, reply) => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      await markMissionAnswersSeen(db!, viewer.id);
+      return reply.code(204).send();
     },
   );
 

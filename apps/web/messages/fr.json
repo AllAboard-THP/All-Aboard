@@ -1260,7 +1260,7 @@
     "applicationStatus": {
       "pending": "En attente",
       "accepted": "Acceptée",
-      "rejected": "Refusée",
+      "rejected": "Non retenue",
       "withdrawn": "Retirée",
       "mission_closed": "Mission close"
     },
@@ -1298,7 +1298,7 @@
       "loadError": "Impossible de charger cette section.",
       "noApplicants": "Pas encore de candidature.",
       "accept": "Accepter",
-      "reject": "Refuser",
+      "reject": "Ne pas retenir",
       "validate": "Valider le travail",
       "validateConfirm": "Confirmer la validation",
       "validateHint": "La validation crée une certification d’expérience sur le profil, publiée sur Intuition en ton nom par All-Aboard.",
@@ -1368,7 +1368,8 @@
       "ownTitle": "Ce que l’auteur verra à côté de ton message",
       "ownHint": "Tout est déjà public sur ton profil. Rien n’est noté ni classé.",
       "ownNothing": "Rien pour cette mission pour l’instant. Un membre que tu as aidé peut te donner un +1 sur <profile>ton profil</profile>. Tu peux candidater quand même."
-    }
+    },
+    "dashboardLinkCount": "Mon board missions ({count})"
   },
   "memberSigning": {
     "pending": "{count, plural, one {# validation n’est pas encore confirmée.} other {# validations ne sont pas encore confirmées.}} Elles comptent déjà ici.",

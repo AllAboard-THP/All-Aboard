@@ -9,6 +9,7 @@ import { POST as decisionPost } from "@/app/api/missions/[id]/applications/[appl
 import { POST as validatePost } from "@/app/api/missions/[id]/applications/[applicationId]/validate/route";
 import { DELETE as validationDelete } from "@/app/api/missions/[id]/applications/[applicationId]/validation/route";
 import { GET as myMissionsGet } from "@/app/api/me/missions/route";
+import { POST as answersSeen } from "@/app/api/me/mission-applications/seen/route";
 import { DELETE as hiddenDelete, PUT as hiddenPut } from "@/app/api/admin/missions/[id]/hidden/route";
 import { GET as experiencesGet } from "@/app/api/users/[id]/experiences/route";
 
@@ -93,6 +94,7 @@ describe("BFF missions (#193)", () => {
         "/missions/m1",
       ],
       [() => missionDelete(new Request("http://localhost/x"), params({ id: "m1" })), "DELETE", "/missions/m1"],
+      [() => answersSeen(), "POST", "/me/mission-applications/seen"],
       [() => hiddenPut(new Request("http://localhost/x"), params({ id: "m1" })), "PUT", "/admin/missions/m1/hidden"],
       [() => hiddenDelete(new Request("http://localhost/x"), params({ id: "m1" })), "DELETE", "/admin/missions/m1/hidden"],
       [

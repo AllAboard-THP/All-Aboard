@@ -125,6 +125,7 @@ export function AppShellSidebarContent({
   feedCount = 0,
   dashboardCount = 0,
   projectCount = 0,
+  missionCount = 0,
   showMentorDot = false,
   isMentor = false,
   isAdmin = false,
@@ -135,6 +136,7 @@ export function AppShellSidebarContent({
   feedCount?: number;
   dashboardCount?: number;
   projectCount?: number;
+  missionCount?: number;
   showMentorDot?: boolean;
   isMentor?: boolean;
   isAdmin?: boolean;
@@ -168,8 +170,9 @@ export function AppShellSidebarContent({
     if (feedCount > 0) next.feed = feedCount;
     if (messageCount > 0) next.messages = messageCount;
     if (projectCount > 0) next.projects = projectCount;
+    if (missionCount > 0) next.missions = missionCount;
     return next;
-  }, [dashboardCount, feedCount, messageCount, projectCount]);
+  }, [dashboardCount, feedCount, messageCount, missionCount, projectCount]);
 
   const contextPanelLabels = useMemo(
     () => buildSidebarContextPanelLabels(resolved.activeId, contextSource),

@@ -52,6 +52,41 @@ function renderBoard(more: Partial<Mission> = {}, applications = [application]) 
   );
 }
 
+describe("MissionBoard, the applicant's side", () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset().mockResolvedValue(new Response(null, { status: 204 }));
+    refresh.mockReset();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  const renderMine = (mine: MissionApplication) =>
+    renderWithI18n(
+      <QueryClientProvider client={new QueryClient()}>
+        <MissionBoard authored={[]} applications={[{ mission, application: mine }]} canPost={false} />
+      </QueryClientProvider>,
+    );
+
+  it("marks new answers as seen, once they are on screen", async () => {
+    renderMine({ ...application, status: "rejected", unseen: true });
+    expect(screen.getByText("Non retenue")).toBeTruthy();
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "/api/me/mission-applications/seen",
+    ]);
+  });
+
+  it("asks for nothing when there is no news", async () => {
+    renderMine(application);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe("MissionBoard, the author's side", () => {
   const fetchMock = vi.fn();
   beforeEach(() => {
@@ -65,6 +100,29 @@ describe("MissionBoard, the author's side", () => {
   });
 
   const sent = () => JSON.parse(fetchMock.mock.calls[0]![1].body as string);
+
+  it("keeps its order while the page is open", () => {
+    const entry = (id: string, title: string) => ({
+      mission: { ...mission, id, title },
+      applications: [],
+    });
+    const [first, second, posted] = [entry("a", "First"), entry("b", "Second"), entry("c", "New")];
+    const board = (authored: (typeof first)[]) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <MissionBoard authored={authored} applications={[]} canPost />
+      </QueryClientProvider>
+    );
+    const titles = () =>
+      screen.getAllByTestId("mission-board-card").map((card) => card.querySelector("a")!.textContent);
+    const { rerender, unmount } = renderWithI18n(board([first!, second!]));
+    expect(titles()).toEqual(["First", "Second"]);
+    // Answered: the API now sends it last.
+    rerender(board([posted!, second!, first!]));
+    expect(titles()).toEqual(["New", "First", "Second"]);
+    unmount();
+    renderWithI18n(board([second!, first!]));
+    expect(titles()).toEqual(["Second", "First"]);
+  });
 
   it("starts a mission once someone is accepted", async () => {
     renderBoard({ acceptedCount: 0 }, []);
