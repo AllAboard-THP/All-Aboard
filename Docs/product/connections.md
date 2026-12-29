@@ -1,6 +1,6 @@
 # Connections — message requests, crew and blocking
 
-**Status:** product decisions, 2026-12-29. **Not built.** The alternatives that were set aside are in [Settled questions](#settled-questions).  
+**Status:** product decisions, 2026-12-29. **Slice 1 (message requests) built**, slices 2 to 4 not built. The alternatives that were set aside are in [Settled questions](#settled-questions).  
 **Builds on:** [messaging-essentials.md](messaging-essentials.md) (reports, blocks, live inbox, push), [certifications.md](certifications.md), [missions.md](missions.md), [projects.md](projects.md) (teams, invitations, open spots).
 
 This page covers lot 1 of the links between members: who can write to whom, how two members connect, and what a block cuts. Member search, suggestions, a notification centre and "ask my crew first" come in later lots ([Out of scope](#out-of-scope)).
@@ -69,7 +69,7 @@ One principle: **the recipient acted first**. A message from a sender goes to th
 
 - The sender's own actions never count: answering someone's question, inviting them to a project or applying to their spot is not enough. Otherwise one short answer would be a way around the filter. The [context line](#shared-context) tells the recipient about it instead.
 - Deleted and flagged content does not count.
-- The rule lives in one function, evaluated when the conversation is created and again on each message sent while the request is pending. A pending request therefore opens by itself once the recipient has acted.
+- The rule lives in one function (`services/message-requests.ts`), evaluated when the conversation is created, on each message sent as a request, and when either person loads their inbox or the thread. A pending request therefore opens by itself once the recipient has acted.
 
 ### What the sender can do
 
@@ -158,7 +158,7 @@ Two settings on `/profile`, saved with `PATCH /users/me`.
 - **A link shows to a third person only if both ends allow it.** If Alice shows her crew and Bob does not, Alice's list leaves Bob out, without saying that someone is missing.
 - No profile shows a number of connections, whatever the setting. A count invites collecting contacts, and would look like a score next to the skills.
 
-The setting `users.notify_on_message` ("Private messages", under "Email notifications" on `/profile`) is saved today, but nothing reads it: the app sends no e-mail, and the chat push ignores it. Slice 1 makes it control the chat push, since it changes the same function, and moves it next to the mission notifications. This is the second option of the note left in [missions.md](missions.md#found-while-writing-not-part-of-this-lot).
+Since slice 1, `users.notify_on_message` turns the chat pushes on or off: "Private messages" on `/profile`, next to the mission notifications. It used to be a box for e-mails that were never sent, and nothing read it. The migration set it back to "yes" for everyone, so that nobody who had turned the bell on lost their pushes.
 
 ---
 
@@ -214,7 +214,7 @@ Indexes on `(recipient_id, status, requested_at)` and `(requester_id, status, re
 | `users` | `contact_policy`: `everyone` (default), `shared_context`, `nobody`. `connections_visibility`: `only_me` (default), `connections` |
 | `chat_reports` | `source`: `message` (default) or `connection_request`. `conversation_id` becomes nullable, and required by a check when `source` is `message`. `snapshot_body` holds the note |
 
-Watch out when writing the "Help" conditions: `help_requests.author_id` and `responses.author_id` are text and may hold an id, an email or an old short name. Match them with `authorIdKeysFromRow`, as `hasHelpedAttester` does, and in one batched query for lists.
+`help_requests.author_id` and `responses.author_id` are text columns that hold account ids (`0049_account_author_ids`): cast the uuid when comparing them.
 
 ---
 
@@ -222,14 +222,14 @@ Watch out when writing the "Help" conditions: `help_requests.author_id` and `res
 
 All routes need a session. `:id` is the other member.
 
-**Message requests**
+**Message requests** (built)
 
 | Route | Notes |
 | --- | --- |
-| `GET /conversations` | Items gain `requestState` (`accepted` or `pending`), `context?` and `sendBlocker?` (`blocked` or `request_pending`). Ignored ones only with `?requests=ignored` |
-| `GET /conversations/:id/messages` | Gains the same three fields. `peerLastReadAt` is left out while the other person has not accepted |
-| `POST /conversations` | **403** `contact_not_allowed` when the other member's setting refuses it |
-| `POST /conversations/:id/messages` | While waiting: **403** `request_pending` for a second message, **400** `request_text_only` for an attachment, `request_too_long` over 500 characters. **403** `contact_not_allowed` if the setting changed before the first message. **429** `rate_limited` |
+| `GET /conversations` | Items gain `requestState` (`accepted` or `pending`), `context?`, `sendBlocker?` (`blocked` or `request_pending`) and `nextMessageIsRequest?`, for the composer. Ignored ones only with `?requests=ignored` |
+| `GET /conversations/:id/messages` | Gains the same fields. `peerLastReadAt` is left out while the other person has not accepted |
+| `POST /conversations` | Slice 2: **403** `contact_not_allowed` when the other member's setting refuses it |
+| `POST /conversations/:id/messages` | While waiting: **403** `request_pending` for a second message, **400** `request_text_only` for an attachment, `request_too_long` over 500 characters. Slice 2: **403** `contact_not_allowed` if the setting changed before the first message. **429** `rate_limited` |
 | `PATCH /conversations/:id/messages/:messageId`, and its reactions | **403** `request_pending` while waiting |
 | `PATCH /conversations/:id/request` | `{ status: "accepted" \| "ignored" }`, recipient only. **409** `request_not_pending` |
 
@@ -282,7 +282,7 @@ One branch and one pull request per step, API before web.
 
 | Slice | Content | Effort |
 | --- | --- | --- |
-| 1 — Message requests | "Acted first" rule, request state, sender limits, Requests tab, counts, no push for requests, `notify_on_message` respected | M |
+| 1 — Message requests (**built**) | "Acted first" rule, request state, sender limits, Requests tab, counts, no push for requests, `notify_on_message` respected | M |
 | 2 — Contact setting and blocking | "Who can contact me first", block and report from the profile, list of blocked members | S |
 | 3 — Connections | `member_connections`, `/crew`, profile button, shared context, reports, effect of a block on connections | M |
 | 4 — At the right moment | "Add to my crew" on a resolved help request, "Who sees my crew" and its profile card | S |

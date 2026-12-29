@@ -395,5 +395,5 @@ One PR each, in this order. Each one is useful alone.
 
 ### Found while writing, not part of this lot
 
-- **The profile offered "Email notifications" that do not exist.** The two boxes are gone (#325). `notify_on_comment` and `notify_on_message` stay in the database and in the API, but nothing reads them. The second one could control chat pushes later.
+- **The profile offered "Email notifications" that do not exist.** The two boxes are gone (#325). `notify_on_comment` and `notify_on_message` stay in the database and in the API. Nothing reads the first. The second controls the chat pushes since the message requests ([connections.md](connections.md#privacy-settings)).
 - **A member without a name shows the start of their e-mail address**, on public pages too (`displayNameFromUser`). It already happens on projects and profiles, and slice 3 adds the author of a mission.

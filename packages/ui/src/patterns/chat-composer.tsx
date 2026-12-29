@@ -174,6 +174,10 @@ export type ChatComposerProps = {
   onPasteFiles?: (files: File[]) => void;
   /** A picked image or PDF: replaces the text row until sent or discarded. */
   attachment?: ChatPendingAttachment | null;
+  /** Hides the microphone, camera and screen buttons (first message to a stranger). */
+  textOnly?: boolean;
+  /** Longest text accepted. Shows a count. */
+  maxLength?: number;
   className?: string;
 };
 
@@ -228,6 +232,8 @@ export function ChatComposer({
   onAttach,
   onPasteFiles,
   attachment = null,
+  textOnly = false,
+  maxLength,
   className,
 }: ChatComposerProps) {
   const showIdleRow =
@@ -409,50 +415,52 @@ export function ChatComposer({
           }}
           className="flex flex-wrap items-center gap-x-3 gap-y-1.5"
         >
-          <div className="-ml-2.5 flex items-center max-sm:basis-full">
-            <CaptureButton
-              label={labels.microphone}
-              limitMs={MESSAGE_AUDIO_MAX_DURATION_MS}
-              testId="chat-record-microphone"
-              disabled={busy}
-              onClick={() => onStart("microphone")}
-            >
-              <Mic className="size-[1.125rem]" />
-            </CaptureButton>
-            <CaptureButton
-              label={labels.camera}
-              limitMs={MESSAGE_VIDEO_MAX_DURATION_MS}
-              testId="chat-record-camera"
-              disabled={busy}
-              onClick={() => onStart("camera")}
-            >
-              <Video className="size-[1.125rem]" />
-            </CaptureButton>
-            <CaptureButton
-              label={labels.screen}
-              limitMs={MESSAGE_SCREEN_MAX_DURATION_MS}
-              testId="chat-record-screen"
-              disabled={busy || !screenCaptureSupported}
-              title={screenCaptureSupported ? undefined : labels.screenUnsupported}
-              onClick={() => onStart("screen")}
-            >
-              <Monitor className="size-[1.125rem]" />
-            </CaptureButton>
-            {onAttach ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
+          {textOnly ? null : (
+            <div className="-ml-2.5 flex items-center max-sm:basis-full">
+              <CaptureButton
+                label={labels.microphone}
+                limitMs={MESSAGE_AUDIO_MAX_DURATION_MS}
+                testId="chat-record-microphone"
                 disabled={busy}
-                title={labels.attach}
-                aria-label={labels.attach}
-                data-testid="chat-attach"
-                onClick={onAttach}
+                onClick={() => onStart("microphone")}
               >
-                <Paperclip className="size-[1.125rem]" />
-              </Button>
-            ) : null}
-          </div>
+                <Mic className="size-[1.125rem]" />
+              </CaptureButton>
+              <CaptureButton
+                label={labels.camera}
+                limitMs={MESSAGE_VIDEO_MAX_DURATION_MS}
+                testId="chat-record-camera"
+                disabled={busy}
+                onClick={() => onStart("camera")}
+              >
+                <Video className="size-[1.125rem]" />
+              </CaptureButton>
+              <CaptureButton
+                label={labels.screen}
+                limitMs={MESSAGE_SCREEN_MAX_DURATION_MS}
+                testId="chat-record-screen"
+                disabled={busy || !screenCaptureSupported}
+                title={screenCaptureSupported ? undefined : labels.screenUnsupported}
+                onClick={() => onStart("screen")}
+              >
+                <Monitor className="size-[1.125rem]" />
+              </CaptureButton>
+              {onAttach ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={busy}
+                  title={labels.attach}
+                  aria-label={labels.attach}
+                  data-testid="chat-attach"
+                  onClick={onAttach}
+                >
+                  <Paperclip className="size-[1.125rem]" />
+                </Button>
+              ) : null}
+            </div>
+          )}
           <label className="sr-only" htmlFor="chat-message-input">
             {labels.sendLabel}
           </label>
@@ -470,9 +478,18 @@ export function ChatComposer({
             }}
             placeholder={labels.sendPlaceholder}
             disabled={busy}
+            maxLength={maxLength}
             data-testid="chat-message-input"
             className="field h-10 min-w-0 flex-1 px-3 text-[0.95rem]"
           />
+          {maxLength ? (
+            <span
+              className="text-meta tabular-nums text-muted-foreground"
+              data-testid="chat-composer-count"
+            >
+              {input.length} / {maxLength}
+            </span>
+          ) : null}
           <Button
             type="submit"
             size="default"
@@ -709,9 +726,15 @@ export function ChatComposerSession({
   header,
   onTyping,
   onSendFile,
+  textOnly,
+  maxLength,
   className,
 }: {
   labels: ChatComposerLabels;
+  /** No recording, for a first message to a stranger. Leave `onSendFile` out too. */
+  textOnly?: boolean;
+  /** Longest text accepted. Shows a count. */
+  maxLength?: number;
   /**
    * #241 lot 3: sends a picked, pasted or dropped image or PDF. Without it,
    * the composer offers no attachment.
@@ -950,6 +973,8 @@ export function ChatComposerSession({
       attachment={pendingFile?.attachment ?? null}
       onAttach={canAttach ? () => fileInputRef.current?.click() : undefined}
       onPasteFiles={canAttach ? (files) => pickFile(files[0]) : undefined}
+      textOnly={textOnly}
+      maxLength={maxLength}
       className={className}
     />
     </div>
