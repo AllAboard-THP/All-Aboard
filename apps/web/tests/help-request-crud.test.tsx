@@ -319,6 +319,46 @@ describe("HelpRequestDetailClient response CRUD", () => {
   });
 });
 
+describe("HelpRequestDetailClient response content", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the date of each reply, and the code sent with it", async () => {
+    mockAuthMe(authorId);
+    renderWithQuery(
+      <HelpRequestDetailClient
+        requestId={requestId}
+        initialDetail={{
+          ...initialDetail,
+          responses: [
+            initialDetail.responses[0]!,
+            {
+              ...initialDetail.responses[1]!,
+              codeSnippet: "useCallback(load, []);",
+              codeLanguage: "javascript",
+            },
+          ],
+        }}
+      />,
+    );
+    // The reader's own reply is drawn apart: both show when they were written.
+    await screen.findByTestId("response-item-owned");
+    const dates = screen.getAllByTestId("response-date");
+    expect(dates.map((date) => date.getAttribute("datetime"))).toEqual([
+      "2026-06-01T11:00:00.000Z",
+      "2026-06-01T12:00:00.000Z",
+    ]);
+    expect(dates[0]!.textContent).toContain("1 juin 2026");
+
+    const code = screen.getAllByTestId("response-code");
+    expect(code).toHaveLength(1);
+    expect(code[0]!.textContent).toContain("javascript");
+    expect(code[0]!.textContent).toContain("useCallback(load, []);");
+  });
+});
+
 describe("HelpRequestDetailClient response author", () => {
   afterEach(() => {
     cleanup();

@@ -19,6 +19,7 @@ import {
 } from "./db/seed";
 import {
   helpRequests,
+  mentorSubjects,
   outboxEvents,
   responses,
   subjects,
@@ -557,6 +558,72 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(typeof err.existingId).toBe("string");
     });
 
+    it("POST /help-requests ignores a deleted request when it looks for duplicates", async () => {
+      const title = `Deleted duplicate ${Date.now()}`;
+      const headers = {
+        authorization: `Bearer ${app.jwt.sign({ sub: "alice" })}`,
+      };
+      const post = () =>
+        app.inject({
+          method: "POST",
+          url: "/help-requests",
+          headers,
+          payload: { title },
+        });
+      const first = await post();
+      expect(first.statusCode).toBe(201);
+      const { item } = JSON.parse(first.payload) as { item: { id: string } };
+      const deleted = await app.inject({
+        method: "DELETE",
+        url: `/help-requests/${item.id}`,
+        headers,
+      });
+      expect(deleted.statusCode).toBe(204);
+      expect((await post()).statusCode).toBe(201);
+    });
+
+    it("POST /help-requests sends only the author to a request under moderation", async () => {
+      const title = `Moderated duplicate ${Date.now()}`;
+      const post = (sub: string) =>
+        app.inject({
+          method: "POST",
+          url: "/help-requests",
+          headers: { authorization: `Bearer ${app.jwt.sign({ sub })}` },
+          payload: { title },
+        });
+      const first = await post("alice");
+      const { item } = JSON.parse(first.payload) as { item: { id: string } };
+      await db
+        .update(helpRequests)
+        .set({ flaggedForModeration: true })
+        .where(eq(helpRequests.id, item.id));
+
+      const again = await post("alice");
+      expect(again.statusCode).toBe(409);
+      expect(JSON.parse(again.payload)).toMatchObject({ existingId: item.id });
+      // Bob would get a 404 on it.
+      expect((await post("bob")).statusCode).toBe(201);
+    });
+
+    it("POST /help-requests gives no rubberduck hint to a described request", async () => {
+      const headers = {
+        authorization: `Bearer ${app.jwt.sign({ sub: "bob" })}`,
+      };
+      for (const extra of [
+        { body: "Mon useEffect relance la requête en boucle." },
+        { codeSnippet: "useEffect(load, [data]);", codeLanguage: "javascript" },
+      ]) {
+        const res = await app.inject({
+          method: "POST",
+          url: "/help-requests",
+          headers,
+          payload: { title: `Short ${Object.keys(extra)[0]} ${Date.now()}`, ...extra },
+        });
+        expect(res.statusCode).toBe(201);
+        expect(JSON.parse(res.payload)).not.toHaveProperty("hints");
+      }
+    });
+
     it("POST /help-requests includes rubberduck hint for short titles", async () => {
       const token = app.jwt.sign({ sub: "bob" });
       const title = `Short ${Date.now()}`;
@@ -1051,6 +1118,79 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       for (const item of body.items) {
         expect(typeof item.responseCount).toBe("number");
       }
+    });
+
+    it("GET /mentor/feed and /mentor/dashboard only queue requests that wait for help", async () => {
+      const run = Date.now();
+      const [subject] = await db
+        .insert(subjects)
+        .values({ name: `Queue ${run}`, slug: `queue-${run}` })
+        .returning({ id: subjects.id });
+      const [alice] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, "alice@dev.local"));
+      await db
+        .insert(mentorSubjects)
+        .values({ userId: alice!.id, subjectId: subject!.id });
+
+      const base = {
+        authorId: "bob@dev.local",
+        tags: ["mentor"],
+        mentorHelpRequested: true,
+        subjectId: subject!.id,
+      };
+      const [open] = await db
+        .insert(helpRequests)
+        .values([
+          { ...base, title: `Open ${run}` },
+          { ...base, title: `Resolved ${run}`, status: "resolved" as const },
+          { ...base, title: `Deleted ${run}`, deletedAt: new Date() },
+          { ...base, title: `Flagged ${run}`, flaggedForModeration: true },
+        ])
+        .returning({ id: helpRequests.id });
+      await db.insert(responses).values({
+        helpRequestId: open!.id,
+        body: "Under moderation",
+        authorId: "bob@dev.local",
+        flaggedForModeration: true,
+      });
+
+      const headers = {
+        authorization: `Bearer ${app.jwt.sign({ sub: "alice@dev.local", role: "mentor" })}`,
+      };
+      const feed = JSON.parse(
+        (await app.inject({ method: "GET", url: "/mentor/feed", headers })).payload,
+      ) as {
+        items: Array<{
+          title: string;
+          responseCount: number;
+          hasUnreadForMentor: boolean;
+        }>;
+      };
+      const mine = feed.items.filter((i) => i.title.endsWith(` ${run}`));
+      expect(mine.map((i) => i.title)).toEqual([`Open ${run}`]);
+      // The hidden reply is not announced as a new one.
+      expect(mine[0]).toMatchObject({ responseCount: 0, hasUnreadForMentor: false });
+
+      const dashboard = JSON.parse(
+        (await app.inject({ method: "GET", url: "/mentor/dashboard", headers })).payload,
+      ) as {
+        stats: { helpMentorQueueCount: number };
+        helpMentorQueue: Array<{ title: string }>;
+      };
+      expect(
+        dashboard.helpMentorQueue
+          .map((i) => i.title)
+          .filter((title) => title.endsWith(` ${run}`)),
+      ).toEqual([`Open ${run}`]);
+      if (dashboard.stats.helpMentorQueueCount < 20) {
+        expect(dashboard.stats.helpMentorQueueCount).toBe(
+          dashboard.helpMentorQueue.length,
+        );
+      }
+
+      await db.delete(mentorSubjects).where(eq(mentorSubjects.subjectId, subject!.id));
     });
 
     it("GET /mentor/feed sets hasUnreadForMentor when last response is not from mentor", async () => {

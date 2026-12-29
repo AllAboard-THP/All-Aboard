@@ -22,7 +22,7 @@ import {
   userAuthorIdKeys,
 } from "../lib/auth-helpers.js";
 import { enqueueResourceTerms } from "../intuition/resource-publisher.js";
-import { mentorFeedWhere } from "../lib/feed-query.js";
+import { mentorFeedWhere, openRequests } from "../lib/feed-query.js";
 import { rowToHelpRequest } from "../lib/mappers.js";
 import {
   loadMentorSubjectIds,
@@ -87,7 +87,13 @@ export function registerMentorRoutes(
         const responseRows = await db
           .select()
           .from(responses)
-          .where(inArray(responses.helpRequestId, ids))
+          // A reply under moderation is hidden on the request page too.
+          .where(
+            and(
+              inArray(responses.helpRequestId, ids),
+              eq(responses.flaggedForModeration, false),
+            ),
+          )
           .orderBy(responses.createdAt);
         for (const row of responseRows) {
           const list = responsesByRequest.get(row.helpRequestId) ?? [];
@@ -162,6 +168,7 @@ export function registerMentorRoutes(
       const helpWhere =
         mentorSubjectIds.length > 0
           ? and(
+              openRequests,
               eq(helpRequests.mentorHelpRequested, true),
               inArray(helpRequests.subjectId, mentorSubjectIds),
             )
@@ -213,12 +220,7 @@ export function registerMentorRoutes(
               })
               .from(helpRequests)
               .leftJoin(subjects, eq(helpRequests.subjectId, subjects.id))
-              .where(
-                and(
-                  eq(helpRequests.mentorHelpRequested, true),
-                  inArray(helpRequests.subjectId, mentorSubjectIds),
-                ),
-              )
+              .where(helpWhere)
               .orderBy(desc(helpRequests.createdAt))
               .limit(20)
           : [];

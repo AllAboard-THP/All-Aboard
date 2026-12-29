@@ -86,5 +86,9 @@ describe("ProfileForm", () => {
     expect(body.headline).toBe("Next.js fan");
     // The photo is saved on its own: an old address here would undo a new one.
     expect(body).not.toHaveProperty("avatarUrl");
+    // No email is sent yet: the form neither shows nor overwrites these settings.
+    expect(screen.queryByText("Notifications par e-mail")).toBeNull();
+    expect(body).not.toHaveProperty("notifyOnComment");
+    expect(body).not.toHaveProperty("notifyOnMessage");
   });
 });

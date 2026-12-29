@@ -19,7 +19,11 @@ Replace the API heuristic (`wordCount <= 6`) with a call to **`apps/agent`** (`P
 ## Variables
 
 - **`AGENT_URL`** (API) — e.g. `http://127.0.0.1:4100`; when absent → local heuristic fallback.
-- **`RUBBERDUCK_URL`** (web) — external product URL; when absent → in-app message after handoff.
+- **`RUBBERDUCK_URL`** (web) — external product URL; when absent → the author lands on their request, like any other.
+
+## When it applies
+
+The routing only reads the title, so the API asks for it only when the request has neither a description nor code. A described request stays with the members, however short its title is.
 
 ## Tests
 
