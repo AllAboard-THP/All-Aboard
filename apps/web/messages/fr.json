@@ -1481,6 +1481,14 @@
       "reach": "{count, plural, one {# membre a} other {# membres ont}} une alerte sur ces compétences.",
       "new": "Nouvelle"
     },
+    "record": {
+      "title": "À propos de l’auteur",
+      "profileTitle": "Missions proposées",
+      "postedOn": "Publiée le {date}",
+      "completed": "{count, plural, one {# mission terminée} other {# missions terminées}}",
+      "people": "{count, plural, one {# personne validée} other {# personnes validées}}",
+      "answers": "Répond en général sous {count, plural, one {# jour} other {# jours}}"
+    },
     "board": {
       "title": "Mes missions",
       "description": "Gère les candidatures de tes missions, valide le travail rendu et suis tes propres candidatures.",
@@ -1523,10 +1531,14 @@
       "completedParticipant": "La mission est terminée. {author} peut encore valider ton travail.",
       "ending": {
         "title": {
+          "decline": "Ne pas retenir les autres ?",
           "cancel": "Annuler la mission ?",
           "complete": "Terminer la mission ?",
           "delete": "Supprimer la mission ?"
         },
+        "declineTold": "{count, plural, one {# personne lira} other {# personnes liront}} que leur candidature n’est pas retenue.",
+        "declineAfter": "Tu pourras encore accepter l’une d’elles ensuite.",
+        "declineToo": "Répondre « non retenue » {count, plural, one {à la candidature en attente} other {aux # candidatures en attente}}",
         "told": "{count, plural, =0 {Personne ne sera prévenu.} one {# personne sera prévenue.} other {# personnes seront prévenues.}}",
         "notValidated": "Travail pas encore validé : {people}. Tu pourras encore le faire ensuite.",
         "delivered": "Tu pourras encore valider le travail déjà rendu.",
@@ -1537,12 +1549,20 @@
         "deletePlain": "Elle disparaîtra pour tout le monde, sans retour possible.",
         "cancelInstead": "Annuler plutôt la mission",
         "confirm": {
+          "decline": "Oui, leur répondre",
           "cancel": "Oui, annuler la mission",
           "complete": "Oui, la terminer",
           "delete": "Oui, supprimer"
         },
         "keep": "Garder la mission",
         "notYet": "Pas encore"
+      },
+      "declineOthers": "Ne pas retenir les {count} autres",
+      "answers": {
+        "shown": "Les candidats lisent sur tes missions : « Répond en général sous {count, plural, one {# jour} other {# jours}} ».",
+        "few": "Ton délai de réponse s’affichera à partir de 5 candidatures traitées. Tu en es à {count}.",
+        "missing": "Sur 12 mois, {answered, plural, =0 {aucun candidat} one {# candidat} other {# candidats}} sur {received} {answered, plural, =0 {n’a} one {a} other {ont}} eu une réponse. Réponds à {count, plural, one {# autre} other {# autres}} pour que ton délai de réponse puisse s’afficher sur tes missions.",
+        "slow": "Ton délai de réponse habituel est de {count} jours. Il s’affichera sur tes missions s’il passe à 14 jours ou moins."
       },
       "deadlineNote": "Les candidatures sont closes. Choisis tes participants, puis démarre la mission.",
       "endedNote": "La date de fin est passée. Valide le travail rendu, puis marque la mission comme terminée."

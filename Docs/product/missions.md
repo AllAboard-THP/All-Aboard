@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slices 7 (nobody is left behind), 8 (alerts by skill) and 9 (practical details) built, slices 10 and 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slices 7 (nobody is left behind), 8 (alerts by skill), 9 (practical details) and 10 (the author's track record) built, slice 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -533,7 +533,7 @@ This lot adds six events. The first three are used in this slice.
 - "Remote" on `/missions`, in the address (`?where=remote`), combined with the type, the skill and "completed". Hybrid missions are not included.
 - No search by city: there are too few missions for it, and free text would miss half of them.
 
-### Slice 10 — The author's track record
+### Slice 10 — The author's track record (built)
 
 An applicant sees a name today. The mission page gains a block about its author, for visitors too:
 
@@ -564,8 +564,9 @@ An applicant sees a name today. The mission page gains a block about its author,
 **Answering everyone left**
 
 - A mission with 40 applicants for 2 places needs 38 clicks today, so most people never hear back. The board gains **"Tell the others they were not selected"**, once at least one participant is accepted, with a confirmation that gives the number.
+- Offered from two people waiting, and also once the mission is completed. With one person left, their own button does it.
 - It is the same answer as one by one: same push, same count, and each one can still be accepted afterwards.
-- The confirmation for completing a mission offers it too, when some applications are pending.
+- The confirmation for completing a mission offers it too, when some applications are pending: a box, ticked at first. The answers leave before the mission closes, so these people read an answer and not "The mission is over".
 
 ### Slice 11 — Posting again
 
@@ -624,9 +625,9 @@ An applicant sees a name today. The mission page gains a block about its author,
 | Every mission read and write | 9 | `workMode?`, `city?`, `workload?`, `applyBy?`. **400** `city_required`, `deadline_after_end` |
 | `GET /missions` | 9 | `where=remote` |
 | `POST /missions/:id/applications` | 9 | **409** `mission_deadline_passed` |
-| `GET /missions/:id` | 10 | Gains `authorRecord`, public |
+| `GET /missions/:id` | 10 | Gains `authorRecord` and `author.headline`, public |
 | `GET /users/:id/missions` | 10 | Public: `{ record, items }`, for the profile card |
-| `GET /me/missions` | 10 | Gains `answers`: `{ received, answered, days? }` |
+| `GET /me/missions` | 10 | Gains `answers`: `{ received, answered, days?, shown, toAnswer? }` |
 | `POST /missions/:id/applications/decline-pending` | 10 | Author: every pending application becomes "not selected". `{ declined: number }` |
 | `GET /missions/:id/invitations` | 11 | Author, admin: invitations, and the people who can be invited |
 | `POST /missions/:id/invitations` | 11 | `{ userId }`. **403** `forbidden`, `blocked`, `not_a_past_participant`; **409** `already_applied`, `already_invited`, `mission_invitation_declined` (the text of `invitation_declined` speaks of projects), `mission_full`, `mission_ended`, `mission_closed`, `mission_hidden`; **429** `rate_limited` |
@@ -662,7 +663,7 @@ Nothing changes. An experience earned after an invitation is published like any 
 | 7 — Nobody is left behind (**built**) | Deleting, cancelling, completing, leaving, "Write to" | Yes | S | 7a, deployed |
 | 8 — Alerts by skill (**built**) | Alerts, count, "New", reach in the form | Yes | M | 7, to push to many people |
 | 9 — Practical details (**built**) | Four fields, deadline, "Remote" filter | Yes | S | |
-| 10 — Track record | Author block, profile card, answer time, answering everyone left | Yes | M | 7, for the confirmation when completing |
+| 10 — Track record (**built**) | Author block, profile card, answer time, answering everyone left | Yes | M | 7, for the confirmation when completing |
 | 11 — Posting again | Copy, invitations | Yes | M | 7a; 9 for the fields to copy |
 
 One pull request each, in this order, straight to `Dev`: each one starts once the previous one is merged. Slices 9 and 10 can go before 8 if they become more urgent.

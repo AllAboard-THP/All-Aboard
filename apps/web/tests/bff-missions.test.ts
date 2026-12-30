@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { GET as missionsGet, POST as missionsPost } from "@/app/api/missions/route";
 import { DELETE as missionDelete, PATCH as missionPatch } from "@/app/api/missions/[id]/route";
 import { POST as applyPost } from "@/app/api/missions/[id]/applications/route";
+import { POST as declinePending } from "@/app/api/missions/[id]/applications/decline-pending/route";
 import { DELETE as withdrawMine } from "@/app/api/missions/[id]/applications/mine/route";
 import { POST as decisionPost } from "@/app/api/missions/[id]/applications/[applicationId]/decision/route";
 import { POST as validatePost } from "@/app/api/missions/[id]/applications/[applicationId]/validate/route";
@@ -68,6 +69,16 @@ describe("BFF missions (#193)", () => {
       "POST http://api.test:4000/me/mission-alerts/seen",
       expect.stringMatching(/^GET http:\/\/api\.test:4000\/missions\/alert-reach\?skillIds=s1(,|%2C)s2$/),
     ]);
+  });
+
+  it("relays the answer to everyone left (slice 10)", async () => {
+    fetchMock.mockResolvedValueOnce(json({ declined: 3 }));
+    const res = await declinePending(new Request("http://localhost/x"), params({ id: "m1" }));
+    expect(await res.json()).toEqual({ declined: 3 });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(`${init.method} ${url}`).toBe(
+      "POST http://api.test:4000/missions/m1/applications/decline-pending",
+    );
   });
 
   it("GET /api/missions forwards the query string with the Bearer token", async () => {

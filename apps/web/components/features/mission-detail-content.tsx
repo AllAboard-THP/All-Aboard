@@ -9,6 +9,7 @@ import { typeset, typesetTitle } from "@allaboard/ui/lib/typeset";
 import { CopyLinkButton } from "@/components/features/copy-link-button";
 import { MissionApplyPanel } from "@/components/features/mission-apply-panel";
 import { MissionHideButton } from "@/components/features/mission-hide-button";
+import { MissionAuthorCard } from "@/components/features/mission-record";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format-datetime";
@@ -154,6 +155,11 @@ export async function MissionDetailContent({
 
         </CardContent>
       </Card>
+
+      {/* Missing for a moment when the API is older than the site. */}
+      {mission.authorRecord ?
+        <MissionAuthorCard author={mission.author} record={mission.authorRecord} />
+      : null}
 
       {mission.author.id === viewerId ?
         // Hidden: the link opens for nobody else.
