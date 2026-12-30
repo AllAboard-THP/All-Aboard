@@ -23,6 +23,7 @@ export type StudentDashboardLabels = {
     missions: string;
     projects: string;
     messages: string;
+    crew: string;
     mentor: string;
     profile: string;
     adminOverview: string;
@@ -116,6 +117,7 @@ export const studentDashboardLabelsFr: StudentDashboardLabels = {
     missions: "Missions",
     projects: "Projets",
     messages: "Messages",
+    crew: "Équipage",
     mentor: "Espace mentor",
     profile: "Mon profil",
     adminOverview: "Vue d’ensemble",
@@ -218,6 +220,7 @@ export const studentDashboardLabelsEn: StudentDashboardLabels = {
     missions: "Missions",
     projects: "Projects",
     messages: "Messages",
+    crew: "Crew",
     mentor: "Mentor space",
     profile: "My profile",
     adminOverview: "Overview",

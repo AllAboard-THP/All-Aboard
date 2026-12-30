@@ -16,6 +16,8 @@ type Props = {
   helpRequestId?: string;
   /** Default: "Write to" with the name, as the main action of a profile. */
   label?: string;
+  /** When the label alone does not name the member, in a list. */
+  ariaLabel?: string;
   /** One action among others, in a list. */
   quiet?: boolean;
 };
@@ -25,6 +27,7 @@ export function StartConversationButton({
   recipientName,
   helpRequestId,
   label,
+  ariaLabel,
   quiet = false,
 }: Props) {
   const t = useTranslations("messages");
@@ -57,6 +60,7 @@ export function StartConversationButton({
         type="button"
         {...(quiet ? { variant: "quiet" as const, size: "sm" as const } : {})}
         disabled={mutation.isPending}
+        aria-label={ariaLabel}
         data-testid="start-conversation-button"
         onClick={() => mutation.mutate()}
       >

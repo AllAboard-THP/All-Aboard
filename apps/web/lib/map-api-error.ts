@@ -73,6 +73,11 @@ export type ApiErrorMessageKey =
   | "messageDeleted"
   | "requestPending"
   | "contactNotAllowed"
+  | "noteRequired"
+  | "alreadyConnected"
+  | "alreadyRequested"
+  | "requestTooSoon"
+  | "connectionNotFound"
   | "requestTextOnly"
   | "requestTooLong"
   | "requestNotPending"
@@ -179,6 +184,11 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   message_deleted: "messageDeleted",
   request_pending: "requestPending",
   contact_not_allowed: "contactNotAllowed",
+  note_required: "noteRequired",
+  already_connected: "alreadyConnected",
+  already_requested: "alreadyRequested",
+  request_too_soon: "requestTooSoon",
+  connection_not_found: "connectionNotFound",
   request_text_only: "requestTextOnly",
   request_too_long: "requestTooLong",
   request_not_pending: "requestNotPending",

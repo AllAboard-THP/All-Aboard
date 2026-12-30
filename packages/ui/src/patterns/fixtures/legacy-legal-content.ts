@@ -88,7 +88,7 @@ export const legacyLegalCguFr: LegalPageContent = {
 export const legacyLegalPrivacyFr: LegalPageContent = {
   slug: "privacy",
   title: "Politique de confidentialité",
-  updatedAt: "29 décembre 2026",
+  updatedAt: "30 décembre 2026",
   sections: [
     {
       title: "1. Responsable du traitement",
@@ -103,6 +103,7 @@ export const legacyLegalPrivacyFr: LegalPageContent = {
         "Données d’identification : nom complet, adresse e-mail",
         "Données de profil : headline, niveau d’études, bio",
         "Contenus publiés : posts, commentaires, messages",
+        "Votre équipage : les membres avec qui vous êtes en lien, les demandes envoyées et reçues, et les personnes que vous avez bloquées. Vous seul voyez votre équipage. Le mot joint à une demande est effacé si elle est annulée ou reste 30 jours sans réponse ; si elle est acceptée, il devient un message de votre conversation. S’il est signalé, l’équipe de modération en garde une copie",
         "Compte GitHub, si vous le connectez : identifiant et pseudo, pour vérifier les dépôts de vos projets. Ils sont effacés dès que vous le déconnectez depuis votre profil",
       ],
     },
@@ -219,7 +220,7 @@ export const legacyLegalCguEn: LegalPageContent = {
 export const legacyLegalPrivacyEn: LegalPageContent = {
   slug: "privacy",
   title: "Privacy Policy",
-  updatedAt: "December 29, 2026",
+  updatedAt: "December 30, 2026",
   sections: [
     {
       title: "1. Data controller",
@@ -234,6 +235,7 @@ export const legacyLegalPrivacyEn: LegalPageContent = {
         "Identification data: full name, email address",
         "Profile data: headline, education level, bio",
         "Published content: posts, comments, messages",
+        "Your crew: the members you are connected with, the requests sent and received, and the people you blocked. Only you see your crew. The note of a request is erased if the request is cancelled or stays 30 days without an answer; if it is accepted, it becomes a message in your conversation. If it is reported, the moderation team keeps a copy",
         "GitHub account, if you connect it: id and user name, to verify the repositories of your projects. Deleted as soon as you disconnect it from your profile",
       ],
     },

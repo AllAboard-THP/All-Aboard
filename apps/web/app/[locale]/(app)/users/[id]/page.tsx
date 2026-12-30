@@ -19,6 +19,7 @@ import {
   fetchPublicUser,
   fetchSkills,
   fetchUserCertifications,
+  fetchUserConnection,
   fetchUserContact,
   fetchUserExperiences,
   fetchUserProjectSkillVouches,
@@ -84,6 +85,7 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
       resourceScoreResult,
       viewerProjects,
       contactResult,
+      connectionResult,
     ] = await Promise.all([
       loadCertifications(id, token, viewerId),
       fetchUserExperiences(id),
@@ -91,6 +93,7 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
       fetchUserResourceScore(id),
       lookingAtSomeoneElse ? fetchUserProjects(viewerId!) : null,
       lookingAtSomeoneElse ? fetchUserContact(id, token!) : null,
+      lookingAtSomeoneElse ? fetchUserConnection(id, token!) : null,
     ]);
     // The viewer's own projects this member is not on yet (projects.md, slice 9).
     const inviteProjects =
@@ -117,6 +120,7 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
         resourceScore={resourceScoreResult.ok ? resourceScoreResult.data : null}
         inviteProjects={inviteProjects}
         contact={contactResult?.ok ? contactResult.data : null}
+        connection={connectionResult?.ok ? connectionResult.data : null}
       />
     );
   }
