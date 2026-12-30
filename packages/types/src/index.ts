@@ -1128,6 +1128,24 @@ export type MissionPushPayload = {
   url: string;
 };
 
+/**
+ * What a push about a help request says (help-requests.md). `public/sw.js` has a
+ * text for each one, and must be deployed before the API sends a new one.
+ */
+export type HelpRequestPushEvent = "reply";
+
+/** A push about a help request, to its author. Never the text of the reply. */
+export type HelpRequestPushPayload = {
+  type: "help_request";
+  helpRequestId: string;
+  requestTitle: string;
+  event: HelpRequestPushEvent;
+  /** Who replied. */
+  actorName?: string;
+  /** Path to open, without locale. */
+  url: string;
+};
+
 /** #241 — reports and blocks in the chat. */
 export type ChatReportReason = "spam" | "harassment" | "inappropriate" | "other";
 export type ChatReportStatus = "open" | "resolved" | "dismissed";

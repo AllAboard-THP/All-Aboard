@@ -4,7 +4,12 @@ import vm from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cookies } from "next/headers";
 
-import type { MissionPushEvent, MissionPushPayload } from "@allaboard/types";
+import type {
+  HelpRequestPushEvent,
+  HelpRequestPushPayload,
+  MissionPushEvent,
+  MissionPushPayload,
+} from "@allaboard/types";
 import { GET as configGet } from "@/app/api/push/config/route";
 import { DELETE as unsubscribe, POST as subscribe } from "@/app/api/me/push-subscriptions/route";
 import manifest from "@/app/manifest";
@@ -147,6 +152,44 @@ describe("web push on the web (#241 lot 3)", () => {
     expect(en.build({ ...payload, event: "left", actorName: 3 }).options.body).toBe("Someone left the mission");
     for (const skills of [undefined, [], "React", [3, "", null]]) {
       expect(en.build({ ...payload, event: "published", skills }).options.body).toBe("New mission");
+    }
+  });
+
+  it("shows a reply to a help request, and opens the request", () => {
+    // Typed by event: a new one does not compile until its texts are written here.
+    const texts: Record<HelpRequestPushEvent, [fr: string, en: string]> = {
+      reply: ["Alice a répondu à votre demande", "Alice replied to your request"],
+    };
+    const fr = loadServiceWorker("fr-FR");
+    const en = loadServiceWorker("en-US");
+    const payload: HelpRequestPushPayload = {
+      type: "help_request",
+      helpRequestId: "r1",
+      requestTitle: "useEffect en boucle",
+      event: "reply",
+      actorName: "Alice",
+      url: "/requests/r1",
+    };
+    for (const event of Object.keys(texts) as HelpRequestPushEvent[]) {
+      expect(fr.build({ ...payload, event })).toMatchObject({
+        title: "useEffect en boucle",
+        options: { body: texts[event][0], tag: `help-request-r1-${event}`, data: { url: "/requests/r1" } },
+      });
+      expect(en.build({ ...payload, event }).options).toMatchObject({
+        body: texts[event][1],
+        data: { url: "/en/requests/r1" },
+      });
+    }
+    // An event added later, or no name: the request still opens, with a neutral text.
+    expect(fr.build({ ...payload, event: "added_later" }).options).toMatchObject({
+      body: "Il y a du nouveau sur cette demande",
+      tag: "help-request-r1-news",
+      data: { url: "/requests/r1" },
+    });
+    expect(en.build({ ...payload, actorName: undefined }).options.body).toBe("Someone replied to your request");
+    // An address outside requests: the usual fallback.
+    for (const url of ["/requests/", "/requestsevil/r1", "https://evil.example"]) {
+      expect(en.build({ ...payload, url }).options).toMatchObject({ data: { url: "/messages" } });
     }
   });
 
