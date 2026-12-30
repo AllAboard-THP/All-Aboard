@@ -1839,8 +1839,13 @@ export type MissionApplication = {
   validation?: MissionValidation;
   /** On the author's board, while the mission is open or in progress. */
   proofs?: MissionProofs;
-  /** On the applicant's own list: an answer, or a validation, they have not read. */
+  /**
+   * On the applicant's own list: an answer, a validation, or the end of the
+   * mission, that they have not read.
+   */
   unseen?: true;
+  /** An accepted participant withdrew. The author's board keeps the line. */
+  leftAt?: string;
 };
 
 export type CreateMissionApplicationBody = {

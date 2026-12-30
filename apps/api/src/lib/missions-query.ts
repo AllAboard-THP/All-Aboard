@@ -253,6 +253,7 @@ export async function loadApplications(
       : {}),
     createdAt: application.createdAt.toISOString(),
     ...(validation ? { validation: rowToValidation(validation) } : {}),
+    ...(application.leftAt ? { leftAt: application.leftAt.toISOString() } : {}),
   }));
 }
 

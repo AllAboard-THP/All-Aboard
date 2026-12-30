@@ -118,6 +118,14 @@ describe("MissionApplyPanel", () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     renderPanel({ mission: { ...mission, viewerApplication: { id: "a1", status: "accepted" } } });
     expect(screen.getByText("Ta candidature : Acceptée")).toBeTruthy();
+    // Accepted: leaving is asked twice (missions.md, slice 7).
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    expect(screen.getByTestId("mission-withdraw-application").textContent).toBe("Quitter la mission");
+    fireEvent.click(screen.getByTestId("mission-withdraw-application"));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
     fireEvent.click(screen.getByTestId("mission-withdraw-application"));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(fetchMock).toHaveBeenCalledWith(
