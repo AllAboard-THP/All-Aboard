@@ -63,6 +63,7 @@ import type {
   ResourceVotesResponse,
   UserCertificationsResponse,
   UserConnectionResponse,
+  UserConnectionsResponse,
   UserContactResponse,
   UserResourceScoreResponse,
   UserExperiencesResponse,
@@ -295,6 +296,9 @@ export function parseAuthMeResponse(data: unknown): AuthMeResponse {
     o.contactPolicy === "nobody"
   ) {
     result.contactPolicy = o.contactPolicy;
+  }
+  if (o.connectionsVisibility === "only_me" || o.connectionsVisibility === "connections") {
+    result.connectionsVisibility = o.connectionsVisibility;
   }
   if (
     Array.isArray(o.certificationTags) &&
@@ -1953,6 +1957,19 @@ export function fetchUserConnection(
     `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/connection`,
     bearer(accessToken),
     "Connection",
+  );
+}
+
+/** The crew of a member, for someone in it (`GET /users/:id/connections`, slice 4). */
+export function fetchUserCrew(
+  userId: string,
+  accessToken: string,
+  page: number,
+): Promise<FetchJsonResult<UserConnectionsResponse>> {
+  return fetchTypedJson<UserConnectionsResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/connections?page=${page}`,
+    bearer(accessToken),
+    "Crew",
   );
 }
 

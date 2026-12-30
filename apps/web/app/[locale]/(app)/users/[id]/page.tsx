@@ -21,6 +21,7 @@ import {
   fetchUserCertifications,
   fetchUserConnection,
   fetchUserContact,
+  fetchUserCrew,
   fetchUserExperiences,
   fetchUserProjectSkillVouches,
   fetchUserProjects,
@@ -95,6 +96,11 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
       lookingAtSomeoneElse ? fetchUserContact(id, token!) : null,
       lookingAtSomeoneElse ? fetchUserConnection(id, token!) : null,
     ]);
+    // Only the people in a crew can see it, when its owner shows it (connections.md, slice 4).
+    const crewResult =
+      connectionResult?.ok && connectionResult.data.state === "connected" ?
+        await fetchUserCrew(id, token!, pageParams.crew ?? 1)
+      : null;
     // The viewer's own projects this member is not on yet (projects.md, slice 9).
     const inviteProjects =
       viewerProjects?.ok ?
@@ -121,6 +127,7 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
         inviteProjects={inviteProjects}
         contact={contactResult?.ok ? contactResult.data : null}
         connection={connectionResult?.ok ? connectionResult.data : null}
+        crew={crewResult?.ok ? crewResult.data : null}
       />
     );
   }

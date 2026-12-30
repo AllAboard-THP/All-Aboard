@@ -11,8 +11,8 @@ import {
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 
 import { BlockedMembersPanel } from "@/components/features/blocked-members-panel";
-import { ContactPolicyForm } from "@/components/features/contact-policy-form";
 import { ProfileAvatar } from "@/components/features/profile-avatar";
+import { PrivacyForm } from "@/components/features/privacy-form";
 import { ProfileForm } from "@/components/features/profile-form";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -77,7 +77,12 @@ export async function ProfileContent({ profile, subjects, locale, blockedMembers
             <CardTitle>{t("privacy.title")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <ContactPolicyForm initialPolicy={profile.contactPolicy} />
+            <PrivacyForm
+              initial={{
+                contactPolicy: profile.contactPolicy,
+                connectionsVisibility: profile.connectionsVisibility,
+              }}
+            />
           </CardContent>
         </Card>
       ) : null}
