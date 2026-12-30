@@ -7,8 +7,8 @@ import { PROJECT_INVITATION_DAYS } from "../lib/project-team.js";
 
 /**
  * Message requests: a first message from someone the recipient has not dealt
- * with waits in their "Requests" tab.
- * Spec: Docs/product/connections.md (slice 1).
+ * with waits in their "Requests" tab, unless their setting refuses it.
+ * Spec: Docs/product/connections.md (slices 1 and 2).
  */
 
 type Executor = Pick<AppDatabase, "execute">;
@@ -188,7 +188,12 @@ export async function loadLiveAuthors(
   return new Set(rows.map((row) => `${row.conversationId}:${row.userId}`));
 }
 
-export type RequestClaim = "ordinary" | "request" | "request_pending" | "rate_limited";
+export type RequestClaim =
+  | "ordinary"
+  | "request"
+  | "request_pending"
+  | "contact_not_allowed"
+  | "rate_limited";
 
 /**
  * Decides, in the transaction that inserts the message, whether the sender may
@@ -201,7 +206,14 @@ export async function claimMessageRequest(
     conversationId,
     senderId,
     recipientId,
-  }: { conversationId: string; senderId: string; recipientId: string },
+    contactAllowed,
+  }: {
+    conversationId: string;
+    senderId: string;
+    recipientId: string;
+    /** From {@link canContactFirst}. */
+    contactAllowed: boolean;
+  },
 ): Promise<RequestClaim> {
   await tx.select({ id: users.id }).from(users).where(eq(users.id, senderId)).for("update");
 
@@ -229,6 +241,7 @@ export async function claimMessageRequest(
     )
     .limit(1);
   if (live.length > 0) return "request_pending";
+  if (!contactAllowed) return "contact_not_allowed";
 
   // This conversation is left out: deleting a request and writing it again is one request.
   const [recent] = await tx
@@ -344,4 +357,19 @@ export async function loadSharedContexts(
     contexts.set(other_id, { kind: "project", id, title });
   }
   return contexts;
+}
+
+/**
+ * Whether the recipient's setting lets the sender write to them first. The
+ * people the recipient has dealt with always can.
+ */
+export async function canContactFirst(
+  db: Executor,
+  recipient: Pick<typeof users.$inferSelect, "id" | "contactPolicy">,
+  senderId: string,
+): Promise<boolean> {
+  if (recipient.contactPolicy === "everyone") return true;
+  if (await recipientActedFirst(db, { recipientId: recipient.id, senderId })) return true;
+  if (recipient.contactPolicy === "nobody") return false;
+  return (await loadSharedContexts(db, recipient.id, [senderId])).has(senderId);
 }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type {
   AdminChatReport,
   AdminChatReportUser,
+  BlockedMember,
   ChatReportStatus,
   MessageKind,
 } from "@allaboard/types";
@@ -162,6 +163,31 @@ export async function unblockUser(
   await db
     .delete(userBlocks)
     .where(and(eq(userBlocks.blockerId, blockerId), eq(userBlocks.blockedId, blockedId)));
+}
+
+/** Everyone the viewer blocked, newest first. */
+export async function loadBlockedMembers(
+  db: AppDatabase,
+  viewerId: string,
+): Promise<BlockedMember[]> {
+  const rows = await db
+    .select({
+      id: users.id,
+      fullName: users.fullName,
+      email: users.email,
+      avatarUrl: users.avatarUrl,
+      blockedAt: userBlocks.createdAt,
+    })
+    .from(userBlocks)
+    .innerJoin(users, eq(users.id, userBlocks.blockedId))
+    .where(eq(userBlocks.blockerId, viewerId))
+    .orderBy(desc(userBlocks.createdAt), users.id);
+  return rows.map((row) => ({
+    id: row.id,
+    displayName: displayNameFromUser(row),
+    ...(row.avatarUrl ? { avatarUrl: row.avatarUrl } : {}),
+    blockedAt: row.blockedAt.toISOString(),
+  }));
 }
 
 type MessageRow = typeof messages.$inferSelect;

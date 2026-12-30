@@ -14,11 +14,13 @@ import { alias } from "drizzle-orm/pg-core";
 import type {
   AttachmentSource,
   ChatMessage,
+  ContactPolicy,
   ConversationInboxItem,
   ConversationRequestFields,
   ConversationRequestState,
   ConversationParticipantSummary,
   MessageKind,
+  UserContactResponse,
 } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import {
@@ -34,12 +36,14 @@ import {
 import { getMediaStorage } from "../lib/media-storage/index.js";
 import {
   canSendWith,
+  loadBlockState,
   loadBlockStates,
   loadOpenReportMediaKeys,
 } from "./chat-safety.js";
 import { loadAnnotationCounts } from "./message-annotations.js";
 import { enrichChatMessages } from "./message-features.js";
 import {
+  canContactFirst,
   loadLiveAuthors,
   loadSharedContexts,
   recipientActedFirst,
@@ -109,41 +113,45 @@ function rowToParticipantSummary(
   };
 }
 
+export async function findDirectConversation(
+  db: AppDatabase,
+  userAId: string,
+  userBId: string,
+): Promise<typeof conversations.$inferSelect | null> {
+  const rows = await db
+    .select()
+    .from(conversations)
+    .where(eq(conversations.directKey, directKeyFor(userAId, userBId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 export async function findOrCreateDirectConversation(
   db: AppDatabase,
   senderId: string,
   recipientId: string,
   topic?: string | null,
 ): Promise<{ conversation: typeof conversations.$inferSelect; created: boolean }> {
-  const key = directKeyFor(senderId, recipientId);
-  const existing = await db
-    .select()
-    .from(conversations)
-    .where(eq(conversations.directKey, key))
-    .limit(1);
+  const existing = await findDirectConversation(db, senderId, recipientId);
 
-  if (existing[0]) {
-    await ensureParticipant(db, existing[0].id, senderId);
-    await ensureParticipant(db, existing[0].id, recipientId);
-    if (topic?.trim() && !existing[0].topic) {
-      await db
+  if (existing) {
+    await ensureParticipant(db, existing.id, senderId);
+    await ensureParticipant(db, existing.id, recipientId);
+    if (topic?.trim() && !existing.topic) {
+      const [updated] = await db
         .update(conversations)
         .set({ topic: topic.trim(), updatedAt: new Date() })
-        .where(eq(conversations.id, existing[0].id));
-      const refreshed = await db
-        .select()
-        .from(conversations)
-        .where(eq(conversations.id, existing[0].id))
-        .limit(1);
-      return { conversation: refreshed[0] ?? existing[0], created: false };
+        .where(eq(conversations.id, existing.id))
+        .returning();
+      return { conversation: updated ?? existing, created: false };
     }
-    return { conversation: existing[0], created: false };
+    return { conversation: existing, created: false };
   }
 
   const inserted = await db
     .insert(conversations)
     .values({
-      directKey: key,
+      directKey: directKeyFor(senderId, recipientId),
       topic: topic?.trim() || null,
     })
     .returning();
@@ -463,6 +471,7 @@ export async function loadThreadRequestFields(
   db: AppDatabase,
   view: RequestView,
   blocked: boolean,
+  contactPolicy: ContactPolicy,
 ): Promise<ConversationRequestFields & { canSend: boolean }> {
   if (view.mine === "accepted" && view.theirs === "accepted") {
     return requestFields(view, blocked, new Set());
@@ -473,15 +482,61 @@ export async function loadThreadRequestFields(
     const context = (await loadSharedContexts(db, view.viewerId, [view.otherId])).get(view.otherId);
     return { ...fields, ...(context ? { context } : {}) };
   }
+  if (!fields.nextMessageIsRequest) return fields;
+  const other = { id: view.otherId, contactPolicy };
+  if (!(await canContactFirst(db, other, view.viewerId))) {
+    return { requestState: fields.requestState, canSend: false, sendBlocker: "contact_not_allowed" };
+  }
   // The recipient may have dealt with the viewer since the conversation was opened.
   if (
-    fields.nextMessageIsRequest &&
     view.theirs === "pending" &&
     (await recipientActedFirst(db, { recipientId: view.otherId, senderId: view.viewerId }))
   ) {
     delete fields.nextMessageIsRequest;
   }
   return fields;
+}
+
+/** What the viewer can do from the other member's profile (connections.md, slice 2). */
+export async function loadUserContact(
+  db: AppDatabase,
+  viewerId: string,
+  other: Pick<typeof users.$inferSelect, "id" | "contactPolicy">,
+): Promise<UserContactResponse> {
+  const [blocks, conversation] = await Promise.all([
+    loadBlockState(db, viewerId, other.id),
+    findDirectConversation(db, viewerId, other.id),
+  ]);
+
+  let theirs: ConversationRequestState | undefined;
+  let viewerWaits = false;
+  let theyWrote = false;
+  if (conversation) {
+    const [participant, authors] = await Promise.all([
+      loadParticipantForUser(db, conversation.id, other.id),
+      // Deleted messages count for a report: taking an insult back does not undo it.
+      db
+        .select({ userId: messages.userId, live: sql<boolean>`bool_or(${messages.deletedAt} IS NULL)` })
+        .from(messages)
+        .where(eq(messages.conversationId, conversation.id))
+        .groupBy(messages.userId),
+    ]);
+    theirs = participant?.requestState;
+    viewerWaits = authors.some((author) => author.userId === viewerId && author.live);
+    theyWrote = authors.some((author) => author.userId === other.id);
+  }
+
+  const contactBlocker =
+    !canSendWith(blocks) ? "blocked"
+      // An open conversation, or a request already sent: the thread says where it stands.
+    : theirs === "accepted" || viewerWaits ? undefined
+    : (await canContactFirst(db, other, viewerId)) ? undefined
+    : "contact_not_allowed";
+  return {
+    blockedByMe: blocks.blockedByMe,
+    ...(contactBlocker ? { contactBlocker } : {}),
+    ...(conversation && theyWrote ? { reportConversationId: conversation.id } : {}),
+  };
 }
 
 export async function countMessagesInConversation(

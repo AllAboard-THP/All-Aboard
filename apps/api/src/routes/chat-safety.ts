@@ -3,8 +3,10 @@ import type {
   AdminChatReportsResponse,
   ChatReportStatus,
   CreateChatReportResponse,
+  MyBlocksResponse,
   UpdateAdminChatReportResponse,
   UserBlockResponse,
+  UserContactResponse,
 } from "@allaboard/types";
 
 import { isUuid } from "../auth/passkey/config.js";
@@ -18,6 +20,7 @@ import {
   findOpenReportOnMessage,
   insertChatReport,
   loadAdminChatReports,
+  loadBlockedMembers,
   setChatReportStatus,
   unblockUser,
   updateChatReportBodySchema,
@@ -26,6 +29,7 @@ import {
   deleteMessage,
   isConversationParticipant,
   loadOtherParticipant,
+  loadUserContact,
   removeMessageMedia,
 } from "../services/conversations.js";
 import { findMessageInConversation } from "../services/message-annotations.js";
@@ -151,6 +155,36 @@ export function registerChatSafetyRoutes(app: FastifyInstance, db: AppDatabase |
       }
       await unblockUser(db!, viewer.id, id);
       return { blocked: false };
+    },
+  );
+
+  /** connections.md, slice 2: the people the viewer blocked. */
+  app.get(
+    "/me/blocks",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<MyBlocksResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      return { items: await loadBlockedMembers(db!, viewer.id) };
+    },
+  );
+
+  /** connections.md, slice 2: write, report or unblock, from a member's profile. */
+  app.get(
+    "/users/:id/contact",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<UserContactResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      const { id } = request.params as { id: string };
+      const other = isUuid(id) ? await loadUserById(db!, id) : null;
+      if (!other) {
+        return reply.code(404).send({ error: "user_not_found" });
+      }
+      if (other.id === viewer.id) {
+        return reply.code(400).send({ error: "cannot_message_self" });
+      }
+      return loadUserContact(db!, viewer.id, other);
     },
   );
 

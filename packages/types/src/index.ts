@@ -243,6 +243,13 @@ export type MeBadgesResponse = {
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
 export type UserRole = "student" | "mentor" | "admin";
 
+/**
+ * Who can contact a member first (connections.md, slice 2). People the member
+ * has dealt with always can. `shared_context`: a project, a mission or a help
+ * request in common.
+ */
+export type ContactPolicy = "everyone" | "shared_context" | "nobody";
+
 /** Profil utilisateur (privé — `GET /auth/me`, `PATCH /users/me`). */
 export type UserProfile = {
   id: string;
@@ -259,6 +266,7 @@ export type UserProfile = {
   notifyOnMessage?: boolean;
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission?: boolean;
+  contactPolicy?: ContactPolicy;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
   createdAt: string;
@@ -573,6 +581,7 @@ export type AuthMeResponse = {
   notifyOnMessage?: boolean;
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission?: boolean;
+  contactPolicy?: ContactPolicy;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
 };
@@ -588,6 +597,7 @@ export type UpdateUserMeBody = {
   notifyOnMessage?: boolean;
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission?: boolean;
+  contactPolicy?: ContactPolicy;
   subjectIds?: string[];
   certificationTags?: string[];
 };
@@ -939,8 +949,12 @@ export type MessageDeletedSocketEvent = {
  */
 export type ConversationRequestState = "accepted" | "pending" | "ignored";
 
-/** Why the viewer cannot send. `request_pending`: one message, until the other person answers. */
-export type ConversationSendBlocker = "blocked" | "request_pending";
+/**
+ * Why the viewer cannot send. `request_pending`: one message, until the other
+ * person answers. `contact_not_allowed`: the other person's setting refuses a
+ * first message from them (on the thread only, not in the list).
+ */
+export type ConversationSendBlocker = "blocked" | "request_pending" | "contact_not_allowed";
 
 /** The most telling thing two members share in the app. */
 export type SharedContext =
@@ -1100,6 +1114,29 @@ export type CreateChatReportResponse = {
 /** `POST /users/:id/block`, `DELETE /users/:id/block`. */
 export type UserBlockResponse = {
   blocked: boolean;
+};
+
+/** Someone the viewer blocked. */
+export type BlockedMember = {
+  id: string;
+  displayName: string;
+  avatarUrl?: string;
+  blockedAt: string;
+};
+
+/** `GET /me/blocks`, newest first. */
+export type MyBlocksResponse = {
+  items: BlockedMember[];
+};
+
+/** `GET /users/:id/contact`: what the viewer can do from this member's profile. */
+export type UserContactResponse = {
+  /** The viewer blocked this member. */
+  blockedByMe: boolean;
+  /** Why the viewer cannot write to this member. Missing: they can. */
+  contactBlocker?: Exclude<ConversationSendBlocker, "request_pending">;
+  /** Where to report this member: a conversation they wrote in. */
+  reportConversationId?: string;
 };
 
 export type AdminChatReportUser = {

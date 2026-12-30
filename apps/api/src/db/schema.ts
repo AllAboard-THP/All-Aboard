@@ -30,6 +30,13 @@ export const helpRequestStatusEnum = pgEnum("help_request_status", [
   "resolved",
 ]);
 
+/** Who can contact a member first (connections.md, slice 2). */
+export const contactPolicyEnum = pgEnum("contact_policy", [
+  "everyone",
+  "shared_context",
+  "nobody",
+]);
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
@@ -50,6 +57,7 @@ export const users = pgTable("users", {
   notifyOnMessage: boolean("notify_on_message").notNull().default(true),
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission: boolean("notify_on_mission").notNull().default(true),
+  contactPolicy: contactPolicyEnum("contact_policy").notNull().default("everyone"),
   /** Tags domaine / stack pour filtrage réponses mentor (MOC étape 8). */
   certificationTags: text("certification_tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true })

@@ -71,6 +71,7 @@ export const updateUserMeBodySchema = z
     notifyOnComment: z.boolean().optional(),
     notifyOnMessage: z.boolean().optional(),
     notifyOnMission: z.boolean().optional(),
+    contactPolicy: z.enum(["everyone", "shared_context", "nobody"]).optional(),
     subjectIds: z.array(z.string().uuid()).max(32).optional(),
     certificationTags: z.array(z.string().max(64)).max(32).optional(),
   })

@@ -43,6 +43,7 @@ export function rowToUserProfile(
     notifyOnComment: row.notifyOnComment,
     notifyOnMessage: row.notifyOnMessage,
     notifyOnMission: row.notifyOnMission,
+    contactPolicy: row.contactPolicy,
     certificationTags: row.certificationTags,
     competenceSubjects:
       competenceSubjects.length > 0 ? competenceSubjects : undefined,

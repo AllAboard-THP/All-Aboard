@@ -297,6 +297,7 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 | --- | --- | --- |
 | `POST /conversations/:id/reports` | Participant | `{ messageId?, reason, details?, block? }`, `reason` in `spam`, `harassment`, `inappropriate`, `other`. No `messageId`: the other person is reported. **400** `cannot_report_own_message`; **409** `message_deleted`, `already_reported` |
 | `POST /users/:id/block`, `DELETE /users/:id/block` | Any user | `{ blocked }`. Idempotent. Only the blocker lifts a block |
+| `GET /me/blocks` | Signed in | `{ items: [{ id, displayName, avatarUrl?, blockedAt }] }`, the members the viewer blocked, newest first |
 | `GET /admin/chat-reports?status=open\|resolved\|dismissed\|all` | Admin | Reporter, reported user, reason, details, the message as reported (`deletedSince` when its author deleted it; media link while open) |
 | `PATCH /admin/chat-reports/:id` | Admin | `{ status, deleteMessage? }`; `deleteMessage` only with `resolved`, deletes the message for both and pushes `message.deleted` |
 
@@ -318,10 +319,24 @@ A first message to someone who has not dealt with the sender waits as a **reques
 
 - `requestState`, the viewer's own answer: `accepted`, `pending` or `ignored`. The sender always reads `accepted`.
 - `context`, for the recipient: what the two share (`project`, `mission` or `help`).
-- `sendBlocker`, when `canSend` is false: `blocked` or `request_pending`.
+- `sendBlocker`, when `canSend` is false: `blocked`, `request_pending`, or `contact_not_allowed` ([contact setting](#contact-setting)).
 - `nextMessageIsRequest`: hide the attachments and limit the text.
 
 Until both have accepted, `peerLastReadAt`, `conversation.read` and `conversation.typing` are not sent, edits and reactions answer **403** `request_pending`, and nothing is pushed. The sender reads the same thing whether the request is unopened, read or ignored. The conversation socket pushes `{ type: "conversation.request_accepted", conversationId }` once it is accepted. `GET /me/badges` has `messageRequests`, and `unreadMessages` leaves requests out.
+
+### Contact setting
+
+Product: [connections.md](../product/connections.md) (slice 2). OpenAPI 0.50.0.
+
+`PATCH /users/me` takes `contactPolicy`: `everyone` (at first), `shared_context` or `nobody`. `GET /auth/me` returns it; the public profile does not. It decides who can send a **first message**: the people the member has dealt with always can, and a request already received stays.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /users/:id/contact` | Signed in | `{ blockedByMe, contactBlocker?, reportConversationId? }`, for the actions of a profile. `contactBlocker`: `blocked` or `contact_not_allowed`. `reportConversationId`: a conversation where this member wrote, to use with `POST /conversations/:id/reports`. **400** `cannot_message_self` |
+| `POST /conversations` | Signed in | **403** `contact_not_allowed` when there is no conversation yet |
+| `GET` / `POST /conversations/:id/messages` | Participant | An empty conversation reads `canSend: false`, `sendBlocker: contact_not_allowed`, and sending answers **403** with the same code. The list (`GET /conversations`) does not carry this blocker |
+
+The blocked person also reads `contactBlocker: blocked`. Tell them that they cannot write, not that they were blocked.
 
 ### Live chat channels (#241)
 
