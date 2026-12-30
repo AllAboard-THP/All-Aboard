@@ -23,12 +23,21 @@ type Props = {
   recipientName: string;
   /** Active skills the viewer has not certified yet for this recipient. */
   skills: Skill[];
+  /** Selected when the form opens, for example the subject of the help. */
+  defaultSkillId?: string;
+  /** Runs once a +1 is saved. */
+  onGiven?: () => void;
+  /** A +1 was already given here: the button for another skill steps back. */
+  again?: boolean;
 };
 
 export function SkillCertificationForm({
   recipientId,
   recipientName,
   skills,
+  defaultSkillId = "",
+  onGiven,
+  again = false,
 }: Props) {
   const t = useTranslations("profile.public.certifications");
   const tErrors = useTranslations("errors");
@@ -37,7 +46,7 @@ export function SkillCertificationForm({
   const selectId = useId();
   const commentId = useId();
   const [open, setOpen] = useState(false);
-  const [skillId, setSkillId] = useState("");
+  const [skillId, setSkillId] = useState(defaultSkillId);
   const [comment, setComment] = useState("");
 
   const mutation = useMutation({
@@ -50,6 +59,7 @@ export function SkillCertificationForm({
       setOpen(false);
       setSkillId("");
       setComment("");
+      onGiven?.();
       router.refresh();
       // A +1 queues a deposit to sign, a withdrawal a redeem (ADR 0011 §2).
       void queryClient.invalidateQueries({ queryKey: MEMBER_SIGNING_QUERY_KEY });
@@ -71,11 +81,13 @@ export function SkillCertificationForm({
     return (
       <Button
         type="button"
-        className="self-start"
+        variant={again ? "quiet" : "default"}
+        // A long name goes on a second line on a phone.
+        className="h-auto min-h-10 max-w-full shrink self-start py-2 text-left leading-snug whitespace-normal not-first:ml-0"
         data-testid="certification-open"
         onClick={() => setOpen(true)}
       >
-        {t("give", { name: recipientName })}
+        {again ? t("giveAnother") : t("give", { name: recipientName })}
       </Button>
     );
   }

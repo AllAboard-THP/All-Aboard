@@ -77,6 +77,15 @@ export function HelpRequestOwnerActions({
     },
   });
 
+  const reopenMutation = useMutation({
+    mutationFn: () => updateHelpRequest(requestId, { status: "open" }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["feed"] });
+      await queryClient.invalidateQueries({ queryKey: ["help-request", requestId] });
+      router.refresh();
+    },
+  });
+
   const mentorMutation = useMutation({
     mutationFn: () => requestMentorHelp(requestId),
     onSuccess: async () => {
@@ -89,29 +98,12 @@ export function HelpRequestOwnerActions({
     return null;
   }
 
-  const mutationError =
-    deleteMutation.error instanceof ApiRequestError
-      ? tErrors(
-          mapApiError({
-            status: deleteMutation.error.status,
-            body: { error: deleteMutation.error.code },
-          }),
-        )
-      : resolveMutation.error instanceof ApiRequestError
-        ? tErrors(
-            mapApiError({
-              status: resolveMutation.error.status,
-              body: { error: resolveMutation.error.code },
-            }),
-          )
-        : mentorMutation.error instanceof ApiRequestError
-          ? tErrors(
-              mapApiError({
-                status: mentorMutation.error.status,
-                body: { error: mentorMutation.error.code },
-              }),
-            )
-          : null;
+  const error = [deleteMutation, resolveMutation, reopenMutation, mentorMutation]
+    .map((mutation) => mutation.error)
+    .find((one) => one instanceof ApiRequestError);
+  const mutationError = error
+    ? tErrors(mapApiError({ status: error.status, body: { error: error.code } }))
+    : null;
 
   return (
     <div
@@ -130,9 +122,19 @@ export function HelpRequestOwnerActions({
           {resolveMutation.isPending ? tCommon("updating") : t("markResolved")}
         </Button>
       ) : (
-        <Badge data-testid="help-request-resolved-badge">
-          {t("statusResolved")}
-        </Badge>
+        <>
+          <Badge data-testid="help-request-resolved-badge">{t("statusResolved")}</Badge>
+          <Button
+            type="button"
+            variant="quiet"
+            size="sm"
+            disabled={reopenMutation.isPending}
+            onClick={() => reopenMutation.mutate()}
+            data-testid="help-request-reopen-button"
+          >
+            {reopenMutation.isPending ? tCommon("updating") : t("reopen")}
+          </Button>
+        </>
       )}
 
       {!mentorRequested ? (

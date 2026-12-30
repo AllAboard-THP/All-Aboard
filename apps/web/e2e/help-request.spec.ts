@@ -114,6 +114,52 @@ test.describe("code dans une réponse", () => {
   });
 });
 
+test.describe("cette réponse m'a aidé", () => {
+  test("l'auteur retient une réponse, la demande est résolue, puis il la rouvre", async ({
+    page,
+  }) => {
+    await loginAsBob(page);
+    const createRes = await page.request.post("/api/help-requests", {
+      data: { title: e2eTitle("réponse utile") },
+    });
+    expect(createRes.ok()).toBeTruthy();
+    const requestId = ((await createRes.json()) as { item: { id: string } }).item.id;
+    await loginAs(page, "admin@dev.local");
+    await postReply(page, requestId, "Première piste");
+    await loginAs(page, "alice@dev.local");
+    await postReply(page, requestId, "La bonne solution");
+
+    // Alice wrote it: only Bob can say that it helped.
+    await page.goto(`/requests/${requestId}`);
+    await expect(page.getByTestId("response-item-owned")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("response-helpful-choose")).toHaveCount(0);
+
+    await loginAsBob(page);
+    await page.goto(`/requests/${requestId}`);
+    const items = page.getByTestId("response-item");
+    await expect(items.first()).toContainText("Première piste");
+    await page
+      .getByRole("button", { name: "Cette réponse m’a aidé (Alice Mentor)" })
+      .click();
+    await expect(items.first()).toContainText("La bonne solution", { timeout: 15_000 });
+    await expect(items.first().getByTestId("response-helpful")).toHaveText("A aidé Bob Dev");
+    // Drawn by the server, which can take a few seconds in development.
+    await expect(page.getByTestId("help-request-resolved-badge")).toBeVisible({
+      timeout: 15_000,
+    });
+    // Offered on the spot, not given.
+    await items.first().getByRole("button", { name: "Donner un +1 à Alice Mentor" }).click();
+    await expect(page.getByTestId("certification-form")).toBeVisible();
+
+    await page.getByTestId("help-request-reopen-button").click();
+    await expect(page.getByTestId("response-helpful")).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByTestId("help-request-resolve-button")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(items.first()).toContainText("Première piste");
+  });
+});
+
 test.describe("raccourci +1 sous les réponses", () => {
   test("l'auteur de la demande peut donner un +1 à chaque autre membre", async ({
     page,

@@ -59,6 +59,37 @@ export async function requestMentorHelp(
   return JSON.parse(text) as UpdateHelpRequestResponse;
 }
 
+function helpfulResponsePath(helpRequestId: string): string {
+  return `/api/help-requests/${encodeURIComponent(helpRequestId)}/helpful-response`;
+}
+
+/** "This reply helped me": one reply per request, which becomes resolved. */
+export async function setHelpfulResponse(
+  helpRequestId: string,
+  responseId: string,
+): Promise<void> {
+  const res = await fetch(helpfulResponsePath(helpRequestId), {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ responseId }),
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
+}
+
+/** Takes the mark off. The request stays resolved. */
+export async function clearHelpfulResponse(helpRequestId: string): Promise<void> {
+  const res = await fetch(helpfulResponsePath(helpRequestId), {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
+}
+
 export async function deleteHelpRequest(id: string): Promise<void> {
   const res = await fetch(`/api/help-requests/${encodeURIComponent(id)}`, {
     method: "DELETE",
