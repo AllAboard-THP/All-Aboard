@@ -327,7 +327,8 @@ Decided on 2026-12-29, with the alternative that was set aside.
 
 ## Out of scope
 
-- **Later lots**: notification centre and push for requests; member search, suggestions and connections in common; invitation link or QR code; "ask my crew first" on a help request; learning pairs; inviting one's crew to a mission or a project; whole cohorts connected on arrival.
+- **Next lot**: member search, specified in [member-search.md](member-search.md).
+- **Later lots**: notification centre and push for requests; suggestions and connections in common; invitation link or QR code; "ask my crew first" on a help request; learning pairs; inviting one's crew to a mission or a project; whole cohorts connected on arrival.
 - One-way follow, for mentors or projects.
 - Group conversations, as in [messaging-essentials.md](messaging-essentials.md).
 - Automatic moderation of private messages. Only the note of a connection request is checked.

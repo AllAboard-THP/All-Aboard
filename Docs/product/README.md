@@ -10,6 +10,7 @@ User-facing flows and journey documentation.
 | [video-annotations.md](video-annotations.md) | Narrated screen recordings and timestamped video annotations in the chat (built, #197) |
 | [messaging-essentials.md](messaging-essentials.md) | Chat reliability and safety, everyday features (edit, reply, reactions, seen, typing), images and PDF, search, web push (spec, not built, #241) |
 | [connections.md](connections.md) | Message requests, connections between members (crew), contact settings, wider blocking (built) |
+| [member-search.md](member-search.md) | Finding a member by name or by skill, and the setting to be found (spec, not built) |
 | [missions.md](missions.md) | Missions posted by mentors, applications, experience certifications (built, slices 1 to 6) |
 | [resource-votes.md](resource-votes.md) | Community +1 / -1 on resources, for / against vaults on Intuition, author reputation (spec, not built) |
 | [projects.md](projects.md) | Member projects (GitHub repository, README-like page), +1 signed by members on Intuition (built: pages, README import, +1 signed by members on Intuition) |
