@@ -434,10 +434,6 @@ export function ChatThread({
   };
 
   useEffect(() => {
-    setMessages(initialMessages);
-  }, [conversationId, initialMessages]);
-
-  useEffect(() => {
     setBlockedByMe(initialBlockedByMe);
     setCanSend(initialUnblocked);
   }, [conversationId, initialBlockedByMe, initialUnblocked]);
@@ -478,11 +474,25 @@ export function ChatThread({
   const keepScrollRef = useRef<number | null>(null);
   const hasNewerRef = useRef(initialHasNewer);
   hasNewerRef.current = hasNewer;
+  /** What the thread opened on: another conversation, or a search hit, starts over. */
+  const openedOn = `${conversationId}/${focusMessageId ?? ""}`;
+  const openedOnRef = useRef(openedOn);
   useEffect(() => {
-    setHasOlder(initialHasOlder);
-    setHasNewer(initialHasNewer);
-    setOlderError(false);
-  }, [conversationId, initialHasOlder, initialHasNewer]);
+    if (openedOnRef.current !== openedOn) {
+      openedOnRef.current = openedOn;
+      setMessages(initialMessages);
+      setHasOlder(initialHasOlder);
+      setHasNewer(initialHasNewer);
+      setOlderError(false);
+      return;
+    }
+    // `router.refresh()`: the server may have read this page before the last
+    // messages and edits on screen. Only add what is missing.
+    setMessages((prev) => {
+      const missed = missedMessages(prev, initialMessages);
+      return missed.length > 0 ? addMissed(prev, missed) : prev;
+    });
+  }, [openedOn, initialMessages, initialHasOlder, initialHasNewer]);
   useEffect(() => {
     focusPendingRef.current = focusMessageId;
   }, [conversationId, focusMessageId]);
