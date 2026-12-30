@@ -8,6 +8,8 @@ export type MissionsPageParams = {
   status?: "completed";
   /** Slug of a skill of the catalogue. */
   skill?: string;
+  /** Fully remote missions only (missions.md, slice 9). */
+  where?: "remote";
 };
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -24,6 +26,7 @@ export function parseMissionsSearchParams(
     ...(MISSION_KINDS.includes(kind as MissionKind) ? { kind: kind as MissionKind } : {}),
     ...(status === "completed" ? { status: "completed" as const } : {}),
     ...(skill ? { skill } : {}),
+    ...(first(raw.where) === "remote" ? { where: "remote" as const } : {}),
   };
 }
 
@@ -33,6 +36,7 @@ export function buildMissionsQuery(params: MissionsPageParams): string {
   if (params.kind) qs.set("kind", params.kind);
   if (params.status) qs.set("status", params.status);
   if (params.skill) qs.set("skill", params.skill);
+  if (params.where) qs.set("where", params.where);
   const out = qs.toString();
   return out ? `?${out}` : "";
 }

@@ -12,6 +12,7 @@ import { MissionHideButton } from "@/components/features/mission-hide-button";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format-datetime";
+import { missionPlace } from "@/lib/mission-place";
 
 type Props = {
   mission: Mission;
@@ -31,6 +32,7 @@ export async function MissionDetailContent({
 }: Props) {
   const t = await getTranslations("missions");
   const locale = (await getLocale()) as AppLocale;
+  const place = missionPlace(t, mission);
 
   return (
     <Page>
@@ -80,6 +82,20 @@ export async function MissionDetailContent({
           </p>
 
           <dl className="m-0 flex flex-wrap gap-x-12 gap-y-4 border-t border-border pt-5 max-sm:flex-col">
+            {place ?
+              <div>
+                <dt className="text-label text-muted-foreground">{t("whereLabel")}</dt>
+                <dd className="mt-0.5 mb-0 ml-0 text-foreground" data-testid="mission-place">
+                  {place}
+                </dd>
+              </div>
+            : null}
+            {mission.workload ?
+              <div>
+                <dt className="text-label text-muted-foreground">{t("workloadLabel")}</dt>
+                <dd className="mt-0.5 mb-0 ml-0 text-foreground">{mission.workload}</dd>
+              </div>
+            : null}
             <div>
               <dt className="text-label text-muted-foreground">{t("placesLabel")}</dt>
               <dd className="mt-0.5 mb-0 ml-0 text-foreground">
@@ -107,6 +123,14 @@ export async function MissionDetailContent({
                   {[mission.startsAt, mission.endsAt]
                     .map((date) => (date ? formatDate(date, locale) : "…"))
                     .join(" → ")}
+                </dd>
+              </div>
+            : null}
+            {mission.applyBy ?
+              <div>
+                <dt className="text-label text-muted-foreground">{t("applyByLabel")}</dt>
+                <dd className="mt-0.5 mb-0 ml-0 text-foreground" data-testid="mission-apply-by">
+                  {formatDate(mission.applyBy, locale)}
                 </dd>
               </div>
             : null}

@@ -126,6 +126,9 @@
     "applicationWithdrawn": "This application was withdrawn.",
     "mentorOnly": "Only mentors can post a mission.",
     "missionCancelled": "Cancelled mission: only delivered work (with a link) can be validated.",
+    "missionCityRequired": "Say in which city the mission takes place.",
+    "missionDeadlineAfterEnd": "The application deadline cannot be later than the end of the mission.",
+    "missionDeadlinePassed": "The deadline to apply has passed.",
     "missionClosed": "This mission is closed.",
     "missionFull": "All places are taken.",
     "missionHasCertifications": "This mission has validations: cancel it instead of deleting it.",
@@ -1383,6 +1386,17 @@
     "placesLabel": "Places",
     "places": "{accepted} of {places} {places, plural, one {place} other {places}} taken",
     "placesTaken": "{accepted, plural, =0 {None} other {#}} of {places} taken",
+    "where": {
+      "remote": "Remote",
+      "on_site": "{city}, on site",
+      "hybrid": "{city}, hybrid"
+    },
+    "whereLabel": "Where",
+    "workloadLabel": "Time needed",
+    "applyByLabel": "Apply by",
+    "applyBy": "Apply by {date}",
+    "filterRemote": "Remote",
+    "emptyRemoteTitle": "No remote mission right now",
     "compensationLabel": "Pay",
     "datesLabel": "Dates",
     "repoLabel": "GitHub repository",
@@ -1423,6 +1437,22 @@
       "title": "Title",
       "titleHint": "Short and concrete, for example \"Add passkey auth to my side project\".",
       "description": "Description",
+      "where": "Where the work happens",
+      "whereChoose": "Choose one",
+      "workMode": {
+        "remote": "Remote",
+        "on_site": "On site",
+        "hybrid": "Hybrid"
+      },
+      "city": "City",
+      "cityHint": "A city, not an address: the page is public.",
+      "workload": "Time needed (optional)",
+      "workloadPlaceholder": "E.g. 2 days a week for 3 weeks",
+      "applyBy": "Apply by (optional)",
+      "whereMissing": "Say where the mission takes place.",
+      "cityMissing": "Say in which city the mission takes place.",
+      "applyByAfterEnd": "The application deadline cannot be later than the end of the mission.",
+      "applyByPast": "The application deadline has already passed.",
       "places": "Number of places",
       "compensation": "Pay (optional)",
       "compensationPlaceholder": "E.g. €400 flat fee, volunteer, prizes for the winners…",
@@ -1514,6 +1544,7 @@
         "keep": "Keep the mission",
         "notYet": "Not yet"
       },
+      "deadlineNote": "Applications are closed. Choose your participants, then start the mission.",
       "endedNote": "The end date has passed. Validate the work, then mark the mission as completed."
     },
     "skill": "Skill",
@@ -1522,11 +1553,13 @@
     "emptySkillTitle": "No mission for {skill} right now",
     "applyBlocked": "A block prevents this application.",
     "closedReason": {
+      "deadline": "Applications closed on {date}.",
       "started": "Applications are closed: the mission has started.",
       "full": "Every place is taken.",
       "ended": "This mission ended on {date}."
     },
     "closedState": {
+      "deadline": "Applications closed",
       "full": "Full",
       "ended": "Past its end date"
     },

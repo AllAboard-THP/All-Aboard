@@ -287,6 +287,8 @@ export const updateSkillBodySchema = z.object({
 export const MISSION_TITLE_MAX = 160;
 export const MISSION_DESCRIPTION_MAX = 10_000;
 export const MISSION_COMPENSATION_MAX = 200;
+/** A city, or the time needed (slice 9). */
+export const MISSION_DETAIL_MAX = 100;
 export const MISSION_APPLICATION_MESSAGE_MAX = 2_000;
 export const MISSION_PLACES_MAX = 500;
 
@@ -322,6 +324,10 @@ const missionFields = {
   places: z.number().int().min(1).max(MISSION_PLACES_MAX).optional(),
   startsAt: optionalDate,
   endsAt: optionalDate,
+  workMode: z.enum(["remote", "on_site", "hybrid"]).optional(),
+  city: optionalText(MISSION_DETAIL_MAX),
+  workload: optionalText(MISSION_DETAIL_MAX),
+  applyBy: optionalDate,
   skillIds: z.array(z.string().uuid()).max(10).optional(),
 };
 

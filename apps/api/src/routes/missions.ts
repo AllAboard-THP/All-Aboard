@@ -40,7 +40,13 @@ import {
 } from "../lib/mission-counts.js";
 import { newMissionsFor } from "../lib/mission-alerts.js";
 import { loadMissionProofs } from "../lib/mission-proofs.js";
-import { endedMission, liveMission, missionHasEnded } from "../lib/mission-state.js";
+import {
+  deadlineHasPassed,
+  endedMission,
+  isLaterDay,
+  liveMission,
+  missionHasEnded,
+} from "../lib/mission-state.js";
 import {
   loadApplications,
   loadMission,
@@ -198,6 +204,34 @@ function emptyToNull(value: string | null | undefined): string | null | undefine
   return trimmed ? trimmed : null;
 }
 
+type PracticalDetails = Pick<MissionRow, "workMode" | "city" | "workload" | "applyBy">;
+
+/**
+ * Practical details once `body` is applied to `current` (slice 9), or why not.
+ * A city only makes sense with a place to go to.
+ */
+function practicalDetails(
+  body: {
+    workMode?: PracticalDetails["workMode"];
+    city?: string | null;
+    workload?: string | null;
+    applyBy?: string | null;
+  },
+  current: PracticalDetails,
+  endsAt: Date | null,
+): { values: PracticalDetails } | { refusal: "city_required" | "deadline_after_end" } {
+  const workMode = body.workMode ?? current.workMode;
+  const onPlace = workMode === "on_site" || workMode === "hybrid";
+  const city = onPlace ? (emptyToNull(body.city) ?? (body.city === undefined ? current.city : null)) : null;
+  if (onPlace && !city) return { refusal: "city_required" };
+  const applyBy = body.applyBy === undefined ? current.applyBy : (toDate(body.applyBy) ?? null);
+  if (applyBy && endsAt && isLaterDay(applyBy, endsAt)) return { refusal: "deadline_after_end" };
+  const workload = body.workload === undefined ? current.workload : (emptyToNull(body.workload) ?? null);
+  return { values: { workMode, city, workload, applyBy } };
+}
+
+const NO_DETAILS: PracticalDetails = { workMode: null, city: null, workload: null, applyBy: null };
+
 export function registerMissionRoutes(
   app: FastifyInstance,
   db: AppDatabase | null,
@@ -252,6 +286,8 @@ export function registerMissionRoutes(
       } else {
         conditions.push(liveMission(), not(endedMission()));
       }
+      // Slice 9. Hybrid work needs a place to go to: it is not remote.
+      if (query.where === "remote") conditions.push(eq(missions.workMode, "remote"));
       if (typeof query.skill === "string" && query.skill.trim()) {
         const skill = query.skill.trim();
         const [skillRow] = await db!
@@ -319,6 +355,10 @@ export function registerMissionRoutes(
         return reply.code(400).send({ error: "invalid_body" });
       }
       const body = parsed.data;
+      const details = practicalDetails(body, NO_DETAILS, toDate(body.endsAt) ?? null);
+      if ("refusal" in details) {
+        return reply.code(400).send({ error: details.refusal });
+      }
       const skillIds = [...new Set(body.skillIds ?? [])];
       if (!(await checkSkillIds(db!, skillIds))) {
         return reply.code(404).send({ error: "skill_not_found" });
@@ -337,7 +377,15 @@ export function registerMissionRoutes(
         return reply.code(429).send({ error: "rate_limited" });
       }
 
-      if (await flagged([body.title, body.description, body.compensation])) {
+      if (
+        await flagged([
+          body.title,
+          body.description,
+          body.compensation,
+          body.city,
+          body.workload,
+        ])
+      ) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
@@ -354,6 +402,7 @@ export function registerMissionRoutes(
             places: body.places ?? 1,
             startsAt: toDate(body.startsAt) ?? null,
             endsAt: toDate(body.endsAt) ?? null,
+            ...details.values,
           })
           .returning({ id: missions.id });
         if (skillIds.length > 0) {
@@ -403,6 +452,10 @@ export function registerMissionRoutes(
       if (startsAt && endsAt && endsAt < startsAt) {
         return reply.code(400).send({ error: "invalid_body" });
       }
+      const details = practicalDetails(body, mission, endsAt ?? null);
+      if ("refusal" in details) {
+        return reply.code(400).send({ error: details.refusal });
+      }
       if (body.places !== undefined && body.places < (await acceptedCount(db!, mission.id))) {
         return reply.code(409).send({ error: "places_below_accepted" });
       }
@@ -410,7 +463,15 @@ export function registerMissionRoutes(
       if (skillIds && !(await checkSkillIds(db!, skillIds))) {
         return reply.code(404).send({ error: "skill_not_found" });
       }
-      if (await flagged([body.title, body.description, body.compensation])) {
+      if (
+        await flagged([
+          body.title,
+          body.description,
+          body.compensation,
+          body.city,
+          body.workload,
+        ])
+      ) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
@@ -432,6 +493,7 @@ export function registerMissionRoutes(
             ...(body.places !== undefined ? { places: body.places } : {}),
             ...(body.startsAt !== undefined ? { startsAt: startsAt ?? null } : {}),
             ...(body.endsAt !== undefined ? { endsAt: endsAt ?? null } : {}),
+            ...details.values,
             ...(body.status ? { status: body.status } : {}),
             ...(closing ? { closedAt: new Date() } : {}),
             updatedAt: new Date(),
@@ -536,6 +598,9 @@ export function registerMissionRoutes(
       }
       if (missionHasEnded(mission.endsAt)) {
         return reply.code(409).send({ error: "mission_ended" });
+      }
+      if (deadlineHasPassed(mission.applyBy)) {
+        return reply.code(409).send({ error: "mission_deadline_passed" });
       }
       if ((await acceptedCount(db!, mission.id)) >= mission.places) {
         return reply.code(409).send({ error: "mission_full" });

@@ -156,6 +156,9 @@ describe("MissionApplyPanel", () => {
     expect(
       closed({ applicationsClosedReason: "ended", endsAt: "2027-01-10T00:00:00.000Z" }),
     ).toBe("Cette mission s’est terminée le 10 janv. 2027.");
+    expect(
+      closed({ applicationsClosedReason: "deadline", applyBy: "2027-01-10T00:00:00.000Z" }),
+    ).toBe("Les candidatures étaient ouvertes jusqu’au 10 janv. 2027.");
     expect(closed({ status: "completed", applicationsClosedReason: "closed" })).toBe(
       "Cette mission n’accepte plus de candidatures.",
     );

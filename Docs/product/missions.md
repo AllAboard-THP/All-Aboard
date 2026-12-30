@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slices 7 (nobody is left behind) and 8 (alerts by skill) built, slices 9 to 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slices 7 (nobody is left behind), 8 (alerts by skill) and 9 (practical details) built, slices 10 and 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -506,7 +506,7 @@ This lot adds six events. The first three are used in this slice.
 
 **Risk.** A mission that breaks the rules now reaches people before an admin can hide it. This is acceptable while an admin gives the right to post. To look at again before organisations can post, with the reports.
 
-### Slice 9 — Practical details
+### Slice 9 — Practical details (built)
 
 | Field | Form | Shown as |
 | --- | --- | --- |
@@ -524,6 +524,7 @@ This lot adds six events. The first three are used in this slice.
 - It is a fifth reason to stop taking applications, in the single rule of slice 2: `deadline`, "Applications closed on 10 January". It comes after `closed`, `ended` and `started`, and before `full`: a place that becomes free does not reopen anything once the date has passed.
 - The last day counts in full, in Europe/Paris, like the end date.
 - It cannot be later than the end date (**400** `deadline_after_end`). It can be later than the start date, for a mission that people join along the way.
+- The form refuses a date already past on a new mission: it would be announced and closed at once.
 - Moving it to a later date opens applications again. The author can still accept someone after it, as after the start.
 - The mission stays in the default list, marked "Applications closed", until it starts or ends. On the board: "Applications are closed. Choose your participants, then start the mission."
 
@@ -660,7 +661,7 @@ Nothing changes. An experience earned after an invitation is published like any 
 | 7a — Service worker (**built**) | The six events, and a text for later ones | None | S | |
 | 7 — Nobody is left behind (**built**) | Deleting, cancelling, completing, leaving, "Write to" | Yes | S | 7a, deployed |
 | 8 — Alerts by skill (**built**) | Alerts, count, "New", reach in the form | Yes | M | 7, to push to many people |
-| 9 — Practical details | Four fields, deadline, "Remote" filter | Yes | S | |
+| 9 — Practical details (**built**) | Four fields, deadline, "Remote" filter | Yes | S | |
 | 10 — Track record | Author block, profile card, answer time, answering everyone left | Yes | M | 7, for the confirmation when completing |
 | 11 — Posting again | Copy, invitations | Yes | M | 7a; 9 for the fields to copy |
 

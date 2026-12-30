@@ -117,9 +117,25 @@ export async function MissionsListContent({
               </Link>
             </Button>
           </ChoiceRow>
-          {skills.length > 0 ?
-            <FilterMenu name={t("skill")} label={t("skillsAria")} options={skillFilters} size="sm" />
-          : null}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="choice" className="border-border" asChild>
+              <Link
+                href={missionsHref({ ...params, where: params.where ? undefined : "remote" })}
+                aria-current={params.where ? "true" : undefined}
+                data-testid="missions-remote"
+              >
+                {t("filterRemote")}
+              </Link>
+            </Button>
+            {skills.length > 0 ?
+              <FilterMenu
+                name={t("skill")}
+                label={t("skillsAria")}
+                options={skillFilters}
+                size="sm"
+              />
+            : null}
+          </div>
         </div>
 
         {skill && alerts ?
@@ -136,8 +152,16 @@ export async function MissionsListContent({
         {!error && items.length === 0 ?
           <EmptyState
             data-testid="missions-empty"
-            title={skillLabel ? t("emptySkillTitle", { skill: skillLabel }) : t("emptyTitle")}
-            description={canPost && !skillLabel ? t("emptyDescriptionMentor") : t("emptyDescription")}
+            title={
+              skillLabel ? t("emptySkillTitle", { skill: skillLabel })
+              : params.where ? t("emptyRemoteTitle")
+              : t("emptyTitle")
+            }
+            description={
+              canPost && !skillLabel && !params.where ?
+                t("emptyDescriptionMentor")
+              : t("emptyDescription")
+            }
           />
         : null}
 

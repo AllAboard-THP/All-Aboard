@@ -418,6 +418,8 @@ function AuthoredMissionCard({
         <PanelNote>{tMissions("moderation.hiddenNote")}</PanelNote>
       : mission.applicationsClosedReason === "ended" ?
         <PanelNote data-testid="mission-ended-note">{t("endedNote")}</PanelNote>
+      : mission.applicationsClosedReason === "deadline" ?
+        <PanelNote data-testid="mission-deadline-note">{t("deadlineNote")}</PanelNote>
       : null}
       {applications.length === 0 ?
         <PanelNote>{t("noApplicants")}</PanelNote>

@@ -212,6 +212,17 @@ describe("MissionBoard, the author's side", () => {
     expect(screen.getByRole("button", { name: "Valider le travail" })).toBeTruthy();
   });
 
+  it("says what to do once the last day to apply has passed", () => {
+    renderBoard({ applicationsOpen: false, applicationsClosedReason: "deadline" }, [
+      { ...application, status: "pending" },
+    ]);
+    expect(screen.getByTestId("mission-deadline-note").textContent).toContain(
+      "Choisis tes participants",
+    );
+    // The author still chooses among the people who applied in time.
+    expect(screen.getByRole("button", { name: "Accepter" })).toBeTruthy();
+  });
+
   it("suspends decisions on a hidden mission", () => {
     renderBoard({ hidden: true, applicationsOpen: false }, [
       application,

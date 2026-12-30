@@ -191,12 +191,12 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 
 | Route | Who | Notes |
 | --- | --- | --- |
-| `GET /missions?kind=&status=&skill=` | Signed in | Default status `open` + `in_progress`, without those past their last day; `status=completed` includes them; `status=all` hides only `cancelled`; `skill` = slug or id. Hidden missions are never listed |
-| `GET /missions/:id` | Public | With a session, `viewerApplication`, and `viewerProofs` for a member who can apply (what the author will see); an invalid token is ignored. `applicationCount` for the author only, here and in the lists. Includes `applicationsOpen` and `applicationsClosedReason?` (`started`, `closed`, `full`, `ended`). Hidden: **404**, except for its author and admins, who read `hidden: true` |
-| `POST /missions` | Mentor | **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
+| `GET /missions?kind=&status=&skill=&where=` | Signed in | Default status `open` + `in_progress`, without those past their last day; `status=completed` includes them; `status=all` hides only `cancelled`; `skill` = slug or id; `where=remote` keeps fully remote ones. Hidden missions are never listed |
+| `GET /missions/:id` | Public | With a session, `viewerApplication`, and `viewerProofs` for a member who can apply (what the author will see); an invalid token is ignored. `applicationCount` for the author only, here and in the lists. Includes `applicationsOpen` and `applicationsClosedReason?` (`started`, `closed`, `full`, `ended`, `deadline`), and `workMode?`, `city?`, `workload?`, `applyBy?`, absent on older missions. Hidden: **404**, except for its author and admins, who read `hidden: true` |
+| `POST /missions` | Mentor | **400** `city_required` (`workMode` `on_site` or `hybrid` without `city`), `deadline_after_end` (`applyBy` after `endsAt`), also on `PATCH`; **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
 | `PATCH /missions/:id` | Author | **409** `mission_closed`, `places_below_accepted`; `status` closes or cancels, for good, and tells the pending applicants and the participants without a validation |
 | `DELETE /missions/:id` | Author | **409** `mission_has_certifications` once a validation exists, `mission_has_participants` while someone is accepted: cancel it instead |
-| `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `mission_full`, `mission_ended`, `already_applied`; **403** `blocked`; a withdrawn application can be sent again |
+| `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `mission_full`, `mission_ended`, `mission_deadline_passed`, `already_applied`; **403** `blocked`; a withdrawn application can be sent again |
 | `DELETE /missions/:id/applications/mine` | Applicant | **409** `already_validated`. When they were accepted, the author is told and keeps the application on their board, with `leftAt` |
 | `POST /missions/:id/applications/:applicationId/decision` | Author | `{ decision: "accepted" \| "rejected" }`; **409** `mission_full`, `mission_hidden` |
 | `PATCH /missions/:id/applications/:applicationId` | Accepted applicant | `{ deliverableUrl: string \| null }` (https) |
@@ -214,7 +214,7 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 
 Application messages are only returned to the mission's author and to the applicant.
 
-`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet) `missionAnswers` (answers, validations and ended missions not read by the applicant) and `missionAlerts` (new missions that match an alert, still open to the viewer; the same ones have `isNew: true` on `GET /missions`). The sidebar shows their sum on "Missions".
+`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet), `missionAnswers` (answers, validations and ended missions not read by the applicant) and `missionAlerts` (new missions that match an alert, still open to the viewer; the same ones have `isNew: true` on `GET /missions`). The sidebar shows their sum on "Missions".
 
 ### Projects (slices 1–4)
 
