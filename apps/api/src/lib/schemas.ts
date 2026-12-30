@@ -4,6 +4,7 @@ import {
   AVATAR_MAX_BASE64_LENGTH,
   AVATAR_MIME_TYPES,
 } from "../services/avatar-upload-rules.js";
+import { CONNECTION_NOTE_MAX } from "./connections.js";
 
 export const createHelpRequestBodySchema = z.object({
   title: z.string().min(1).max(500),
@@ -441,6 +442,23 @@ export const updateProjectSpotBodySchema = z.union([
 /** `PUT /projects/:id/spots/:spotId/application` */
 export const applyToProjectSpotBodySchema = z
   .object({ message: z.string().trim().min(10).max(500) })
+  .strict();
+
+/** `POST /users/:id/connection`. An empty note is no note. */
+export const createConnectionBodySchema = z
+  .object({
+    note: z
+      .string()
+      .trim()
+      .max(CONNECTION_NOTE_MAX)
+      .optional()
+      .transform((note) => note || undefined),
+  })
+  .strict();
+
+/** `PATCH /users/:id/connection` */
+export const updateConnectionBodySchema = z
+  .object({ status: z.enum(["accepted", "ignored"]) })
   .strict();
 
 /** `PATCH /projects/:id/applications/:applicationId` */

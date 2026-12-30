@@ -59,6 +59,7 @@ import { registerFeedRoutes } from "./routes/feed.js";
 import { registerHelpRequestRoutes } from "./routes/help-requests.js";
 import { registerLegalRoutes } from "./routes/legal.js";
 import { registerMeRoutes } from "./routes/me.js";
+import { registerConnectionRoutes } from "./routes/connections.js";
 import { registerConversationRoutes } from "./routes/conversations.js";
 import { registerConversationWsRoutes } from "./routes/conversations-ws.js";
 import { registerMessageAnnotationRoutes } from "./routes/message-annotations.js";
@@ -235,6 +236,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerSubjectRequestRoutes(app, db);
   registerMentorRoutes(app, db);
   registerConversationRoutes(app, db);
+  registerConnectionRoutes(app, db, evaluateModeration);
   registerMessageAnnotationRoutes(app, db);
   registerChatSafetyRoutes(app, db);
   registerPushRoutes(app, db);

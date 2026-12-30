@@ -544,6 +544,12 @@ export const chatReportReasonEnum = pgEnum("chat_report_reason", [
   "other",
 ]);
 
+/** A message or a person in a conversation, or a connection request (connections.md, slice 3). */
+export const chatReportSourceEnum = pgEnum("chat_report_source", [
+  "message",
+  "connection_request",
+]);
+
 export const chatReportStatusEnum = pgEnum("chat_report_status", [
   "open",
   "resolved",
@@ -565,9 +571,11 @@ export const chatReports = pgTable(
     reportedUserId: uuid("reported_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    conversationId: uuid("conversation_id")
-      .notNull()
-      .references(() => conversations.id, { onDelete: "cascade" }),
+    source: chatReportSourceEnum("source").notNull().default("message"),
+    /** Null for a connection request. */
+    conversationId: uuid("conversation_id").references(() => conversations.id, {
+      onDelete: "cascade",
+    }),
     messageId: uuid("message_id").references(() => messages.id, {
       onDelete: "set null",
     }),
@@ -590,6 +598,10 @@ export const chatReports = pgTable(
   (table) => [
     index("chat_reports_status_created_idx").on(table.status, table.createdAt),
     check("chat_reports_not_self", sql`${table.reporterId} <> ${table.reportedUserId}`),
+    check(
+      "chat_reports_conversation_required",
+      sql`${table.source} <> 'message' OR ${table.conversationId} IS NOT NULL`,
+    ),
   ],
 );
 
@@ -640,6 +652,62 @@ export const pushSubscriptions = pgTable(
 );
 
 /** #241: nobody can send in a conversation between two people while a block holds. */
+export const memberConnectionStatusEnum = pgEnum("member_connection_status", [
+  "pending",
+  "ignored",
+  "accepted",
+  "cancelled",
+  "removed",
+]);
+
+/**
+ * Two members in each other's crew, or a request between them (connections.md,
+ * slice 3). One row per pair: both swap places when the other one asks.
+ */
+export const memberConnections = pgTable(
+  "member_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** `directKeyFor`, as for a direct conversation. */
+    pairKey: text("pair_key").notNull(),
+    requesterId: uuid("requester_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    recipientId: uuid("recipient_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: memberConnectionStatusEnum("status").notNull().default("pending"),
+    /** Erased once the request is accepted (it becomes a message), cancelled or expired. */
+    note: text("note"),
+    /** Requests in a row from this requester without an acceptance. */
+    unansweredCount: integer("unanswered_count").notNull().default(1),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    /** When the requester saw that they were accepted. */
+    requesterSeenAt: timestamp("requester_seen_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("member_connections_pair_unique").on(table.pairKey),
+    index("member_connections_recipient_idx").on(
+      table.recipientId,
+      table.status,
+      table.requestedAt,
+    ),
+    index("member_connections_requester_idx").on(
+      table.requesterId,
+      table.status,
+      table.requestedAt,
+    ),
+    check("member_connections_not_self", sql`${table.requesterId} <> ${table.recipientId}`),
+    check(
+      "member_connections_note_length",
+      sql`${table.note} IS NULL OR char_length(${table.note}) <= 200`,
+    ),
+  ],
+);
+
 export const userBlocks = pgTable(
   "user_blocks",
   {

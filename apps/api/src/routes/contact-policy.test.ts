@@ -17,7 +17,7 @@ import type {
 
 import { buildApp } from "../app";
 import { conversations, helpRequests, responses, userBlocks, users } from "../db/schema";
-import { directKeyFor } from "../services/conversations";
+import { directKeyFor } from "../lib/direct-key";
 import { ensureMigrated } from "../test/ensure-migrated.js";
 
 type Member = { id: string };

@@ -38,8 +38,16 @@ function teamsOf(member: SQL): SQL {
  */
 function actedFirst(recipient: SQL, sender: SQL): SQL {
   return sql`(
-    -- An admin, or a mentor while the recipient asks for a mentor.
+    -- They are in each other's crew.
     EXISTS (
+      SELECT 1 FROM member_connections k
+      WHERE k.status = 'accepted' AND (
+        (k.requester_id = ${sender} AND k.recipient_id = ${recipient})
+        OR (k.requester_id = ${recipient} AND k.recipient_id = ${sender})
+      )
+    )
+    -- An admin, or a mentor while the recipient asks for a mentor.
+    OR EXISTS (
       SELECT 1 FROM users u
       WHERE u.id = ${sender} AND (
         u.role = 'admin'

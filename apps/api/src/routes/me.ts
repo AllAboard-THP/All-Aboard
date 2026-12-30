@@ -16,6 +16,7 @@ import {
   countMissionDeliverables,
   unseenMissionAnswers,
 } from "../lib/mission-counts.js";
+import { countConnectionAnswers, countConnectionRequests } from "../lib/connections.js";
 import { countInvitations } from "../lib/project-team.js";
 import { countUnreadMessagesForUser } from "../services/conversations.js";
 import { countMessageRequests } from "../services/message-requests.js";
@@ -74,6 +75,8 @@ export function registerMeRoutes(
         missionDeliverables,
         missionAnswers,
         messageRequests,
+        connectionRequests,
+        connectionAnswers,
       ] = await Promise.all([
         countUnreadMessagesForUser(db, authUser.id),
         countAnsweredHelpRequestsForAuthor(db, authUser.id),
@@ -84,6 +87,8 @@ export function registerMeRoutes(
         countMissionDeliverables(db, authUser.id),
         unseenMissionAnswers(db, authUser.id).then((ids) => ids.size),
         countMessageRequests(db, authUser.id),
+        countConnectionRequests(db, authUser.id),
+        countConnectionAnswers(db, authUser.id),
       ]);
       return {
         unreadMessages,
@@ -95,6 +100,8 @@ export function registerMeRoutes(
         missionDeliverables,
         missionAnswers,
         messageRequests,
+        connectionRequests,
+        connectionAnswers,
       };
     },
   );

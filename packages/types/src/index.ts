@@ -224,6 +224,10 @@ export type MeBadgesResponse = {
   unreadMessages: number;
   /** Message requests the viewer has neither accepted nor ignored (connections.md). */
   messageRequests: number;
+  /** Connection requests the viewer has neither accepted nor ignored (connections.md, slice 3). */
+  connectionRequests: number;
+  /** Requests of the viewer accepted since they last opened their crew. */
+  connectionAnswers: number;
   /** The viewer's help requests that received at least one response. */
   answeredHelpRequests: number;
   /** Projects the viewer is invited to contribute to (projects.md, slice 9). */
@@ -1159,6 +1163,84 @@ export type UserContactResponse = {
   reportConversationId?: string;
 };
 
+/** A member as `/crew` shows them. */
+export type ConnectionMember = {
+  id: string;
+  displayName: string;
+  avatarUrl?: string;
+  headline?: string;
+};
+
+/** Someone in the viewer's crew. */
+export type MemberConnection = {
+  member: ConnectionMember;
+  since: string;
+  /** They accepted the viewer's request, who has not opened `/crew` since. */
+  unseen?: true;
+};
+
+export type IncomingConnectionRequest = {
+  member: ConnectionMember;
+  requestedAt: string;
+  note?: string;
+  context?: SharedContext;
+};
+
+/** `waiting` also covers a request that was ignored: its author is never told. */
+export type OutgoingConnectionRequest = {
+  member: ConnectionMember;
+  requestedAt: string;
+  state: "waiting" | "expired";
+};
+
+export type MyConnectionsState = "accepted" | "incoming" | "outgoing";
+
+/** `GET /me/connections?state=&page=`, 24 per page. */
+export type MyConnectionsResponse<S extends MyConnectionsState = MyConnectionsState> = {
+  items: {
+    accepted: MemberConnection;
+    incoming: IncomingConnectionRequest;
+    outgoing: OutgoingConnectionRequest;
+  }[S][];
+  pagination: { page: number; limit: number; hasMore: boolean };
+};
+
+/** Why the viewer cannot ask. */
+export type ConnectionRequestBlocker = "blocked" | "contact_not_allowed" | "request_too_soon";
+
+/** `GET /users/:id/connection`, and the answer of the routes that change it. */
+export type UserConnectionResponse = {
+  /** A request of the viewer reads `outgoing` even when it was ignored. */
+  state: "none" | "outgoing" | "incoming" | "connected";
+  canRequest: boolean;
+  requestBlocker?: ConnectionRequestBlocker;
+  /** Nothing in common: the viewer must say who they are. */
+  noteRequired: boolean;
+  context?: SharedContext;
+  /** `outgoing` and `incoming`: when it was sent. `connected`: since when. */
+  at?: string;
+  /** `incoming`: what the other person wrote. */
+  note?: string;
+  /** `incoming`: the viewer ignored it, and can still accept. */
+  ignored?: true;
+};
+
+/** `POST /users/:id/connection`. */
+export type CreateConnectionBody = { note?: string };
+
+/** `PATCH /users/:id/connection`, by the person who received the request. */
+export type UpdateConnectionBody = { status: "accepted" | "ignored" };
+
+/** `POST /users/:id/connection/reports`, by the person who received the request. */
+export type CreateConnectionReportBody = {
+  reason: ChatReportReason;
+  details?: string;
+  /** Also block the reported person. */
+  block?: boolean;
+};
+
+export type ChatReportSource = "message" | "connection_request";
+
 export type AdminChatReportUser = {
   id: string;
   displayName: string;
@@ -1175,7 +1257,16 @@ export type AdminChatReport = {
   handledBy?: AdminChatReportUser;
   reporter: AdminChatReportUser;
   reportedUser: AdminChatReportUser;
-  conversationId: string;
+  source: ChatReportSource;
+  /** Missing for a connection request. */
+  conversationId?: string;
+  /** The reported connection request, as it was. */
+  connectionRequest?: {
+    note?: string;
+    sentAt: string;
+    /** The note is no longer in the request: answered, taken back, or erased by an admin. */
+    erasedSince: boolean;
+  };
   /** The reported message as it was when reported. Absent when a person is reported. */
   message?: {
     id?: string;
@@ -1323,12 +1414,14 @@ export type ChatSocketEvent =
   | MessageAnnotationReplySocketEvent;
 
 /**
- * Sent on `GET /me/ws`: something the inbox shows changed in this conversation
- * (new, edited or deleted message, read marker). Refetch `GET /conversations`.
+ * Sent on `GET /me/ws`: something the inbox or the sidebar counts show changed
+ * (new, edited or deleted message, read marker, connection request). Refetch
+ * `GET /conversations` and `GET /me/badges`.
  */
 export type InboxChangedSocketEvent = {
   type: "inbox.changed";
-  conversationId: string;
+  /** Missing for a connection without a conversation. */
+  conversationId?: string;
 };
 
 /** Short-lived JWT for WebSocket handoff (BFF → browser → API WS). */

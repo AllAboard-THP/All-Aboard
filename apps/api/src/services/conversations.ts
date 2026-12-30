@@ -33,6 +33,7 @@ import {
   messages,
   users,
 } from "../db/schema.js";
+import { directKeyFor } from "../lib/direct-key.js";
 import { getMediaStorage } from "../lib/media-storage/index.js";
 import {
   canSendWith,
@@ -49,10 +50,6 @@ import {
   recipientActedFirst,
 } from "./message-requests.js";
 import { displayNameFromUser } from "../lib/user-mappers.js";
-
-export function directKeyFor(userAId: string, userBId: string): string {
-  return [userAId, userBId].sort().join(":");
-}
 
 export async function rowToChatMessage(
   row: typeof messages.$inferSelect,
@@ -113,8 +110,10 @@ function rowToParticipantSummary(
   };
 }
 
+type Store = Pick<AppDatabase, "select" | "insert" | "update" | "execute">;
+
 export async function findDirectConversation(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   userAId: string,
   userBId: string,
 ): Promise<typeof conversations.$inferSelect | null> {
@@ -127,7 +126,7 @@ export async function findDirectConversation(
 }
 
 export async function findOrCreateDirectConversation(
-  db: AppDatabase,
+  db: Store,
   senderId: string,
   recipientId: string,
   topic?: string | null,
@@ -154,11 +153,11 @@ export async function findOrCreateDirectConversation(
       directKey: directKeyFor(senderId, recipientId),
       topic: topic?.trim() || null,
     })
+    .onConflictDoNothing({ target: conversations.directKey })
     .returning();
   const conversation = inserted[0];
-  if (!conversation) {
-    throw new Error("conversation_insert_failed");
-  }
+  // The other person opened it at the same moment.
+  if (!conversation) return findOrCreateDirectConversation(db, senderId, recipientId, topic);
   await ensureParticipant(db, conversation.id, senderId);
   // The first message of a stranger is a request (connections.md, slice 1).
   const known = await recipientActedFirst(db, { recipientId, senderId });
@@ -167,7 +166,7 @@ export async function findOrCreateDirectConversation(
 }
 
 async function ensureParticipant(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "insert">,
   conversationId: string,
   userId: string,
   requestState: ConversationRequestState = "accepted",
@@ -769,6 +768,8 @@ export type InsertMessageInput =
 
 export type InsertMessageOptions = {
   messageId?: string;
+  /** Two messages of one transaction would get the same date. */
+  createdAt?: Date;
 };
 
 export async function insertMessage(
@@ -792,6 +793,7 @@ export async function insertMessage(
       messageKind: "text",
       body,
       replyToMessageId: input.replyToMessageId ?? null,
+      ...(options?.createdAt ? { createdAt: options.createdAt } : {}),
     };
   } else {
     const { attachment, body } = input;

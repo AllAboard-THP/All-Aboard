@@ -16,7 +16,7 @@ import {
   subjects,
   users,
 } from "./schema.js";
-import { directKeyFor } from "../services/conversations.js";
+import { directKeyFor } from "../lib/direct-key.js";
 import { seedDemoMissions } from "./seed-demo-missions.js";
 import {
   demoBookmarks,
