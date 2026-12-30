@@ -160,6 +160,13 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **POST help-mentor** (JWT): **200** — `mentorHelpRequested=true`.
 - **403** / **404**: invalid author or missing resource.
 
+### `PUT` / `DELETE /help-requests/:id/helpful-response`
+
+- **Auth:** JWT of the author of the request, nobody else ([help-requests.md](../product/help-requests.md#the-reply-that-helped)).
+- **PUT** `{ responseId }`: **200** `UpdateHelpRequestResponse`. One reply per request: another choice replaces it. The request becomes `resolved`. **400** `own_response`; **404** `not_found`, `response_not_found` (unknown, on another request, or under moderation).
+- **DELETE**: **204**. The request stays resolved. `PATCH` with `status: "open"` also takes the mark off.
+- `GET /help-requests/:id` marks the reply with `helpful: true`. The certification filter of mentors never hides it, nor the replies of the mentor who asks.
+
 ### `POST /help-requests/:id/likes` · `POST /help-requests/:id/bookmarks`
 
 - **Auth:** JWT.
@@ -390,7 +397,7 @@ When a message, an annotation or a reply is created, the API pushes to the other
 
 Missions use the same subscriptions ([missions.md](../product/missions.md#slice-6--push-notifications-built)). The API pushes when someone applies (to the author), an application is accepted or not selected (to the applicant, same payload for both), a deliverable link is added or changed (to the author), work is validated (to the applicant), a mission is cancelled or completed (to the pending applicants and the participants without a validation) and a participant leaves a running mission (to the author), unless: push is off, the recipient turned `notifyOnMission` off (`PATCH /users/me`, on at first), the mission is hidden, a block holds, or they got a push for the same mission and event less than 15 minutes ago. The payload is `MissionPushPayload`: `{ type: "mission", missionId, missionTitle, event, actorName?, skills?, url }`, never a message, a comment or the answer.
 
-Help requests use them too ([help-requests.md](../product/help-requests.md)). The API pushes to the author of a request when a reply becomes visible: posted, approved by an admin, or edited out of moderation. Not when: push is off, it is their own reply, the request is deleted or under moderation, they turned `notifyOnComment` off (`PATCH /users/me`, on at first), a block holds, or the same person got them a push for that request less than 15 minutes ago. The payload is `HelpRequestPushPayload`: `{ type: "help_request", helpRequestId, requestTitle, event: "reply", actorName?, url }`, never the text of the reply.
+Help requests use them too ([help-requests.md](../product/help-requests.md)). The API pushes to the author of a request when a reply becomes visible: posted, approved by an admin, or edited out of moderation. Not when: push is off, it is their own reply, the request is deleted or under moderation, they turned `notifyOnComment` off (`PATCH /users/me`, on at first), a block holds, or the same person got them a push for that request less than 15 minutes ago. When the author says that a reply helped, whoever wrote it gets `helpful`, under the same rules. The payload is `HelpRequestPushPayload`: `{ type: "help_request", helpRequestId, requestTitle, event: "reply" | "helpful", actorName?, url }`, never the text of the reply.
 
 When a mission is published, the API pushes `published` to the members with an alert on one of its skills, with `skills`, the labels that match, and the address of the mission. Three of these at most per member in 24 hours.
 

@@ -174,7 +174,15 @@ export const helpRequests = pgTable("help_requests", {
   projectId: uuid("project_id").references((): AnyPgColumn => projects.id, {
     onDelete: "set null",
   }),
+  /** The reply that the author says helped (help-requests.md). Resolved requests only. */
+  helpfulResponseId: uuid("helpful_response_id").references(
+    (): AnyPgColumn => responses.id,
+    { onDelete: "set null" },
+  ),
 }, (table) => [
+  index("help_requests_helpful_response_idx")
+    .on(table.helpfulResponseId)
+    .where(sql`${table.helpfulResponseId} IS NOT NULL`),
   index("help_requests_project_created_idx")
     .on(table.projectId, table.createdAt)
     .where(sql`${table.projectId} is not null`),
