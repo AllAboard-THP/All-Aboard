@@ -1819,7 +1819,12 @@ export type MissionClosedReason =
   /** Every place is taken. Opens again when one is free. */
   | "full"
   /** Its last day has passed. */
-  | "ended";
+  | "ended"
+  /** The last day to apply has passed (slice 9). */
+  | "deadline";
+
+/** Where the work of a mission happens (missions.md, slice 9). */
+export type MissionWorkMode = "remote" | "on_site" | "hybrid";
 
 /** A person as shown on missions: author, applicant, validator. */
 export type MissionPerson = {
@@ -1849,7 +1854,15 @@ export type Mission = {
   startsAt?: string;
   endsAt?: string;
   status: MissionStatus;
-  /** Computed on read from the status, the places and the end date. */
+  /** Absent on missions posted before slice 9. */
+  workMode?: MissionWorkMode;
+  /** With `on_site` and `hybrid`. */
+  city?: string;
+  /** Time needed, free text. */
+  workload?: string;
+  /** Last day to apply, included. */
+  applyBy?: string;
+  /** Computed on read from the status, the places, the end date and the deadline. */
   applicationsOpen: boolean;
   applicationsClosedReason?: MissionClosedReason;
   /** Hidden by moderation. Only its author and admins can read it. */
@@ -1892,6 +1905,13 @@ export type CreateMissionBody = {
   places?: number;
   startsAt?: string | null;
   endsAt?: string | null;
+  /** The form asks for it. Optional here for older clients. */
+  workMode?: MissionWorkMode;
+  /** Required with `on_site` and `hybrid`, erased with `remote`. */
+  city?: string | null;
+  workload?: string | null;
+  /** Not later than `endsAt`. */
+  applyBy?: string | null;
   skillIds?: string[];
 };
 

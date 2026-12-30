@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.54.0
+  version: 0.55.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -5046,6 +5046,12 @@ paths:
           description: Slug ou id d'une compétence du catalogue
           schema:
             type: string
+        - name: where
+          in: query
+          description: Fully remote missions only. Hybrid ones are left out (slice 9)
+          schema:
+            type: string
+            enum: [remote]
       responses:
         "200":
           description: Missions, plus récentes d'abord
@@ -5292,7 +5298,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_not_open`, `mission_full`, `mission_ended` ou `already_applied`"
+          description: "`mission_not_open`, `mission_full`, `mission_ended`, `mission_deadline_passed` ou `already_applied`"
           content:
             application/json:
               schema:
@@ -10564,6 +10570,11 @@ components:
       type: string
       enum: [personal_project, freelance, hackathon]
 
+    MissionWorkMode:
+      type: string
+      enum: [remote, on_site, hybrid]
+      description: Where the work happens (slice 9)
+
     MissionStatus:
       type: string
       enum: [open, in_progress, completed, cancelled]
@@ -10608,6 +10619,18 @@ components:
           minimum: 1
         acceptedCount:
           type: integer
+        workMode:
+          $ref: "#/components/schemas/MissionWorkMode"
+        city:
+          type: string
+          description: With `on_site` and `hybrid`
+        workload:
+          type: string
+          description: Time needed, free text
+        applyBy:
+          type: string
+          format: date-time
+          description: Last day to apply, included
         applicationCount:
           type: integer
           description: Candidatures non retirées. Pour l'auteur de la mission seulement.
@@ -10621,10 +10644,10 @@ components:
           $ref: "#/components/schemas/MissionStatus"
         applicationsOpen:
           type: boolean
-          description: Calculé à la lecture (statut, places, date de fin, modération)
+          description: Calculé à la lecture (statut, places, date de fin, date limite, modération)
         applicationsClosedReason:
           type: string
-          enum: [started, closed, full, ended]
+          enum: [started, closed, full, ended, deadline]
           description: Absent quand `applicationsOpen` est vrai
         hidden:
           type: boolean
@@ -10787,6 +10810,19 @@ components:
         endsAt:
           type: [string, "null"]
           format: date-time
+        workMode:
+          $ref: "#/components/schemas/MissionWorkMode"
+        city:
+          type: [string, "null"]
+          maxLength: 100
+          description: Required with `on_site` and `hybrid` (**400** `city_required`), erased with `remote`
+        workload:
+          type: [string, "null"]
+          maxLength: 100
+        applyBy:
+          type: [string, "null"]
+          format: date-time
+          description: Not later than `endsAt` (**400** `deadline_after_end`)
         skillIds:
           type: array
           maxItems: 10
@@ -10823,6 +10859,19 @@ components:
         endsAt:
           type: [string, "null"]
           format: date-time
+        workMode:
+          $ref: "#/components/schemas/MissionWorkMode"
+        city:
+          type: [string, "null"]
+          maxLength: 100
+          description: Required with `on_site` and `hybrid` (**400** `city_required`), erased with `remote`
+        workload:
+          type: [string, "null"]
+          maxLength: 100
+        applyBy:
+          type: [string, "null"]
+          format: date-time
+          description: Not later than `endsAt` (**400** `deadline_after_end`)
         skillIds:
           type: array
           maxItems: 10

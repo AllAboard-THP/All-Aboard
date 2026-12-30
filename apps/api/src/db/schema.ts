@@ -1129,6 +1129,8 @@ export const missionKindEnum = pgEnum("mission_kind", [
   "hackathon",
 ]);
 
+export const missionWorkModeEnum = pgEnum("mission_work_mode", ["remote", "on_site", "hybrid"]);
+
 export const missionStatusEnum = pgEnum("mission_status", [
   "open",
   "in_progress",
@@ -1155,6 +1157,14 @@ export const missions = pgTable(
     githubRepoUrl: text("github_repo_url"),
     /** Free text, information only. No payment in the app. */
     compensation: text("compensation"),
+    /** Where the work happens (slice 9). Empty on missions posted before. */
+    workMode: missionWorkModeEnum("work_mode"),
+    /** With `on_site` and `hybrid` only. A city, not an address. */
+    city: text("city"),
+    /** Free text: "About 2 days a week for 3 weeks". */
+    workload: text("workload"),
+    /** Last day to apply, stored as its midnight in UTC, like `ends_at`. */
+    applyBy: timestamp("apply_by", { withTimezone: true }),
     places: integer("places").notNull().default(1),
     startsAt: timestamp("starts_at", { withTimezone: true }),
     endsAt: timestamp("ends_at", { withTimezone: true }),

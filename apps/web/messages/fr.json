@@ -126,6 +126,9 @@
     "applicationWithdrawn": "Cette candidature a été retirée.",
     "mentorOnly": "Seuls les mentors peuvent publier une mission.",
     "missionCancelled": "Mission annulée : seul un travail livré (avec un lien) peut être validé.",
+    "missionCityRequired": "Indique la ville où se passe la mission.",
+    "missionDeadlineAfterEnd": "La date limite de candidature ne peut pas dépasser la fin de la mission.",
+    "missionDeadlinePassed": "La date limite pour candidater est passée.",
     "missionClosed": "Cette mission est close.",
     "missionFull": "Toutes les places sont prises.",
     "missionHasCertifications": "Cette mission a des validations : annule-la plutôt que de la supprimer.",
@@ -1379,6 +1382,17 @@
     "placesLabel": "Places",
     "places": "{accepted, plural, =0 {Aucune place prise} one {# place prise} other {# places prises}} sur {places}",
     "placesTaken": "{accepted, plural, =0 {Aucune prise} one {# prise} other {# prises}} sur {places}",
+    "where": {
+      "remote": "À distance",
+      "on_site": "{city}, sur place",
+      "hybrid": "{city}, hybride"
+    },
+    "whereLabel": "Lieu",
+    "workloadLabel": "Temps demandé",
+    "applyByLabel": "Candidatures jusqu’au",
+    "applyBy": "Candidatures jusqu’au {date}",
+    "filterRemote": "À distance",
+    "emptyRemoteTitle": "Aucune mission à distance pour l’instant",
     "compensationLabel": "Rémunération",
     "datesLabel": "Dates",
     "repoLabel": "Dépôt GitHub",
@@ -1419,6 +1433,22 @@
       "title": "Titre",
       "titleHint": "Court et concret, par exemple « Ajouter l’auth passkeys à mon side project ».",
       "description": "Description",
+      "where": "Lieu de travail",
+      "whereChoose": "À choisir",
+      "workMode": {
+        "remote": "À distance",
+        "on_site": "Sur place",
+        "hybrid": "Hybride"
+      },
+      "city": "Ville",
+      "cityHint": "Une ville, pas une adresse : la page est publique.",
+      "workload": "Temps demandé (facultatif)",
+      "workloadPlaceholder": "Ex. : 2 jours par semaine, 3 semaines",
+      "applyBy": "Candidatures jusqu’au (facultatif)",
+      "whereMissing": "Indique où se passe la mission.",
+      "cityMissing": "Indique la ville où se passe la mission.",
+      "applyByAfterEnd": "La date limite de candidature ne peut pas dépasser la fin de la mission.",
+      "applyByPast": "La date limite de candidature est déjà passée.",
       "places": "Nombre de places",
       "compensation": "Rémunération (facultatif)",
       "compensationPlaceholder": "Ex. : 400 € forfait, bénévole, lots pour les gagnants…",
@@ -1510,6 +1540,7 @@
         "keep": "Garder la mission",
         "notYet": "Pas encore"
       },
+      "deadlineNote": "Les candidatures sont closes. Choisis tes participants, puis démarre la mission.",
       "endedNote": "La date de fin est passée. Valide le travail rendu, puis marque la mission comme terminée."
     },
     "skill": "Compétence",
@@ -1518,11 +1549,13 @@
     "emptySkillTitle": "Aucune mission en {skill} pour l’instant",
     "applyBlocked": "Un blocage empêche cette candidature.",
     "closedReason": {
+      "deadline": "Les candidatures étaient ouvertes jusqu’au {date}.",
       "started": "Les candidatures sont fermées : la mission a commencé.",
       "full": "Toutes les places sont prises.",
       "ended": "Cette mission s’est terminée le {date}."
     },
     "closedState": {
+      "deadline": "Candidatures closes",
       "full": "Complète",
       "ended": "Date de fin passée"
     },

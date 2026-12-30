@@ -82,6 +82,11 @@ export type DemoMissionSpec = {
   /** Days from now; negative values are in the past. */
   startsInDays?: number;
   endsInDays?: number;
+  /** Practical details (missions.md, slice 9). */
+  workMode?: "remote" | "on_site" | "hybrid";
+  city?: string;
+  workload?: string;
+  applyByInDays?: number;
   status: MissionStatus;
   skillSlugs: string[];
   hoursAgo: number;
@@ -102,6 +107,8 @@ export function demoMissions(): DemoMissionSpec[] {
         "Mon side project (Next.js + Fastify) n'a pas encore de comptes. Je cherche deux personnes pour ajouter l'inscription, la connexion par e-mail et la protection des routes. Je fais une revue de code sur chaque pull request.",
       githubRepoUrl: "https://github.com/allaboard-demo/recipe-box",
       places: 2,
+      workMode: "remote",
+      workload: "Quelques heures par semaine",
       status: "open",
       skillSlugs: ["react", "typescript", "nodejs"],
       hoursAgo: 30,
@@ -255,6 +262,9 @@ export function demoMissions(): DemoMissionSpec[] {
         "Une petite API Express de réservation : vérifier l'authentification, les entrées utilisateur et les en-têtes, puis rédiger un rapport priorisé avec des correctifs proposés.",
       compensation: "800 €, à discuter selon le périmètre",
       places: 1,
+      workMode: "hybrid",
+      city: "Lyon",
+      workload: "Environ 2 jours par semaine",
       status: "open",
       skillSlugs: ["nodejs", "typescript"],
       hoursAgo: 48,
@@ -284,6 +294,9 @@ export function demoMissions(): DemoMissionSpec[] {
       description:
         "Un week-end pour créer un petit jeu jouable dans le navigateur, en TypeScript et sans moteur. Thème annoncé le vendredi soir. Seul ou en duo.",
       places: 10,
+      workMode: "on_site",
+      city: "Bordeaux",
+      applyByInDays: 5,
       startsInDays: 10,
       endsInDays: 12,
       status: "open",
@@ -340,6 +353,8 @@ export function demoMissions(): DemoMissionSpec[] {
       githubRepoUrl: "https://github.com/allaboard-demo/booking-rails",
       compensation: "2 000 € pour un mois, à deux",
       places: 2,
+      workMode: "remote",
+      workload: "À plein temps pendant un mois",
       startsInDays: 7,
       status: "open",
       skillSlugs: ["ruby-on-rails", "ruby"],
@@ -425,6 +440,10 @@ export async function seedDemoMissions(db: AppDatabase): Promise<{
       places: spec.places,
       startsAt: daysFromNow(spec.startsInDays),
       endsAt: daysFromNow(spec.endsInDays),
+      workMode: spec.workMode ?? null,
+      city: spec.city ?? null,
+      workload: spec.workload ?? null,
+      applyBy: daysFromNow(spec.applyByInDays),
       status: spec.status,
     };
     await db

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Mission, MissionKind, Skill } from "@allaboard/types";
+import type { Mission, MissionKind, MissionWorkMode, Skill } from "@allaboard/types";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -14,12 +14,16 @@ import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { MissionAlertReach } from "@/components/features/mission-alert-reach";
 import { useRouter } from "@/i18n/navigation";
+import { APP_TIME_ZONE } from "@/lib/app-time-zone";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { createMission, updateMission } from "@/lib/mission-client";
 import { MISSION_KINDS } from "@/lib/missions-search-params";
 
 export const GITHUB_REPO_RE =
   /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}\/?$/;
+
+const WORK_MODES: MissionWorkMode[] = ["remote", "on_site", "hybrid"];
+const DETAIL_MAX = 100;
 
 type Props = {
   skills: Skill[];
@@ -37,6 +41,11 @@ function fromDateInput(value: string): string | null {
   return value ? `${value}T00:00:00.000Z` : null;
 }
 
+/** Today in France, like every date of the app: `2026-12-30`. */
+function today(): string {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: APP_TIME_ZONE });
+}
+
 export function MissionForm({ skills, initial }: Props) {
   const t = useTranslations("missions.form");
   const tMissions = useTranslations("missions");
@@ -51,6 +60,12 @@ export function MissionForm({ skills, initial }: Props) {
   const [places, setPlaces] = useState(String(initial?.places ?? 1));
   const [startsAt, setStartsAt] = useState(toDateInput(initial?.startsAt));
   const [endsAt, setEndsAt] = useState(toDateInput(initial?.endsAt));
+  // Nothing at first, also on a mission posted before the question existed.
+  const [workMode, setWorkMode] = useState<MissionWorkMode | "">(initial?.workMode ?? "");
+  const [city, setCity] = useState(initial?.city ?? "");
+  const [workload, setWorkload] = useState(initial?.workload ?? "");
+  const [applyBy, setApplyBy] = useState(toDateInput(initial?.applyBy));
+  const onPlace = workMode === "on_site" || workMode === "hybrid";
   const [skillIds, setSkillIds] = useState<string[]>(
     initial?.skills.map((skill) => skill.id) ?? [],
   );
@@ -67,6 +82,10 @@ export function MissionForm({ skills, initial }: Props) {
         places: Number(places),
         startsAt: fromDateInput(startsAt),
         endsAt: fromDateInput(endsAt),
+        ...(workMode ? { workMode } : {}),
+        city: onPlace ? city.trim() : null,
+        workload: workload.trim() || null,
+        applyBy: fromDateInput(applyBy),
         skillIds,
       };
       return initial ? updateMission(initial.id, body) : createMission(body);
@@ -81,6 +100,8 @@ export function MissionForm({ skills, initial }: Props) {
     setLocalError(null);
     if (title.trim().length < 3) return setLocalError(t("titleTooShort"));
     if (description.trim().length < 10) return setLocalError(t("descriptionTooShort"));
+    if (!workMode) return setLocalError(t("whereMissing"));
+    if (onPlace && !city.trim()) return setLocalError(t("cityMissing"));
     if (githubRepoUrl.trim() && !GITHUB_REPO_RE.test(githubRepoUrl.trim())) {
       return setLocalError(t("repoInvalid"));
     }
@@ -89,6 +110,9 @@ export function MissionForm({ skills, initial }: Props) {
       return setLocalError(t("placesInvalid"));
     }
     if (startsAt && endsAt && endsAt < startsAt) return setLocalError(t("datesInvalid"));
+    if (applyBy && endsAt && applyBy > endsAt) return setLocalError(t("applyByAfterEnd"));
+    // A new mission would be announced, and closed.
+    if (!initial && applyBy && applyBy < today()) return setLocalError(t("applyByPast"));
     mutation.mutate();
   }
 
@@ -151,6 +175,41 @@ export function MissionForm({ skills, initial }: Props) {
         />
       </div>
 
+      <div className="grid items-start gap-5 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Label htmlFor="mission-where">{t("where")}</Label>
+          <NativeSelect
+            id="mission-where"
+            value={workMode}
+            onChange={(event) => setWorkMode(event.target.value as MissionWorkMode)}
+          >
+            <option value="" disabled>
+              {t("whereChoose")}
+            </option>
+            {WORK_MODES.map((value) => (
+              <option key={value} value={value}>
+                {t(`workMode.${value}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        {onPlace ?
+          <div className="grid gap-2">
+            <Label htmlFor="mission-city">{t("city")}</Label>
+            <Input
+              id="mission-city"
+              value={city}
+              maxLength={DETAIL_MAX}
+              aria-describedby="mission-city-hint"
+              onChange={(event) => setCity(event.target.value)}
+            />
+            <p id="mission-city-hint" className="m-0 text-meta text-muted-foreground">
+              {t("cityHint")}
+            </p>
+          </div>
+        : null}
+      </div>
+
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor="mission-places">{t("places")}</Label>
@@ -192,6 +251,28 @@ export function MissionForm({ skills, initial }: Props) {
             type="date"
             value={endsAt}
             onChange={(event) => setEndsAt(event.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Label htmlFor="mission-apply-by">{t("applyBy")}</Label>
+          <Input
+            id="mission-apply-by"
+            type="date"
+            value={applyBy}
+            onChange={(event) => setApplyBy(event.target.value)}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="mission-workload">{t("workload")}</Label>
+          <Input
+            id="mission-workload"
+            value={workload}
+            maxLength={DETAIL_MAX}
+            placeholder={t("workloadPlaceholder")}
+            onChange={(event) => setWorkload(event.target.value)}
           />
         </div>
       </div>
