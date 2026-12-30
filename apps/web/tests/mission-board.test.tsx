@@ -1,4 +1,4 @@
-import type { Mission, MissionApplication } from "@allaboard/types";
+import type { Mission, MissionAnswerTimes, MissionApplication } from "@allaboard/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -47,12 +47,17 @@ const application: MissionApplication = {
 /** The page puts no-break spaces where a line must not end. */
 const plain = (element: Element | null) => element?.textContent?.replace(/\u00a0/g, " ");
 
-function renderBoard(more: Partial<Mission> = {}, applications = [application]) {
+function renderBoard(
+  more: Partial<Mission> = {},
+  applications = [application],
+  answers?: MissionAnswerTimes,
+) {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   return renderWithI18n(
     <QueryClientProvider client={queryClient}>
       <MissionBoard
         authored={[{ mission: { ...mission, ...more }, applications }]}
+        answers={answers}
         applications={[]}
         canPost
       />
@@ -328,6 +333,109 @@ describe("MissionBoard, the author's side", () => {
       expect(dialog()).toBeTruthy();
       expect(refresh).not.toHaveBeenCalled();
     });
+  });
+
+  describe("answering everyone left (slice 10)", () => {
+    const waiting = (id: string): MissionApplication => ({
+      ...application,
+      id,
+      applicant: { id, displayName: id },
+      status: "pending",
+    });
+    const requests = () =>
+      fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url} ${init.body ?? ""}`.trim());
+    beforeEach(() => {
+      fetchMock.mockImplementation(async () => Response.json({ declined: 2, item: mission }));
+    });
+
+    it("asks first, then tells them all at once", async () => {
+      renderBoard({}, [application, waiting("Marc"), waiting("Lina")]);
+      const button = screen.getByTestId("mission-decline-others");
+      expect(button.textContent).toBe("Ne pas retenir les 2 autres");
+      fireEvent.click(button);
+      const text = screen.getByTestId("mission-end-dialog").textContent!;
+      expect(text).toContain("2 personnes liront que leur candidature n’est pas retenue.");
+      expect(text).toContain("accepter l’une d’elles ensuite");
+      expect(text).not.toContain("rouvrir");
+      expect(document.activeElement?.textContent).toBe("Pas encore");
+      expect(fetchMock).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId("mission-end-confirm"));
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(requests()).toEqual(["POST /api/missions/m1/applications/decline-pending {}"]);
+    });
+
+    it("is offered once someone is chosen, or once the mission is over", () => {
+      const offered = (more: Partial<Mission>, applications: MissionApplication[]) => {
+        renderBoard(more, applications);
+        const found = screen.queryByTestId("mission-decline-others") !== null;
+        cleanup();
+        return found;
+      };
+      const two = [waiting("Marc"), waiting("Lina")];
+      expect(offered({ acceptedCount: 0 }, two)).toBe(false);
+      expect(offered({ acceptedCount: 1 }, two)).toBe(true);
+      expect(offered({ acceptedCount: 0, status: "completed" }, two)).toBe(true);
+      expect(offered({ acceptedCount: 1, status: "cancelled" }, two)).toBe(false);
+      expect(offered({ acceptedCount: 1, hidden: true }, two)).toBe(false);
+      // One person: their own button does it.
+      expect(offered({ acceptedCount: 1 }, two.slice(1))).toBe(false);
+    });
+
+    it("answers before completing, unless the author says otherwise", async () => {
+      renderBoard({}, [application, waiting("Marc")]);
+      fireEvent.click(screen.getByTestId("mission-complete"));
+      expect(screen.getByTestId<HTMLInputElement>("mission-decline-waiting").checked).toBe(true);
+      fireEvent.click(screen.getByTestId("mission-end-confirm"));
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(requests()).toEqual([
+        "POST /api/missions/m1/applications/decline-pending {}",
+        'PATCH /api/missions/m1 {"status":"completed"}',
+      ]);
+      cleanup();
+
+      fetchMock.mockClear();
+      refresh.mockReset();
+      renderBoard({}, [application, waiting("Marc")]);
+      fireEvent.click(screen.getByTestId("mission-complete"));
+      fireEvent.click(screen.getByTestId("mission-decline-waiting"));
+      fireEvent.click(screen.getByTestId("mission-end-confirm"));
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(requests()).toEqual(['PATCH /api/missions/m1 {"status":"completed"}']);
+      cleanup();
+
+      // Nobody waits, or the mission is cancelled: nothing to choose.
+      renderBoard({}, [application]);
+      fireEvent.click(screen.getByTestId("mission-complete"));
+      expect(screen.queryByTestId("mission-decline-waiting")).toBeNull();
+      cleanup();
+      renderBoard({}, [application, waiting("Marc")]);
+      fireEvent.click(screen.getByTestId("mission-cancel"));
+      expect(screen.queryByTestId("mission-decline-waiting")).toBeNull();
+    });
+  });
+
+  it("tells the author what applicants read, or what is missing (slice 10)", () => {
+    const note = (answers?: MissionAnswerTimes) => {
+      renderBoard({}, [], answers);
+      const text = plain(screen.queryByTestId("mission-answer-times"));
+      cleanup();
+      return text;
+    };
+    expect(note()).toBeUndefined();
+    expect(note({ received: 0, answered: 0, shown: false })).toBeUndefined();
+    expect(note({ received: 8, answered: 8, days: 2, shown: true })).toContain(
+      "« Répond en général sous 2 jours »",
+    );
+    expect(note({ received: 3, answered: 1, days: 1, shown: false, toAnswer: 2 })).toBe(
+      "Ton délai de réponse s’affichera à partir de 5 candidatures traitées. Tu en es à 3.",
+    );
+    expect(note({ received: 10, answered: 6, days: 2, shown: false, toAnswer: 2 })).toBe(
+      "Sur 12 mois, 6 candidats sur 10 ont eu une réponse. Réponds à 2 autres pour que ton délai de réponse puisse s’afficher sur tes missions.",
+    );
+    expect(note({ received: 5, answered: 0, shown: false, toAnswer: 4 })).toContain(
+      "aucun candidat sur 5 n’a eu une réponse",
+    );
+    expect(note({ received: 9, answered: 9, days: 20, shown: false })).toContain("20 jours");
   });
 
   it("keeps the line of a participant who left, and writes to anyone", async () => {

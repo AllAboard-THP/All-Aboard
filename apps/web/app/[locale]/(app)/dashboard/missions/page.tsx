@@ -26,6 +26,7 @@ export default async function DashboardMissionsPage() {
   return (
     <MissionBoard
       authored={authored.ok ? authored.data.items : null}
+      answers={authored.ok ? authored.data.answers : undefined}
       applications={applications.ok ? applications.data.items : null}
       canPost={me.ok && me.data.role === "mentor"}
     />

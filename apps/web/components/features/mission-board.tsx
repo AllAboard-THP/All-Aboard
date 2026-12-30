@@ -2,6 +2,7 @@
 
 import type {
   Mission,
+  MissionAnswerTimes,
   MissionApplication,
   MyMissionApplicationsResponse,
   MyMissionsResponse,
@@ -41,6 +42,7 @@ import { shownApplicationStatus } from "@/lib/mission-application-status";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import {
   decideApplication,
+  declinePendingApplications,
   deleteMission,
   updateApplication,
   updateMission,
@@ -340,12 +342,15 @@ function AuthoredMissionCard({
   const setStatus = useAction((status: "open" | "in_progress") =>
     updateMission(mission.id, { status }),
   );
-  const end = useAction((how: MissionEnding) =>
-    (how === "delete" ?
-      deleteMission(mission.id)
-    : updateMission(mission.id, { status: how === "cancel" ? "cancelled" : "completed" })
-    ).then(() => setAsking(false)),
-  );
+  const end = useAction(async (how: MissionEnding, declineWaiting: boolean) => {
+    // First: once the mission is over, they would only read that it is closed.
+    if (how === "decline" || declineWaiting) await declinePendingApplications(mission.id);
+    if (how === "delete") await deleteMission(mission.id);
+    else if (how !== "decline") {
+      await updateMission(mission.id, { status: how === "cancel" ? "cancelled" : "completed" });
+    }
+    setAsking(false);
+  });
   function ask(how: MissionEnding) {
     end.reset();
     setEnding(how);
@@ -354,6 +359,12 @@ function AuthoredMissionCard({
   const closed = mission.status === "completed" || mission.status === "cancelled";
   /** Someone's work would vanish with it: the mission can only be cancelled. */
   const hasParticipant = applications.some((a) => a.status === "accepted" || a.validation);
+  const waiting = applications.filter((a) => a.status === "pending").length;
+  /** Someone was chosen, or nobody will be: the others can be told at once. */
+  const canDeclineOthers =
+    waiting > 1 &&
+    !mission.hidden &&
+    (mission.status === "completed" || (!closed && mission.acceptedCount > 0));
 
   return (
     <Panel
@@ -433,6 +444,19 @@ function AuthoredMissionCard({
         <PanelNote className="text-meta">{tMissions("proofs.missionsNote")}</PanelNote>
       : null}
 
+      {canDeclineOthers ?
+        <div className="inset-rule px-(--gutter) py-3">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-auto min-h-9 max-w-full py-2 text-left leading-snug whitespace-normal"
+            data-testid="mission-decline-others"
+            onClick={() => ask("decline")}
+          >
+            {t("declineOthers", { count: waiting })}
+          </Button>
+        </div>
+      : null}
       {!closed ?
         <div className="inset-rule flex flex-wrap items-center gap-2 px-(--gutter) py-3">
           {mission.status === "in_progress" ?
@@ -475,7 +499,7 @@ function AuthoredMissionCard({
         pending={end.pending}
         error={end.error}
         onClose={() => setAsking(false)}
-        onConfirm={(how) => end.run(how)}
+        onConfirm={(how, declineWaiting) => end.run(how, declineWaiting)}
       />
       {setStatus.error ?
         <div className="px-(--gutter) pb-5">
@@ -594,8 +618,25 @@ function MyApplicationRow({
   );
 }
 
+/** For the author alone: whether applicants read their answer time, and what is missing. */
+function AnswerTimesNote({ answers }: { answers: MissionAnswerTimes }) {
+  const t = useTranslations("missions.board.answers");
+  const { received, answered, days = 0, shown, toAnswer } = answers;
+  if (received === 0) return null;
+  return (
+    <p className="m-0 max-w-[38rem] text-sm text-copy" data-testid="mission-answer-times">
+      {shown ? t("shown", { count: days })
+      : received < 5 ? t("few", { count: received })
+      : toAnswer ? t("missing", { answered, received, count: toAnswer })
+      : t("slow", { count: days })}
+    </p>
+  );
+}
+
 type Props = {
   authored: MyMissionsResponse["items"] | null;
+  /** Absent for a moment when the API is older than the site. */
+  answers?: MissionAnswerTimes;
   applications: MyMissionApplicationsResponse["items"] | null;
   canPost: boolean;
 };
@@ -614,7 +655,7 @@ function useSteadyOrder(entries: Props["authored"]): Props["authored"] {
   return [...entries].sort((a, b) => place(a) - place(b));
 }
 
-export function MissionBoard({ authored: latest, applications, canPost }: Props) {
+export function MissionBoard({ authored: latest, answers, applications, canPost }: Props) {
   const authored = useSteadyOrder(latest);
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
@@ -649,6 +690,7 @@ export function MissionBoard({ authored: latest, applications, canPost }: Props)
       {canPost || (authored && authored.length > 0) ?
         <section aria-labelledby="board-authored" className="flex flex-col gap-4">
           <SectionHeader id="board-authored" title={t("authoredTitle")} />
+          {answers ? <AnswerTimesNote answers={answers} /> : null}
           {authored === null ?
             <ErrorLine message={t("loadError")} />
           : authored.length === 0 ?

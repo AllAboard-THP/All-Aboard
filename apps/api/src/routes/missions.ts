@@ -4,8 +4,22 @@
  * published on Intuition through the `experience.attested` outbox event.
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { and, count, eq, gt, inArray, isNotNull, isNull, ne, not, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type {
+  DeclinePendingResponse,
   MissionApplicationResponse,
   MissionResponse,
   MissionsResponse,
@@ -13,6 +27,7 @@ import type {
   MyMissionApplicationsResponse,
   MyMissionsResponse,
   UserExperiencesResponse,
+  UserMissionsResponse,
 } from "@allaboard/types";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
@@ -25,6 +40,7 @@ import {
   missionSkills,
   outboxEvents,
   skills,
+  users,
 } from "../db/schema.js";
 import {
   getJwtUser,
@@ -40,6 +56,7 @@ import {
 } from "../lib/mission-counts.js";
 import { newMissionsFor } from "../lib/mission-alerts.js";
 import { loadMissionProofs } from "../lib/mission-proofs.js";
+import { loadAnswerTimes, loadAuthorRecord } from "../lib/mission-record.js";
 import {
   deadlineHasPassed,
   endedMission,
@@ -83,6 +100,9 @@ export const MISSIONS_PER_DAY = 10;
 
 /** Validations one author can give in a rolling 24 hours (ADR 0010, risks). */
 export const VALIDATIONS_PER_DAY = 50;
+
+/** Missions shown on the profile of their author (slice 10). */
+const PROFILE_MISSIONS = 5;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -204,6 +224,9 @@ function emptyToNull(value: string | null | undefined): string | null | undefine
   return trimmed ? trimmed : null;
 }
 
+/** The first answer keeps its date when the author changes their mind (slice 10). */
+const firstAnswer = () => sql`coalesce(${missionApplications.firstAnsweredAt}, now())`;
+
 type PracticalDetails = Pick<MissionRow, "workMode" | "city" | "workload" | "applyBy">;
 
 /**
@@ -324,11 +347,22 @@ export function registerMissionRoutes(
       const viewer = (await verifySession(request, db)) ? await resolveViewer(db, request) : null;
       const { id } = request.params as { id: string };
       const mission = await findMission(db, id);
-      const item =
+      const found =
         mission && canSee(mission, viewer) ? await loadMission(db, id, viewer?.id) : null;
-      if (!item) {
+      if (!found) {
         return reply.code(404).send({ error: "mission_not_found" });
       }
+      // Slice 10: who posts it, for visitors too.
+      const [authorRecord, [person]] = await Promise.all([
+        loadAuthorRecord(db, found.author.id),
+        db.select({ headline: users.headline }).from(users).where(eq(users.id, found.author.id)),
+      ]);
+      const headline = person?.headline?.trim();
+      const item = {
+        ...found,
+        author: { ...found.author, ...(headline ? { headline } : {}) },
+        authorRecord,
+      };
       // Slice 4: before applying, a member reads what the author will see.
       const applied = item.viewerApplication && item.viewerApplication.status !== "withdrawn";
       if (viewer && viewer.id !== item.author.id && item.applicationsOpen && !applied) {
@@ -640,6 +674,9 @@ export function registerMissionRoutes(
                 message: parsed.data.message,
                 decidedAt: null,
                 leftAt: null,
+                // The clock of the database, like the answer it is compared to.
+                appliedAt: sql`now()`,
+                firstAnsweredAt: null,
                 updatedAt: new Date(),
               })
               .where(eq(missionApplications.id, existing.id));
@@ -816,7 +853,12 @@ export function registerMissionRoutes(
           if (!changed) return;
           const [answered] = await tx
             .update(missionApplications)
-            .set({ status: decision, decidedAt: new Date(), updatedAt: new Date() })
+            .set({
+              status: decision,
+              decidedAt: new Date(),
+              firstAnsweredAt: firstAnswer(),
+              updatedAt: new Date(),
+            })
             .where(
               and(
                 eq(missionApplications.id, application.id),
@@ -843,6 +885,46 @@ export function registerMissionRoutes(
       }
       const [item] = await loadApplications(db!, eq(missionApplications.id, application.id));
       return { item: item! };
+    },
+  );
+
+  /** Tells everyone who still waits that they were not selected (slice 10). Can be changed after. */
+  app.post(
+    "/missions/:id/applications/decline-pending",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<DeclinePendingResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      const { id } = request.params as { id: string };
+      const mission = await findMission(db!, id);
+      if (!mission) {
+        return reply.code(404).send({ error: "mission_not_found" });
+      }
+      if (mission.authorId !== viewer.id) {
+        return reply.code(403).send({ error: "forbidden" });
+      }
+      const declined = await db!
+        .update(missionApplications)
+        .set({
+          status: "rejected",
+          decidedAt: new Date(),
+          firstAnsweredAt: firstAnswer(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(missionApplications.missionId, mission.id),
+            eq(missionApplications.status, "pending"),
+          ),
+        )
+        .returning({ recipientId: missionApplications.applicantId });
+      // The same push as one answer at a time: it does not say no.
+      void notifyMissionMembers(db!, declined, {
+        event: "answer",
+        mission,
+        actor: { id: viewer.id, name: "" },
+      });
+      return { declined: declined.length };
     },
   );
 
@@ -1161,7 +1243,10 @@ export function registerMissionRoutes(
       // Slice 5: what waits for the author first, then by date.
       const waiting = board.filter((one) => waitsForAuthor(one.mission, one.applications));
       const rest = board.filter((one) => !waiting.includes(one));
-      return { items: [...waiting, ...rest] };
+      return {
+        items: [...waiting, ...rest],
+        answers: await loadAnswerTimes(db!, viewer.id),
+      };
     },
   );
 
@@ -1216,6 +1301,30 @@ export function registerMissionRoutes(
       return reply.code(204).send();
     },
   );
+
+  /** Profile "Missions posted" card (slice 10). Public: anyone can check the facts. */
+  app.get("/users/:id/missions", async (request, reply): Promise<UserMissionsResponse | void> => {
+    if (!db) {
+      return reply.code(503).send({ error: "database_unavailable" });
+    }
+    const { id } = request.params as { id: string };
+    const user = isUuid(id) ? await loadUserById(db, id) : null;
+    if (!user) {
+      return reply.code(404).send({ error: "user_not_found" });
+    }
+    const [record, items] = await Promise.all([
+      loadAuthorRecord(db, user.id),
+      loadMissions(db, {
+        where: and(
+          eq(missions.authorId, user.id),
+          isNull(missions.hiddenAt),
+          ne(missions.status, "cancelled"),
+        ),
+        limit: PROFILE_MISSIONS,
+      }),
+    ]);
+    return { record, items };
+  });
 
   /** Profile "Experience" card. Public, like the skill +1s. */
   app.get(
