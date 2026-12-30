@@ -5,6 +5,7 @@ import type {
   PublicUserResponse,
   Response,
   UserConnectionResponse,
+  UserConnectionsResponse,
   UserContactResponse,
   UserResourceScoreResponse,
 } from "@allaboard/types";
@@ -27,6 +28,7 @@ import {
   UserCertificationsCard,
   type UserCertificationsData,
 } from "@/components/features/user-certifications-card";
+import { UserCrewCard } from "@/components/features/user-crew-card";
 import { UserExperiencesCard } from "@/components/features/user-experiences-card";
 import { UserProjectsCard } from "@/components/features/user-projects-card";
 import { UserProfilePagination } from "@/components/features/user-profile-pagination";
@@ -61,6 +63,8 @@ type Props = {
   contact?: UserContactResponse | null;
   /** In each other's crew, or a request between them (slice 3). Null when it could not be loaded. */
   connection?: UserConnectionResponse | null;
+  /** Their crew, when the viewer is in it and may see it (slice 4). */
+  crew?: UserConnectionsResponse | null;
 };
 
 function ResponseListItem({
@@ -103,6 +107,7 @@ export async function UserPublicContent({
   inviteProjects,
   contact,
   connection,
+  crew,
 }: Props) {
   const t = await getTranslations("profile.public");
   const tFeed = await getTranslations("feed");
@@ -221,6 +226,8 @@ export async function UserPublicContent({
           isOwnProfile={Boolean(viewerId) && viewerId === userId}
         />
       : null}
+
+      {crew ? <UserCrewCard userId={userId} crew={crew} params={params} /> : null}
 
       <Card className="gap-0 pb-0">
         <div className="flex flex-wrap gap-2 px-(--gutter) pb-5">

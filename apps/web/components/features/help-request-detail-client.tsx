@@ -30,6 +30,7 @@ import {
   AuthorName,
   resolveAuthorProfileHref,
 } from "@/components/features/author-profile-link";
+import { HelperConnection } from "@/components/features/helper-connection";
 import {
   createResponseBody,
   EMPTY_RESPONSE_DRAFT,
@@ -139,12 +140,15 @@ function ResponseItem({
   requestId,
   currentUserId,
   viewerAskedRequest,
+  resolved,
 }: {
   response: Response;
   requestId: string;
   currentUserId: string | undefined;
   /** The viewer wrote the request, so they can give repliers a +1 (ADR 0009 §4). */
   viewerAskedRequest: boolean;
+  /** The help worked: the moment to stay in touch (connections.md, slice 4). */
+  resolved: boolean;
 }) {
   const queryClient = useQueryClient();
   const t = useTranslations("helpRequest");
@@ -198,17 +202,30 @@ function ResponseItem({
           <ResponseHeader response={response} />
           <ResponseContent response={response} />
           {viewerAskedRequest && response.authorProfileId ? (
-            <Button variant="outline" size="sm" className="justify-self-start" asChild>
-              <Link
-                href={`${resolveAuthorProfileHref(
-                  response.authorId,
-                  response.authorProfileId,
-                )}#${CERTIFICATIONS_ANCHOR}`}
-                data-testid="response-give-certification"
+            <div className="flex flex-wrap items-center gap-2">
+              {/* A long name goes on a second line on a phone. */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-auto min-h-9 max-w-full shrink py-2 text-left leading-snug whitespace-normal"
+                asChild
               >
-                {tCertifications("give", { name: authorDisplayLabel(response) })}
-              </Link>
-            </Button>
+                <Link
+                  href={`${resolveAuthorProfileHref(
+                    response.authorId,
+                    response.authorProfileId,
+                  )}#${CERTIFICATIONS_ANCHOR}`}
+                  data-testid="response-give-certification"
+                >
+                  {tCertifications("give", { name: authorDisplayLabel(response) })}
+                </Link>
+              </Button>
+              {resolved ? (
+                <HelperConnection
+                  member={{ id: response.authorProfileId, name: authorDisplayLabel(response) }}
+                />
+              ) : null}
+            </div>
           ) : null}
         </CardContent>
       </Card>
@@ -441,6 +458,7 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
                   requestId={requestId}
                   currentUserId={authQuery.data?.userId}
                   viewerAskedRequest={viewerAskedRequest}
+                  resolved={detail.item.status === "resolved"}
                 />
               </li>
             ))}

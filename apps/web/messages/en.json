@@ -883,8 +883,12 @@
       "shared_contextHint": "A project, a mission or a help request",
       "nobody": "Nobody",
       "hint": "People you have already answered, or work with, can always write to you. Requests you already received stay in your messages.",
-      "save": "Save this choice",
-      "saved": "Choice saved.",
+      "crewLegend": "Who sees my crew",
+      "only_me": "Only me",
+      "connections": "My crew",
+      "crewHint": "If you show it, the members of your crew see the list on your profile. You may also appear in the crew of people who show theirs. Those who keep theirs to themselves appear nowhere.",
+      "save": "Save my choices",
+      "saved": "Choices saved.",
       "blocksTitle": "Blocked members",
       "blocksDescription": "Neither of you can write to the other. Unblocking someone does not restore a connection, an invitation or an application.",
       "blocksEmpty": "You have not blocked anyone. To block a member, open the menu on their profile or in your conversation.",
@@ -1145,6 +1149,15 @@
       "ignored": "You ignored the request from {name}. They do not know.",
       "connected": "In your crew since {date}.",
       "tooSoon": "You already sent a request to {name}. You cannot send another one for now."
+    },
+    "card": {
+      "title": "Crew",
+      "description": "Visible to the members of this crew."
+    },
+    "helper": {
+      "addAria": "Add to my crew: {name}",
+      "outgoing": "Crew request sent",
+      "connected": "In your crew"
     },
     "dialog": {
       "title": "Add {name} to your crew",

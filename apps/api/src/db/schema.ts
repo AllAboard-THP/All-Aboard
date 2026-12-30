@@ -37,6 +37,12 @@ export const contactPolicyEnum = pgEnum("contact_policy", [
   "nobody",
 ]);
 
+/** Who sees a member's crew (connections.md, slice 4). */
+export const connectionsVisibilityEnum = pgEnum("connections_visibility", [
+  "only_me",
+  "connections",
+]);
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
@@ -60,6 +66,9 @@ export const users = pgTable("users", {
   /** When they last opened `/missions`: what is newer can be "New" (missions.md, slice 8). */
   missionAlertsSeenAt: timestamp("mission_alerts_seen_at", { withTimezone: true }),
   contactPolicy: contactPolicyEnum("contact_policy").notNull().default("everyone"),
+  connectionsVisibility: connectionsVisibilityEnum("connections_visibility")
+    .notNull()
+    .default("only_me"),
   /** Tags domaine / stack pour filtrage réponses mentor (MOC étape 8). */
   certificationTags: text("certification_tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true })

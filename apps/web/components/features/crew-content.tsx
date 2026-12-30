@@ -6,9 +6,7 @@ import type {
   OutgoingConnectionRequest,
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@allaboard/ui/components/avatar";
 import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
@@ -22,10 +20,10 @@ import {
   ConnectionRemove,
 } from "@/components/features/connection-actions";
 import { CrewLive, CrewUnseen } from "@/components/features/crew-live";
+import { CrewMemberRow } from "@/components/features/crew-member-row";
 import { ConnectionNote, connectionContextText } from "@/components/features/member-connection";
 import { MemberMenu } from "@/components/features/member-contact";
 import { PagePagination } from "@/components/features/page-pagination";
-import { initialsOf } from "@/components/features/profile-avatar";
 import { StartConversationButton } from "@/components/features/start-conversation-button";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -38,51 +36,6 @@ type Props = {
   sent: MyConnectionsResponse<"outgoing">;
   pages: CrewPages;
 };
-
-/** One member of any of the three lists. On a phone the actions go under the text. */
-function MemberRow({
-  member,
-  meta,
-  testId,
-  actions,
-  children,
-}: {
-  member: ConnectionMember;
-  meta: ReactNode;
-  testId: string;
-  actions: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <div
-      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-3 px-(--gutter) py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
-      data-testid={testId}
-    >
-      <Avatar className="size-10">
-        {member.avatarUrl ? <AvatarImage src={member.avatarUrl} alt="" /> : null}
-        <AvatarFallback>{initialsOf(member.displayName)}</AvatarFallback>
-      </Avatar>
-      <div className="grid min-w-0 gap-1.5">
-        <div>
-          <Link
-            href={`/users/${member.id}`}
-            className="font-[500] break-words text-foreground transition-colors duration-300 hover:text-primary"
-          >
-            {member.displayName}
-          </Link>
-          {member.headline ?
-            <p className="m-0 text-sm break-words text-copy">{member.headline}</p>
-          : null}
-          <div className="facts mt-0.5 text-meta text-muted-foreground">{meta}</div>
-        </div>
-        {children}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 max-sm:col-start-2 sm:self-start">
-        {actions}
-      </div>
-    </div>
-  );
-}
 
 const asMember = ({ id, displayName }: ConnectionMember) => ({ id, name: displayName });
 
@@ -117,7 +70,7 @@ export async function CrewContent({ received, crew, sent, pages }: Props) {
   }
 
   const receivedRow = (item: IncomingConnectionRequest, context: string | null) => (
-    <MemberRow
+    <CrewMemberRow
       testId="crew-received"
       member={item.member}
       meta={<span>{t("receivedOn", { date: date(item.requestedAt) })}</span>}
@@ -130,11 +83,11 @@ export async function CrewContent({ received, crew, sent, pages }: Props) {
     >
       {context ? <p className="m-0 text-sm text-copy">{context}</p> : null}
       {item.note ? <ConnectionNote>{item.note}</ConnectionNote> : null}
-    </MemberRow>
+    </CrewMemberRow>
   );
 
   const crewRow = (item: MemberConnection) => (
-    <MemberRow
+    <CrewMemberRow
       testId="crew-member"
       member={item.member}
       meta={
@@ -161,7 +114,7 @@ export async function CrewContent({ received, crew, sent, pages }: Props) {
   );
 
   const sentRow = (item: OutgoingConnectionRequest) => (
-    <MemberRow
+    <CrewMemberRow
       testId="crew-sent"
       member={item.member}
       meta={

@@ -134,6 +134,7 @@ export function registerAuthRoutes(
         notifyOnMessage: profile.notifyOnMessage,
         notifyOnMission: profile.notifyOnMission,
         contactPolicy: profile.contactPolicy,
+        connectionsVisibility: profile.connectionsVisibility,
         certificationTags: profile.certificationTags,
         competenceSubjects: profile.competenceSubjects,
       };

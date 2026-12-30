@@ -344,7 +344,7 @@ The blocked person also reads `contactBlocker: blocked`. Tell them that they can
 
 ### Connections
 
-Product: [connections.md](../product/connections.md) (slice 3). OpenAPI 0.52.0. In the app, a member's connections are their « équipage » (crew).
+Product: [connections.md](../product/connections.md) (slices 3 and 4). OpenAPI 0.53.0. In the app, a member's connections are their « équipage » (crew).
 
 One row per pair in `member_connections`. The rules are in `apps/api/src/lib/connections.ts`, what an acceptance opens in `apps/api/src/services/connections.ts`.
 
@@ -356,7 +356,10 @@ One row per pair in `member_connections`. The rules are in `apps/api/src/lib/con
 | `POST /users/:id/connection` | Signed in | `{ note? }`, 200 characters at most. **201** sent, **200** connected (crossed requests). **400** `self_connection`, `note_required` (20 characters, when `noteRequired`); **403** `blocked`, `contact_not_allowed`; **409** `already_connected`, `already_requested`, `request_too_soon`; **422** `content_rejected`; **429** `rate_limited` (20 in 24 hours) |
 | `PATCH /users/:id/connection` | Recipient | `{ status: "accepted" \| "ignored" }`. **409** `request_not_pending` |
 | `DELETE /users/:id/connection` | Requester, or either once connected | **204**. **404** `connection_not_found` |
+| `GET /users/:id/connections?page=` | In that crew | The crew of a member who shows it, 24 per page with `pagination.hasMore`. **403** `forbidden` otherwise. Hide the list when it is empty |
 | `POST /users/:id/connection/reports` | Recipient | `{ reason, details?, block? }`. **409** `request_not_pending`, `already_reported`. Handled in `GET /admin/chat-reports` with `source: connection_request` and `connectionRequest` in place of `message` |
+
+`PATCH /users/me` takes `connectionsVisibility`: `only_me` (at first) or `connections`, read back on `GET /auth/me` only. A link shows to someone else only if both ends chose `connections`. Never say that people are missing from the list, and never show a number of connections.
 
 A request that was ignored, reported or never opened reads the same for its author. Never show them more than "waiting", then "no answer" after 30 days.
 

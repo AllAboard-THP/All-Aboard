@@ -256,6 +256,12 @@ export type UserRole = "student" | "mentor" | "admin";
  */
 export type ContactPolicy = "everyone" | "shared_context" | "nobody";
 
+/**
+ * Who sees a member's crew (connections.md, slice 4). `connections`: the members
+ * of that crew. They only see the people who chose to show theirs too.
+ */
+export type ConnectionsVisibility = "only_me" | "connections";
+
 /** Profil utilisateur (privé — `GET /auth/me`, `PATCH /users/me`). */
 export type UserProfile = {
   id: string;
@@ -273,6 +279,7 @@ export type UserProfile = {
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission?: boolean;
   contactPolicy?: ContactPolicy;
+  connectionsVisibility?: ConnectionsVisibility;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
   createdAt: string;
@@ -588,6 +595,7 @@ export type AuthMeResponse = {
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission?: boolean;
   contactPolicy?: ContactPolicy;
+  connectionsVisibility?: ConnectionsVisibility;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
 };
@@ -604,6 +612,7 @@ export type UpdateUserMeBody = {
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission?: boolean;
   contactPolicy?: ContactPolicy;
+  connectionsVisibility?: ConnectionsVisibility;
   subjectIds?: string[];
   certificationTags?: string[];
 };
@@ -1204,6 +1213,15 @@ export type MyConnectionsResponse<S extends MyConnectionsState = MyConnectionsSt
     incoming: IncomingConnectionRequest;
     outgoing: OutgoingConnectionRequest;
   }[S][];
+  pagination: { page: number; limit: number; hasMore: boolean };
+};
+
+/**
+ * `GET /users/:id/connections?page=`: the crew of a member, for someone in it.
+ * Says nothing about the people left out, nor how many there are.
+ */
+export type UserConnectionsResponse = {
+  items: ConnectionMember[];
   pagination: { page: number; limit: number; hasMore: boolean };
 };
 

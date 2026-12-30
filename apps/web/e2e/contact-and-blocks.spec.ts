@@ -25,7 +25,7 @@ test.describe("contact setting and blocks", () => {
 
     await gina.page.goto("/profile");
     await gina.page.getByTestId("contact-policy-nobody").check({ timeout: 30_000 });
-    const form = gina.page.getByTestId("contact-policy-form");
+    const form = gina.page.getByTestId("privacy-form");
     await form.getByRole("button").click();
     await expect(form.getByRole("status")).toBeVisible();
     await gina.page.reload();

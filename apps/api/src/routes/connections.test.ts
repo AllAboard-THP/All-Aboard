@@ -8,12 +8,16 @@ import type {
   AdminChatReportsResponse,
   ChatSocketEvent,
   ContactPolicy,
+  AuthMeResponse,
+  ConnectionsVisibility,
   ConversationInboxItem,
   MeBadgesResponse,
   MessagesListResponse,
   MyConnectionsResponse,
   MyConnectionsState,
+  PublicUserResponse,
   UserConnectionResponse,
+  UserConnectionsResponse,
   UserRole,
 } from "@allaboard/types";
 
@@ -51,7 +55,12 @@ describe.skipIf(!process.env.DATABASE_URL)("connections between members (databas
   let db: ReturnType<typeof drizzle>;
   let app: Awaited<ReturnType<typeof buildApp>>;
 
-  async function member(values: { contactPolicy?: ContactPolicy; role?: UserRole } = {}) {
+  type Values = {
+    contactPolicy?: ContactPolicy;
+    connectionsVisibility?: ConnectionsVisibility;
+    role?: UserRole;
+  };
+  async function member(values: Values = {}) {
     const [row] = await db
       .insert(users)
       .values({ email: `crew-${randomUUID()}@test.local`, role: "student", fullName: "Member", ...values })
@@ -610,6 +619,114 @@ describe.skipIf(!process.env.DATABASE_URL)("connections between members (databas
       });
       expect(read(res)).toMatchObject({ blocked: true });
       expect(await rowOf(alice, bob)).toMatchObject({ status: "cancelled" });
+    });
+  });
+
+  describe("who sees my crew", () => {
+    const shown = { connectionsVisibility: "connections" } as const;
+    /** Already in each other's crew. The last one is the newest. */
+    async function link(owner: Member, others: Member[]) {
+      await db.insert(memberConnections).values(
+        others.map((other, index) => ({
+          pairKey: directKeyFor(owner.id, other.id),
+          ...(index % 2 ?
+            { requesterId: owner.id, recipientId: other.id }
+          : { requesterId: other.id, recipientId: owner.id }),
+          status: "accepted" as const,
+          respondedAt: new Date(Date.now() - (others.length - index) * 60_000),
+        })),
+      );
+    }
+    const crewOf = (viewer: Member, owner: Member, page = 1) =>
+      call(viewer, "GET", `/users/${owner.id}/connections?page=${page}`);
+    const names = async (viewer: Member, owner: Member) =>
+      read<UserConnectionsResponse>(await crewOf(viewer, owner)).items.map((item) => item.id);
+
+    it("is only me at first, is saved, and stays private", async () => {
+      const [alice, visitor] = await pair();
+      const mine = async () =>
+        read<AuthMeResponse>(await call(alice, "GET", "/auth/me")).connectionsVisibility;
+      const choose = (connectionsVisibility: string) =>
+        call(alice, "PATCH", "/users/me", { connectionsVisibility });
+      expect(await mine()).toBe("only_me");
+      expect(outcome(await choose("everyone"))).toBe("400 invalid_body");
+      expect((await choose("connections")).statusCode).toBe(200);
+      expect(await mine()).toBe("connections");
+      // Another change of the profile leaves it alone.
+      await call(alice, "PATCH", "/users/me", { contactPolicy: "nobody" });
+      expect(await mine()).toBe("connections");
+      const { profile } = read<PublicUserResponse>(await call(visitor, "GET", `/users/${alice.id}`));
+      expect(profile).not.toHaveProperty("connectionsVisibility");
+    });
+
+    it("opens to the people in it only, once it is shown", async () => {
+      const [alice, bob] = await pair();
+      const [carol, stranger] = [await member(shown), await member(shown)];
+      await link(alice, [bob, carol]);
+      expect(outcome(await crewOf(bob, alice))).toBe("403 forbidden");
+
+      await call(alice, "PATCH", "/users/me", { connectionsVisibility: "connections" });
+      // Bob keeps his own private, and still reads hers.
+      expect(await names(bob, alice)).toEqual([carol.id]);
+      expect(outcome(await crewOf(stranger, alice))).toBe("403 forbidden");
+      // A request that waits is not a connection.
+      await ask(stranger, alice);
+      expect(outcome(await crewOf(stranger, alice))).toBe("403 forbidden");
+      expect((await app.inject({ method: "GET", url: `/users/${alice.id}/connections` })).statusCode).toBe(401);
+      // One's own crew has its own route.
+      expect(outcome(await crewOf(alice, alice))).toBe("400 self_connection");
+
+      await end(alice, bob);
+      expect(outcome(await crewOf(bob, alice))).toBe("403 forbidden");
+    });
+
+    it("leaves out whoever hides theirs, without a word about it", async () => {
+      const [alice, bob] = [await member(shown), await member(shown)];
+      const [carol, hidden] = [await member(shown), await member()];
+      await link(alice, [bob, carol, hidden]);
+      const body = read<UserConnectionsResponse>(await crewOf(bob, alice));
+      expect(body).toEqual({
+        items: [{ id: carol.id, displayName: "Member" }],
+        pagination: { page: 1, limit: CONNECTIONS_PAGE_SIZE, hasMore: false },
+      });
+      await call(hidden, "PATCH", "/users/me", { connectionsVisibility: "connections" });
+      expect(await names(bob, alice)).toEqual([hidden.id, carol.id]);
+      await call(carol, "PATCH", "/users/me", { connectionsVisibility: "only_me" });
+      expect(await names(bob, alice)).toEqual([hidden.id]);
+    });
+
+    it.each(["the viewer", "the other member"] as const)(
+      "leaves out someone with a block set by %s",
+      async (who) => {
+        const [alice, bob, carol] = [await member(shown), await member(shown), await member(shown)];
+        await link(alice, [bob, carol]);
+        const [blocker, blocked] = who === "the viewer" ? [bob, carol] : [carol, bob];
+        await call(blocker, "POST", `/users/${blocked.id}/block`);
+        expect(await names(bob, alice)).toEqual([]);
+        expect(await names(carol, alice)).toEqual([]);
+      },
+    );
+
+    it("fills its pages with the people the viewer can see", async () => {
+      const [alice, bob] = [await member(shown), await member(shown)];
+      const others = await Promise.all(
+        Array.from({ length: CONNECTIONS_PAGE_SIZE + 6 }, (_, index) =>
+          member(index % 6 === 0 ? {} : shown),
+        ),
+      );
+      const visible = others.filter((_, index) => index % 6 !== 0);
+      expect(visible).toHaveLength(CONNECTIONS_PAGE_SIZE + 1);
+      await link(alice, [...others, bob]);
+      const pages = await Promise.all(
+        [1, 2].map(async (page) => read<UserConnectionsResponse>(await crewOf(bob, alice, page))),
+      );
+      expect(pages.map((body) => [body.items.length, body.pagination.hasMore])).toEqual([
+        [CONNECTIONS_PAGE_SIZE, true],
+        [1, false],
+      ]);
+      expect(pages.flatMap((body) => body.items.map((item) => item.id))).toEqual(
+        visible.map((other) => other.id).reverse(),
+      );
     });
   });
 

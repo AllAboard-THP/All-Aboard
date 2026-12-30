@@ -6,8 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { UserContactResponse } from "@allaboard/types";
 import { BlockedMembersPanel } from "@/components/features/blocked-members-panel";
 import { ChatThread } from "@/components/features/chat-thread";
-import { ContactPolicyForm } from "@/components/features/contact-policy-form";
 import { MemberContactNotice, MemberMenu } from "@/components/features/member-contact";
+import { PrivacyForm } from "@/components/features/privacy-form";
 import { parseAuthMeResponse, parseMessagesListResponse } from "@/lib/api-server";
 import { renderWithI18n } from "./i18n-test-utils";
 
@@ -165,16 +165,16 @@ describe("why a profile has no button to write", () => {
 });
 
 describe("who can contact me first", () => {
-  const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Enregistrer ce choix" });
+  const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Enregistrer mes choix" });
 
   it("saves a new choice only", async () => {
-    show(<ContactPolicyForm initialPolicy="everyone" />);
+    show(<PrivacyForm initial={{ contactPolicy: "everyone" }} />);
     expect(screen.getByLabelText<HTMLInputElement>("Tout le monde").checked).toBe(true);
     expect(save().disabled).toBe(true);
 
     fireEvent.click(screen.getByLabelText("Personne"));
     fireEvent.click(save());
-    expect(await screen.findByText("Choix enregistré.")).toBeTruthy();
+    expect(await screen.findByText("Choix enregistrés.")).toBeTruthy();
     expect(calls).toEqual([
       { url: "/api/users/me", method: "PATCH", body: { contactPolicy: "nobody" } },
     ]);
@@ -182,13 +182,13 @@ describe("who can contact me first", () => {
 
     // Another choice is not saved yet.
     fireEvent.click(screen.getByLabelText(/quelque chose en commun/));
-    expect(screen.queryByText("Choix enregistré.")).toBeNull();
+    expect(screen.queryByText("Choix enregistrés.")).toBeNull();
     expect(save().disabled).toBe(false);
   });
 
   it("keeps the choice to send again when saving fails", async () => {
     answers["PATCH /api/users/me"] = () => new Response("{}", { status: 503 });
-    show(<ContactPolicyForm initialPolicy="everyone" />);
+    show(<PrivacyForm initial={{ contactPolicy: "everyone" }} />);
     fireEvent.click(screen.getByLabelText("Personne"));
     fireEvent.click(save());
     expect(await screen.findByRole("alert")).toBeTruthy();
@@ -196,11 +196,36 @@ describe("who can contact me first", () => {
     expect(save().disabled).toBe(false);
   });
 
+  it("saves who sees the crew with it, once the API knows that setting", async () => {
+    show(<PrivacyForm initial={{ contactPolicy: "nobody" }} />);
+    expect(screen.queryByText("Qui voit mon équipage")).toBeNull();
+    cleanup();
+
+    show(<PrivacyForm initial={{ contactPolicy: "nobody", connectionsVisibility: "only_me" }} />);
+    expect(screen.getByLabelText<HTMLInputElement>("Moi uniquement").checked).toBe(true);
+    fireEvent.click(screen.getByLabelText("Mon équipage"));
+    // The other question keeps its answer.
+    expect(screen.getByLabelText<HTMLInputElement>("Personne").checked).toBe(true);
+    fireEvent.click(save());
+    expect(await screen.findByText("Choix enregistrés.")).toBeTruthy();
+    expect(calls).toEqual([
+      {
+        url: "/api/users/me",
+        method: "PATCH",
+        body: { contactPolicy: "nobody", connectionsVisibility: "connections" },
+      },
+    ]);
+  });
+
   it("reads the setting from the API, and nothing it does not know", () => {
     const me = { userId: "u1", role: "student" };
     expect(parseAuthMeResponse({ ...me, contactPolicy: "nobody" }).contactPolicy).toBe("nobody");
     expect(parseAuthMeResponse({ ...me, contactPolicy: "friends" })).not.toHaveProperty("contactPolicy");
     expect(parseAuthMeResponse(me)).not.toHaveProperty("contactPolicy");
+    const crew = (connectionsVisibility: string) =>
+      parseAuthMeResponse({ ...me, connectionsVisibility }).connectionsVisibility;
+    expect(crew("connections")).toBe("connections");
+    expect(crew("everyone")).toBeUndefined();
   });
 });
 
