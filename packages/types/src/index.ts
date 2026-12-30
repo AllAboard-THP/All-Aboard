@@ -1079,16 +1079,36 @@ export type PushNotificationPayload = {
 };
 
 /**
- * A push about a mission (missions.md, slice 6). Accepted and not selected are
- * one event: a refusal does not show on a locked screen.
+ * What a push about a mission says (missions.md, slices 6 to 11). Accepted and
+ * not selected are one event: a refusal does not show on a locked screen.
+ * `public/sw.js` has a text for each one, and must be deployed before the API
+ * sends a new one.
  */
+export type MissionPushEvent =
+  | "application"
+  | "answer"
+  | "deliverable"
+  | "validated"
+  /** Slice 7: the mission is cancelled, or completed; a participant left. */
+  | "cancelled"
+  | "closed"
+  | "left"
+  /** Slice 8: a new mission matches an alert. */
+  | "published"
+  /** Slice 11: an invitation, and the answer that makes someone a participant. */
+  | "invited"
+  | "joined";
+
+/** A push about a mission. */
 export type MissionPushPayload = {
   type: "mission";
   missionId: string;
   missionTitle: string;
-  event: "application" | "answer" | "deliverable" | "validated";
-  /** Who applied or delivered. */
+  event: MissionPushEvent;
+  /** Who applied, delivered, left, invites or joined. */
   actorName?: string;
+  /** `published` only: labels of the skills that match an alert. */
+  skills?: string[];
   /** Path to open, without locale. */
   url: string;
 };
