@@ -63,6 +63,7 @@ export type ApiErrorMessageKey =
   | "missionEnded"
   | "missionFull"
   | "missionHasCertifications"
+  | "missionHasParticipants"
   | "missionHidden"
   | "missionNotFound"
   | "missionNotOpen"
@@ -174,6 +175,7 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   application_withdrawn: "applicationWithdrawn",
   places_below_accepted: "placesBelowAccepted",
   mission_has_certifications: "missionHasCertifications",
+  mission_has_participants: "missionHasParticipants",
   blocked: "blocked",
   already_reported: "alreadyReported",
   message_deleted: "messageDeleted",

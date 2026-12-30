@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.51.0
+  version: 0.52.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -5083,6 +5083,8 @@ paths:
         Refusé si la mission est `completed` ou `cancelled` (`mission_closed`).
         `places` ne peut pas descendre sous le nombre de candidats acceptés (`places_below_accepted`).
         `skillIds` remplace la liste des compétences.
+        Passer à `completed` ou `cancelled` est définitif, et prévient (push et compteur) les candidatures
+        en attente et les participants sans validation.
       security:
         - bearerAuth: []
       requestBody:
@@ -5125,8 +5127,10 @@ paths:
     delete:
       operationId: deleteMission
       tags: [missions]
-      summary: Supprimer une mission (auteur, sans aucune validation)
-      description: Une mission qui a au moins une certification d'expérience ne peut qu'être annulée (ADR 0010 §6).
+      summary: Supprimer une mission (auteur, sans participant ni validation)
+      description: |
+        Une mission qui a au moins une certification d'expérience (ADR 0010 §6), ou un participant accepté,
+        ne peut qu'être annulée.
       security:
         - bearerAuth: []
       responses:
@@ -5143,7 +5147,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_has_certifications`"
+          description: "`mission_has_certifications` ou `mission_has_participants`"
           content:
             application/json:
               schema:
@@ -5210,6 +5214,9 @@ paths:
       operationId: withdrawMissionApplication
       tags: [missions]
       summary: Retirer sa candidature
+      description: |
+        Un participant déjà accepté quitte la mission : sa place se libère, l'auteur est prévenu si la mission
+        est encore en cours, et la candidature reste sur son board avec `leftAt`.
       security:
         - bearerAuth: []
       responses:
@@ -5435,7 +5442,7 @@ paths:
     get:
       operationId: listMyMissions
       tags: [missions]
-      summary: Board du dashboard — mes missions et leurs candidatures (hors retirées)
+      summary: Board du dashboard — mes missions et leurs candidatures (hors retirées, sauf participants partis)
       security:
         - bearerAuth: []
       responses:
@@ -7784,7 +7791,7 @@ components:
         missionAnswers:
           type: integer
           minimum: 0
-          description: Answers and validations on the viewer's applications to missions, not seen yet
+          description: Answers, validations and ended missions on the viewer's applications, not seen yet
 
     LoginBody:
       type: object
@@ -10675,7 +10682,11 @@ components:
         unseen:
           type: boolean
           enum: [true]
-          description: Sur `GET /me/mission-applications` — une réponse ou une validation pas encore lue
+          description: Sur `GET /me/mission-applications` — une réponse, une validation ou la fin de la mission, pas encore lue
+        leftAt:
+          type: string
+          format: date-time
+          description: Un participant accepté a quitté la mission (`status` vaut `withdrawn`)
         proofs:
           description: Sur `GET /me/missions` seulement, tant que la mission est `open` ou `in_progress`
           allOf:

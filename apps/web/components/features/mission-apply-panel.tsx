@@ -74,7 +74,8 @@ export function MissionApplyPanel({ mission, viewerId, signedIn = true }: Props)
 
   const application = mission.viewerApplication;
   if (application && application.status !== "withdrawn") {
-    const canWithdraw = application.status === "pending" || application.status === "accepted";
+    const accepted = application.status === "accepted";
+    const canWithdraw = application.status === "pending" || accepted;
     return (
       <div className="flex flex-col gap-3" data-testid="mission-application-status">
         <p className="m-0 text-sm">
@@ -90,10 +91,12 @@ export function MissionApplyPanel({ mission, viewerId, signedIn = true }: Props)
             <Button
               variant="quiet"
               disabled={withdraw.isPending}
-              onClick={() => withdraw.mutate()}
+              onClick={() => {
+                if (!accepted || window.confirm(t("leaveConfirm"))) withdraw.mutate();
+              }}
               data-testid="mission-withdraw-application"
             >
-              {t("withdrawApplication")}
+              {accepted ? t("leaveMission") : t("withdrawApplication")}
             </Button>
           : null}
         </div>

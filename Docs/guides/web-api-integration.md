@@ -194,23 +194,23 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 | `GET /missions?kind=&status=&skill=` | Signed in | Default status `open` + `in_progress`, without those past their last day; `status=completed` includes them; `status=all` hides only `cancelled`; `skill` = slug or id. Hidden missions are never listed |
 | `GET /missions/:id` | Public | With a session, `viewerApplication`, and `viewerProofs` for a member who can apply (what the author will see); an invalid token is ignored. `applicationCount` for the author only, here and in the lists. Includes `applicationsOpen` and `applicationsClosedReason?` (`started`, `closed`, `full`, `ended`). Hidden: **404**, except for its author and admins, who read `hidden: true` |
 | `POST /missions` | Mentor | **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
-| `PATCH /missions/:id` | Author | **409** `mission_closed`, `places_below_accepted`; `status` closes or cancels |
-| `DELETE /missions/:id` | Author | **409** `mission_has_certifications` once a validation exists |
+| `PATCH /missions/:id` | Author | **409** `mission_closed`, `places_below_accepted`; `status` closes or cancels, for good, and tells the pending applicants and the participants without a validation |
+| `DELETE /missions/:id` | Author | **409** `mission_has_certifications` once a validation exists, `mission_has_participants` while someone is accepted: cancel it instead |
 | `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `mission_full`, `mission_ended`, `already_applied`; **403** `blocked`; a withdrawn application can be sent again |
-| `DELETE /missions/:id/applications/mine` | Applicant | **409** `already_validated` |
+| `DELETE /missions/:id/applications/mine` | Applicant | **409** `already_validated`. When they were accepted, the author is told and keeps the application on their board, with `leftAt` |
 | `POST /missions/:id/applications/:applicationId/decision` | Author | `{ decision: "accepted" \| "rejected" }`; **409** `mission_full`, `mission_hidden` |
 | `PATCH /missions/:id/applications/:applicationId` | Accepted applicant | `{ deliverableUrl: string \| null }` (https) |
 | `POST /missions/:id/applications/:applicationId/validate` | Author | Optional `comment` (280); **409** `application_not_accepted`, `mission_cancelled` (cancelled without deliverable), `mission_hidden`, `already_validated`; writes `experience.attested` |
 | `DELETE /missions/:id/applications/:applicationId/validation` | Author | Postgres only; stays on-chain once published |
-| `GET /me/missions` | Signed in | Dashboard board: each mission with its applications (not withdrawn). On `open` and `in_progress` missions, each application has `proofs` (`MissionProofs`): peer +1s, project vouches and validated missions for each wanted skill, never added together, no score. Missions where something waits for the author come first |
-| `GET /me/mission-applications` | Signed in | Dashboard: the viewer's applications, with `unseen: true` on an answer or a validation they have not read |
+| `GET /me/missions` | Signed in | Dashboard board: each mission with its applications (withdrawn ones left out, except a participant who left: `status: "withdrawn"` with `leftAt`). On `open` and `in_progress` missions, each application has `proofs` (`MissionProofs`): peer +1s, project vouches and validated missions for each wanted skill, never added together, no score. Missions where something waits for the author come first |
+| `GET /me/mission-applications` | Signed in | Dashboard: the viewer's applications, with `unseen: true` on an answer, a validation or the end of a mission they have not read |
 | `POST /me/mission-applications/seen` | Signed in | Marks these answers as read. **204** |
 | `GET /users/:id/experiences` | Public | Profile "Experience" card, with `proof` once published. A hidden mission has only `kind` and `hidden: true` |
 | `PUT`, `DELETE /admin/missions/:id/hidden` | Admin | Hide a mission, show it again. **204**; **404** `mission_not_found` |
 
 Application messages are only returned to the mission's author and to the applicant.
 
-`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet) and `missionAnswers` (not read by the applicant). The sidebar shows their sum on "Missions".
+`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet) and `missionAnswers` (answers, validations and ended missions not read by the applicant). The sidebar shows their sum on "Missions".
 
 ### Projects (slices 1–4)
 
@@ -340,7 +340,7 @@ The blocked person also reads `contactBlocker: blocked`. Tell them that they can
 
 ### Connections
 
-Product: [connections.md](../product/connections.md) (slice 3). OpenAPI 0.51.0. In the app, a member's connections are their « équipage » (crew).
+Product: [connections.md](../product/connections.md) (slice 3). OpenAPI 0.52.0. In the app, a member's connections are their « équipage » (crew).
 
 One row per pair in `member_connections`. The rules are in `apps/api/src/lib/connections.ts`, what an acceptance opens in `apps/api/src/services/connections.ts`.
 
@@ -379,9 +379,9 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 
 When a message, an annotation or a reply is created, the API pushes to the other participant's browsers unless: push is off, they turned `notifyOnMessage` off (`PATCH /users/me`, on at first), a block holds, the message waits as a request, they have that conversation open (a live socket on this API instance), or they got a push for that conversation less than 2 minutes ago. The payload is `{ type: "chat", conversationId, senderName, activity, messageKind, url }`, **never the text**. Subscriptions answered 404 or 410 by the push service are deleted.
 
-Missions use the same subscriptions ([missions.md](../product/missions.md#slice-6--push-notifications-built)). The API pushes when someone applies (to the author), an application is accepted or not selected (to the applicant, same payload for both), a deliverable link is added or changed (to the author) and work is validated (to the applicant), unless: push is off, the recipient turned `notifyOnMission` off (`PATCH /users/me`, on at first), the mission is hidden, a block holds, or they got a push for the same mission and event less than 15 minutes ago. The payload is `MissionPushPayload`: `{ type: "mission", missionId, missionTitle, event, actorName?, skills?, url }`, never a message, a comment or the answer.
+Missions use the same subscriptions ([missions.md](../product/missions.md#slice-6--push-notifications-built)). The API pushes when someone applies (to the author), an application is accepted or not selected (to the applicant, same payload for both), a deliverable link is added or changed (to the author), work is validated (to the applicant), a mission is cancelled or completed (to the pending applicants and the participants without a validation) and a participant leaves a running mission (to the author), unless: push is off, the recipient turned `notifyOnMission` off (`PATCH /users/me`, on at first), the mission is hidden, a block holds, or they got a push for the same mission and event less than 15 minutes ago. The payload is `MissionPushPayload`: `{ type: "mission", missionId, missionTitle, event, actorName?, skills?, url }`, never a message, a comment or the answer.
 
-The service worker already has texts for six events that **the API does not send yet**: `cancelled`, `closed`, `left`, `published` (with `skills`, the labels that match an alert), `invited` and `joined`. They come with slices 7, 8 and 11 of missions. Browsers keep their version of the worker for a while, so a new event goes in `MissionPushEvent` and `public/sw.js` first, and the API sends it only once that is deployed. An event the worker does not know reads "There is news about this mission" and opens the address in the payload.
+The service worker already has texts for three events that **the API does not send yet**: `published` (with `skills`, the labels that match an alert), `invited` and `joined`. They come with slices 8 and 11 of missions. Browsers keep their version of the worker for a while, so a new event goes in `MissionPushEvent` and `public/sw.js` first, and the API sends it only once that is deployed. An event the worker does not know reads "There is news about this mission" and opens the address in the payload.
 
 Web: `public/sw.js` shows the notification (French or English from the browser language, one per conversation, click opens or focuses the thread), `app/manifest.ts` lets iPhone users add the site to the home screen (push works there only), and a bell in the inbox header turns notifications on or off for this browser.
 

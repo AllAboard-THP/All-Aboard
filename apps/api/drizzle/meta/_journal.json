@@ -377,7 +377,14 @@
       "idx": 53,
       "version": "7",
       "when": 1751731200000,
-      "tag": "0052_member_connections",
+      "tag": "0052_mission_endings",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1751817600000,
+      "tag": "0053_member_connections",
       "breakpoints": true
     }
   ]
