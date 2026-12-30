@@ -883,8 +883,12 @@
       "shared_contextHint": "Un projet, une mission ou une demande d’aide",
       "nobody": "Personne",
       "hint": "Les personnes à qui vous avez déjà répondu, ou avec qui vous travaillez, peuvent toujours vous écrire. Les demandes déjà reçues restent dans vos messages.",
-      "save": "Enregistrer ce choix",
-      "saved": "Choix enregistré.",
+      "crewLegend": "Qui voit mon équipage",
+      "only_me": "Moi uniquement",
+      "connections": "Mon équipage",
+      "crewHint": "Si vous le montrez, les membres de votre équipage en voient la liste sur votre profil. Vous pouvez aussi apparaître dans l’équipage des personnes qui montrent le leur. Celles qui gardent le leur pour elles n’apparaissent nulle part.",
+      "save": "Enregistrer mes choix",
+      "saved": "Choix enregistrés.",
       "blocksTitle": "Membres bloqués",
       "blocksDescription": "Aucun de vous ne peut écrire à l’autre. Débloquer une personne ne rétablit ni connexion, ni invitation, ni candidature.",
       "blocksEmpty": "Vous n’avez bloqué personne. Pour bloquer un membre, ouvrez le menu de son profil ou de votre conversation.",
@@ -1145,6 +1149,15 @@
       "ignored": "Vous avez ignoré la demande de {name}. Cette personne ne le sait pas.",
       "connected": "Dans votre équipage depuis le {date}.",
       "tooSoon": "Vous avez déjà envoyé une demande à {name}. Vous ne pouvez pas en renvoyer une pour l’instant."
+    },
+    "card": {
+      "title": "Équipage",
+      "description": "Visible par les membres de cet équipage."
+    },
+    "helper": {
+      "addAria": "Ajouter à mon équipage : {name}",
+      "outgoing": "Demande d’équipage envoyée",
+      "connected": "Dans votre équipage"
     },
     "dialog": {
       "title": "Ajouter {name} à votre équipage",

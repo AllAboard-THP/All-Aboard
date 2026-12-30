@@ -1,6 +1,6 @@
 # Connections — message requests, crew and blocking
 
-**Status:** product decisions, 2026-12-29. **Slices 1 (message requests), 2 (contact setting and blocking) and 3 (connections) built**, slice 4 not built. The alternatives that were set aside are in [Settled questions](#settled-questions).  
+**Status:** product decisions, 2026-12-29. **All four slices built**: message requests, contact setting and blocking, connections, and the crew at the right moment. The alternatives that were set aside are in [Settled questions](#settled-questions).  
 **Builds on:** [messaging-essentials.md](messaging-essentials.md) (reports, blocks, live inbox, push), [certifications.md](certifications.md), [missions.md](missions.md), [projects.md](projects.md) (teams, invitations, open spots).
 
 This page covers lot 1 of the links between members: who can write to whom, how two members connect, and what a block cuts. Member search, suggestions, a notification centre and "ask my crew first" come in later lots ([Out of scope](#out-of-scope)).
@@ -101,7 +101,7 @@ Today, clicking "Write to Bob" puts an empty conversation in Bob's inbox. When t
 ### Asking
 
 - From a member's public profile: "Add to my crew", under the header, with what the two share. Beside "Write to Alice" there was no room left for the name.
-- From a help request its author has marked as resolved (slice 4): the same action next to each answer, beside the existing link to give a +1.
+- From a help request its author has marked as resolved: the same action next to each answer, beside the existing link to give a +1. Once asked, it reads "Crew request sent", then "In your crew". It shows nothing when the author cannot ask, for example because the helper takes no requests.
 - With an optional **note** of 200 characters at most. **Without shared context the note is required**, 20 characters at least. It goes through the same moderation as an application to a mission or a spot (**422** `content_rejected`).
 - **20 requests per member** in a rolling 24 hours.
 - **Crossed requests connect.** If Alice has asked Bob and Bob asks Alice, they are connected at once, even if Bob had ignored her request. Both notes are kept, in order.
@@ -149,14 +149,16 @@ Two settings on `/profile`, saved with `PATCH /users/me`.
 | Setting | Values | Default |
 | --- | --- | --- |
 | **Who can contact me first** (message requests, built; connection requests, slice 3) | Everyone · People I share something with · Nobody | Everyone |
-| **Who sees my crew** (slice 4) | Only me · My crew | Only me |
+| **Who sees my crew** | Only me · My crew | Only me |
 
 - "People I share something with" uses the [shared context](#shared-context).
 - "Nobody" stops requests only. People the member has dealt with still write to them under the ["acted first"](#when-a-message-goes-straight-to-the-inbox) rule. The member can still ask others to connect, and those people can answer.
 - A restricted profile says so ("Bob only accepts messages from people they have already met on All-Aboard") instead of failing after the click. The text is the same for the last two values, so it does not tell which one Bob chose.
 - Changing the setting does not touch requests already received. A sender who deletes their request and writes another one starts again: the setting applies.
 - The setting is private: it is not in the public profile.
-- **A link shows to a third person only if both ends allow it.** If Alice shows her crew and Bob does not, Alice's list leaves Bob out, without saying that someone is missing.
+- **A link shows to a third person only if both ends allow it.** If Alice shows her crew and Bob does not, Alice's list leaves Bob out, without saying that someone is missing. When nobody can be shown, the card is hidden for the same reason.
+- "My crew" therefore has two effects, and the setting says both: my crew sees my list, and I may appear in the list of someone who shows theirs, to people who are not in my crew.
+- Someone reading Alice's list does not see themselves in it, nor anyone with a block between them.
 - No profile shows a number of connections, whatever the setting. A count invites collecting contacts, and would look like a score next to the skills.
 
 Since slice 1, `users.notify_on_message` turns the chat pushes on or off: "Private messages" on `/profile`, next to the mission notifications. It used to be a box for e-mails that were never sent, and nothing read it. The migration set it back to "yes" for everyone, so that nobody who had turned the bell on lost their pushes.
@@ -213,7 +215,7 @@ Indexes on `(recipient_id, status, requested_at)` and `(requester_id, status, re
 | Table | Change |
 | --- | --- |
 | `conversation_participants` | `request_state`: `accepted` (default, existing rows included), `pending`, `ignored`. `requested_at`, nullable: when the first message of the request arrived. Each person has their own state; the sender's is always `accepted` |
-| `users` | `contact_policy` (built, migration `0051`): `everyone` (default), `shared_context`, `nobody`. `connections_visibility`: `only_me` (default), `connections` |
+| `users` | `contact_policy` (built, migration `0051`): `everyone` (default), `shared_context`, `nobody`. `connections_visibility` (built, migration `0054`): `only_me` (default), `connections` |
 | `chat_reports` | `source`: `message` (default) or `connection_request`. `conversation_id` becomes nullable, and required by a check when `source` is `message`. `snapshot_body` holds the note |
 
 `help_requests.author_id` and `responses.author_id` are text columns that hold account ids (`0049_account_author_ids`): cast the uuid when comparing them.
@@ -246,13 +248,13 @@ All routes need a session. `:id` is the other member.
 | `PATCH /users/:id/connection` | `{ status: "accepted" \| "ignored" }`, recipient only. **409** `request_not_pending` |
 | `DELETE /users/:id/connection` | Cancels one's own request or removes the connection. **204**, or **404** `connection_not_found` |
 | `POST /users/:id/connection/reports` | `{ reason, details?, block? }`, recipient only. **409** `request_not_pending`, `already_reported` |
-| `GET /users/:id/connections?page=` | Slice 4. Their crew, when the viewer may see it. **403** `forbidden` otherwise |
+| `GET /users/:id/connections?page=` | Their crew, when the viewer is in it and it is shown. 24 per page, names only, with `hasMore` and no total. **403** `forbidden` otherwise |
 
 **Settings, blocks and counts**
 
 | Route | Notes |
 | --- | --- |
-| `PATCH /users/me` | Gains `contactPolicy` (built), `connectionsVisibility` (slice 4) |
+| `PATCH /users/me` | Gains `contactPolicy`, `connectionsVisibility` (built) |
 | `GET /me/blocks` | People the viewer blocked, newest first (built) |
 | `GET /users/:id/contact` | For the profile: `{ blockedByMe, contactBlocker?, reportConversationId? }` (built) |
 | `GET /me/badges` | Gains `messageRequests`, `connectionRequests`, `connectionAnswers` (built). `unreadMessages` stops counting pending and ignored conversations |
@@ -288,7 +290,7 @@ One branch and one pull request per step, API before web.
 | 1 — Message requests (**built**) | "Acted first" rule, request state, sender limits, Requests tab, counts, no push for requests, `notify_on_message` respected | M |
 | 2 — Contact setting and blocking (**built**) | "Who can contact me first", block and report from the profile, list of blocked members | S |
 | 3 — Connections (**built**) | `member_connections`, `/crew`, profile button, shared context, reports, effect of a block on connections | M |
-| 4 — At the right moment | "Add to my crew" on a resolved help request, "Who sees my crew" and its profile card | S |
+| 4 — At the right moment (**built**) | "Add to my crew" on a resolved help request, "Who sees my crew" and its profile card | S |
 
 Slice 1 is useful alone: it closes the open chat without waiting for connections. It needs the shared context for its request line, so that function is written there and reused in slice 3. The rows about connections in the "acted first" and blocking tables take effect with slice 3.
 
@@ -306,7 +308,7 @@ With slice 1, update [messaging-essentials.md](messaging-essentials.md) and the 
 - **Crossed requests** sent at the same time: one row, both connected.
 - **Insisting**: a second request before 30 days is refused; a third in a row is refused; the other person can still ask.
 - **Block**: connection, requests both ways, note and message request, in one transaction. Unblocking restores nothing.
-- **Visibility**: a member who hides their crew does not appear in anyone else's.
+- **Visibility**: a member who hides their crew does not appear in anyone else's, and nobody outside a crew can read it.
 - **CV**: connecting changes neither +1 eligibility, nor votes, nor the public profile response, and writes no outbox event.
 - **End to end**: a stranger writes, the recipient accepts, the sender writes again; then a request from a resolved question to `/crew`.
 

@@ -17,25 +17,26 @@ import {
 import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
-import { useRouter } from "@/i18n/navigation";
 import {
   CONNECTION_NOTE_MAX,
   CONNECTION_NOTE_MIN,
   requestConnection,
 } from "@/lib/connection-client";
-import { useConnectionError } from "@/lib/use-connection-change";
+import { useConnectionError, useConnectionRefresh } from "@/lib/use-connection-change";
 
 type Props = {
   member: { id: string; name: string };
   /** Nothing in common: the note says who asks. */
   noteRequired: boolean;
+  /** Names the member where several people can be added. Starts with the label. */
+  ariaLabel?: string;
 };
 
 /** "Add to my crew": the request, with its note (connections.md, slice 3). */
-export function ConnectionRequestDialog({ member, noteRequired }: Props) {
+export function ConnectionRequestDialog({ member, noteRequired, ariaLabel }: Props) {
   const t = useTranslations("crew.dialog");
   const tCrew = useTranslations("crew");
-  const router = useRouter();
+  const refresh = useConnectionRefresh();
   const errorText = useConnectionError();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -47,7 +48,7 @@ export function ConnectionRequestDialog({ member, noteRequired }: Props) {
     onSuccess: ({ state }) => {
       setOpen(false);
       toast.success(tCrew(state === "connected" ? "nowConnected" : "sent", { name }));
-      router.refresh();
+      refresh();
     },
   });
 
@@ -60,7 +61,12 @@ export function ConnectionRequestDialog({ member, noteRequired }: Props) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" data-testid="connection-request-open">
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={ariaLabel}
+          data-testid="connection-request-open"
+        >
           {tCrew("profile.add")}
         </Button>
       </DialogTrigger>

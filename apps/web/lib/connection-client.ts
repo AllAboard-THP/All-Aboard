@@ -16,7 +16,14 @@ import { throwFromApiResponse } from "@/lib/map-api-error";
 export const CONNECTION_NOTE_MIN = 20;
 export const CONNECTION_NOTE_MAX = 200;
 
-async function send<T>(url: string, method: "POST" | "PATCH" | "DELETE", body?: object): Promise<T> {
+/** Where the viewer and a member stand, in the browser's cache: `[key, member id]`. */
+export const CONNECTION_QUERY_KEY = "connection";
+
+async function send<T>(
+  url: string,
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  body?: object,
+): Promise<T> {
   const res = await fetch(url, {
     method,
     credentials: "include",
@@ -29,6 +36,10 @@ async function send<T>(url: string, method: "POST" | "PATCH" | "DELETE", body?: 
 }
 
 const connectionUrl = (memberId: string) => `/api/users/${encodeURIComponent(memberId)}/connection`;
+
+export function fetchConnection(memberId: string): Promise<UserConnectionResponse> {
+  return send(connectionUrl(memberId), "GET");
+}
 
 /** `connected` when the member had asked too. */
 export function requestConnection(memberId: string, note: string): Promise<UserConnectionResponse> {

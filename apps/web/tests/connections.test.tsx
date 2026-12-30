@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import type {
   AdminChatReport,
+  HelpRequestDetailResponse,
   MyConnectionsResponse,
   UserConnectionResponse,
 } from "@allaboard/types";
@@ -13,15 +14,19 @@ import { POST as seenPost } from "@/app/api/me/connections/seen/route";
 import { POST as reportPost } from "@/app/api/users/[id]/connection/reports/route";
 import {
   DELETE as connectionDelete,
+  GET as connectionGet,
   PATCH as connectionPatch,
   POST as connectionPost,
 } from "@/app/api/users/[id]/connection/route";
 import { AdminChatReportsContent } from "@/components/features/admin-chat-reports-content";
 import { CrewContent } from "@/components/features/crew-content";
+import { HelpRequestDetailClient } from "@/components/features/help-request-detail-client";
 import { MemberConnection } from "@/components/features/member-connection";
 import { MemberMenu } from "@/components/features/member-contact";
+import { UserCrewCard } from "@/components/features/user-crew-card";
 import { parseAdminChatReportsResponse } from "@/lib/api-server";
 import { crewHref, parseCrewSearchParams } from "@/lib/crew-search-params";
+import { parsePublicUserSearchParams, publicUserHref } from "@/lib/user-search-params";
 import frMessages from "../messages/fr.json";
 import { renderWithI18n } from "./i18n-test-utils";
 
@@ -59,7 +64,7 @@ vi.mock("@/lib/api-server", async (importOriginal) => {
   return { ...actual, getApiBaseUrl: () => "http://api.test:4000" };
 });
 
-/** Docs/product/connections.md, slice 3. */
+/** Docs/product/connections.md, slices 3 and 4. */
 
 let answers: Record<string, () => Response>;
 let calls: Array<{ url: string; method: string; body?: unknown }>;
@@ -344,6 +349,129 @@ describe("/crew", () => {
   });
 });
 
+describe("next to the answers of a help request", () => {
+  const detail = (status: "open" | "resolved"): HelpRequestDetailResponse => ({
+    item: {
+      id: "q1",
+      title: "Requêtes N+1",
+      authorId: "me",
+      authorProfileId: "me",
+      createdAt: AT,
+      tags: [],
+      status,
+    },
+    responses: [
+      {
+        id: "r1",
+        helpRequestId: "q1",
+        body: "Utilise includes.",
+        authorId: "u1",
+        authorProfileId: "u1",
+        authorDisplayName: "Alice Martin",
+        createdAt: AT,
+      },
+    ],
+  });
+  async function show(
+    viewer: string,
+    status: "open" | "resolved",
+    connection: Partial<UserConnectionResponse> = {},
+  ) {
+    answers["GET /api/auth/me"] = () => Response.json({ userId: viewer, role: "student" });
+    answers["GET /api/users/u1/connection"] = () =>
+      Response.json({ state: "none", canRequest: false, noteRequired: false, ...connection });
+    renderWithI18n(
+      wrap(<HelpRequestDetailClient requestId="q1" initialDetail={detail(status)} />),
+    );
+    await waitFor(() => expect(calls.some((call) => call.url === "/api/auth/me")).toBe(true));
+  }
+  const asked = () => calls.filter((call) => call.url === "/api/users/u1/connection");
+  const ADD = "Ajouter à mon équipage";
+
+  it("offers the author to add who helped, once it is resolved, without a note", async () => {
+    await show("me", "resolved", { canRequest: true, context });
+    // Beside the +1.
+    expect(await screen.findByText("Donner un +1 à Alice Martin")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: `${ADD} : Alice Martin` }));
+    answers["POST /api/users/u1/connection"] = () =>
+      Response.json({ state: "outgoing" }, { status: 201 });
+    answers["GET /api/users/u1/connection"] = () =>
+      Response.json({ state: "outgoing", canRequest: false, noteRequired: false });
+    fireEvent.click(screen.getByTestId("connection-request-send"));
+    // The state follows, without reloading the page.
+    expect(await screen.findByText("Demande d’équipage envoyée")).toBeTruthy();
+    expect(screen.queryByText(ADD)).toBeNull();
+    expect(asked().filter((call) => call.method === "POST")).toEqual([
+      { url: "/api/users/u1/connection", method: "POST", body: {} },
+    ]);
+  });
+
+  it("does not ask before it is resolved, nor to anyone but its author", async () => {
+    await show("me", "open", { canRequest: true });
+    expect(await screen.findByText("Donner un +1 à Alice Martin")).toBeTruthy();
+    expect(asked()).toEqual([]);
+    cleanup();
+    await show("someone", "resolved", { canRequest: true });
+    expect(screen.queryByText(ADD)).toBeNull();
+    expect(asked()).toEqual([]);
+  });
+
+  it("says where it stands, or nothing when the viewer cannot ask", async () => {
+    await show("me", "resolved", { state: "connected" });
+    expect(await screen.findByText("Dans votre équipage")).toBeTruthy();
+    cleanup();
+    calls = [];
+    await show("me", "resolved", { requestBlocker: "contact_not_allowed" });
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    expect(screen.queryByText(ADD)).toBeNull();
+    expect(screen.queryByTestId("helper-connection")).toBeNull();
+    // The +1 stays.
+    expect(await screen.findByText("Donner un +1 à Alice Martin")).toBeTruthy();
+  });
+
+  it("answers the request of the helper on the spot", async () => {
+    await show("me", "resolved", { state: "incoming" });
+    expect(await screen.findByText("Alice Martin souhaite rejoindre votre équipage.")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("connection-accept"));
+    await waitFor(() => expect(asked().some((call) => call.method === "PATCH")).toBe(true));
+  });
+});
+
+describe("the crew of someone else", () => {
+  const params = { tab: "posts" as const, page: 1, limit: 10 };
+  const crew = (names: string[], page = 1, hasMore = false) => ({
+    items: names.map((displayName, index) => ({ id: `c${index}`, displayName })),
+    pagination: { page, limit: 24, hasMore },
+  });
+
+  it("lists names without any number, and hides when there is nobody to show", async () => {
+    const card = await UserCrewCard({ userId: "u1", crew: crew(["Carol", "Dave"]), params });
+    renderWithI18n(wrap(card!));
+    const list = screen.getByTestId("user-crew");
+    expect(screen.getAllByTestId("user-crew-member").map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Carol"),
+      expect.stringContaining("Dave"),
+    ]);
+    expect(list.textContent).not.toMatch(/\d/);
+    expect(within(list).queryByRole("button")).toBeNull();
+    expect(await UserCrewCard({ userId: "u1", crew: crew([]), params })).toBeNull();
+  });
+
+  it("turns its pages without losing those of the requests", async () => {
+    const here = { tab: "responses" as const, page: 3, limit: 10, crew: 2 };
+    const card = await UserCrewCard({ userId: "u1", crew: crew(["Carol"], 2, true), params: here });
+    renderWithI18n(wrap(card!));
+    const nav = screen.getByRole("navigation", { name: "Pages de l’équipage" });
+    expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/users/u1?tab=responses&page=3",
+      "/users/u1?tab=responses&page=3&crew=3",
+    ]);
+    expect(parsePublicUserSearchParams({ crew: "2" })).toEqual({ ...params, crew: 2 });
+    expect(parsePublicUserSearchParams({ crew: "1" })).toEqual(params);
+    expect(publicUserHref("u1", { ...params, crew: 2 })).toBe("/users/u1?crew=2");
+  });
+});
+
 describe("the admin page of reports", () => {
   const user = (id: string) => ({ id, displayName: id, email: `${id}@test.local` });
   const report = (erasedSince: boolean, note?: string): AdminChatReport => ({
@@ -394,6 +522,7 @@ describe("BFF routes", () => {
 
   it("relay each change to the API, with the session", async () => {
     session("jwt");
+    await connectionGet(request(), params);
     await connectionPost(request({ note: "Bonjour" }), params);
     await connectionPatch(request({ status: "accepted" }), params);
     await connectionDelete(request(), params);
@@ -401,6 +530,7 @@ describe("BFF routes", () => {
     await seenPost();
     const base = "http://api.test:4000";
     expect(calls).toEqual([
+      { url: `${base}/users/u%201/connection`, method: "GET" },
       { url: `${base}/users/u%201/connection`, method: "POST", body: { note: "Bonjour" } },
       { url: `${base}/users/u%201/connection`, method: "PATCH", body: { status: "accepted" } },
       { url: `${base}/users/u%201/connection`, method: "DELETE" },
@@ -409,6 +539,6 @@ describe("BFF routes", () => {
     ]);
     session();
     expect((await connectionPost(request({}), params)).status).toBe(401);
-    expect(calls).toHaveLength(5);
+    expect(calls).toHaveLength(6);
   });
 });
