@@ -1,7 +1,9 @@
 /*
  * All-Aboard service worker — web push for the chat (#241 lot 3) and for
- * missions (missions.md, slices 5 and 6). The push carries who and what, never
+ * missions (missions.md, slices 5 to 11). The push carries who and what, never
  * the text of a message or a comment.
+ * Browsers keep the version they have for a while: an event must be known here,
+ * and deployed, before the API sends it.
  * No caching, no offline mode.
  */
 
@@ -17,7 +19,14 @@ const TEXTS = {
       answer: () => "Il y a une réponse à votre candidature",
       deliverable: (name) => `${name || "Quelqu’un"} a déposé un livrable`,
       validated: () => "Votre travail a été validé",
+      cancelled: () => "La mission a été annulée",
+      closed: () => "La mission est terminée",
+      left: (name) => `${name || "Quelqu’un"} a quitté la mission`,
+      published: (_name, skills) => (skills ? `Nouvelle mission\u00a0: ${skills}` : "Nouvelle mission"),
+      invited: (name) => `${name || "Quelqu’un"} vous invite à cette mission`,
+      joined: (name) => `${name || "Quelqu’un"} a accepté votre invitation`,
     },
+    missionNews: "Il y a du nouveau sur cette mission",
   },
   en: {
     message: "sent you a message",
@@ -29,7 +38,14 @@ const TEXTS = {
       answer: () => "There is an answer to your application",
       deliverable: (name) => `${name || "Someone"} added a deliverable`,
       validated: () => "Your work was validated",
+      cancelled: () => "The mission was cancelled",
+      closed: () => "The mission is over",
+      left: (name) => `${name || "Someone"} left the mission`,
+      published: (_name, skills) => (skills ? `New mission: ${skills}` : "New mission"),
+      invited: (name) => `${name || "Someone"} invites you to this mission`,
+      joined: (name) => `${name || "Someone"} accepted your invitation`,
     },
+    missionNews: "There is news about this mission",
   },
 };
 
@@ -38,7 +54,10 @@ function lang() {
   return language.toLowerCase().startsWith("en") ? "en" : "fr";
 }
 
-/** A push about a mission: its title, then what happened. Null when it is not one. */
+/**
+ * A push about a mission: its title, then what happened. Null when it is not one.
+ * An event added after this version still opens the mission, with a neutral text.
+ */
 function buildMissionNotification(data, texts, prefix) {
   const valid =
     data &&
@@ -46,17 +65,21 @@ function buildMissionNotification(data, texts, prefix) {
     typeof data.missionId === "string" &&
     typeof data.missionTitle === "string" &&
     typeof data.url === "string" &&
-    /^\/(?:dashboard\/)?missions(?:\/|$)/.test(data.url) &&
-    Object.prototype.hasOwnProperty.call(texts.mission, data.event);
+    /^\/(?:dashboard\/)?missions(?:\/|$)/.test(data.url);
   if (!valid) return null;
+  const known = Object.prototype.hasOwnProperty.call(texts.mission, data.event);
+  const name = typeof data.actorName === "string" ? data.actorName : "";
+  const skills = Array.isArray(data.skills)
+    ? data.skills.filter((skill) => typeof skill === "string" && skill).join(", ")
+    : "";
   return {
     title: data.missionTitle || "All-Aboard",
     options: {
-      body: texts.mission[data.event](typeof data.actorName === "string" ? data.actorName : ""),
+      body: known ? texts.mission[data.event](name, skills) : texts.missionNews,
       icon: "/icon.svg",
       badge: "/icon.svg",
       // One notification per mission and event: a new one replaces the previous.
-      tag: `mission-${data.missionId}-${data.event}`,
+      tag: `mission-${data.missionId}-${known ? data.event : "news"}`,
       renotify: true,
       data: { url: `${prefix}${data.url}` },
     },
