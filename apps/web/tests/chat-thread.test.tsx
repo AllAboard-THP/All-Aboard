@@ -1,5 +1,5 @@
 import type { ChatMessage } from "@allaboard/types";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatThread } from "@/components/features/chat-thread";
@@ -493,6 +493,84 @@ describe("ChatThread WebSocket", () => {
       );
       expect(bodies).toEqual(["Message m-3", "Message m-4"]);
       expect(reads).toBe(1);
+    });
+  });
+
+  describe("when the page is refreshed", () => {
+    const text = (id: string, minute: number, more: Partial<ChatMessage> = {}): ChatMessage => ({
+      id,
+      kind: "text",
+      body: `Message ${id}`,
+      userId: "peer",
+      userName: "Alice Mentor",
+      createdAt: `2026-07-07T10:0${minute}:00.000Z`,
+      type: "message",
+      ...more,
+    });
+    const rows = () => screen.queryAllByTestId("chat-message").map((row) => row.textContent ?? "");
+    const event = (data: object) =>
+      act(() => MockWebSocket.latest!.onmessage!({ data: JSON.stringify(data) }));
+
+    async function openThread(shown: ChatMessage[]) {
+      Element.prototype.scrollIntoView = () => {};
+      vi.stubGlobal("WebSocket", MockWebSocket);
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: RequestInfo | URL) =>
+          String(input).includes("/ws-token")
+            ? Response.json({ token: "tok", expiresIn: 60 })
+            : Response.json({ ok: true }),
+        ),
+      );
+      const thread = (messages: ChatMessage[], focusMessageId?: string) => (
+        <ChatThread
+          conversationId="conv-1"
+          initialMessages={messages}
+          currentUser={{ userId: "me", displayName: "Bob Dev" }}
+          locale="fr"
+          peerDisplayName="Alice Mentor"
+          focusMessageId={focusMessageId}
+        />
+      );
+      const { rerender } = renderWithI18n(thread(shown));
+      await waitFor(() => expect(MockWebSocket.latest?.onmessage).toBeTypeOf("function"));
+      return (messages: ChatMessage[], focusMessageId?: string) =>
+        rerender(thread(messages, focusMessageId));
+    }
+
+    it("keeps what came by socket after the server read the page", async () => {
+      const refresh = await openThread([text("m-1", 1)]);
+      event({ ...text("m-2", 2), userId: "me" });
+      event({
+        type: "message.updated",
+        conversationId: "conv-1",
+        item: { id: "m-1", body: "Corrected", editedAt: "2026-07-07T10:03:00.000Z" },
+      });
+
+      refresh([text("m-1", 1)]);
+      expect(rows()).toHaveLength(2);
+      expect(rows()[0]).toContain("Corrected");
+      expect(rows()[1]).toContain("Message m-2");
+    });
+
+    it("adds the messages that only the server had", async () => {
+      const refresh = await openThread([text("m-1", 1)]);
+      event(text("m-3", 3));
+      refresh([text("m-1", 1), text("m-2", 2)]);
+      expect(rows().map((row) => /Message m-\d/.exec(row)?.[0])).toEqual([
+        "Message m-1",
+        "Message m-2",
+        "Message m-3",
+      ]);
+    });
+
+    it("replaces the messages when it opens on a search hit", async () => {
+      const refresh = await openThread([text("m-8", 8), text("m-9", 9)]);
+      refresh([text("m-1", 1), text("m-2", 2)], "m-1");
+      expect(rows().map((row) => /Message m-\d/.exec(row)?.[0])).toEqual([
+        "Message m-1",
+        "Message m-2",
+      ]);
     });
   });
 
