@@ -1,7 +1,7 @@
 /*
- * All-Aboard service worker — web push for the chat (#241 lot 3) and for
- * missions (missions.md, slices 5 to 11). The push carries who and what, never
- * the text of a message or a comment.
+ * All-Aboard service worker — web push for the chat (#241 lot 3), for missions
+ * (missions.md, slices 5 to 11) and for help requests (help-requests.md). The
+ * push carries who and what, never the text of a message, a reply or a comment.
  * Browsers keep the version they have for a while: an event must be known here,
  * and deployed, before the API sends it.
  * No caching, no offline mode.
@@ -27,6 +27,10 @@ const TEXTS = {
       joined: (name) => `${name || "Quelqu’un"} a accepté votre invitation`,
     },
     missionNews: "Il y a du nouveau sur cette mission",
+    helpRequest: {
+      reply: (name) => `${name || "Quelqu’un"} a répondu à votre demande`,
+    },
+    helpRequestNews: "Il y a du nouveau sur cette demande",
   },
   en: {
     message: "sent you a message",
@@ -46,6 +50,10 @@ const TEXTS = {
       joined: (name) => `${name || "Someone"} accepted your invitation`,
     },
     missionNews: "There is news about this mission",
+    helpRequest: {
+      reply: (name) => `${name || "Someone"} replied to your request`,
+    },
+    helpRequestNews: "There is news about this request",
   },
 };
 
@@ -86,13 +94,43 @@ function buildMissionNotification(data, texts, prefix) {
   };
 }
 
+/**
+ * A push about a help request: its title, then what happened. Null when it is
+ * not one. An event added after this version still opens the request.
+ */
+function buildHelpRequestNotification(data, texts, prefix) {
+  const valid =
+    data &&
+    data.type === "help_request" &&
+    typeof data.helpRequestId === "string" &&
+    typeof data.requestTitle === "string" &&
+    typeof data.url === "string" &&
+    /^\/requests\/[^/]/.test(data.url);
+  if (!valid) return null;
+  const known = Object.prototype.hasOwnProperty.call(texts.helpRequest, data.event);
+  const name = typeof data.actorName === "string" ? data.actorName : "";
+  return {
+    title: data.requestTitle || "All-Aboard",
+    options: {
+      body: known ? texts.helpRequest[data.event](name) : texts.helpRequestNews,
+      icon: "/icon.svg",
+      badge: "/icon.svg",
+      // One notification per request and event: a new reply replaces the previous.
+      tag: `help-request-${data.helpRequestId}-${known ? data.event : "news"}`,
+      renotify: true,
+      data: { url: `${prefix}${data.url}` },
+    },
+  };
+}
+
 /** Title and options for a push payload; exported for tests through `self`. */
 function buildNotification(data) {
   const locale = lang();
   const texts = TEXTS[locale];
   const prefix = locale === "en" ? "/en" : "";
-  const mission = buildMissionNotification(data, texts, prefix);
-  if (mission) return mission;
+  const about =
+    buildMissionNotification(data, texts, prefix) || buildHelpRequestNotification(data, texts, prefix);
+  if (about) return about;
   const valid =
     data &&
     data.type === "chat" &&
