@@ -113,6 +113,7 @@ export const legacyLegalPrivacyFr: LegalPageContent = {
       paragraphs: [
         "Vos données sont utilisées pour fournir le service, personnaliser votre expérience et assurer la modération.",
         "Quand vous candidatez à une mission, son auteur voit à côté de votre message un résumé de votre profil public : les +1 reçus sur les compétences demandées, vos missions validées et vos projets. Vous voyez le même résumé avant d’envoyer. Il ne contient ni note ni classement : c’est l’auteur qui choisit.",
+        "Quand vous proposez des missions, vos missions et votre profil montrent à tous des faits calculés à partir de votre activité : le nombre de missions terminées, le nombre de personnes validées, sans leur nom, et votre délai de réponse habituel aux candidatures des 12 derniers mois. Ce délai ne s’affiche que si vous répondez à la plupart des candidatures ; sinon, vous êtes seul à en connaître la raison.",
       ],
     },
     {
@@ -246,6 +247,7 @@ export const legacyLegalPrivacyEn: LegalPageContent = {
       paragraphs: [
         "Your data is used to provide the service, personalize your experience and ensure moderation.",
         "When you apply to a mission, its author sees a summary of your public profile next to your message: the +1s you received on the wanted skills, your validated missions and your projects. You see the same summary before you send. It holds no score and no ranking: the author chooses.",
+        "When you post missions, your missions and your profile show everyone facts computed from your activity: the number of missions completed, the number of people validated, without their names, and your usual answer time to the applications of the last 12 months. This answer time only shows if you answer most applications; otherwise, only you know why.",
       ],
     },
     {

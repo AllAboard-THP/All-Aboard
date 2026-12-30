@@ -23,6 +23,7 @@ import {
   fetchUserContact,
   fetchUserCrew,
   fetchUserExperiences,
+  fetchUserMissions,
   fetchUserProjectSkillVouches,
   fetchUserProjects,
   fetchUserResourceScore,
@@ -82,6 +83,7 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
     const [
       certifications,
       experiencesResult,
+      missionsResult,
       projectsResult,
       resourceScoreResult,
       viewerProjects,
@@ -90,6 +92,7 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
     ] = await Promise.all([
       loadCertifications(id, token, viewerId),
       fetchUserExperiences(id),
+      fetchUserMissions(id),
       fetchUserProjects(id),
       fetchUserResourceScore(id),
       lookingAtSomeoneElse ? fetchUserProjects(viewerId!) : null,
@@ -122,6 +125,7 @@ export default async function UserPublicPage({ params, searchParams }: Props) {
         viewerId={viewerId}
         certifications={certifications}
         experiences={experiencesResult.ok ? experiencesResult.data.items : null}
+        missions={missionsResult.ok ? missionsResult.data : null}
         projects={projectsResult.ok ? projectsResult.data.items : null}
         resourceScore={resourceScoreResult.ok ? resourceScoreResult.data : null}
         inviteProjects={inviteProjects}

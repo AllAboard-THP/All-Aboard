@@ -2,7 +2,7 @@
 
 import type { Mission, MissionApplication } from "@allaboard/types";
 import { useLocale, useTranslations } from "next-intl";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@allaboard/ui/components/button";
 import {
@@ -12,8 +12,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@allaboard/ui/components/dialog";
+import { NativeCheck } from "@allaboard/ui/components/native-check";
 
-export type MissionEnding = "cancel" | "complete" | "delete";
+/** `decline` answers everyone left (slice 10). The others end the mission. */
+export type MissionEnding = "cancel" | "complete" | "delete" | "decline";
 
 /** Names shown before "and 4 others". */
 const NAMES_SHOWN = 3;
@@ -26,12 +28,14 @@ type Props = {
   pending: boolean;
   error: string | null;
   onClose: () => void;
-  onConfirm: (ending: MissionEnding) => void;
+  /** `declineWaiting`: when completing, answers the people still waiting first. */
+  onConfirm: (ending: MissionEnding, declineWaiting: boolean) => void;
 };
 
 /**
- * Before a mission is cancelled, completed or deleted (missions.md, slice 7):
- * none of them can be undone. Says who will be told, and what remains possible.
+ * Before a mission is cancelled, completed or deleted (missions.md, slice 7),
+ * which cannot be undone, or before everyone left is answered (slice 10). Says
+ * who will be told, and what remains possible.
  */
 export function MissionEndDialog({
   ending,
@@ -46,6 +50,7 @@ export function MissionEndDialog({
   const t = useTranslations("missions.board.ending");
   const locale = useLocale();
   const keepRef = useRef<HTMLButtonElement>(null);
+  const [declineWaiting, setDeclineWaiting] = useState(true);
 
   const waiting = applications.filter((one) => one.status === "pending");
   const notValidated = applications.filter((one) => one.status === "accepted" && !one.validation);
@@ -67,6 +72,12 @@ export function MissionEndDialog({
       waiting.length > 0 ?
         [t("deleteWaiting", { count: waiting.length }), t("deleteAdvice")]
       : [t("deletePlain")]
+    : ending === "decline" ?
+      [
+        t("declineTold", { count: waiting.length }),
+        // Nobody can be accepted once the mission is over.
+        ...(mission.status === "completed" ? [] : [t("declineAfter")]),
+      ]
     : [
         t("told", { count: told }),
         ...(ending === "complete" && notValidated.length > 0 ?
@@ -101,6 +112,18 @@ export function MissionEndDialog({
             </div>
           </DialogDescription>
         </DialogHeader>
+        {ending === "complete" && waiting.length > 0 && !mission.hidden ?
+          <label className="flex cursor-pointer items-start gap-2.5 text-sm text-copy">
+            <NativeCheck
+              checked={declineWaiting}
+              className="mt-0.5"
+              disabled={pending}
+              data-testid="mission-decline-waiting"
+              onChange={(event) => setDeclineWaiting(event.target.checked)}
+            />
+            <span>{t("declineToo", { count: waiting.length })}</span>
+          </label>
+        : null}
         {error ?
           <p className="m-0 text-sm text-destructive" role="alert">
             {error}
@@ -111,16 +134,21 @@ export function MissionEndDialog({
             <Button
               disabled={pending}
               data-testid="mission-cancel-instead"
-              onClick={() => onConfirm("cancel")}
+              onClick={() => onConfirm("cancel", false)}
             >
               {t("cancelInstead")}
             </Button>
           : null}
           <Button
-            variant={ending === "complete" ? "default" : "destructive"}
+            variant={ending === "complete" || ending === "decline" ? "default" : "destructive"}
             disabled={pending}
             data-testid="mission-end-confirm"
-            onClick={() => onConfirm(ending)}
+            onClick={() =>
+              onConfirm(
+                ending,
+                ending === "complete" && declineWaiting && waiting.length > 0 && !mission.hidden,
+              )
+            }
           >
             {t(`confirm.${ending}`)}
           </Button>
@@ -131,7 +159,7 @@ export function MissionEndDialog({
             disabled={pending}
             onClick={onClose}
           >
-            {t(ending === "complete" ? "notYet" : "keep")}
+            {t(ending === "complete" || ending === "decline" ? "notYet" : "keep")}
           </Button>
         </div>
       </DialogContent>

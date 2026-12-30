@@ -7,6 +7,7 @@ import type {
   UserConnectionResponse,
   UserConnectionsResponse,
   UserContactResponse,
+  UserMissionsResponse,
   UserResourceScoreResponse,
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -30,6 +31,7 @@ import {
 } from "@/components/features/user-certifications-card";
 import { UserCrewCard } from "@/components/features/user-crew-card";
 import { UserExperiencesCard } from "@/components/features/user-experiences-card";
+import { UserMissionsCard } from "@/components/features/user-missions-card";
 import { UserProjectsCard } from "@/components/features/user-projects-card";
 import { UserProfilePagination } from "@/components/features/user-profile-pagination";
 import { UserResourceScoreCard } from "@/components/features/user-resource-score-card";
@@ -53,6 +55,8 @@ type Props = {
   certifications?: UserCertificationsData | null;
   /** Mission experiences; the card is hidden when they could not be loaded. */
   experiences?: ExperienceCertification[] | null;
+  /** Missions they posted (missions.md, slice 10); hidden when unavailable or empty. */
+  missions?: UserMissionsResponse | null;
   /** Member projects; the card is hidden when they could not be loaded. */
   projects?: Project[] | null;
   /** Votes on their published resources; hidden when unavailable or empty. */
@@ -102,6 +106,7 @@ export async function UserPublicContent({
   viewerId,
   certifications,
   experiences,
+  missions = null,
   projects,
   resourceScore,
   inviteProjects,
@@ -218,6 +223,8 @@ export async function UserPublicContent({
           isOwnProfile={Boolean(viewerId) && viewerId === userId}
         />
       : null}
+
+      {missions ? <UserMissionsCard {...missions} /> : null}
 
       {projects ?
         <UserProjectsCard

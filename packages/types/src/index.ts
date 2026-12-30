@@ -1849,6 +1849,33 @@ export type MissionPerson = {
   id: string;
   displayName: string;
   avatarUrl?: string;
+  /** For the author, on `GET /missions/:id` only. */
+  headline?: string;
+};
+
+/**
+ * What an author of missions has done (missions.md, slice 10). Public facts,
+ * never a score. Zero, or absent: nothing to show.
+ */
+export type MissionAuthorRecord = {
+  /** Completed, with at least one person validated. */
+  completedMissions: number;
+  /** Distinct people. They are never named here. */
+  validatedPeople: number;
+  /** Median days to the first answer. Absent when it is not shown, without saying why. */
+  answerDays?: number;
+};
+
+/** Why the answer time shows or not. For the author alone. */
+export type MissionAnswerTimes = {
+  /** Applications of the last 12 months, answered or left without an answer. */
+  received: number;
+  answered: number;
+  /** Median days to the first answer, shown or not. */
+  days?: number;
+  shown: boolean;
+  /** Answers missing to reach 4 out of 5. */
+  toAnswer?: number;
 };
 
 /** The viewer's own application, embedded in a mission they applied to. */
@@ -1894,6 +1921,8 @@ export type Mission = {
   viewerProofs?: MissionProofs;
   /** On `GET /missions`: matches an alert, published since the viewer last opened the list. */
   isNew?: true;
+  /** On `GET /missions/:id`. */
+  authorRecord?: MissionAuthorRecord;
 };
 
 /** `GET /me/mission-alerts`: skills the viewer has an alert for (missions.md, slice 8). */
@@ -2036,6 +2065,19 @@ export type ValidateMissionApplicationBody = {
 /** `GET /me/missions`: the dashboard board of a mission author. */
 export type MyMissionsResponse = {
   items: { mission: Mission; applications: MissionApplication[] }[];
+  answers: MissionAnswerTimes;
+};
+
+/** `POST /missions/:id/applications/decline-pending`. */
+export type DeclinePendingResponse = {
+  declined: number;
+};
+
+/** `GET /users/:id/missions`: the missions a member posted, for their profile. */
+export type UserMissionsResponse = {
+  record: MissionAuthorRecord;
+  /** The 5 latest, without the cancelled and hidden ones. */
+  items: Mission[];
 };
 
 /** `GET /me/mission-applications`: the applicant's side of the dashboard. */

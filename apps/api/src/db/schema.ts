@@ -1245,6 +1245,12 @@ export const missionApplications = pgTable(
     seenAt: timestamp("seen_at", { withTimezone: true }),
     /** An accepted participant withdrew (slice 7). Empty again when they apply again. */
     leftAt: timestamp("left_at", { withTimezone: true }),
+    /** When they applied, the last time: `created_at` keeps the first one (slice 10). */
+    appliedAt: timestamp("applied_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** The first answer to that application. `decided_at` moves with each change of mind. */
+    firstAnsweredAt: timestamp("first_answered_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
