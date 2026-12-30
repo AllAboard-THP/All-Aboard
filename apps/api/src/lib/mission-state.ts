@@ -2,9 +2,9 @@
  * When a mission takes applications (Docs/product/missions.md, slice 2).
  * Computed on read, here and nowhere else.
  */
-import { and, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, not, sql, type SQL } from "drizzle-orm";
 import type { MissionClosedReason } from "@allaboard/types";
-import { missions } from "../db/schema.js";
+import { missionApplications, missions } from "../db/schema.js";
 
 type MissionRow = typeof missions.$inferSelect;
 
@@ -35,6 +35,21 @@ export function endedMission(): SQL {
 /** Joinable or running, whatever its dates. */
 export function liveMission(): SQL {
   return inArray(missions.status, ["open", "in_progress"]);
+}
+
+/** Fewer people accepted than places. */
+export function placeFree(): SQL {
+  return sql`(select count(*) from ${missionApplications} as other where other.mission_id = ${missions.id} and other.status = 'accepted') < ${missions.places}`;
+}
+
+/** Same rule as {@link closedReason} returning null, in SQL. */
+export function takesApplications(): SQL {
+  return and(
+    eq(missions.status, "open"),
+    isNull(missions.hiddenAt),
+    not(endedMission()),
+    placeFree(),
+  )!;
 }
 
 /** Why a mission takes no application, or null when it does. */

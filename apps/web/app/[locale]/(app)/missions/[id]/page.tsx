@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { MissionDetailContent } from "@/components/features/mission-detail-content";
-import { fetchAuthMe, fetchMission } from "@/lib/api-server";
+import { fetchAuthMe, fetchMission, fetchMissionAlerts } from "@/lib/api-server";
 import { excerpt } from "@/lib/excerpt";
 import { missionShareImage, requestOrigin } from "@/lib/share-image";
 
@@ -51,12 +51,16 @@ export default async function MissionPage({ params }: Props) {
     if (result.status === 404) notFound();
     throw new Error(result.error);
   }
+  // Too late for this one: the panel offers to hear about the next.
+  const alerts =
+    token && me?.ok && !result.data.item.applicationsOpen ? await fetchMissionAlerts(token) : null;
   return (
     <MissionDetailContent
       mission={result.data.item}
       viewerId={me?.ok ? me.data.userId : ""}
       viewerIsAdmin={me?.ok === true && me.data.role === "admin"}
       signedIn={me?.ok === true}
+      alerts={alerts?.ok ? alerts.data.items.map((skill) => skill.id) : null}
     />
   );
 }

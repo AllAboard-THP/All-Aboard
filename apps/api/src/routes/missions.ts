@@ -38,6 +38,7 @@ import {
   unseenMissionAnswers,
   waitsForAuthor,
 } from "../lib/mission-counts.js";
+import { newMissionsFor } from "../lib/mission-alerts.js";
 import { loadMissionProofs } from "../lib/mission-proofs.js";
 import { endedMission, liveMission, missionHasEnded } from "../lib/mission-state.js";
 import {
@@ -58,7 +59,11 @@ import {
   validateMissionApplicationBodySchema,
 } from "../lib/schemas.js";
 import { canSendWith, loadBlockState } from "../services/chat-safety.js";
-import { notifyMission, notifyMissionMembers } from "../services/mission-push.js";
+import {
+  announceMission,
+  notifyMission,
+  notifyMissionMembers,
+} from "../services/mission-push.js";
 import {
   contentShouldBeFlagged,
   moderationContentFromFields,
@@ -160,13 +165,15 @@ async function acceptedCount(db: AppDatabase, missionId: string): Promise<number
 }
 
 /** Members to tell when a mission is completed or cancelled (slice 7). */
-async function membersToTellOfClosing(db: AppDatabase, missionId: string): Promise<string[]> {
-  const rows = await db
-    .select({ id: missionApplications.applicantId })
+async function membersToTellOfClosing(
+  db: AppDatabase,
+  missionId: string,
+): Promise<{ recipientId: string }[]> {
+  return db
+    .select({ recipientId: missionApplications.applicantId })
     .from(missionApplications)
     .leftJoin(experienceCertifications, withActiveValidation)
     .where(and(eq(missionApplications.missionId, missionId), concernedByClosing));
-  return rows.map((row) => row.id);
 }
 
 /** Unknown or inactive skill ids are refused rather than silently dropped. */
@@ -260,11 +267,13 @@ export function registerMissionRoutes(
         conditions.push(inArray(missions.id, withSkill));
       }
 
-      const items = await loadMissions(db!, {
-        where: and(...conditions),
-        viewerId: viewer.id,
-      });
-      return { items };
+      const [items, fresh] = await Promise.all([
+        loadMissions(db!, { where: and(...conditions), viewerId: viewer.id }),
+        newMissionsFor(db!, viewer.id),
+      ]);
+      return {
+        items: items.map((item) => (fresh.has(item.id) ? { ...item, isNew: true as const } : item)),
+      };
     },
   );
 
@@ -355,6 +364,12 @@ export function registerMissionRoutes(
         return row!.id;
       });
 
+      // Slice 8: after the reply. Never throws.
+      void announceMission(
+        db!,
+        { id: missionId, title: body.title, hiddenAt: null, authorId: viewer.id },
+        skillIds,
+      );
       void reply.code(201);
       return { item: (await loadMission(db!, missionId, viewer.id))! };
     },

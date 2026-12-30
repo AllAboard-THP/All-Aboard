@@ -8,6 +8,7 @@ export const NO_BADGES: SidebarBadgeCounts = {
   dashboardCount: 0,
   projectCount: 0,
   missionCount: 0,
+  missionAlertCount: 0,
   crewCount: 0,
 };
 
@@ -22,6 +23,7 @@ export function sidebarBadgesFromCounts({
   missionApplications = 0,
   missionDeliverables = 0,
   missionAnswers = 0,
+  missionAlerts = 0,
   connectionRequests = 0,
   connectionAnswers = 0,
 }: MeBadgesResponse): SidebarBadgeCounts {
@@ -34,7 +36,8 @@ export function sidebarBadgesFromCounts({
     feedCount: 0,
     dashboardCount: Math.min(dashboardCount, 3),
     projectCount: projectInvitations + projectApplications + projectAnswers,
-    missionCount: missionApplications + missionDeliverables + missionAnswers,
+    missionCount: missionApplications + missionDeliverables + missionAnswers + missionAlerts,
+    missionAlertCount: missionAlerts,
     crewCount: connectionRequests + connectionAnswers,
   };
 }

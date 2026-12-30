@@ -30,6 +30,7 @@ import type {
   MentorFeedItem,
   MentorFeedResponse,
   Mission,
+  MissionAlertsResponse,
   MissionResponse,
   Project,
   MyProjectApplicationsResponse,
@@ -1321,6 +1322,7 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
     missionApplications: count("missionApplications"),
     missionDeliverables: count("missionDeliverables"),
     missionAnswers: count("missionAnswers"),
+    missionAlerts: count("missionAlerts"),
     messageRequests: count("messageRequests"),
     connectionRequests: count("connectionRequests"),
     connectionAnswers: count("connectionAnswers"),
@@ -1859,6 +1861,17 @@ export async function fetchMission(
     "Mission",
   );
   return mapData(result, (data) => ({ item: withMissionDefaults(data.item) }));
+}
+
+/** Skills the member has an alert for (`GET /me/mission-alerts`). */
+export function fetchMissionAlerts(
+  accessToken: string,
+): Promise<FetchJsonResult<MissionAlertsResponse>> {
+  return fetchTypedJson<MissionAlertsResponse>(
+    `${getApiBaseUrl()}/me/mission-alerts`,
+    bearer(accessToken),
+    "Mission alerts",
+  );
 }
 
 /** Dashboard board of a mission author (`GET /me/missions`). */
