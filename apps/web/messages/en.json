@@ -1489,6 +1489,14 @@
       "reach": "{count, plural, one {# member gets} other {# members get}} alerts for these skills.",
       "new": "New"
     },
+    "record": {
+      "title": "About the author",
+      "profileTitle": "Missions posted",
+      "postedOn": "Posted on {date}",
+      "completed": "{count, plural, one {# mission completed} other {# missions completed}}",
+      "people": "{count, plural, one {# person validated} other {# people validated}}",
+      "answers": "Usually answers within {count, plural, one {# day} other {# days}}"
+    },
     "board": {
       "title": "My missions",
       "description": "Manage applications to your missions, validate the work delivered, and follow your own applications.",
@@ -1531,10 +1539,14 @@
       "completedParticipant": "The mission is over. {author} can still validate your work.",
       "ending": {
         "title": {
+          "decline": "Tell the others?",
           "cancel": "Cancel the mission?",
           "complete": "Complete the mission?",
           "delete": "Delete the mission?"
         },
+        "declineTold": "{count, plural, one {# person} other {# people}} will read that they were not selected.",
+        "declineAfter": "You can still accept one of them afterwards.",
+        "declineToo": "Answer “not selected” to {count, plural, one {the application still waiting} other {the # applications still waiting}}",
         "told": "{count, plural, =0 {Nobody will be told.} one {# person will be told.} other {# people will be told.}}",
         "notValidated": "Work not validated yet: {people}. You can still do it afterwards.",
         "delivered": "You can still validate the work already delivered.",
@@ -1545,12 +1557,20 @@
         "deletePlain": "It will disappear for everyone, and cannot be brought back.",
         "cancelInstead": "Cancel it instead",
         "confirm": {
+          "decline": "Yes, tell them",
           "cancel": "Yes, cancel the mission",
           "complete": "Yes, complete it",
           "delete": "Yes, delete"
         },
         "keep": "Keep the mission",
         "notYet": "Not yet"
+      },
+      "declineOthers": "Tell the {count} others they were not selected",
+      "answers": {
+        "shown": "Applicants read on your missions: “Usually answers within {count, plural, one {# day} other {# days}}”.",
+        "few": "Your answer time will show from 5 applications handled. You are at {count}.",
+        "missing": "Over 12 months, {answered} of {received} applicants got an answer. Answer {count, plural, one {# more} other {# more}} so that your answer time can show on your missions.",
+        "slow": "Your usual answer time is {count} days. It will show on your missions if it goes down to 14 days or less."
       },
       "deadlineNote": "Applications are closed. Choose your participants, then start the mission.",
       "endedNote": "The end date has passed. Validate the work, then mark the mission as completed."

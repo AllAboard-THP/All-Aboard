@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.56.0
+  version: 0.57.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -5424,6 +5424,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /missions/{id}/applications/decline-pending:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+    post:
+      operationId: declinePendingMissionApplications
+      tags: [missions]
+      summary: Tell everyone who still waits that they were not selected (author, slice 10)
+      description: The same answer as one by one, with the same push. Each one can still be accepted afterwards.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Applications answered. 0 when nobody waited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [declined]
+                properties:
+                  declined:
+                    type: integer
+                    minimum: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden` — not the author"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /missions/{id}/applications/{applicationId}:
     parameters:
       - $ref: "#/components/parameters/MissionId"
@@ -5752,6 +5785,36 @@ paths:
           description: Réponses lues
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /users/{id}/missions:
+    get:
+      operationId: listUserMissions
+      tags: [missions]
+      summary: Missions a member posted, and what they have done (public, slice 10)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The record, and the 5 latest missions without the cancelled and hidden ones
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [record, items]
+                properties:
+                  record:
+                    $ref: "#/components/schemas/MissionAuthorRecord"
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Mission"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /users/{id}/experiences:
     get:
@@ -10665,6 +10728,47 @@ components:
       type: string
       enum: [personal_project, freelance, hackathon]
 
+    MissionAuthorRecord:
+      type: object
+      description: Public facts, never a score (slice 10). Missions hidden by moderation do not count.
+      required: [completedMissions, validatedPeople]
+      properties:
+        completedMissions:
+          type: integer
+          minimum: 0
+          description: Completed, with at least one person validated
+        validatedPeople:
+          type: integer
+          minimum: 0
+          description: Distinct people, never named
+        answerDays:
+          type: integer
+          minimum: 1
+          maximum: 14
+          description: Median days to the first answer. Left out, without a reason, when it is not shown
+
+    MissionAnswerTimes:
+      type: object
+      description: Why the answer time shows or not. For the author alone.
+      required: [received, answered, shown]
+      properties:
+        received:
+          type: integer
+          minimum: 0
+          description: Applications of the last 12 months, answered or left without an answer for 14 days
+        answered:
+          type: integer
+          minimum: 0
+        days:
+          type: integer
+          minimum: 1
+        shown:
+          type: boolean
+        toAnswer:
+          type: integer
+          minimum: 1
+          description: Answers missing to reach 4 out of 5
+
     MissionWorkMode:
       type: string
       enum: [remote, on_site, hybrid]
@@ -10689,6 +10793,9 @@ components:
           type: string
         avatarUrl:
           type: string
+        headline:
+          type: string
+          description: For the author, on `GET /missions/{id}` only
 
     Mission:
       type: object
@@ -10770,6 +10877,10 @@ components:
               format: uuid
             status:
               $ref: "#/components/schemas/MissionApplicationStatus"
+        authorRecord:
+          description: On `GET /missions/{id}`
+          allOf:
+            - $ref: "#/components/schemas/MissionAuthorRecord"
         isNew:
           type: boolean
           enum: [true]
@@ -11093,8 +11204,10 @@ components:
 
     MyMissionsResponse:
       type: object
-      required: [items]
+      required: [items, answers]
       properties:
+        answers:
+          $ref: "#/components/schemas/MissionAnswerTimes"
         items:
           type: array
           items:

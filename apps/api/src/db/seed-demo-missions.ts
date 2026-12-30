@@ -482,12 +482,14 @@ export async function seedDemoMissions(db: AppDatabase): Promise<{
       if (other && other.id !== app.id) continue;
 
       const appCreatedAt = hoursAgo(app.hoursAgo);
+      const decidedAt = app.decidedHoursAgo === undefined ? null : hoursAgo(app.decidedHoursAgo);
       const appFields = {
         message: app.message,
         status: app.status,
         deliverableUrl: app.deliverableUrl ?? null,
-        decidedAt:
-          app.decidedHoursAgo === undefined ? null : hoursAgo(app.decidedHoursAgo),
+        decidedAt,
+        appliedAt: appCreatedAt,
+        firstAnsweredAt: decidedAt,
       };
       await db
         .insert(missionApplications)

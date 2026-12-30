@@ -5,6 +5,7 @@
 import type {
   CreateMissionApplicationBody,
   CreateMissionBody,
+  DeclinePendingResponse,
   MissionAlertReachResponse,
   MissionApplicationDecisionBody,
   MissionApplicationResponse,
@@ -73,6 +74,11 @@ export async function markMissionAnswersSeen(): Promise<void> {
   if (!res.ok) {
     throwFromApiResponse(res.status, await res.text());
   }
+}
+
+/** Tell everyone who still waits that they were not selected. */
+export function declinePendingApplications(missionId: string): Promise<DeclinePendingResponse> {
+  return sendJson(`${missionPath(missionId)}/applications/decline-pending`, "POST", {});
 }
 
 /** Alert the member about new missions with this skill, or stop. */

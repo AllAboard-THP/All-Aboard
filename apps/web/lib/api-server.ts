@@ -68,6 +68,7 @@ import type {
   UserContactResponse,
   UserResourceScoreResponse,
   UserExperiencesResponse,
+  UserMissionsResponse,
   UserProjectSkillVouchesResponse,
   UserProjectsResponse,
   UserRole,
@@ -1892,6 +1893,15 @@ export function fetchMyMissionApplications(
     `${getApiBaseUrl()}/me/mission-applications`,
     bearer(accessToken),
     "My mission applications",
+  );
+}
+
+/** Missions a member posted, and what they have done (`GET /users/:id/missions`, public). */
+export function fetchUserMissions(userId: string): Promise<FetchJsonResult<UserMissionsResponse>> {
+  return fetchTypedJson<UserMissionsResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/missions`,
+    { cache: "no-store" },
+    "User missions",
   );
 }
 
