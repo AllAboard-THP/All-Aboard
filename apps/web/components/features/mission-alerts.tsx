@@ -7,9 +7,10 @@ import { useState } from "react";
 
 import { Button } from "@allaboard/ui/components/button";
 
-import { PushToggle, type PushState } from "@/components/features/push-toggle";
+import { PushToggle } from "@/components/features/push-toggle";
 import { useRouter } from "@/i18n/navigation";
 import { setMissionAlert } from "@/lib/mission-client";
+import type { PushState } from "@/lib/use-push";
 
 type Props = {
   skills: Pick<Skill, "id" | "label">[];

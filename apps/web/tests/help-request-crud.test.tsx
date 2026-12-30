@@ -23,6 +23,10 @@ vi.mock("@/lib/help-request-client", () => ({
   suggestHelpRequestTags: vi.fn(),
 }));
 
+vi.mock("@/components/features/reply-notifications", () => ({
+  ReplyNotifications: ({ wanted }: { wanted: boolean }) => <p>reply notifications: {String(wanted)}</p>,
+}));
+
 const mockPush = vi.fn();
 
 vi.mock("@/i18n/navigation", () => ({
@@ -243,6 +247,20 @@ describe("HelpRequestOwnerActions", () => {
         screen.getByTestId("help-request-mentor-requested-badge"),
       ).toBeTruthy();
     });
+  });
+
+  it("offers notifications of replies only while the request is open", async () => {
+    const { rerender } = renderWithQuery(
+      <HelpRequestOwnerActions requestId={requestId} authorId={authorId} />,
+    );
+    expect(await screen.findByText("reply notifications: true")).toBeTruthy();
+    rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <HelpRequestOwnerActions requestId={requestId} authorId={authorId} status="resolved" />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("help-request-resolved-badge");
+    expect(screen.queryByText(/reply notifications/)).toBeNull();
   });
 
   it("renders nothing for non-author", async () => {

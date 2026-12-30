@@ -68,6 +68,7 @@ import {
   decrementResponsesCount,
   decrementSubjectPostsCountIfNeeded,
 } from "../services/admin-moderation.js";
+import { notifyReply } from "../services/help-request-push.js";
 import { isValidRegexPattern } from "../services/profanity.js";
 import { isUuid } from "../auth/passkey/config.js";
 
@@ -298,6 +299,8 @@ export function registerAdminRoutes(
         .where(eq(responses.id, id))
         .returning();
 
+      // The author of the request was not told while the reply was hidden.
+      void notifyReply(db, updated!);
       return { item: rowToResponse(updated!) };
     },
   );

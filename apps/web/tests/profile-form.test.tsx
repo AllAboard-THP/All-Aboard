@@ -90,10 +90,11 @@ describe("ProfileForm", () => {
     expect(body.headline).toBe("Next.js fan");
     // The photo is saved on its own: an old address here would undo a new one.
     expect(body).not.toHaveProperty("avatarUrl");
-    // No email is sent yet: the form neither shows nor overwrites this setting.
+    // The app sends no email.
     expect(screen.queryByText("Notifications par e-mail")).toBeNull();
-    expect(body).not.toHaveProperty("notifyOnComment");
     // An API older than the site does not know these options: neither shown nor sent.
+    expect(body).not.toHaveProperty("notifyOnComment");
+    expect(screen.queryByLabelText(/^Réponses/)).toBeNull();
     expect(body).not.toHaveProperty("notifyOnMission");
     expect(body).not.toHaveProperty("notifyOnMessage");
     expect(screen.queryByLabelText(/^Missions/)).toBeNull();
@@ -109,6 +110,20 @@ describe("ProfileForm", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toMatchObject({ notifyOnMission: false });
+  });
+
+  it("turns reply notifications off", async () => {
+    renderProfileForm({ notifyOnMission: true });
+    const option = screen.getByLabelText<HTMLInputElement>("Réponses à mes demandes d’aide");
+    expect(option.checked).toBe(true);
+    fireEvent.click(option);
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      notifyOnMission: true,
+      notifyOnComment: false,
+    });
   });
 
   it("turns private message notifications back on", async () => {

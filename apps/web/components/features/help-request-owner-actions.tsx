@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
+import { ReplyNotifications } from "@/components/features/reply-notifications";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
   ApiRequestError,
@@ -190,6 +191,11 @@ export function HelpRequestOwnerActions({
           >
             {t("editCancel")}
           </Button>
+        </div>
+      )}
+      {isResolved ? null : (
+        <div className="flex w-full">
+          <ReplyNotifications wanted={authQuery.data?.notifyOnComment !== false} />
         </div>
       )}
       {mutationError ? (
