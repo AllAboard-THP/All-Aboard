@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull } from "drizzle-orm";
 import type { HelpRequest } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import { bookmarks, helpRequests, subjects } from "../db/schema.js";
@@ -19,10 +19,9 @@ export async function loadHelpRequestRow(db: AppDatabase, id: string) {
 
 export async function fetchHelpRequestsForAuthor(
   db: AppDatabase,
-  authorKeys: string | string[],
+  authorId: string,
   limit = 100,
 ): Promise<HelpRequest[]> {
-  const keys = Array.isArray(authorKeys) ? authorKeys : [authorKeys];
   const rows = await db
     .select({
       helpRequest: helpRequests,
@@ -30,7 +29,7 @@ export async function fetchHelpRequestsForAuthor(
     })
     .from(helpRequests)
     .leftJoin(subjects, eq(helpRequests.subjectId, subjects.id))
-    .where(inArray(helpRequests.authorId, keys))
+    .where(eq(helpRequests.authorId, authorId))
     .orderBy(desc(helpRequests.createdAt))
     .limit(limit);
   return rows.map(({ helpRequest, subject }) =>
@@ -41,14 +40,14 @@ export async function fetchHelpRequestsForAuthor(
 /** How many of the author's help requests received at least one response. */
 export async function countAnsweredHelpRequestsForAuthor(
   db: AppDatabase,
-  authorKeys: string[],
+  authorId: string,
 ): Promise<number> {
   const rows = await db
     .select({ total: count() })
     .from(helpRequests)
     .where(
       and(
-        inArray(helpRequests.authorId, authorKeys),
+        eq(helpRequests.authorId, authorId),
         gt(helpRequests.responsesCount, 0),
       ),
     );
@@ -57,10 +56,9 @@ export async function countAnsweredHelpRequestsForAuthor(
 
 export async function fetchBookmarkedHelpRequests(
   db: AppDatabase,
-  userKeys: string | string[],
+  userId: string,
   limit = 100,
 ): Promise<HelpRequest[]> {
-  const keys = Array.isArray(userKeys) ? userKeys : [userKeys];
   const rows = await db
     .select({
       helpRequest: helpRequests,
@@ -70,7 +68,7 @@ export async function fetchBookmarkedHelpRequests(
     .innerJoin(helpRequests, eq(bookmarks.helpRequestId, helpRequests.id))
     .leftJoin(subjects, eq(helpRequests.subjectId, subjects.id))
     .where(
-      and(inArray(bookmarks.userId, keys), isNull(helpRequests.deletedAt)),
+      and(eq(bookmarks.userId, userId), isNull(helpRequests.deletedAt)),
     )
     .orderBy(desc(bookmarks.createdAt))
     .limit(limit);

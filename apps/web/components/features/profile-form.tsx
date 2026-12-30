@@ -12,6 +12,7 @@ import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { GithubAccountCard } from "@/components/features/github-account-card";
+import { GoogleAccountCard } from "@/components/features/google-account-card";
 import { MemberAccountCard } from "@/components/features/member-account-card";
 import { PasskeyManager } from "@/components/features/passkey-manager";
 import { ProfileAvatarField } from "@/components/features/profile-avatar-field";
@@ -53,6 +54,9 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
   const [educationLevel, setEducationLevel] = useState(
     initialProfile.educationLevel ?? "",
   );
+  /** Undefined for a moment when the API is older than the site: no option then. */
+  const [notifyOnMission, setNotifyOnMission] = useState(initialProfile.notifyOnMission);
+  const [notifyOnMessage, setNotifyOnMessage] = useState(initialProfile.notifyOnMessage ?? true);
   const [subjectIds, setSubjectIds] = useState<string[]>(
     initialProfile.competenceSubjects?.map((s) => s.id) ?? [],
   );
@@ -96,6 +100,7 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       headline: headline.trim() || null,
       bio: bio.trim() || null,
       educationLevel: educationLevel.trim() || null,
+      ...(notifyOnMission === undefined ? {} : { notifyOnMission, notifyOnMessage }),
       ...(isMentor ? { subjectIds } : {}),
     });
   }
@@ -181,6 +186,31 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
           </fieldset>
         ) : null}
 
+        {notifyOnMission === undefined ? null : (
+          <fieldset className="m-0 grid gap-3 border-0 p-0">
+            <legend className="mb-3 p-0 text-sm font-[600]">{t("pushNotifications")}</legend>
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
+              <NativeCheck
+                checked={notifyOnMessage}
+                aria-describedby="push-notifications-hint"
+                onChange={(e) => setNotifyOnMessage(e.target.checked)}
+              />
+              <span>{t("notifyOnMessage")}</span>
+            </label>
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
+              <NativeCheck
+                checked={notifyOnMission}
+                aria-describedby="push-notifications-hint"
+                onChange={(e) => setNotifyOnMission(e.target.checked)}
+              />
+              <span>{t("notifyOnMission")}</span>
+            </label>
+            <p id="push-notifications-hint" className="m-0 text-sm text-muted-foreground">
+              {t("pushNotificationsHint")}
+            </p>
+          </fieldset>
+        )}
+
         {errorMessage ? (
           <p className="m-0 text-sm text-destructive" role="alert">
             {errorMessage}
@@ -202,6 +232,7 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       </form>
 
       <PasskeyManager locale={locale} />
+      <GoogleAccountCard />
       <MemberAccountCard />
       <GithubAccountCard />
     </div>

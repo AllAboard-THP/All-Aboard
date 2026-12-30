@@ -323,6 +323,48 @@
       "when": 1751040000000,
       "tag": "0044_project_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1751126400000,
+      "tag": "0045_hidden_missions",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1751212800000,
+      "tag": "0046_mission_answers_seen",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1751299200000,
+      "tag": "0047_mission_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1751385600000,
+      "tag": "0048_user_email_verified",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1751472000000,
+      "tag": "0049_account_author_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1751558400000,
+      "tag": "0050_message_requests",
+      "breakpoints": true
     }
   ]
 }

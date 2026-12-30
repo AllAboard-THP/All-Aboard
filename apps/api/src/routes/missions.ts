@@ -4,7 +4,7 @@
  * published on Intuition through the `experience.attested` outbox event.
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { and, count, eq, gt, inArray, isNull, ne, type SQL } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull, ne, not, or, type SQL } from "drizzle-orm";
 import type {
   MissionApplicationResponse,
   MissionResponse,
@@ -16,6 +16,7 @@ import type {
 } from "@allaboard/types";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
+import { verifySession } from "../auth/session.js";
 import type { AppDatabase } from "../db/client.js";
 import {
   experienceCertifications,
@@ -30,6 +31,13 @@ import {
   resolveAuthenticatedUser,
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
+import {
+  markMissionAnswersSeen,
+  unseenMissionAnswers,
+  waitsForAuthor,
+} from "../lib/mission-counts.js";
+import { loadMissionProofs } from "../lib/mission-proofs.js";
+import { endedMission, liveMission, missionHasEnded } from "../lib/mission-state.js";
 import {
   loadApplications,
   loadMission,
@@ -47,6 +55,8 @@ import {
   updateMissionBodySchema,
   validateMissionApplicationBodySchema,
 } from "../lib/schemas.js";
+import { canSendWith, loadBlockState } from "../services/chat-safety.js";
+import { notifyMission } from "../services/mission-push.js";
 import {
   contentShouldBeFlagged,
   moderationContentFromFields,
@@ -90,6 +100,12 @@ async function findMission(db: AppDatabase, id: string): Promise<MissionRow | nu
   if (!isUuid(id)) return null;
   const [row] = await db.select().from(missions).where(eq(missions.id, id)).limit(1);
   return row ?? null;
+}
+
+/** A hidden mission is unknown to everyone but its author and admins. */
+function canSee(mission: MissionRow, viewer: AuthenticatedUser | null): boolean {
+  if (!mission.hiddenAt) return true;
+  return viewer !== null && (viewer.id === mission.authorId || viewer.role === "admin");
 }
 
 async function findApplication(
@@ -198,7 +214,7 @@ export function registerMissionRoutes(
       if (!viewer) return;
       const query = request.query as Record<string, unknown>;
 
-      const conditions: SQL[] = [];
+      const conditions: SQL[] = [isNull(missions.hiddenAt)];
       if (
         query.kind === "personal_project" ||
         query.kind === "freelance" ||
@@ -209,14 +225,13 @@ export function registerMissionRoutes(
       // Default: what can still be joined or is running.
       if (query.status === "all") {
         conditions.push(ne(missions.status, "cancelled"));
-      } else if (
-        query.status === "open" ||
-        query.status === "in_progress" ||
-        query.status === "completed"
-      ) {
+      } else if (query.status === "completed") {
+        // Over in fact, even when the author did not close it.
+        conditions.push(or(eq(missions.status, "completed"), and(liveMission(), endedMission()))!);
+      } else if (query.status === "open" || query.status === "in_progress") {
         conditions.push(eq(missions.status, query.status));
       } else {
-        conditions.push(inArray(missions.status, ["open", "in_progress"]));
+        conditions.push(liveMission(), not(endedMission()));
       }
       if (typeof query.skill === "string" && query.skill.trim()) {
         const skill = query.skill.trim();
@@ -241,16 +256,29 @@ export function registerMissionRoutes(
     },
   );
 
+  // Public (slice 3): `/m/<id>` on Intuition must resolve for anyone. A valid
+  // session adds the viewer's own application.
   app.get(
     "/missions/:id",
-    { preHandler: [app.authenticate] },
     async (request, reply): Promise<MissionResponse | void> => {
-      const viewer = await viewerOrReply(request, reply);
-      if (!viewer) return;
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const viewer = (await verifySession(request, db)) ? await resolveViewer(db, request) : null;
       const { id } = request.params as { id: string };
-      const item = isUuid(id) ? await loadMission(db!, id, viewer.id) : null;
+      const mission = await findMission(db, id);
+      const item =
+        mission && canSee(mission, viewer) ? await loadMission(db, id, viewer?.id) : null;
       if (!item) {
         return reply.code(404).send({ error: "mission_not_found" });
+      }
+      // Slice 4: before applying, a member reads what the author will see.
+      const applied = item.viewerApplication && item.viewerApplication.status !== "withdrawn";
+      if (viewer && viewer.id !== item.author.id && item.applicationsOpen && !applied) {
+        const [viewerProofs] = await loadMissionProofs(db, [
+          { missionId: item.id, memberId: viewer.id, skills: item.skills },
+        ]);
+        return { item: { ...item, viewerProofs: viewerProofs! } };
       }
       return { item };
     },
@@ -430,14 +458,23 @@ export function registerMissionRoutes(
       if (!viewer) return;
       const { id } = request.params as { id: string };
       const mission = await findMission(db!, id);
-      if (!mission) {
+      if (!mission || !canSee(mission, viewer)) {
         return reply.code(404).send({ error: "mission_not_found" });
       }
       if (mission.authorId === viewer.id) {
         return reply.code(400).send({ error: "own_mission" });
       }
-      if (mission.status !== "open") {
+      if (mission.status !== "open" || mission.hiddenAt) {
         return reply.code(409).send({ error: "mission_not_open" });
+      }
+      if (missionHasEnded(mission.endsAt)) {
+        return reply.code(409).send({ error: "mission_ended" });
+      }
+      if ((await acceptedCount(db!, mission.id)) >= mission.places) {
+        return reply.code(409).send({ error: "mission_full" });
+      }
+      if (!canSendWith(await loadBlockState(db!, viewer.id, mission.authorId))) {
+        return reply.code(403).send({ error: "blocked" });
       }
       const parsed = createMissionApplicationBodySchema.safeParse(request.body);
       if (!parsed.success) {
@@ -493,6 +530,13 @@ export function registerMissionRoutes(
       }
 
       const [item] = await loadApplications(db!, eq(missionApplications.id, applicationId));
+      // Slice 6: web push. Never blocks the reply, never throws.
+      void notifyMission(db!, {
+        event: "application",
+        mission,
+        recipientId: mission.authorId,
+        actor: { id: viewer.id, name: item!.applicant.displayName },
+      });
       void reply.code(201);
       return { item: item! };
     },
@@ -564,6 +608,8 @@ export function registerMissionRoutes(
       if (application.status === "withdrawn") {
         return reply.code(409).send({ error: "application_withdrawn" });
       }
+      /** The same answer again is not news: no count, no push. */
+      const changed = application.status !== decision;
 
       try {
         await db!.transaction(async (tx) => {
@@ -571,6 +617,7 @@ export function registerMissionRoutes(
             if (CLOSED_STATUSES.includes(mission.status)) {
               throw new ConflictError("mission_closed");
             }
+            if (mission.hiddenAt) throw new ConflictError("mission_hidden");
             if (application.status !== "accepted") {
               // Lock the mission row so two accepts cannot both take the last place.
               await tx
@@ -604,6 +651,7 @@ export function registerMissionRoutes(
               .limit(1);
             if (validation) throw new ConflictError("already_validated");
           }
+          if (!changed) return;
           await tx
             .update(missionApplications)
             .set({ status: decision, decidedAt: new Date(), updatedAt: new Date() })
@@ -616,6 +664,14 @@ export function registerMissionRoutes(
         throw error;
       }
 
+      if (changed) {
+        void notifyMission(db!, {
+          event: "answer",
+          mission,
+          recipientId: application.applicantId,
+          actor: { id: viewer.id, name: "" },
+        });
+      }
       const [item] = await loadApplications(db!, eq(missionApplications.id, application.id));
       return { item: item! };
     },
@@ -652,6 +708,16 @@ export function registerMissionRoutes(
         .where(eq(missionApplications.id, application.id));
 
       const [item] = await loadApplications(db!, eq(missionApplications.id, application.id));
+      const { deliverableUrl } = parsed.data;
+      const mission = await findMission(db!, application.missionId);
+      if (mission && deliverableUrl && deliverableUrl !== application.deliverableUrl) {
+        void notifyMission(db!, {
+          event: "deliverable",
+          mission,
+          recipientId: mission.authorId,
+          actor: { id: viewer.id, name: item!.applicant.displayName },
+        });
+      }
       return { item: item! };
     },
   );
@@ -683,6 +749,9 @@ export function registerMissionRoutes(
       }
       if (application.status !== "accepted") {
         return reply.code(409).send({ error: "application_not_accepted" });
+      }
+      if (mission.hiddenAt) {
+        return reply.code(409).send({ error: "mission_hidden" });
       }
       // Decided 2026-11-24: a cancelled mission still validates delivered work.
       if (mission.status === "cancelled" && !application.deliverableUrl) {
@@ -787,6 +856,12 @@ export function registerMissionRoutes(
         throw error;
       }
 
+      void notifyMission(db!, {
+        event: "validated",
+        mission,
+        recipientId: application.applicantId,
+        actor: { id: viewer.id, name: "" },
+      });
       const [item] = await loadApplications(db!, eq(missionApplications.id, application.id));
       void reply.code(201);
       return { item: item! };
@@ -827,6 +902,37 @@ export function registerMissionRoutes(
     },
   );
 
+  /** An admin hides a mission, or shows it again (slice 2). Doing it twice changes nothing. */
+  for (const [method, hidden] of [
+    ["PUT", true],
+    ["DELETE", false],
+  ] as const) {
+    app.route({
+      method,
+      url: "/admin/missions/:id/hidden",
+      preHandler: [app.authenticate],
+      handler: async (request, reply) => {
+        const viewer = await viewerOrReply(request, reply);
+        if (!viewer) return;
+        if (viewer.role !== "admin") {
+          return reply.code(403).send({ error: "forbidden" });
+        }
+        const { id } = request.params as { id: string };
+        const mission = await findMission(db!, id);
+        if (!mission) {
+          return reply.code(404).send({ error: "mission_not_found" });
+        }
+        if (Boolean(mission.hiddenAt) !== hidden) {
+          await db!
+            .update(missions)
+            .set({ hiddenAt: hidden ? new Date() : null, hiddenBy: hidden ? viewer.id : null })
+            .where(eq(missions.id, mission.id));
+        }
+        return reply.code(204).send();
+      },
+    });
+  }
+
   /** Dashboard board of a mission author: every mission with its applications. */
   app.get(
     "/me/missions",
@@ -852,12 +958,35 @@ export function registerMissionRoutes(
               )!,
             )
           : [];
-      return {
-        items: items.map((mission) => ({
-          mission,
-          applications: applications.filter((a) => a.missionId === mission.id),
+      // Slice 4: proofs help to choose, so only while there is a choice to make.
+      const live = new Map(
+        items
+          .filter((mission) => mission.status === "open" || mission.status === "in_progress")
+          .map((mission) => [mission.id, mission]),
+      );
+      const judged = applications.filter((a) => live.has(a.missionId));
+      const proofs = await loadMissionProofs(
+        db!,
+        judged.map((a) => ({
+          missionId: a.missionId,
+          memberId: a.applicant.id,
+          skills: live.get(a.missionId)!.skills,
         })),
-      };
+      );
+      const proofsOf = new Map(judged.map((a, index) => [a.id, proofs[index]!]));
+      const board = items.map((mission) => ({
+        mission,
+        applications: applications
+          .filter((a) => a.missionId === mission.id)
+          .map((a) => {
+            const found = proofsOf.get(a.id);
+            return found ? { ...a, proofs: found } : a;
+          }),
+      }));
+      // Slice 5: what waits for the author first, then by date.
+      const waiting = board.filter((one) => waitsForAuthor(one.mission, one.applications));
+      const rest = board.filter((one) => !waiting.includes(one));
+      return { items: [...waiting, ...rest] };
     },
   );
 
@@ -876,24 +1005,40 @@ export function registerMissionRoutes(
       const missionsById = new Map(
         (
           await loadMissions(db!, {
-            where: inArray(
-              missions.id,
-              applications.map((a) => a.missionId),
+            where: and(
+              inArray(
+                missions.id,
+                applications.map((a) => a.missionId),
+              ),
+              isNull(missions.hiddenAt),
             ),
             viewerId: viewer.id,
             limit: 500,
           })
         ).map((m) => [m.id, m]),
       );
+      const unseen = await unseenMissionAnswers(db!, viewer.id);
       return {
         items: applications
           .filter((application) => missionsById.has(application.missionId))
           .reverse()
           .map((application) => ({
             mission: missionsById.get(application.missionId)!,
-            application,
+            application:
+              unseen.has(application.id) ? { ...application, unseen: true as const } : application,
           })),
       };
+    },
+  );
+
+  app.post(
+    "/me/mission-applications/seen",
+    { preHandler: [app.authenticate] },
+    async (request, reply) => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      await markMissionAnswersSeen(db!, viewer.id);
+      return reply.code(204).send();
     },
   );
 

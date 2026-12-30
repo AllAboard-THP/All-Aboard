@@ -35,7 +35,7 @@ function BellIcon({ off }: { off?: boolean }) {
   );
 }
 
-/** #241 lot 3 — turn chat notifications on or off for this browser. */
+/** Turns the notifications of messages (#241 lot 3) and missions on or off for this browser. */
 export function PushToggle() {
   const t = useTranslations("messages");
   const [state, setState] = useState<State>("hidden");

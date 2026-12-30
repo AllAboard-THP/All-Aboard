@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.42.0
+  version: 0.49.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -303,7 +303,9 @@ paths:
       summary: Démarre le flux OAuth Google (redirect)
       responses:
         "302":
-          description: Redirect vers Google OAuth
+          description: >
+            Redirect vers Google OAuth. Sets the cookie `google_oauth` (10 minutes),
+            which the callback needs to open a session.
         "503":
           description: OAuth non configuré
           content:
@@ -329,7 +331,57 @@ paths:
             type: string
       responses:
         "302":
-          description: Redirect vers WEB_APP_URL (/onboarding ou /feed) avec Set-Cookie
+          description: >
+            Sign-in: `/onboarding` or `/feed` with Set-Cookie;
+            `/login?auth_error=google_account_exists` without a session when the
+            address is on an account that never proved it; `/?auth_error=oauth_failed`
+            otherwise, including when the cookie `google_oauth` of the browser that
+            started the sign-in is missing or different. Connection from the profile:
+            `/profile?google=` with `linked`, `denied`, `already_linked` or `failed`;
+            it needs the session that left.
+        "503":
+          description: "`oauth_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/google:
+    get:
+      operationId: getMyGoogleAccount
+      tags: [auth]
+      summary: Google account that signs in to the account of the member
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The account, and whether the server has Google sign-in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleAccountResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/google/connect:
+    get:
+      operationId: connectGoogle
+      tags: [auth]
+      summary: Leave for Google, to link it to the account of the member
+      description: Google sends the person back to `/auth/google/callback`, as for a sign-in.
+      security:
+        - bearerAuth: []
+      responses:
+        "302":
+          description: To Google
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: "`oauth_not_configured`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /auth/me:
     get:
@@ -1772,8 +1824,9 @@ paths:
       tags: [me]
       summary: Compteurs de la barre latérale (JWT)
       description: >-
-        Messages non lus, demandes d'aide ayant reçu une réponse et invitations
-        à contribuer, calculés par des requêtes COUNT, sans charger les listes.
+        Messages non lus, demandes de message en attente, demandes d'aide ayant
+        reçu une réponse et invitations à contribuer, calculés par des requêtes
+        COUNT, sans charger les listes.
       security:
         - bearerAuth: []
       responses:
@@ -2330,8 +2383,19 @@ paths:
       operationId: listConversations
       tags: [conversations]
       summary: Boîte de réception (conversations récentes)
+      description: >
+        Accepted conversations, and the message requests that wait for the
+        viewer (`requestState: pending`). Requests they ignored are only listed
+        with `requests=ignored`. Spec: Docs/product/connections.md.
       security:
         - bearerAuth: []
+      parameters:
+        - name: requests
+          in: query
+          description: "`ignored`: only the message requests the viewer set aside"
+          schema:
+            type: string
+            enum: [ignored]
       responses:
         "200":
           description: Liste inbox
@@ -2680,7 +2744,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/CreateMessageResponse"
         "400":
-          description: "Corps invalide, ou `invalid_reply_to` (#241) : le message cité n'est pas dans cette conversation"
+          description: >
+            Corps invalide, ou `invalid_reply_to` (#241) : le message cité n'est
+            pas dans cette conversation. For a message request: `request_text_only`
+            (attachment), `request_too_long` (more than 500 characters)
           content:
             application/json:
               schema:
@@ -2698,13 +2765,101 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: "`forbidden` (non participant) ou `blocked` (#241) : un blocage existe entre les participants"
+          description: >
+            `forbidden` (non participant) ou `blocked` (#241) : un blocage existe
+            entre les participants. `request_pending`: the viewer's message request
+            waits for an answer, one message is allowed
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: "`conversation_not_found`: the id is not a UUID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`: 10 message requests in 24 hours"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Base indisponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /conversations/{id}/request:
+    patch:
+      operationId: updateConversationRequest
+      tags: [conversations]
+      summary: Accept a message request, or set it aside
+      description: >
+        For its recipient. Accepting moves the conversation to the inbox and
+        pushes `conversation.request_accepted` on the conversation WebSocket.
+        Ignoring tells the sender nothing; an ignored request can still be
+        accepted. Replying accepts too. Spec: Docs/product/connections.md.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [accepted, ignored]
+      responses:
+        "200":
+          description: The new state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requestState]
+                properties:
+                  requestState:
+                    $ref: "#/components/schemas/ConversationRequestState"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: JWT absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden`: not a participant. `blocked`: accepting while a block holds"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found`: the id is not a UUID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`request_not_pending`: nothing to accept or to ignore"
           content:
             application/json:
               schema:
@@ -3598,7 +3753,9 @@ paths:
         `conversation.read` (a participant's read marker, for "Seen") and
         `conversation.typing`. The client may send `{"type":"typing"}`: it is
         relayed to the other participant at most every 3 s, never stored, and
-        dropped while a block holds; other frames are ignored.
+        dropped while a block holds or a message request waits; other frames are
+        ignored. Since 0.49.0: `conversation.request_accepted`
+        (`{ type, conversationId }`), when the recipient accepts a request.
         Clients ignore unknown `type` values.
         Fermeture : `4401` non authentifié, `4403` non participant, `4503` base indisponible.
         Since 0.30.0: `1011` `internal_error` on an unexpected error, with the details in the server log only.
@@ -4402,7 +4559,7 @@ paths:
             $ref: "#/components/schemas/MissionKind"
         - name: status
           in: query
-          description: "Par défaut `open` et `in_progress`. `all` = tout sauf `cancelled`."
+          description: "Par défaut `open` et `in_progress`, dernier jour non passé. `completed` ajoute celles dont la date de fin est passée. `all` = tout sauf `cancelled`. Une mission masquée n'est jamais listée."
           schema:
             type: string
             enum: [open, in_progress, completed, all]
@@ -4481,9 +4638,11 @@ paths:
     get:
       operationId: getMission
       tags: [missions]
-      summary: Détail d'une mission (avec la candidature de la personne connectée)
-      security:
-        - bearerAuth: []
+      summary: Détail d'une mission, public
+      description: |
+        Lisible sans session : `/m/<id>` sur Intuition doit s'ouvrir pour tout le monde. Une session valide
+        ajoute la candidature de la personne connectée ; un jeton invalide est ignoré. Aucun candidat ni
+        participant n'est nommé.
       responses:
         "200":
           description: Mission
@@ -4491,10 +4650,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MissionResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     patch:
       operationId: updateMission
       tags: [missions]
@@ -4576,7 +4735,9 @@ paths:
       operationId: applyToMission
       tags: [missions]
       summary: Candidater (toute personne connectée sauf l'auteur)
-      description: Mission `open` uniquement. Une candidature retirée peut être renvoyée (elle redevient `pending`).
+      description: |
+        Mission `open`, avec une place libre et un dernier jour non passé (jours de Paris, le dernier compte en entier).
+        Une candidature retirée peut être renvoyée (elle redevient `pending`).
       security:
         - bearerAuth: []
       requestBody:
@@ -4600,10 +4761,16 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`blocked` — un blocage entre le membre et l'auteur"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_not_open` ou `already_applied`"
+          description: "`mission_not_open`, `mission_full`, `mission_ended` ou `already_applied`"
           content:
             application/json:
               schema:
@@ -4717,7 +4884,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_full`, `mission_closed`, `application_withdrawn` ou `already_validated`"
+          description: "`mission_full`, `mission_closed`, `mission_hidden`, `application_withdrawn` ou `already_validated`"
           content:
             application/json:
               schema:
@@ -4763,7 +4930,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`application_not_accepted`, `mission_cancelled` ou `already_validated`"
+          description: "`application_not_accepted`, `mission_cancelled`, `mission_hidden` ou `already_validated`"
           content:
             application/json:
               schema:
@@ -4806,6 +4973,43 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /admin/missions/{id}/hidden:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+    put:
+      operationId: hideMission
+      tags: [missions]
+      summary: Masquer une mission (admin)
+      description: |
+        404 pour tous sauf son auteur et les admins, absente des listes, ni candidature ni validation.
+        Les validations déjà données restent. Le refaire ne change rien.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Mission masquée
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: showMission
+      tags: [missions]
+      summary: Rendre une mission visible (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Mission visible
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /me/missions:
     get:
       operationId: listMyMissions
@@ -4815,7 +5019,7 @@ paths:
         - bearerAuth: []
       responses:
         "200":
-          description: Missions de l'auteur, plus récentes d'abord
+          description: Missions de l'auteur. D'abord celles où quelque chose l'attend, puis les plus récentes
           content:
             application/json:
               schema:
@@ -4837,6 +5041,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MyMissionApplicationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/mission-applications/seen:
+    post:
+      operationId: markMissionAnswersSeen
+      tags: [missions]
+      summary: Marquer comme lues les réponses à mes candidatures
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Réponses lues
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -6443,7 +6660,7 @@ components:
           type: string
         authorId:
           type: string
-          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
+          description: Author's user id. An old row without a known account gives a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid
@@ -6568,7 +6785,7 @@ components:
           type: string
         authorId:
           type: string
-          description: Author's user id. Old rows may give a short name (`bob`) instead. Never an email address.
+          description: Author's user id. An old row without a known account gives a short name (`bob`) instead. Never an email address.
         authorProfileId:
           type: string
           format: uuid
@@ -7097,10 +7314,19 @@ components:
         - projectInvitations
         - projectApplications
         - projectAnswers
+        - missionApplications
+        - missionDeliverables
+        - missionAnswers
+        - messageRequests
       properties:
         unreadMessages:
           type: integer
           minimum: 0
+          description: In the inbox. Message requests are not counted
+        messageRequests:
+          type: integer
+          minimum: 0
+          description: Message requests the viewer has neither accepted nor ignored
         answeredHelpRequests:
           type: integer
           minimum: 0
@@ -7116,6 +7342,18 @@ components:
           type: integer
           minimum: 0
           description: Answers to the viewer's own applications, not seen yet
+        missionApplications:
+          type: integer
+          minimum: 0
+          description: Applications to the viewer's missions they can still accept
+        missionDeliverables:
+          type: integer
+          minimum: 0
+          description: Deliverables on the viewer's missions, not validated yet
+        missionAnswers:
+          type: integer
+          minimum: 0
+          description: Answers and validations on the viewer's applications to missions, not seen yet
 
     LoginBody:
       type: object
@@ -7525,6 +7763,9 @@ components:
           type: boolean
         notifyOnMessage:
           type: boolean
+        notifyOnMission:
+          type: boolean
+          description: Notifications push des missions (tranche 6)
         certificationTags:
           type: array
           items:
@@ -7610,6 +7851,9 @@ components:
           type: boolean
         notifyOnMessage:
           type: boolean
+        notifyOnMission:
+          type: boolean
+          description: Notifications push des missions (tranche 6)
         certificationTags:
           type: array
           items:
@@ -7646,6 +7890,9 @@ components:
           type: boolean
         notifyOnMessage:
           type: boolean
+        notifyOnMission:
+          type: boolean
+          description: Notifications push des missions (tranche 6)
         subjectIds:
           type: array
           items:
@@ -7836,6 +8083,33 @@ components:
           items:
             $ref: "#/components/schemas/ChatMessageReaction"
 
+    ConversationRequestState:
+      type: string
+      enum: [accepted, pending, ignored]
+      description: >
+        The viewer's answer to a conversation someone else started. The sender
+        always reads `accepted`, and never learns that a request was read or ignored
+
+    SharedContext:
+      type: object
+      description: >
+        On a pending or ignored request: the most telling thing the two members
+        share, computed on read. For its recipient only
+      required: [kind, id, title]
+      properties:
+        kind:
+          type: string
+          enum: [project, mission, help]
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        answeredBy:
+          type: string
+          enum: [me, them]
+          description: "`help` only: who answered the other's help request"
+
     ConversationInboxItem:
       type: object
       required: [id, updatedAt, otherParticipant, unreadCount]
@@ -7860,7 +8134,18 @@ components:
           description: "#241. The viewer blocked the other participant"
         canSend:
           type: boolean
-          description: "#241. False while a block holds in either direction"
+          description: "#241. False while a block holds in either direction, or while the viewer's request waits (see `sendBlocker`)"
+        requestState:
+          $ref: "#/components/schemas/ConversationRequestState"
+        context:
+          $ref: "#/components/schemas/SharedContext"
+        sendBlocker:
+          type: string
+          enum: [blocked, request_pending]
+          description: Why `canSend` is false
+        nextMessageIsRequest:
+          type: boolean
+          description: "The viewer's next message waits as a request: text only, 500 characters at most"
 
     ConversationsListResponse:
       type: object
@@ -7924,7 +8209,18 @@ components:
           description: "#241. The viewer blocked the other participant"
         canSend:
           type: boolean
-          description: "#241. False while a block holds in either direction"
+          description: "#241. False while a block holds in either direction, or while the viewer's request waits (see `sendBlocker`)"
+        requestState:
+          $ref: "#/components/schemas/ConversationRequestState"
+        context:
+          $ref: "#/components/schemas/SharedContext"
+        sendBlocker:
+          type: string
+          enum: [blocked, request_pending]
+          description: Why `canSend` is false
+        nextMessageIsRequest:
+          type: boolean
+          description: "The viewer's next message waits as a request: text only, 500 characters at most"
         peerLastReadAt:
           type: string
           format: date-time
@@ -8566,6 +8862,23 @@ components:
         reason:
           type: string
           enum: [repository_missing, no_commits, fork_without_commits, account_missing]
+
+    GoogleAccountResponse:
+      type: object
+      required: [configured, account]
+      properties:
+        configured:
+          type: boolean
+          description: False when the server has no Google sign-in
+        account:
+          type: [object, "null"]
+          required: [email, linkedAt]
+          properties:
+            email:
+              type: [string, "null"]
+            linkedAt:
+              type: string
+              format: date-time
 
     GithubAccountResponse:
       type: object
@@ -9413,7 +9726,7 @@ components:
 
     Mission:
       type: object
-      required: [id, kind, title, description, places, acceptedCount, applicationCount, status, skills, author, createdAt, updatedAt]
+      required: [id, kind, title, description, places, acceptedCount, status, applicationsOpen, skills, author, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -9437,7 +9750,7 @@ components:
           type: integer
         applicationCount:
           type: integer
-          description: Candidatures non retirées
+          description: Candidatures non retirées. Pour l'auteur de la mission seulement.
         startsAt:
           type: string
           format: date-time
@@ -9446,6 +9759,17 @@ components:
           format: date-time
         status:
           $ref: "#/components/schemas/MissionStatus"
+        applicationsOpen:
+          type: boolean
+          description: Calculé à la lecture (statut, places, date de fin, modération)
+        applicationsClosedReason:
+          type: string
+          enum: [started, closed, full, ended]
+          description: Absent quand `applicationsOpen` est vrai
+        hidden:
+          type: boolean
+          enum: [true]
+          description: Masquée par la modération. Lisible par son auteur et les admins seulement.
         skills:
           type: array
           items:
@@ -9468,6 +9792,89 @@ components:
               format: uuid
             status:
               $ref: "#/components/schemas/MissionApplicationStatus"
+        viewerProofs:
+          description: Sur `GET /missions/{id}`, pour un membre qui peut candidater — ce que l'auteur verra
+          allOf:
+            - $ref: "#/components/schemas/MissionProofs"
+
+    MissionProofs:
+      type: object
+      description: |
+        Ce que le profil public montre déjà, pour les compétences demandées (tranche 4). Des faits, jamais
+        de note ni de classement : les sources ne sont pas additionnées.
+      required: [skills, skillsWithPeers, peers, missions, projects]
+      properties:
+        skills:
+          type: array
+          description: Une ligne par compétence demandée
+          items:
+            type: object
+            required: [skill, peers, projectVoters, missions]
+            properties:
+              skill:
+                $ref: "#/components/schemas/Skill"
+              peers:
+                type: integer
+                description: "+1 de pairs actifs"
+              projectVoters:
+                type: integer
+                description: Membres distincts qui la soutiennent via ses projets
+              missions:
+                type: integer
+                description: Missions validées qui la demandaient
+        skillsWithPeers:
+          type: integer
+        peers:
+          type: integer
+          description: Personnes distinctes derrière les +1 de pairs
+        missions:
+          type: object
+          required: [total, latest]
+          properties:
+            total:
+              type: integer
+            latest:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                description: Une mission masquée par la modération n'a ni `id` ni `title`.
+                required: [author, validatedAt]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  hidden:
+                    type: boolean
+                    enum: [true]
+                  author:
+                    $ref: "#/components/schemas/MissionPerson"
+                  validatedAt:
+                    type: string
+                    format: date-time
+        projects:
+          type: object
+          description: Projets avec une compétence demandée, ou tous si la mission n'en demande aucune
+          required: [total, best]
+          properties:
+            total:
+              type: integer
+            best:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                required: [id, title]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  repoProof:
+                    $ref: "#/components/schemas/RepoProof"
 
     MissionsResponse:
       type: object
@@ -9624,6 +10031,14 @@ components:
           format: date-time
         validation:
           $ref: "#/components/schemas/MissionValidation"
+        unseen:
+          type: boolean
+          enum: [true]
+          description: Sur `GET /me/mission-applications` — une réponse ou une validation pas encore lue
+        proofs:
+          description: Sur `GET /me/missions` seulement, tant que la mission est `open` ou `in_progress`
+          allOf:
+            - $ref: "#/components/schemas/MissionProofs"
 
     MissionApplicationResponse:
       type: object
@@ -9705,7 +10120,8 @@ components:
           format: uuid
         mission:
           type: object
-          required: [id, kind, title]
+          description: Une mission masquée par la modération n'a ni `id` ni `title`.
+          required: [kind]
           properties:
             id:
               type: string
@@ -9714,6 +10130,9 @@ components:
               $ref: "#/components/schemas/MissionKind"
             title:
               type: string
+            hidden:
+              type: boolean
+              enum: [true]
         attester:
           $ref: "#/components/schemas/MissionPerson"
         comment:

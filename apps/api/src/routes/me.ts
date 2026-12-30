@@ -4,7 +4,6 @@ import type { AppDatabase } from "../db/client.js";
 import {
   getJwtUser,
   resolveAuthenticatedUser,
-  userAuthorIdKeys,
 } from "../lib/auth-helpers.js";
 import {
   countAnsweredHelpRequestsForAuthor,
@@ -12,8 +11,14 @@ import {
   fetchHelpRequestsForAuthor,
 } from "../lib/help-request-query.js";
 import { countUnseenAnswers, countWaitingApplications } from "../lib/project-spots.js";
+import {
+  countMissionApplicationsToAnswer,
+  countMissionDeliverables,
+  unseenMissionAnswers,
+} from "../lib/mission-counts.js";
 import { countInvitations } from "../lib/project-team.js";
 import { countUnreadMessagesForUser } from "../services/conversations.js";
+import { countMessageRequests } from "../services/message-requests.js";
 
 export function registerMeRoutes(
   app: FastifyInstance,
@@ -37,7 +42,7 @@ export function registerMeRoutes(
       }
       const items = await fetchHelpRequestsForAuthor(
         db,
-        userAuthorIdKeys(authUser),
+        authUser.id,
       );
       return { items };
     },
@@ -65,12 +70,20 @@ export function registerMeRoutes(
         projectInvitations,
         projectApplications,
         projectAnswers,
+        missionApplications,
+        missionDeliverables,
+        missionAnswers,
+        messageRequests,
       ] = await Promise.all([
         countUnreadMessagesForUser(db, authUser.id),
-        countAnsweredHelpRequestsForAuthor(db, userAuthorIdKeys(authUser)),
+        countAnsweredHelpRequestsForAuthor(db, authUser.id),
         countInvitations(db, authUser.id),
         countWaitingApplications(db, authUser.id),
         countUnseenAnswers(db, authUser.id),
+        countMissionApplicationsToAnswer(db, authUser.id),
+        countMissionDeliverables(db, authUser.id),
+        unseenMissionAnswers(db, authUser.id).then((ids) => ids.size),
+        countMessageRequests(db, authUser.id),
       ]);
       return {
         unreadMessages,
@@ -78,6 +91,10 @@ export function registerMeRoutes(
         projectInvitations,
         projectApplications,
         projectAnswers,
+        missionApplications,
+        missionDeliverables,
+        missionAnswers,
+        messageRequests,
       };
     },
   );
@@ -100,7 +117,7 @@ export function registerMeRoutes(
       }
       const items = await fetchBookmarkedHelpRequests(
         db,
-        userAuthorIdKeys(authUser),
+        authUser.id,
       );
       return { items };
     },

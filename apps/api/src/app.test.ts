@@ -32,6 +32,7 @@ import {
 import { processPendingSummaryEvents } from "./services/ai-summary-worker";
 import { isOpenApiDocsEnabled } from "./openapi";
 import { MESSAGE_AUDIO_MAX_BYTES } from "./services/message-media-upload-rules.js";
+import { openConversation } from "./test/open-conversation.js";
 
 function buildMultipartMessagePayload(
   fields: Record<string, string>,
@@ -1542,7 +1543,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         .returning({ id: users.id });
       await db.insert(helpRequests).values([
         { title: "answered", authorId: author!.id, responsesCount: 2 },
-        { title: "answered too", authorId: email, responsesCount: 1 },
+        { title: "answered too", authorId: author!.id, responsesCount: 1 },
+        // An address is no proof of who wrote the row.
+        { title: "signed with an address", authorId: email, responsesCount: 1 },
         { title: "unanswered", authorId: author!.id, responsesCount: 0 },
       ]);
 
@@ -1559,6 +1562,10 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         projectInvitations: 0,
         projectApplications: 0,
         projectAnswers: 0,
+        missionApplications: 0,
+        missionDeliverables: 0,
+        missionAnswers: 0,
+        messageRequests: 0,
       });
 
       const anonymous = await app.inject({ method: "GET", url: "/me/badges" });
@@ -1986,6 +1993,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         item: { id: string; otherParticipant: { id: string; displayName: string } };
       };
       expect(conv.item.otherParticipant.id).toBe(aliceId);
+      await openConversation(db, conv.item.id);
 
       const msgRes = await app.inject({
         method: "POST",
@@ -2058,6 +2066,10 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         projectInvitations: 0,
         projectApplications: 0,
         projectAnswers: 0,
+        missionApplications: 0,
+        missionDeliverables: 0,
+        missionAnswers: 0,
+        messageRequests: 0,
       });
 
       const readRes = await app.inject({
@@ -2105,6 +2117,10 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         projectInvitations: 0,
         projectApplications: 0,
         projectAnswers: 0,
+        missionApplications: 0,
+        missionDeliverables: 0,
+        missionAnswers: 0,
+        messageRequests: 0,
       });
 
       const historyRes = await app.inject({
@@ -2161,6 +2177,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         const conv = JSON.parse(createConvRes.payload) as {
           item: { id: string };
         };
+        await openConversation(db, conv.item.id);
 
         const audioPayload = buildMultipartMessagePayload(
           {
@@ -2289,6 +2306,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         const conv = JSON.parse(createConvRes.payload) as {
           item: { id: string };
         };
+        await openConversation(db, conv.item.id);
 
         const oversizePayload = buildMultipartMessagePayload(
           {
@@ -2800,8 +2818,8 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
 
       expect(inputs.find((input) => input.title === title)?.responses).toEqual([
         { authorName: "Alice Mentor", body: "Reply by user id" },
-        { authorName: "Alice Mentor", body: "Reply by email" },
-        { authorName: "Bob Dev", body: "Reply by short name" },
+        { authorName: "Alice", body: "Reply by email" },
+        { authorName: "Bob", body: "Reply by short name" },
         { authorName: "Grace Hopper", body: "Reply by unknown email" },
         { authorName: "Membre", body: "Reply by unknown id" },
       ]);

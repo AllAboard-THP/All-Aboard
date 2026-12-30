@@ -15,6 +15,7 @@ import type {
   ChatMessageAttachment,
   ConversationInboxItem,
   ConversationParticipantSummary,
+  ConversationRequestFields,
   ConversationsListResponse,
   ConversationSummary,
   CreateConversationResponse,
@@ -28,6 +29,7 @@ import type {
   MentorDashboardResponse,
   MentorFeedItem,
   MentorFeedResponse,
+  Mission,
   MissionResponse,
   Project,
   MyProjectApplicationsResponse,
@@ -49,6 +51,7 @@ import type {
   ResourcesListResponse,
   Response,
   SkillsResponse,
+  SharedContext,
   Subject,
   SubjectRequestStatus,
   SubjectSummary,
@@ -277,6 +280,9 @@ export function parseAuthMeResponse(data: unknown): AuthMeResponse {
   }
   if (typeof o.notifyOnMessage === "boolean") {
     result.notifyOnMessage = o.notifyOnMessage;
+  }
+  if (typeof o.notifyOnMission === "boolean") {
+    result.notifyOnMission = o.notifyOnMission;
   }
   if (
     Array.isArray(o.certificationTags) &&
@@ -746,6 +752,32 @@ export function parseCreateConversationResponse(
   return { item: o.item };
 }
 
+function parseSharedContext(value: unknown): SharedContext | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { kind, id, title, answeredBy } = value as Record<string, unknown>;
+  if (typeof id !== "string" || typeof title !== "string") return null;
+  if (kind === "project" || kind === "mission") return { kind, id, title };
+  if (kind === "help" && (answeredBy === "me" || answeredBy === "them")) {
+    return { kind, id, title, answeredBy };
+  }
+  return null;
+}
+
+/** Message request fields (connections.md, slice 1). Missing on an older API. */
+function parseRequestFields(o: Record<string, unknown>): ConversationRequestFields {
+  const context = parseSharedContext(o.context);
+  return {
+    ...(o.requestState === "accepted" || o.requestState === "pending" || o.requestState === "ignored" ?
+      { requestState: o.requestState }
+    : {}),
+    ...(o.sendBlocker === "blocked" || o.sendBlocker === "request_pending" ?
+      { sendBlocker: o.sendBlocker }
+    : {}),
+    ...(o.nextMessageIsRequest === true ? { nextMessageIsRequest: true } : {}),
+    ...(context ? { context } : {}),
+  };
+}
+
 export function parseMessagesListResponse(data: unknown): MessagesListResponse {
   if (typeof data !== "object" || data === null) {
     throw new Error("Invalid messages list: expected object");
@@ -774,6 +806,7 @@ export function parseMessagesListResponse(data: unknown): MessagesListResponse {
     // #241: block state toward the other participant.
     ...(typeof o.blockedByMe === "boolean" ? { blockedByMe: o.blockedByMe } : {}),
     ...(typeof o.canSend === "boolean" ? { canSend: o.canSend } : {}),
+    ...parseRequestFields(o),
     // #241 lot 2: "Seen".
     ...(typeof o.peerLastReadAt === "string" ? { peerLastReadAt: o.peerLastReadAt } : {}),
     // #241 lot 3: older or newer messages outside this window.
@@ -1253,22 +1286,22 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
   if (typeof json !== "object" || json === null) {
     throw new Error("Invalid badges payload");
   }
-  const {
-    unreadMessages,
-    answeredHelpRequests,
-    projectInvitations,
-    projectApplications,
-    projectAnswers,
-  } = json as Record<string, unknown>;
+  const { unreadMessages, answeredHelpRequests, ...rest } = json as Record<string, unknown>;
   if (typeof unreadMessages !== "number" || typeof answeredHelpRequests !== "number") {
     throw new Error("Invalid badges payload");
   }
+  // An API older than the site does not send the newest counts yet.
+  const count = (name: string) => (typeof rest[name] === "number" ? rest[name] : 0);
   return {
     unreadMessages,
     answeredHelpRequests,
-    projectInvitations: typeof projectInvitations === "number" ? projectInvitations : 0,
-    projectApplications: typeof projectApplications === "number" ? projectApplications : 0,
-    projectAnswers: typeof projectAnswers === "number" ? projectAnswers : 0,
+    projectInvitations: count("projectInvitations"),
+    projectApplications: count("projectApplications"),
+    projectAnswers: count("projectAnswers"),
+    missionApplications: count("missionApplications"),
+    missionDeliverables: count("missionDeliverables"),
+    missionAnswers: count("missionAnswers"),
+    messageRequests: count("messageRequests"),
   };
 }
 
@@ -1764,27 +1797,41 @@ function bearer(accessToken: string): RequestInit {
   };
 }
 
+/**
+ * The site and the API deploy separately, as for projects below: before slice 2
+ * the API says nothing about applications, and the status alone decides.
+ */
+function withMissionDefaults(mission: Mission): Mission {
+  return {
+    ...mission,
+    applicationsOpen: mission.applicationsOpen ?? mission.status === "open",
+  };
+}
+
 /** Missions list (`GET /missions`), with the query already built by the caller. */
-export function fetchMissions(
+export async function fetchMissions(
   accessToken: string,
   query: string,
 ): Promise<FetchJsonResult<MissionsResponse>> {
-  return fetchTypedJson<MissionsResponse>(
+  const result = await fetchTypedJson<MissionsResponse>(
     `${getApiBaseUrl()}/missions${query}`,
     bearer(accessToken),
     "Missions",
   );
+  return mapData(result, (data) => ({ items: data.items.map(withMissionDefaults) }));
 }
 
-export function fetchMission(
+/** Public (missions.md, slice 3). A session adds the viewer's own application. */
+export async function fetchMission(
   id: string,
-  accessToken: string,
+  accessToken?: string,
 ): Promise<FetchJsonResult<MissionResponse>> {
-  return fetchTypedJson<MissionResponse>(
+  const result = await fetchTypedJson<MissionResponse>(
     `${getApiBaseUrl()}/missions/${encodeURIComponent(id)}`,
-    bearer(accessToken),
+    accessToken ? bearer(accessToken) : { cache: "no-store" },
     "Mission",
   );
+  return mapData(result, (data) => ({ item: withMissionDefaults(data.item) }));
 }
 
 /** Dashboard board of a mission author (`GET /me/missions`). */

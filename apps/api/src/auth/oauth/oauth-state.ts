@@ -19,19 +19,43 @@ export function generatePkcePair(): PkcePair {
   return { codeVerifier, codeChallenge };
 }
 
+/**
+ * Who may come back with the state: the browser that started a sign-in, or the
+ * member who connects Google from their profile.
+ */
+export type OAuthStateOwner = { browserNonce: string } | { linkUserId: string };
+
 type OAuthStatePayload = {
   cv: string;
   n: string;
   exp: number;
+  /** Sign-in: hash of the nonce that the browser keeps in a cookie. */
+  bh?: string;
+  /** Connection from the profile: the member. */
+  uid?: string;
 };
 
-const STATE_TTL_MS = 10 * 60 * 1000;
+export const STATE_TTL_SECONDS = 10 * 60;
 
-export function createOAuthState(codeVerifier: string): string {
+export function createBrowserNonce(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+function hashNonce(nonce: string): Buffer {
+  return createHash("sha256").update(nonce).digest();
+}
+
+export function createOAuthState(
+  codeVerifier: string,
+  owner: OAuthStateOwner,
+): string {
   const payload: OAuthStatePayload = {
     cv: codeVerifier,
     n: randomBytes(16).toString("base64url"),
-    exp: Date.now() + STATE_TTL_MS,
+    exp: Date.now() + STATE_TTL_SECONDS * 1000,
+    ...("linkUserId" in owner
+      ? { uid: owner.linkUserId }
+      : { bh: hashNonce(owner.browserNonce).toString("base64url") }),
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = createHmac("sha256", jwtSecret())
@@ -40,9 +64,13 @@ export function createOAuthState(codeVerifier: string): string {
   return `${encoded}.${sig}`;
 }
 
-export function parseOAuthState(
-  state: string,
-): { codeVerifier: string } | null {
+export type ParsedOAuthState = {
+  codeVerifier: string;
+  browserHash?: string;
+  linkUserId?: string;
+};
+
+export function parseOAuthState(state: string): ParsedOAuthState | null {
   const dot = state.lastIndexOf(".");
   if (dot <= 0) return null;
   const encoded = state.slice(0, dot);
@@ -65,8 +93,23 @@ export function parseOAuthState(
     ) {
       return null;
     }
-    return { codeVerifier: payload.cv };
+    return {
+      codeVerifier: payload.cv,
+      browserHash: payload.bh,
+      linkUserId: payload.uid,
+    };
   } catch {
     return null;
   }
+}
+
+/** Whether the browser that comes back is the one that started the sign-in. */
+export function isSameBrowser(
+  state: ParsedOAuthState,
+  nonce: string | undefined,
+): boolean {
+  if (!state.browserHash || !nonce) return false;
+  const expected = Buffer.from(state.browserHash, "base64url");
+  const given = hashNonce(nonce);
+  return expected.length === given.length && timingSafeEqual(expected, given);
 }

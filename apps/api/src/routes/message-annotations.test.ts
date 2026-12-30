@@ -20,6 +20,7 @@ import {
 } from "../services/chat-broadcast";
 import { insertMessage } from "../services/conversations";
 import { ensureMigrated } from "../test/ensure-migrated.js";
+import { openConversation } from "../test/open-conversation.js";
 
 const seedPassword =
   process.env.DEV_SEED_PASSWORD?.trim() ||
@@ -73,6 +74,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       expect(conv.statusCode).toBe(201);
       const conversationId = (JSON.parse(conv.payload) as { item: { id: string } })
         .item.id;
+      await openConversation(db, conversationId);
       const video = await insertMessage(db as never, conversationId, author.id, {
         kind: "video",
         attachment: {

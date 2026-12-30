@@ -33,6 +33,11 @@ export const helpRequestStatusEnum = pgEnum("help_request_status", [
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
+  /**
+   * When the member proved that the address is theirs. Null for an address typed
+   * at sign-up: it must never give access to the account (ADR 0007).
+   */
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
   passwordHash: text("password_hash"),
   role: userRoleEnum("role").notNull(),
   fullName: text("full_name"),
@@ -43,6 +48,8 @@ export const users = pgTable("users", {
   cguAcceptedAt: timestamp("cgu_accepted_at", { withTimezone: true }),
   notifyOnComment: boolean("notify_on_comment").notNull().default(true),
   notifyOnMessage: boolean("notify_on_message").notNull().default(true),
+  /** Push notifications about missions (missions.md, slice 6). */
+  notifyOnMission: boolean("notify_on_mission").notNull().default(true),
   /** Tags domaine / stack pour filtrage réponses mentor (MOC étape 8). */
   certificationTags: text("certification_tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -355,6 +362,13 @@ export const conversations = pgTable(
   ],
 );
 
+/** What a participant did with the conversation (connections.md, slice 1). */
+export const conversationRequestStateEnum = pgEnum("conversation_request_state", [
+  "accepted",
+  "pending",
+  "ignored",
+]);
+
 export const conversationParticipants = pgTable(
   "conversation_participants",
   {
@@ -366,6 +380,10 @@ export const conversationParticipants = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+    /** `pending` or `ignored`: the other person wrote first, to someone who had not dealt with them. */
+    requestState: conversationRequestStateEnum("request_state").notNull().default("accepted"),
+    /** When a message last arrived as a request. Start of the sender's daily limit. */
+    requestedAt: timestamp("requested_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -378,6 +396,9 @@ export const conversationParticipants = pgTable(
       table.conversationId,
       table.userId,
     ),
+    index("conversation_participants_pending_idx")
+      .on(table.userId)
+      .where(sql`${table.requestState} = 'pending'`),
   ],
 );
 
@@ -1051,6 +1072,9 @@ export const missions = pgTable(
     startsAt: timestamp("starts_at", { withTimezone: true }),
     endsAt: timestamp("ends_at", { withTimezone: true }),
     status: missionStatusEnum("status").notNull().default("open"),
+    /** An admin hid it (slice 2): 404 for everyone but its author and admins. */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    hiddenBy: uuid("hidden_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1098,6 +1122,8 @@ export const missionApplications = pgTable(
     status: missionApplicationStatusEnum("status").notNull().default("pending"),
     deliverableUrl: text("deliverable_url"),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
+    /** When the applicant last read their answers (slice 5). */
+    seenAt: timestamp("seen_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

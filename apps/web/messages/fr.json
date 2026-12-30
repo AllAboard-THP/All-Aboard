@@ -87,7 +87,10 @@
     "unknownError": "Erreur inconnue",
     "updating": "Mise à jour…",
     "sending": "Envoi…",
-    "authorProfile": "Profil de l’auteur"
+    "authorProfile": "Profil de l’auteur",
+    "copyLink": "Copier le lien",
+    "linkCopied": "Lien copié",
+    "copyLinkFailed": "Copie impossible : utilise la barre d’adresse"
   },
   "errors": {
     "invalidCredentials": "Identifiants invalides.",
@@ -133,6 +136,10 @@
     "selfVote": "Vous ne pouvez pas voter sur votre propre ressource.",
     "projectNotFound": "Projet introuvable.",
     "blocked": "Un blocage empêche d’écrire dans cette conversation.",
+    "requestPending": "Cette demande attend encore une réponse.",
+    "requestTextOnly": "Une demande de message ne contient que du texte.",
+    "requestTooLong": "Une demande de message contient 500 caractères au plus.",
+    "requestNotPending": "Cette demande a déjà reçu une réponse.",
     "alreadyReported": "Vous avez déjà signalé ce message.",
     "messageDeleted": "Ce message a été supprimé.",
     "imageTooSmall": "Cette image est trop petite : 64 pixels de côté au minimum.",
@@ -158,7 +165,9 @@
     "invitationDeclined": "Cette personne a refusé ou quitté le projet il y a moins de 30 jours.",
     "invitationNotPending": "Cette invitation n’est plus valable.",
     "notContributor": "Tu ne fais pas partie de l’équipe de ce projet.",
-    "contributorNotFound": "Cette personne n’est plus dans l’équipe."
+    "contributorNotFound": "Cette personne n’est plus dans l’équipe.",
+    "missionEnded": "La date de fin de cette mission est passée.",
+    "missionHidden": "Cette mission est masquée par la modération."
   },
   "auth": {
     "loginTitle": "Se connecter avec une passkey",
@@ -180,7 +189,10 @@
     "noAccount": "Pas encore de compte ?",
     "registerLink": "S’inscrire",
     "backHome": "Retour à l’accueil",
-    "webauthnFailed": "Impossible d’utiliser la passkey sur cet appareil."
+    "webauthnFailed": "Impossible d’utiliser la passkey sur cet appareil.",
+    "googleAccountExistsTitle": "Cette adresse a déjà un compte",
+    "googleAccountExists": "Connectez-vous avec votre passkey, puis connectez Google depuis votre profil.",
+    "googleAccountNotMine": "Ce compte n’est pas le vôtre ? Contactez l’équipe pour récupérer votre adresse."
   },
   "nav": {
     "ariaLabel": "Navigation principale",
@@ -825,7 +837,8 @@
         "deliverable": "Livrable",
         "proofLink": "Preuve sur Intuition",
         "proofPublished": "Publiée sur Intuition",
-        "proofNote": "All-Aboard enregistre chaque validation sur Intuition au nom du mentor. Une validation retirée reste sur la chaîne comme historique."
+        "proofNote": "All-Aboard enregistre chaque validation sur Intuition au nom du mentor. Une validation retirée reste sur la chaîne comme historique.",
+        "hiddenMission": "Mission retirée par la modération"
       },
       "projects": {
         "title": "Projets",
@@ -842,7 +855,11 @@
         "value": "+{up} / -{down}",
         "empty": "Aucun vote pour l’instant."
       }
-    }
+    },
+    "pushNotifications": "Notifications du navigateur",
+    "notifyOnMessage": "Messages privés",
+    "notifyOnMission": "Missions : candidatures, réponses, livrables et validations",
+    "pushNotificationsHint": "Active-les d’abord sur chaque navigateur, avec la cloche de la messagerie ou de « Mes missions »."
   },
   "social": {
     "eyebrow": "Espace perso",
@@ -877,6 +894,28 @@
     "title": "Messages",
     "inboxAria": "Liste des conversations",
     "emptyInbox": "Aucune conversation pour le moment.",
+    "inboxTabs": "Conversations et demandes",
+    "inboxTab": "Conversations",
+    "requestsTab": "Demandes",
+    "requestsCountAria": "{count, plural, one {# demande en attente} other {# demandes en attente}}",
+    "requestsEmpty": "Aucune demande. Quand une personne avec qui vous n’avez pas encore échangé vous écrit, son message attend ici.",
+    "requestsShowIgnored": "Voir les demandes ignorées",
+    "requestsHideIgnored": "Masquer les demandes ignorées",
+    "requestsIgnoredEmpty": "Aucune demande ignorée.",
+    "requestsIgnoredError": "Les demandes ignorées n’ont pas pu être chargées. Réessayez.",
+    "requestTitle": "{name} souhaite vous écrire",
+    "requestDescription": "{name} ne sait pas que vous avez lu ce message. Répondre accepte la demande.",
+    "requestIgnoredDescription": "Vous avez ignoré cette demande. {name} ne le sait pas.",
+    "requestAccept": "Accepter",
+    "requestIgnore": "Ignorer",
+    "requestBlock": "Bloquer",
+    "requestContextProject": "Vous avez travaillé ensemble sur « {title} »",
+    "requestContextMission": "Vous avez participé à la mission « {title} »",
+    "requestContextTheyAnswered": "A répondu à votre question « {title} »",
+    "requestContextIAnswered": "Vous avez répondu à sa question « {title} »",
+    "requestFirstMessage": "{name} recevra ce message comme une demande : un seul message, sans pièce jointe, jusqu’à sa réponse.",
+    "requestWaiting": "En attente d’une réponse de {name}. Vous pourrez écrire à nouveau ensuite.",
+    "requestLimit": "Vous avez envoyé 10 demandes en 24 heures. Réessayez plus tard.",
     "selectConversation": "Sélectionnez une conversation pour commencer.",
     "loadErrorTitle": "Impossible de charger les messages",
     "threadErrorTitle": "Impossible de charger la conversation",
@@ -1013,7 +1052,7 @@
     "loadOlderError": "Les messages précédents n’ont pas pu être chargés.",
     "newerHidden": "Des messages plus récents ne sont pas affichés.",
     "goToLatest": "Aller aux derniers messages",
-    "pushOff": "Activer les notifications des messages",
+    "pushOff": "Activer les notifications des messages et des missions",
     "pushOn": "Notifications activées : cliquer pour les couper",
     "pushEnabled": "Notifications activées sur ce navigateur.",
     "pushDisabled": "Notifications coupées sur ce navigateur.",
@@ -1252,8 +1291,9 @@
     "applicationStatus": {
       "pending": "En attente",
       "accepted": "Acceptée",
-      "rejected": "Refusée",
-      "withdrawn": "Retirée"
+      "rejected": "Non retenue",
+      "withdrawn": "Retirée",
+      "mission_closed": "Mission close"
     },
     "form": {
       "newTitle": "Publier une mission",
@@ -1289,7 +1329,7 @@
       "loadError": "Impossible de charger cette section.",
       "noApplicants": "Pas encore de candidature.",
       "accept": "Accepter",
-      "reject": "Refuser",
+      "reject": "Ne pas retenir",
       "validate": "Valider le travail",
       "validateConfirm": "Confirmer la validation",
       "validateHint": "La validation crée une certification d’expérience sur le profil, publiée sur Intuition en ton nom par All-Aboard.",
@@ -1311,8 +1351,56 @@
       "proofPending": "Publication sur Intuition en attente",
       "proofLink": "Preuve sur Intuition",
       "proofPublished": "Publiée sur Intuition",
-      "commentQuote": "« {comment} »"
-    }
+      "commentQuote": "« {comment} »",
+      "start": "Démarrer la mission",
+      "reopen": "Rouvrir les candidatures",
+      "endedNote": "La date de fin est passée. Valide le travail rendu, puis marque la mission comme terminée."
+    },
+    "skill": "Compétence",
+    "skillsAria": "Filtrer par compétence",
+    "allSkills": "Toutes les compétences",
+    "emptySkillTitle": "Aucune mission en {skill} pour l’instant",
+    "applyBlocked": "Un blocage empêche cette candidature.",
+    "closedReason": {
+      "started": "Les candidatures sont fermées : la mission a commencé.",
+      "full": "Toutes les places sont prises.",
+      "ended": "Cette mission s’est terminée le {date}."
+    },
+    "closedState": {
+      "full": "Complète",
+      "ended": "Date de fin passée"
+    },
+    "moderation": {
+      "hidden": "Masquée par la modération",
+      "hiddenNote": "Personne d’autre que toi et les admins ne voit cette mission. Les candidatures et les validations sont suspendues.",
+      "hideCta": "Masquer cette mission",
+      "hideConfirm": "Masquer cette mission ? Seuls son auteur et les admins pourront encore la lire.",
+      "showCta": "Rendre la mission visible"
+    },
+    "signInToApply": "Se connecter pour candidater",
+    "shareHint": "Tout le monde peut lire cette mission, même sans compte. Partage son lien pour trouver des candidats.",
+    "proofs": {
+      "summary": "{count, plural, one {# compétence demandée sur {total} a un +1} other {# compétences demandées sur {total} ont un +1}}, de {peers, plural, one {# personne} other {# personnes}}",
+      "summaryNone": "Pas encore de +1 sur les compétences demandées",
+      "colon": " : ",
+      "peers": "{count, plural, one {+1 d’un pair} other {+1 de # pairs}}",
+      "projectVoters": "{count, plural, one {# personne via ses projets} other {# personnes via ses projets}}",
+      "skillMissions": "{count, plural, one {# mission validée} other {# missions validées}}",
+      "nothingYet": "rien sur All-Aboard pour l’instant",
+      "missions": "{count, plural, one {# mission validée} other {# missions validées, les dernières}}",
+      "mission": "<title></title>, par {author} ({date})",
+      "hiddenMission": "mission retirée par la modération, par {author} ({date})",
+      "matchingProjects": "{count, plural, one {# projet avec ces compétences} other {# projets avec ces compétences}}",
+      "projects": "{count, plural, one {# projet} other {# projets}}",
+      "badge": "({badge})",
+      "nobodyYet": "Rien sur All-Aboard pour cette mission pour l’instant. Ça ne veut pas dire que cette personne ne sait pas faire.",
+      "show": "Voir les preuves",
+      "missionsNote": "À côté d’une compétence, « mission validée » veut dire que la mission la demandait. Son auteur a validé le travail, pas chaque compétence.",
+      "ownTitle": "Ce que l’auteur verra à côté de ton message",
+      "ownHint": "Tout est déjà public sur ton profil. Rien n’est noté ni classé.",
+      "ownNothing": "Rien pour cette mission pour l’instant. Un membre que tu as aidé peut te donner un +1 sur <profile>ton profil</profile>. Tu peux candidater quand même."
+    },
+    "dashboardLinkCount": "Mon board missions ({count})"
   },
   "memberSigning": {
     "pending": "{count, plural, one {# validation n’est pas encore confirmée.} other {# validations ne sont pas encore confirmées.}} Elles comptent déjà ici.",
@@ -1714,6 +1802,19 @@
         "update_not_found": "Cette nouvelle n’existe plus."
       },
       "hideEarlier": "Masquer les nouvelles précédentes"
+    }
+  },
+  "googleAccount": {
+    "title": "Google",
+    "description": "Un autre moyen de se connecter à ce compte, en plus de votre passkey.",
+    "connect": "Connecter Google",
+    "connected": "Compte Google connecté.",
+    "connectedAs": "Compte connecté : {email}",
+    "result": {
+      "linked": "Google est connecté. Vous pouvez maintenant l’utiliser pour vous connecter.",
+      "denied": "Pas de confirmation sur Google : rien n’a changé.",
+      "already_linked": "Ce compte Google est déjà connecté à un autre membre d’All-Aboard.",
+      "failed": "La connexion à Google n’a pas abouti. Il faut recommencer."
     }
   },
   "githubAccount": {
