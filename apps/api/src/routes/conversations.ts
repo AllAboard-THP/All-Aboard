@@ -13,7 +13,7 @@ import type {
   MessagesListResponse,
 } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
-import { conversations, helpRequests } from "../db/schema.js";
+import { helpRequests } from "../db/schema.js";
 import { eq } from "drizzle-orm";
 import { getJwtUser } from "../lib/auth-helpers.js";
 import {
@@ -31,7 +31,7 @@ import {
 } from "../services/chat-broadcast.js";
 import {
   deleteMessage,
-  directKeyFor,
+  findDirectConversation,
   findOrCreateDirectConversation,
   isConversationParticipant,
   insertMessage,
@@ -68,6 +68,7 @@ import {
 } from "../services/chat-safety.js";
 import {
   MESSAGE_REQUEST_MAX_LENGTH,
+  canContactFirst,
   claimMessageRequest,
   isOpenForBoth,
   loadRequestStates,
@@ -150,16 +151,14 @@ export function registerConversationRoutes(
         topic = await resolveHelpRequestTopic(db, helpRequestId);
       }
 
-      // #241: a block forbids starting a conversation; an existing one stays readable.
-      if (!canSendWith(await loadBlockState(db, sender.id, recipient.id))) {
-        const existing = await db
-          .select({ id: conversations.id })
-          .from(conversations)
-          .where(eq(conversations.directKey, directKeyFor(sender.id, recipient.id)))
-          .limit(1);
-        if (existing.length === 0) {
-          return reply.code(403).send({ error: "blocked" });
-        }
+      // A block (#241) or the recipient's contact setting (connections.md, slice 2)
+      // forbids starting a conversation; an existing one stays readable.
+      const refusal =
+        !canSendWith(await loadBlockState(db, sender.id, recipient.id)) ? "blocked"
+        : !(await canContactFirst(db, recipient, sender.id)) ? "contact_not_allowed"
+        : null;
+      if (refusal && !(await findDirectConversation(db, sender.id, recipient.id))) {
+        return reply.code(403).send({ error: refusal });
       }
 
       const { conversation, created } = await findOrCreateDirectConversation(
@@ -296,6 +295,7 @@ export function registerConversationRoutes(
         db,
         { conversationId, viewerId: viewer.id, otherId: other?.id ?? "", mine, theirs },
         !canSendWith(blocks),
+        other?.contactPolicy ?? "everyone",
       );
 
       return {
@@ -408,17 +408,19 @@ export function registerConversationRoutes(
           if (text.body.trim().length > MESSAGE_REQUEST_MAX_LENGTH) {
             return reply.code(400).send({ error: "request_too_long" });
           }
+          const contactAllowed = await canContactFirst(db, other, sender.id);
           const sent = await db.transaction(async (tx) => {
             const claim = await claimMessageRequest(tx, {
               conversationId,
               senderId: sender.id,
               recipientId: other.id,
+              contactAllowed,
             });
-            if (claim === "request_pending" || claim === "rate_limited") return claim;
+            if (claim !== "ordinary" && claim !== "request") return claim;
             return insertMessage(tx, conversationId, sender.id, text);
           });
-          if (sent === "request_pending") {
-            return reply.code(403).send({ error: "request_pending" });
+          if (sent === "request_pending" || sent === "contact_not_allowed") {
+            return reply.code(403).send({ error: sent });
           }
           if (sent === "rate_limited") {
             return reply.code(429).send({ error: "rate_limited" });

@@ -73,6 +73,9 @@ export function registerUserRoutes(
       if (data.notifyOnMission !== undefined) {
         patch.notifyOnMission = data.notifyOnMission;
       }
+      if (data.contactPolicy !== undefined) {
+        patch.contactPolicy = data.contactPolicy;
+      }
       if (data.certificationTags !== undefined) {
         patch.certificationTags = data.certificationTags.map((t) =>
           t.trim().toLowerCase(),

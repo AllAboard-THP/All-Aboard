@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.49.0
+  version: 0.50.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -2459,7 +2459,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: "`blocked` (#241): no new conversation while a block holds (an existing one is still returned)"
+          description: >
+            `blocked` (#241): no new conversation while a block holds.
+            `contact_not_allowed`: the recipient's `contactPolicy` refuses a first
+            message from the viewer. An existing conversation is still returned
           content:
             application/json:
               schema:
@@ -2768,7 +2771,8 @@ paths:
           description: >
             `forbidden` (non participant) ou `blocked` (#241) : un blocage existe
             entre les participants. `request_pending`: the viewer's message request
-            waits for an answer, one message is allowed
+            waits for an answer, one message is allowed. `contact_not_allowed`: the
+            recipient's `contactPolicy` refuses a first message from the viewer
           content:
             application/json:
               schema:
@@ -3661,6 +3665,91 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: "`message_deleted` or `already_reported` (an open report by the viewer on this message)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/blocks:
+    get:
+      operationId: listMyBlocks
+      tags: [conversations]
+      summary: Members the viewer blocked, newest first
+      description: "Spec: Docs/product/connections.md (slice 2)."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Blocked members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyBlocksResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`: the account of the token no longer exists"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/{id}/contact:
+    get:
+      operationId: getUserContact
+      tags: [conversations]
+      summary: What the viewer can do from a member's profile
+      description: >
+        Whether they can write to this member, and where to report them. Nothing
+        here tells that the member opened a conversation without writing, or
+        what they did with a request of the viewer. Spec:
+        Docs/product/connections.md (slice 2).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Contact state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserContactResponse"
+        "400":
+          description: "`cannot_message_self`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
           content:
             application/json:
               schema:
@@ -7766,6 +7855,8 @@ components:
         notifyOnMission:
           type: boolean
           description: Notifications push des missions (tranche 6)
+        contactPolicy:
+          $ref: "#/components/schemas/ContactPolicy"
         certificationTags:
           type: array
           items:
@@ -7854,6 +7945,8 @@ components:
         notifyOnMission:
           type: boolean
           description: Notifications push des missions (tranche 6)
+        contactPolicy:
+          $ref: "#/components/schemas/ContactPolicy"
         certificationTags:
           type: array
           items:
@@ -7868,6 +7961,14 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    ContactPolicy:
+      type: string
+      enum: [everyone, shared_context, nobody]
+      description: >
+        Who can contact the member first. People the member has dealt with always
+        can. `shared_context`: a project, a mission or a help request in common.
+        Private: not in the public profile
 
     UpdateUserMeBody:
       type: object
@@ -7893,6 +7994,8 @@ components:
         notifyOnMission:
           type: boolean
           description: Notifications push des missions (tranche 6)
+        contactPolicy:
+          $ref: "#/components/schemas/ContactPolicy"
         subjectIds:
           type: array
           items:
@@ -8142,7 +8245,7 @@ components:
         sendBlocker:
           type: string
           enum: [blocked, request_pending]
-          description: Why `canSend` is false
+          description: Why `canSend` is false. The other member's contact setting is only read by `GET /conversations/{id}/messages`
         nextMessageIsRequest:
           type: boolean
           description: "The viewer's next message waits as a request: text only, 500 characters at most"
@@ -8216,7 +8319,7 @@ components:
           $ref: "#/components/schemas/SharedContext"
         sendBlocker:
           type: string
-          enum: [blocked, request_pending]
+          enum: [blocked, request_pending, contact_not_allowed]
           description: Why `canSend` is false
         nextMessageIsRequest:
           type: boolean
@@ -8710,6 +8813,46 @@ components:
               format: date-time
         blocked:
           type: boolean
+
+    BlockedMember:
+      type: object
+      required: [id, displayName, blockedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+        blockedAt:
+          type: string
+          format: date-time
+
+    MyBlocksResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BlockedMember"
+
+    UserContactResponse:
+      type: object
+      required: [blockedByMe]
+      properties:
+        blockedByMe:
+          type: boolean
+          description: The viewer blocked this member
+        contactBlocker:
+          type: string
+          enum: [blocked, contact_not_allowed]
+          description: Why the viewer cannot write to this member. Missing when they can
+        reportConversationId:
+          type: string
+          format: uuid
+          description: "Where to report this member (`POST /conversations/{id}/reports`): a conversation they wrote in"
 
     UserBlockResponse:
       type: object
