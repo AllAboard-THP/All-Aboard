@@ -8,7 +8,7 @@ import { canSendWith, loadBlockState } from "./chat-safety.js";
 import { getPushSender, pushLog, pushToUser } from "./push.js";
 
 /**
- * Web push about missions (Docs/product/missions.md, slices 6 to 8). Same browsers and
+ * Web push about missions (Docs/product/missions.md, slices 6 to 11). Same browsers and
  * keys as the chat. The payload never carries a message or a comment, and does
  * not say whether an answer is a yes or a no: lock screens show it.
  */
@@ -35,11 +35,20 @@ export function resetMissionPushForTests(): void {
   alertedAt.clear();
 }
 
+/** Events that say who did it. The others would say more than a locked screen should. */
+const NAMED: ReadonlySet<MissionPushPayload["event"]> = new Set([
+  "application",
+  "deliverable",
+  "left",
+  "invited",
+  "joined",
+]);
+
 export type MissionPushInput = {
   event: MissionPushPayload["event"];
   mission: { id: string; title: string; hiddenAt: Date | null };
   recipientId: string;
-  /** Who did it. Their name is only sent when they apply, deliver or leave. */
+  /** Who did it. Their name is only sent for {@link NAMED}. */
   actor: { id: string; name: string };
   /** `published` only: labels of the skills that match the alerts of the recipient. */
   skills?: string[];
@@ -136,15 +145,15 @@ async function decideAndSend(
     return { outcome: "daily_limit" };
   }
 
-  const named = event === "application" || event === "deliverable" || event === "left";
   const payload: MissionPushPayload = {
     type: "mission",
     missionId: mission.id,
     missionTitle: mission.title,
     event,
-    ...(named ? { actorName: actor.name } : {}),
+    ...(NAMED.has(event) ? { actorName: actor.name } : {}),
     ...(alert && skills ? { skills } : {}),
-    url: alert ? `/missions/${mission.id}` : "/dashboard/missions",
+    // Something to read before answering: the mission itself.
+    url: alert || event === "invited" ? `/missions/${mission.id}` : "/dashboard/missions",
   };
   return pushToUser(db, recipientId, payload, now, () => {
     if (lastPushAt.size >= REMEMBERED_MAX) {

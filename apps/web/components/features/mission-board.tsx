@@ -5,6 +5,7 @@ import type {
   MissionAnswerTimes,
   MissionApplication,
   MyMissionApplicationsResponse,
+  MyMissionInvitationsResponse,
   MyMissionsResponse,
 } from "@allaboard/types";
 import { useMutation } from "@tanstack/react-query";
@@ -31,6 +32,7 @@ import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { MissionAnswersSeen } from "@/components/features/mission-answers-seen";
 import { MissionEndDialog, type MissionEnding } from "@/components/features/mission-end-dialog";
+import { MissionInvitationAnswer } from "@/components/features/mission-invitation-answer";
 import { ApplicantProofs, countsMissions } from "@/components/features/mission-proofs";
 import { PushToggle } from "@/components/features/push-toggle";
 import { StartConversationButton } from "@/components/features/start-conversation-button";
@@ -39,6 +41,7 @@ import type { AppLocale } from "@/i18n/routing";
 import { formatDate, formatShortDateTime } from "@/lib/format-datetime";
 import { certificationProofUrl } from "@/lib/intuition-proof";
 import { shownApplicationStatus } from "@/lib/mission-application-status";
+import { missionPlace } from "@/lib/mission-place";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import {
   decideApplication,
@@ -319,7 +322,11 @@ function ApplicantRow({
         {application.proofs ?
           <ApplicantProofs proofs={application.proofs} folded={application.status !== "pending"} />
         : null}
-        <RowText className="mt-1 whitespace-pre-line">{application.message}</RowText>
+        {application.joinedByInvitation ?
+          <RowText className="mt-1 text-muted-foreground" data-testid="mission-joined">
+            {t("joinedByInvitation")}
+          </RowText>
+        : <RowText className="mt-1 whitespace-pre-line">{application.message}</RowText>}
         {application.validation?.comment ?
           <RowText className="mt-1">{t("commentQuote", { comment: application.validation.comment })}</RowText>
         : null}
@@ -331,9 +338,12 @@ function ApplicantRow({
 function AuthoredMissionCard({
   mission,
   applications,
+  canPost,
 }: {
   mission: Mission;
   applications: MissionApplication[];
+  /** Without the right to post, there is nothing to copy it into. */
+  canPost: boolean;
 }) {
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
@@ -359,6 +369,7 @@ function AuthoredMissionCard({
   const closed = mission.status === "completed" || mission.status === "cancelled";
   /** Someone's work would vanish with it: the mission can only be cancelled. */
   const hasParticipant = applications.some((a) => a.status === "accepted" || a.validation);
+  const copyHref = `/missions/new?from=${mission.id}`;
   const waiting = applications.filter((a) => a.status === "pending").length;
   /** Someone was chosen, or nobody will be: the others can be told at once. */
   const canDeclineOthers =
@@ -396,7 +407,15 @@ function AuthoredMissionCard({
         </RowMeta>
       }
       actions={
-        closed ? undefined : (
+        closed ?
+          canPost && !mission.hidden ?
+            <Button size="sm" variant="outline" asChild>
+              <Link href={copyHref} data-testid="mission-copy">
+                {t("copy")}
+              </Link>
+            </Button>
+          : undefined
+        : (
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" asChild>
               <Link href={`/missions/${mission.id}/edit`}>{tMissions("editCta")}</Link>
@@ -459,6 +478,13 @@ function AuthoredMissionCard({
       : null}
       {!closed ?
         <div className="inset-rule flex flex-wrap items-center gap-2 px-(--gutter) py-3">
+          {canPost && !mission.hidden ?
+            <Button size="sm" variant="quiet" asChild>
+              <Link href={copyHref} data-testid="mission-copy">
+                {t("copy")}
+              </Link>
+            </Button>
+          : null}
           {mission.status === "in_progress" ?
             <Button
               size="sm"
@@ -638,6 +664,8 @@ type Props = {
   /** Absent for a moment when the API is older than the site. */
   answers?: MissionAnswerTimes;
   applications: MyMissionApplicationsResponse["items"] | null;
+  /** The ones the viewer can still accept (slice 11). */
+  invitations?: MyMissionInvitationsResponse["items"];
   canPost: boolean;
 };
 
@@ -655,7 +683,13 @@ function useSteadyOrder(entries: Props["authored"]): Props["authored"] {
   return [...entries].sort((a, b) => place(a) - place(b));
 }
 
-export function MissionBoard({ authored: latest, answers, applications, canPost }: Props) {
+export function MissionBoard({
+  authored: latest,
+  answers,
+  applications,
+  invitations = [],
+  canPost,
+}: Props) {
   const authored = useSteadyOrder(latest);
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
@@ -687,6 +721,39 @@ export function MissionBoard({ authored: latest, answers, applications, canPost 
         }
       />
 
+      {invitations.length > 0 ?
+        <Panel title={t("invitationsTitle")} data-testid="mission-invitations">
+          <Rows bare>
+            {invitations.map(({ mission }) => {
+              const place = missionPlace(tMissions, mission);
+              return (
+                <li key={mission.id}>
+                  <Row
+                    data-testid="mission-invitation-row"
+                    node={<Node />}
+                    head={
+                      <RowTitle as="h3">
+                        <Link href={`/missions/${mission.id}`}>{typesetTitle(mission.title)}</Link>
+                      </RowTitle>
+                    }
+                    footer={
+                      <div className="flex flex-col gap-3">
+                        <RowMeta className="facts gap-x-0">
+                          <span>{tMissions(`kind.${mission.kind}`)}</span>
+                          <span>{t("by", { author: mission.author.displayName })}</span>
+                          {place ? <span>{place}</span> : null}
+                        </RowMeta>
+                        <MissionInvitationAnswer missionId={mission.id} />
+                      </div>
+                    }
+                  />
+                </li>
+              );
+            })}
+          </Rows>
+        </Panel>
+      : null}
+
       {canPost || (authored && authored.length > 0) ?
         <section aria-labelledby="board-authored" className="flex flex-col gap-4">
           <SectionHeader id="board-authored" title={t("authoredTitle")} />
@@ -700,6 +767,7 @@ export function MissionBoard({ authored: latest, answers, applications, canPost 
                 key={entry.mission.id}
                 mission={entry.mission}
                 applications={entry.applications}
+                canPost={canPost}
               />
             ))
           }

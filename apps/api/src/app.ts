@@ -45,6 +45,7 @@ import {
 } from "./routes/member-accounts.js";
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
 import { registerMissionAlertRoutes } from "./routes/mission-alerts.js";
+import { registerMissionInvitationRoutes } from "./routes/mission-invitations.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerProjectRoutes } from "./routes/projects.js";
 import { registerGoogleOAuthRoutes } from "./auth/oauth/google-routes.js";
@@ -204,6 +205,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerMemberAccountRoutes(app, db, options?.memberSigning);
   registerMissionRoutes(app, db, evaluateModeration);
   registerMissionAlertRoutes(app, db);
+  registerMissionInvitationRoutes(app, db);
   registerProjectRoutes(app, db, evaluateModeration, {
     githubFetch: options?.githubFetch,
   });

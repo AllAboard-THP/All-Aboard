@@ -67,28 +67,6 @@ describe.skipIf(!process.env.DATABASE_URL)("missions: endings (database)", () =>
       .map((one) => one.to)
       .sort();
   }
-  /**
-   * Sends a request while another action holds the mission and is not finished:
-   * the two always cross, which chance alone rarely does.
-   */
-  async function during<T>(id: string, sql: string, value: string, request: () => PromiseLike<T>) {
-    const client = await world.pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query("SELECT id FROM missions WHERE id = $1 FOR UPDATE", [id]);
-      await client.query(sql, [value]);
-      const answer = Promise.resolve(request());
-      // Long enough for the request to reach the mission and wait for it.
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      await client.query("COMMIT");
-      return await answer;
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
-  }
   const setStatus = (id: string, status: string) =>
     world.call(author, "PATCH", `/missions/${id}`, { status });
   const remove = (id: string) => world.call(author, "DELETE", `/missions/${id}`);
@@ -124,7 +102,7 @@ describe.skipIf(!process.env.DATABASE_URL)("missions: endings (database)", () =>
     it("waits for an answer being given, and never loses someone just accepted", async () => {
       const id = await world.mission(author);
       const application = await world.apply(alice, id);
-      const removed = await during(
+      const removed = await world.during(
         id,
         "UPDATE mission_applications SET status = 'accepted' WHERE id = $1",
         application,
@@ -205,7 +183,7 @@ describe.skipIf(!process.env.DATABASE_URL)("missions: endings (database)", () =>
     it("refuses to accept someone while the mission is being cancelled", async () => {
       const id = await world.mission(author);
       const application = await world.apply(alice, id);
-      const accepted = await during(
+      const accepted = await world.during(
         id,
         "UPDATE missions SET status = 'cancelled', closed_at = now() WHERE id = $1",
         id,

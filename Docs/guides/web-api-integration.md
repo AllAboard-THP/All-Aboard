@@ -203,7 +203,7 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 | `POST /missions` | Mentor | **400** `city_required` (`workMode` `on_site` or `hybrid` without `city`), `deadline_after_end` (`applyBy` after `endsAt`), also on `PATCH`; **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
 | `PATCH /missions/:id` | Author | **409** `mission_closed`, `places_below_accepted`; `status` closes or cancels, for good, and tells the pending applicants and the participants without a validation |
 | `DELETE /missions/:id` | Author | **409** `mission_has_certifications` once a validation exists, `mission_has_participants` while someone is accepted: cancel it instead |
-| `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `mission_full`, `mission_ended`, `mission_deadline_passed`, `already_applied`; **403** `blocked`; a withdrawn application can be sent again |
+| `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `mission_full`, `mission_ended`, `mission_deadline_passed`, `already_applied`, `invitation_pending` (they are invited: join instead); **403** `blocked`; a withdrawn application can be sent again |
 | `DELETE /missions/:id/applications/mine` | Applicant | **409** `already_validated`. When they were accepted, the author is told and keeps the application on their board, with `leftAt` |
 | `POST /missions/:id/applications/:applicationId/decision` | Author | `{ decision: "accepted" \| "rejected" }`; **409** `mission_full`, `mission_hidden` |
 | `PATCH /missions/:id/applications/:applicationId` | Accepted applicant | `{ deliverableUrl: string \| null }` (https) |
@@ -213,6 +213,11 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 | `GET /me/mission-applications` | Signed in | Dashboard: the viewer's applications, with `unseen: true` on an answer, a validation or the end of a mission they have not read |
 | `POST /me/mission-applications/seen` | Signed in | Marks these answers as read. **204** |
 | `POST /missions/:id/applications/decline-pending` | Author | Every application still pending becomes `rejected`, with the usual push. `{ declined: number }`, 0 the second time |
+| `GET /missions/:id/invitations` | Author, admin | `{ items, candidates, blocker? }`. `candidates` (author only): people accepted in another mission of the author, latest first, 50 at most, with that mission and `validated`. `blocker`: `mission_hidden`, `mission_closed`, `mission_ended`, `mission_full` |
+| `POST /missions/:id/invitations` | Author | `{ userId }`. **204**; **403** `blocked`, `not_a_past_participant`; **409** `person_already_applied`, `already_invited`, `mission_invitation_declined`, or a `blocker`; **429** after 20 in 24 hours |
+| `DELETE /missions/:id/invitations/:userId` | Author | Takes a pending one back. **204**; **409** `invitation_not_pending` |
+| `PATCH /missions/:id/invitations/mine` | Invited person | `{ status: "accepted" \| "declined" }`. Accepting makes them a participant at once. **204**; **409** `invitation_not_pending`, or a `blocker` |
+| `GET /me/mission-invitations` | Signed in | The ones the viewer can still accept: `{ items: { mission, invitedAt }[] }` |
 | `GET /users/:id/missions` | Public | Profile "Missions posted" card: `{ record, items }`, the 5 latest without the cancelled and hidden ones. `record` (`MissionAuthorRecord`, also `authorRecord` on `GET /missions/:id`): `completedMissions`, `validatedPeople`, and `answerDays?`, left out without a reason when it is not shown |
 | `GET /me/mission-alerts` | Signed in | Skills the viewer wants to hear about, theirs only: `{ items: Skill[] }` |
 | `PUT` / `DELETE /me/mission-alerts/:skillId` | Signed in | On, off. **204**, also the second time; **404** `skill_not_found` |
@@ -223,7 +228,7 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 
 Application messages are only returned to the mission's author and to the applicant.
 
-`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet), `missionAnswers` (answers, validations and ended missions not read by the applicant) and `missionAlerts` (new missions that match an alert, still open to the viewer; the same ones have `isNew: true` on `GET /missions`). The sidebar shows their sum on "Missions".
+`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet), `missionAnswers` (answers, validations and ended missions not read by the applicant) `missionInvitations` (missions the viewer is invited to and can still join) and `missionAlerts` (new missions that match an alert, still open to the viewer; the same ones have `isNew: true` on `GET /missions`). The sidebar shows their sum on "Missions".
 
 ### Projects (slices 1–4)
 
@@ -401,7 +406,9 @@ Help requests use them too ([help-requests.md](../product/help-requests.md)). Th
 
 When a mission is published, the API pushes `published` to the members with an alert on one of its skills, with `skills`, the labels that match, and the address of the mission. Three of these at most per member in 24 hours.
 
-The service worker already has texts for two events that **the API does not send yet**: `invited` and `joined`. They come with slice 11 of missions. Browsers keep their version of the worker for a while, so a new event goes in `MissionPushEvent` and `public/sw.js` first, and the API sends it only once that is deployed. An event the worker does not know reads "There is news about this mission" and opens the address in the payload.
+Inviting someone pushes `invited` to them, with the name of the author and the address of the mission. When they accept, the author gets `joined`. Saying no sends nothing.
+
+**Adding an event.** Browsers keep their version of the worker for a while, so a new event goes in `MissionPushEvent` and `public/sw.js` first, and the API sends it only once that is deployed. An event the worker does not know reads "There is news about this mission" and opens the address in the payload.
 
 Web: `public/sw.js` shows the notification (French or English from the browser language, one per conversation, click opens or focuses the thread), `app/manifest.ts` lets iPhone users add the site to the home screen (push works there only), and a bell in the inbox header turns notifications on or off for this browser.
 

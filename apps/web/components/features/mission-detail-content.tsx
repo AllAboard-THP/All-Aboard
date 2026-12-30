@@ -1,4 +1,4 @@
-import type { Mission } from "@allaboard/types";
+import type { Mission, MissionInvitationsResponse } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { Badge } from "@allaboard/ui/components/badge";
@@ -9,6 +9,7 @@ import { typeset, typesetTitle } from "@allaboard/ui/lib/typeset";
 import { CopyLinkButton } from "@/components/features/copy-link-button";
 import { MissionApplyPanel } from "@/components/features/mission-apply-panel";
 import { MissionHideButton } from "@/components/features/mission-hide-button";
+import { MissionInvitePanel } from "@/components/features/mission-invite-panel";
 import { MissionAuthorCard } from "@/components/features/mission-record";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -22,6 +23,8 @@ type Props = {
   signedIn: boolean;
   /** Skills the viewer has an alert for, once this mission takes no application. */
   alerts: string[] | null;
+  /** For the author: who was invited, and who can be. */
+  invitations: MissionInvitationsResponse | null;
 };
 
 export async function MissionDetailContent({
@@ -30,6 +33,7 @@ export async function MissionDetailContent({
   viewerIsAdmin,
   signedIn,
   alerts,
+  invitations,
 }: Props) {
   const t = await getTranslations("missions");
   const locale = (await getLocale()) as AppLocale;
@@ -182,6 +186,7 @@ export async function MissionDetailContent({
           </CardContent>
         </Card>
       }
+      {invitations ? <MissionInvitePanel missionId={mission.id} data={invitations} /> : null}
       {viewerIsAdmin ?
         <MissionHideButton missionId={mission.id} hidden={mission.hidden === true} />
       : null}

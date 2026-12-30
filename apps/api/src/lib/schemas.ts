@@ -356,6 +356,12 @@ export const createMissionApplicationBodySchema = z.object({
   message: z.string().trim().min(1).max(MISSION_APPLICATION_MESSAGE_MAX),
 });
 
+export const createMissionInvitationBodySchema = z.object({ userId: z.string().uuid() });
+
+export const answerMissionInvitationBodySchema = z.object({
+  status: z.enum(["accepted", "declined"]),
+});
+
 export const missionApplicationDecisionBodySchema = z.object({
   decision: z.enum(["accepted", "rejected"]),
 });

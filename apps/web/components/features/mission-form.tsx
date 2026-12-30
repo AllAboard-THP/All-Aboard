@@ -29,6 +29,8 @@ type Props = {
   skills: Skill[];
   /** Edit mode when set. */
   initial?: Mission;
+  /** A new mission filled with this one, without its dates (missions.md, slice 11). */
+  copyOf?: Mission;
 };
 
 /** `2026-11-24T00:00:00.000Z` → `2026-11-24` for a date input. */
@@ -46,28 +48,35 @@ function today(): string {
   return new Date().toLocaleDateString("sv-SE", { timeZone: APP_TIME_ZONE });
 }
 
-export function MissionForm({ skills, initial }: Props) {
+export function MissionForm({ skills, initial, copyOf }: Props) {
   const t = useTranslations("missions.form");
   const tMissions = useTranslations("missions");
   const tErrors = useTranslations("errors");
   const router = useRouter();
 
-  const [kind, setKind] = useState<MissionKind>(initial?.kind ?? "personal_project");
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [githubRepoUrl, setGithubRepoUrl] = useState(initial?.githubRepoUrl ?? "");
-  const [compensation, setCompensation] = useState(initial?.compensation ?? "");
-  const [places, setPlaces] = useState(String(initial?.places ?? 1));
+  const source = initial ?? copyOf;
+  const [kind, setKind] = useState<MissionKind>(source?.kind ?? "personal_project");
+  const [title, setTitle] = useState(source?.title ?? "");
+  const [description, setDescription] = useState(source?.description ?? "");
+  const [githubRepoUrl, setGithubRepoUrl] = useState(source?.githubRepoUrl ?? "");
+  const [compensation, setCompensation] = useState(source?.compensation ?? "");
+  const [places, setPlaces] = useState(String(source?.places ?? 1));
+  // The dates of a copy are over: only an edit keeps them.
   const [startsAt, setStartsAt] = useState(toDateInput(initial?.startsAt));
   const [endsAt, setEndsAt] = useState(toDateInput(initial?.endsAt));
   // Nothing at first, also on a mission posted before the question existed.
-  const [workMode, setWorkMode] = useState<MissionWorkMode | "">(initial?.workMode ?? "");
-  const [city, setCity] = useState(initial?.city ?? "");
-  const [workload, setWorkload] = useState(initial?.workload ?? "");
+  const [workMode, setWorkMode] = useState<MissionWorkMode | "">(source?.workMode ?? "");
+  const [city, setCity] = useState(source?.city ?? "");
+  const [workload, setWorkload] = useState(source?.workload ?? "");
   const [applyBy, setApplyBy] = useState(toDateInput(initial?.applyBy));
   const onPlace = workMode === "on_site" || workMode === "hybrid";
   const [skillIds, setSkillIds] = useState<string[]>(
-    initial?.skills.map((skill) => skill.id) ?? [],
+    initial?.skills.map((skill) => skill.id) ??
+      // A skill retired since then is not in the form, and would be refused.
+      copyOf?.skills
+        .map((skill) => skill.id)
+        .filter((id) => skills.some((skill) => skill.id === id)) ??
+      [],
   );
   const [localError, setLocalError] = useState<string | null>(null);
 

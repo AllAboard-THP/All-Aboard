@@ -17,6 +17,7 @@ import {
   unseenMissionAnswers,
 } from "../lib/mission-counts.js";
 import { newMissionsFor } from "../lib/mission-alerts.js";
+import { openInvitationsOf } from "../lib/mission-invitations.js";
 import { countConnectionAnswers, countConnectionRequests } from "../lib/connections.js";
 import { countInvitations } from "../lib/project-team.js";
 import { countUnreadMessagesForUser } from "../services/conversations.js";
@@ -76,6 +77,7 @@ export function registerMeRoutes(
         missionDeliverables,
         missionAnswers,
         missionAlerts,
+        missionInvitations,
         messageRequests,
         connectionRequests,
         connectionAnswers,
@@ -89,6 +91,7 @@ export function registerMeRoutes(
         countMissionDeliverables(db, authUser.id),
         unseenMissionAnswers(db, authUser.id).then((ids) => ids.size),
         newMissionsFor(db, authUser.id).then((ids) => ids.size),
+        openInvitationsOf(db, authUser.id).then((open) => open.length),
         countMessageRequests(db, authUser.id),
         countConnectionRequests(db, authUser.id),
         countConnectionAnswers(db, authUser.id),
@@ -103,6 +106,7 @@ export function registerMeRoutes(
         missionDeliverables,
         missionAnswers,
         missionAlerts,
+        missionInvitations,
         messageRequests,
         connectionRequests,
         connectionAnswers,

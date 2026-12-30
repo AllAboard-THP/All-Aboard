@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.57.0
+  version: 0.58.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -5386,7 +5386,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_not_open`, `mission_full`, `mission_ended`, `mission_deadline_passed` ou `already_applied`"
+          description: "`mission_not_open`, `mission_full`, `mission_ended`, `mission_deadline_passed`, `already_applied` ou `invitation_pending`"
           content:
             application/json:
               schema:
@@ -5419,6 +5419,150 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: "`already_validated` — le travail est déjà validé"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /missions/{id}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+    get:
+      operationId: listMissionInvitations
+      tags: [missions]
+      summary: Invitations of a mission, and people the author can invite (author, admin, slice 11)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Private. `candidates` is empty for an admin, and when nobody can join
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MissionInvitationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: inviteToMission
+      tags: [missions]
+      summary: Invite someone who took part in another mission of the author
+      description: No text, so nothing to moderate. 20 per author in 24 hours. The person gets a push.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+      responses:
+        "204":
+          description: Invited
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`, `blocked`, `not_a_past_participant`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`person_already_applied`, `already_invited`, `mission_invitation_declined`, `mission_full`, `mission_ended`, `mission_closed`, `mission_hidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /missions/{id}/invitations/mine:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+    patch:
+      operationId: answerMissionInvitation
+      tags: [missions]
+      summary: The invited person joins, or says no
+      description: Accepting makes them a participant at once, without an application. Saying no is for good on this mission.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [accepted, declined]
+      responses:
+        "204":
+          description: Answered
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`invitation_not_pending`, `mission_full`, `mission_ended`, `mission_closed`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /missions/{id}/invitations/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: cancelMissionInvitation
+      tags: [missions]
+      summary: Take a pending invitation back (author)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Cancelled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`invitation_not_pending`"
           content:
             application/json:
               schema:
@@ -5753,6 +5897,36 @@ paths:
       responses:
         "204":
           description: Nothing is new any more
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/mission-invitations:
+    get:
+      operationId: listMyMissionInvitations
+      tags: [missions]
+      summary: Invitations the viewer can still accept (slice 11)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Latest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [mission, invitedAt]
+                      properties:
+                        mission:
+                          $ref: "#/components/schemas/Mission"
+                        invitedAt:
+                          type: string
+                          format: date-time
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -8081,6 +8255,7 @@ components:
         - missionDeliverables
         - missionAnswers
         - missionAlerts
+        - missionInvitations
         - messageRequests
         - connectionRequests
         - connectionAnswers
@@ -8128,6 +8303,10 @@ components:
           type: integer
           minimum: 0
           description: Answers, validations and ended missions on the viewer's applications, not seen yet
+        missionInvitations:
+          type: integer
+          minimum: 0
+          description: Missions the viewer is invited to, and can still join
         missionAlerts:
           type: integer
           minimum: 0
@@ -10728,6 +10907,53 @@ components:
       type: string
       enum: [personal_project, freelance, hackathon]
 
+    MissionInvitationsResponse:
+      type: object
+      required: [items, candidates]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [person, status, invitedAt]
+            properties:
+              person:
+                $ref: "#/components/schemas/MissionPerson"
+              status:
+                type: string
+                enum: [pending, accepted, declined]
+              invitedAt:
+                type: string
+                format: date-time
+              answeredAt:
+                type: string
+                format: date-time
+        candidates:
+          type: array
+          maxItems: 50
+          description: Accepted in another mission of the author, latest first
+          items:
+            type: object
+            required: [person, mission, validated]
+            properties:
+              person:
+                $ref: "#/components/schemas/MissionPerson"
+              mission:
+                type: object
+                required: [id, title]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+              validated:
+                type: boolean
+        blocker:
+          type: string
+          enum: [mission_hidden, mission_closed, mission_ended, mission_full]
+          description: Why nobody can join any more
+
     MissionAuthorRecord:
       type: object
       description: Public facts, never a score (slice 10). Missions hidden by moderation do not count.
@@ -10877,6 +11103,14 @@ components:
               format: uuid
             status:
               $ref: "#/components/schemas/MissionApplicationStatus"
+        viewerInvitation:
+          type: object
+          required: [canJoin]
+          description: On `GET /missions/{id}`, for the invited person only
+          properties:
+            canJoin:
+              type: boolean
+              description: False while every place is taken
         authorRecord:
           description: On `GET /missions/{id}`
           allOf:
@@ -11158,6 +11392,10 @@ components:
           type: string
           format: date-time
           description: Un participant accepté a quitté la mission (`status` vaut `withdrawn`)
+        joinedByInvitation:
+          type: boolean
+          enum: [true]
+          description: They accepted an invitation. `message` is empty
         proofs:
           description: Sur `GET /me/missions` seulement, tant que la mission est `open` ou `in_progress`
           allOf:

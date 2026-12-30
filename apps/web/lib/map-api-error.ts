@@ -60,6 +60,10 @@ export type ApiErrorMessageKey =
   | "mentorOnly"
   | "missionCancelled"
   | "missionCityRequired"
+  | "missionInvitationDeclined"
+  | "missionInvitationPending"
+  | "missionNotPastParticipant"
+  | "missionPersonAlreadyApplied"
   | "missionClosed"
   | "missionDeadlineAfterEnd"
   | "missionDeadlinePassed"
@@ -174,6 +178,10 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   mission_ended: "missionEnded",
   mission_deadline_passed: "missionDeadlinePassed",
   city_required: "missionCityRequired",
+  mission_invitation_declined: "missionInvitationDeclined",
+  invitation_pending: "missionInvitationPending",
+  not_a_past_participant: "missionNotPastParticipant",
+  person_already_applied: "missionPersonAlreadyApplied",
   deadline_after_end: "missionDeadlineAfterEnd",
   mission_hidden: "missionHidden",
   mission_closed: "missionClosed",

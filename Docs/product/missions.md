@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slices 7 (nobody is left behind), 8 (alerts by skill), 9 (practical details) and 10 (the author's track record) built, slice 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slices 7 (nobody is left behind), 8 (alerts by skill), 9 (practical details), 10 (the author's track record) and 11 (posting again) built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -568,22 +568,23 @@ An applicant sees a name today. The mission page gains a block about its author,
 - It is the same answer as one by one: same push, same count, and each one can still be accepted afterwards.
 - The confirmation for completing a mission offers it too, when some applications are pending: a box, ticked at first. The answers leave before the mission closes, so these people read an answer and not "The mission is over".
 
-### Slice 11 — Posting again
+### Slice 11 — Posting again (built)
 
 **Copying a mission**
 
 - "Copy this mission" on the board, for each of the author's missions, closed ones included. It opens the form filled with the type, title, description, skills, repository, pay, places, where, city and time needed. **Not the dates**, which are over.
 - Nothing is saved before "Publish the mission". Moderation and the daily limit apply as for any mission. Alerts go out as for any new mission.
-- Only the author can copy it, and only with the right to post. Not a mission hidden by moderation.
+- Only the author can copy it, and only with the right to post. Not a mission hidden by moderation. Anyone else who opens the address gets an empty form.
+- A skill retired from the catalogue since then is left out.
 
 **Inviting past participants**
 
-- On the page of their mission, the author gets "Invite people you have worked with". It lists everyone accepted in one of their other missions, latest first, with the name of that mission and "Validated" when they were. Someone who left it is not listed, nor someone blocked either way.
+- On the page of their mission, the author gets "Invite people you have worked with". It lists everyone accepted in one of their other missions, latest first, with the name of that mission and "Validated" when they were. Someone who left it is not listed, nor someone blocked either way, nor a mission hidden by moderation. At most 50 people, 5 of them shown at first.
 - One click sends the invitation. It has no text, so there is nothing to moderate. The author can write to the person next to it.
 - **Accepting makes them a participant** (decision 22). The board reads "Joined by invitation" in place of a message.
 - **An invitation does not hold a place.** With one place left, the author can invite three people, and the first to accept gets it. The others read "Every place is taken". Two people accepting at once are told apart by the lock that accepting already uses.
 - It can be sent and accepted as long as the author could accept someone: the mission is open or in progress, not over, not hidden, and a place is free. The start and the deadline do not stop it, which helps to replace someone who left.
-- The invited person sees it at the top of their board, and on the mission page in place of the form, with "Join the mission" and "No thanks". It adds one to the "Missions" count until they answer.
+- The invited person sees it at the top of their board, and on the mission page in place of the form, with "Join the mission" and "No thanks". It adds one to the "Missions" count until they answer. While every place is taken, it leaves the board and the count, and the page says why. An alert on the same mission (slice 8) does not count twice.
 - Declining tells the author "Declined" on the page, without a push. That person cannot be invited to the same mission again. The author can cancel an invitation that has no answer yet.
 - Someone who applied and is waiting is not invited: the author accepts their application. Someone not selected, or who withdrew, can be.
 - 20 invitations per author in a rolling 24 hours. Blocking cancels a pending one, as for projects.
@@ -629,9 +630,10 @@ An applicant sees a name today. The mission page gains a block about its author,
 | `GET /users/:id/missions` | 10 | Public: `{ record, items }`, for the profile card |
 | `GET /me/missions` | 10 | Gains `answers`: `{ received, answered, days?, shown, toAnswer? }` |
 | `POST /missions/:id/applications/decline-pending` | 10 | Author: every pending application becomes "not selected". `{ declined: number }` |
-| `GET /missions/:id/invitations` | 11 | Author, admin: invitations, and the people who can be invited |
-| `POST /missions/:id/invitations` | 11 | `{ userId }`. **403** `forbidden`, `blocked`, `not_a_past_participant`; **409** `already_applied`, `already_invited`, `mission_invitation_declined` (the text of `invitation_declined` speaks of projects), `mission_full`, `mission_ended`, `mission_closed`, `mission_hidden`; **429** `rate_limited` |
-| `DELETE /missions/:id/invitations/:userId` | 11 | Author: cancels a pending one. **204** |
+| `GET /missions/:id/invitations` | 11 | Author, admin: `{ items, candidates, blocker? }`: invitations, the people who can be invited (author only), and why nobody can join any more |
+| `GET /missions/:id` | 11 | Gains `viewerInvitation?`: `{ canJoin }`, for the invited person only |
+| `POST /missions/:id/invitations` | 11 | `{ userId }`. **403** `forbidden`, `blocked`, `not_a_past_participant`; **409** `person_already_applied`, `already_invited`, `mission_invitation_declined` (the text of `invitation_declined` speaks of projects), `mission_full`, `mission_ended`, `mission_closed`, `mission_hidden`; **429** `rate_limited` |
+| `DELETE /missions/:id/invitations/:userId` | 11 | Author: cancels a pending one. **204**; **409** `invitation_not_pending` |
 | `PATCH /missions/:id/invitations/mine` | 11 | `{ status: "accepted" \| "declined" }`. **409** `invitation_not_pending`, `mission_full`, `mission_ended`, `mission_closed` |
 | `GET /me/mission-invitations` | 11 | Pending invitations the viewer can still accept |
 | `POST /missions/:id/applications` | 11 | **409** `invitation_pending`: the page offers to join instead |
@@ -664,7 +666,7 @@ Nothing changes. An experience earned after an invitation is published like any 
 | 8 — Alerts by skill (**built**) | Alerts, count, "New", reach in the form | Yes | M | 7, to push to many people |
 | 9 — Practical details (**built**) | Four fields, deadline, "Remote" filter | Yes | S | |
 | 10 — Track record (**built**) | Author block, profile card, answer time, answering everyone left | Yes | M | 7, for the confirmation when completing |
-| 11 — Posting again | Copy, invitations | Yes | M | 7a; 9 for the fields to copy |
+| 11 — Posting again (**built**) | Copy, invitations | Yes | M | 7a; 9 for the fields to copy |
 
 One pull request each, in this order, straight to `Dev`: each one starts once the previous one is merged. Slices 9 and 10 can go before 8 if they become more urgent.
 

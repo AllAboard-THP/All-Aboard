@@ -147,7 +147,7 @@ export type SidebarBadgeCounts = {
   dashboardCount: number;
   /** Invitations to contribute to a project. */
   projectCount: number;
-  /** Applications, deliverables and answers waiting on missions, and alerts (missions.md, slices 5 and 8). */
+  /** Applications, deliverables and answers waiting on missions, alerts and invitations (missions.md, slices 5, 8 and 11). */
   missionCount: number;
   /** The part of `missionCount` that is new missions, not on the board. */
   missionAlertCount: number;
