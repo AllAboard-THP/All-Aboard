@@ -45,6 +45,8 @@ import type {
   MessagesListResponse,
   MeBadgesResponse,
   MyBlocksResponse,
+  MyConnectionsResponse,
+  MyConnectionsState,
   MyHelpRequestsResponse,
   PublicUserResponse,
   Resource,
@@ -60,6 +62,7 @@ import type {
   SubjectDetailResponse,
   ResourceVotesResponse,
   UserCertificationsResponse,
+  UserConnectionResponse,
   UserContactResponse,
   UserResourceScoreResponse,
   UserExperiencesResponse,
@@ -1596,6 +1599,10 @@ function isAdminChatReport(value: unknown): value is AdminChatReport {
   ) {
     return false;
   }
+  if (o.connectionRequest !== undefined) {
+    const request = o.connectionRequest as Record<string, unknown> | null;
+    if (typeof request?.sentAt !== "string" || typeof request.erasedSince !== "boolean") return false;
+  }
   if (o.message !== undefined) {
     if (typeof o.message !== "object" || o.message === null) return false;
     const m = o.message as Record<string, unknown>;
@@ -1934,6 +1941,31 @@ export function fetchUserContact(
     `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/contact`,
     bearer(accessToken),
     "Contact",
+  );
+}
+
+/** Where the viewer and a member stand (`GET /users/:id/connection`, connections.md slice 3). */
+export function fetchUserConnection(
+  userId: string,
+  accessToken: string,
+): Promise<FetchJsonResult<UserConnectionResponse>> {
+  return fetchTypedJson<UserConnectionResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/connection`,
+    bearer(accessToken),
+    "Connection",
+  );
+}
+
+/** The viewer's crew, or their requests (`GET /me/connections`, connections.md slice 3). */
+export function fetchMyConnections<S extends MyConnectionsState>(
+  accessToken: string,
+  state: S,
+  page: number,
+): Promise<FetchJsonResult<MyConnectionsResponse<S>>> {
+  return fetchTypedJson<MyConnectionsResponse<S>>(
+    `${getApiBaseUrl()}/me/connections?state=${state}&page=${page}`,
+    bearer(accessToken),
+    "Connections",
   );
 }
 

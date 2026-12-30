@@ -68,6 +68,7 @@ function AppShellLayoutInner({
     dashboardCount: badges.dashboardCount,
     projectCount: badges.projectCount,
     missionCount: badges.missionCount,
+    crewCount: badges.crewCount,
     isMentor,
     isAdmin,
   };

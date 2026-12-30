@@ -5,6 +5,7 @@ import {
   Compass,
   FolderGit2,
   GraduationCap,
+  Handshake,
   LayoutDashboard,
   Library,
   MessageSquare,
@@ -28,6 +29,7 @@ export type AppSidebarNavId =
   | "missions"
   | "projects"
   | "messages"
+  | "crew"
   | "profile"
   | "mentor"
   | "admin"
@@ -65,6 +67,7 @@ export const APP_SIDEBAR_NAV: AppSidebarNavDef[] = [
   { id: "missions", href: "/missions", icon: Briefcase, group: "community" },
   { id: "projects", href: "/projects", icon: FolderGit2, group: "community" },
   { id: "messages", href: "/messages", icon: MessageSquare, group: "community" },
+  { id: "crew", href: "/crew", icon: Handshake, group: "community" },
   { id: "profile", href: "/profile", icon: CircleUserRound, group: "community" },
 ];
 
@@ -372,6 +375,7 @@ export const APP_SIDEBAR_ACTIVE_ID_PATH: Record<AppSidebarNavId, string> = {
   missions: "/missions",
   projects: "/projects",
   messages: "/messages",
+  crew: "/crew",
   profile: "/profile",
   mentor: "/mentor",
   admin: "/admin",

@@ -19,12 +19,12 @@ import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 type Props = {
   reportId: string;
   status: ChatReportStatus;
-  /** The reported message still exists and can be deleted. */
-  canDeleteMessage: boolean;
+  /** What was reported still exists: a message, or the note of a connection request. */
+  canDelete?: "message" | "note";
 };
 
 /** #241 — resolve (optionally deleting the message), dismiss or reopen a report. */
-export function AdminChatReportActions({ reportId, status, canDeleteMessage }: Props) {
+export function AdminChatReportActions({ reportId, status, canDelete }: Props) {
   const router = useRouter();
   const t = useTranslations("admin.chatReports");
   const tErrors = useTranslations("errors");
@@ -78,7 +78,7 @@ export function AdminChatReportActions({ reportId, status, canDeleteMessage }: P
             >
               {t("dismiss")}
             </Button>
-            {canDeleteMessage ? (
+            {canDelete ? (
               <Button
                 type="button"
                 size="sm"
@@ -86,11 +86,11 @@ export function AdminChatReportActions({ reportId, status, canDeleteMessage }: P
                 disabled={pending}
                 data-testid={`admin-chat-report-delete-${reportId}`}
                 onClick={() => {
-                  if (!window.confirm(t("deleteConfirm"))) return;
+                  if (!window.confirm(t(canDelete === "note" ? "eraseConfirm" : "deleteConfirm"))) return;
                   mutation.mutate({ status: "resolved", deleteMessage: true });
                 }}
               >
-                {t("resolveAndDelete")}
+                {t(canDelete === "note" ? "resolveAndErase" : "resolveAndDelete")}
               </Button>
             ) : null}
           </>

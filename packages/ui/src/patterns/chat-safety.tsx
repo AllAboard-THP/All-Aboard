@@ -1,7 +1,7 @@
 "use client";
 
 import { EllipsisVertical } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "../components/button";
 import { Checkbox } from "../components/checkbox";
@@ -230,6 +230,7 @@ export function ChatConversationMenu({
   onBlock,
   onUnblock,
   prominent = false,
+  children,
 }: {
   labels: ChatSafetyLabels;
   blockedByMe: boolean;
@@ -239,6 +240,8 @@ export function ChatConversationMenu({
   onUnblock: () => void;
   /** Beside full-size buttons, on a profile. */
   prominent?: boolean;
+  /** More `DropdownMenuItem`s, before Report and Block. */
+  children?: ReactNode;
 }) {
   return (
     <DropdownMenu>
@@ -248,6 +251,7 @@ export function ChatConversationMenu({
         prominent={prominent}
       />
       <DropdownMenuContent align="end">
+        {children}
         {onReport ? (
           <DropdownMenuItem onSelect={onReport} data-testid="chat-report-person">
             {labels.reportPerson}

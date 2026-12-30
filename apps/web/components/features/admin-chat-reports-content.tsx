@@ -45,7 +45,26 @@ function ReportedMessage({
   t: Awaited<ReturnType<typeof getTranslations<"admin.chatReports">>>;
   locale: AppLocale;
 }) {
-  const message = report.message;
+  const { message, connectionRequest } = report;
+  if (connectionRequest) {
+    return (
+      <div
+        className="mt-3 flex flex-col gap-1.5 rounded-sm bg-background px-4 py-3"
+        data-testid="admin-chat-report-request"
+      >
+        <RowMeta>
+          <span>{t("connectionReported")}</span>
+          <span>{formatDateTime(connectionRequest.sentAt, locale)}</span>
+          {connectionRequest.note && connectionRequest.erasedSince ? <span>{t("noteGone")}</span> : null}
+        </RowMeta>
+        {connectionRequest.note ?
+          <p className="m-0 text-[0.95rem] leading-relaxed break-words whitespace-pre-wrap text-foreground">
+            {connectionRequest.note}
+          </p>
+        : <p className="m-0 text-sm text-muted-foreground">{t("connectionNoNote")}</p>}
+      </div>
+    );
+  }
   if (!message) {
     return <p className="mt-1.5 mb-0 text-sm text-muted-foreground">{t("personReported")}</p>;
   }
@@ -172,9 +191,12 @@ export async function AdminChatReportsContent({ status, reports, error }: Props)
                     <AdminChatReportActions
                       reportId={report.id}
                       status={report.status}
-                      canDeleteMessage={Boolean(
-                        report.message?.id && !report.message.deletedSince,
-                      )}
+                      canDelete={
+                        report.message?.id && !report.message.deletedSince ? "message"
+                        : report.connectionRequest?.note && !report.connectionRequest.erasedSince ?
+                          "note"
+                        : undefined
+                      }
                     />
                   </RowFooter>
                 }

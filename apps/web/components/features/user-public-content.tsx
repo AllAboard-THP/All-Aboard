@@ -4,6 +4,7 @@ import type {
   Project,
   PublicUserResponse,
   Response,
+  UserConnectionResponse,
   UserContactResponse,
   UserResourceScoreResponse,
 } from "@allaboard/types";
@@ -17,6 +18,7 @@ import { Row, RowFooter, RowText, Rows } from "@allaboard/ui/components/rows";
 import { typeset } from "@allaboard/ui/lib/typeset";
 
 import { MemberContactNotice, MemberMenu } from "@/components/features/member-contact";
+import { MemberConnection } from "@/components/features/member-connection";
 import { PostCard } from "@/components/features/post-card";
 import { ProfileAvatar } from "@/components/features/profile-avatar";
 import { ProjectInviteDialog } from "@/components/features/project-invite-dialog";
@@ -57,6 +59,8 @@ type Props = {
   inviteProjects?: { id: string; title: string }[];
   /** Write, report, block (connections.md, slice 2). Null when it could not be loaded. */
   contact?: UserContactResponse | null;
+  /** In each other's crew, or a request between them (slice 3). Null when it could not be loaded. */
+  connection?: UserConnectionResponse | null;
 };
 
 function ResponseListItem({
@@ -98,6 +102,7 @@ export async function UserPublicContent({
   resourceScore,
   inviteProjects,
   contact,
+  connection,
 }: Props) {
   const t = await getTranslations("profile.public");
   const tFeed = await getTranslations("feed");
@@ -162,12 +167,24 @@ export async function UserPublicContent({
               {canWrite ?
                 <StartConversationButton recipientId={member.id} recipientName={member.name} />
               : null}
-              {contact ? <MemberMenu member={member} contact={contact} /> : null}
+              {contact ?
+                <MemberMenu
+                  prominent
+                  member={member}
+                  blockedByMe={contact.blockedByMe}
+                  reportConversationId={contact.reportConversationId}
+                  hasRequest={connection?.state === "incoming"}
+                  connected={connection?.state === "connected"}
+                />
+              : null}
             </>
           : undefined
         }
       >
         {isSomeoneElse && contact ? <MemberContactNotice member={member} contact={contact} /> : null}
+        {isSomeoneElse && connection ?
+          <MemberConnection member={member} connection={connection} />
+        : null}
       </PageHeader>
 
       {profile.bio ? (

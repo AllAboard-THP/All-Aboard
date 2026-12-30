@@ -75,8 +75,15 @@ function show(ui: ReactElement) {
 const member = { id: "u1", name: "Alice Martin" };
 
 describe("menu of a profile", () => {
-  function openMenu(contact: UserContactResponse) {
-    show(<MemberMenu member={member} contact={contact} />);
+  function openMenu({ blockedByMe, reportConversationId }: UserContactResponse) {
+    show(
+      <MemberMenu
+        prominent
+        member={member}
+        blockedByMe={blockedByMe}
+        reportConversationId={reportConversationId}
+      />,
+    );
     // Radix menus open from the keyboard in jsdom.
     fireEvent.keyDown(screen.getByRole("button", { name: "Autres actions" }), { key: "Enter" });
   }
