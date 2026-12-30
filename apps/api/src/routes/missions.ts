@@ -4,7 +4,7 @@
  * published on Intuition through the `experience.attested` outbox event.
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { and, count, eq, gt, inArray, isNull, ne, not, or, type SQL } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNotNull, isNull, ne, not, or, type SQL } from "drizzle-orm";
 import type {
   MissionApplicationResponse,
   MissionResponse,
@@ -32,6 +32,8 @@ import {
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
 import {
+  activeValidation as withActiveValidation,
+  concernedByClosing,
   markMissionAnswersSeen,
   unseenMissionAnswers,
   waitsForAuthor,
@@ -56,7 +58,7 @@ import {
   validateMissionApplicationBodySchema,
 } from "../lib/schemas.js";
 import { canSendWith, loadBlockState } from "../services/chat-safety.js";
-import { notifyMission } from "../services/mission-push.js";
+import { notifyMission, notifyMissionMembers } from "../services/mission-push.js";
 import {
   contentShouldBeFlagged,
   moderationContentFromFields,
@@ -128,7 +130,7 @@ async function findApplication(
 }
 
 async function activeValidation(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   applicationId: string,
 ): Promise<ExperienceCertificationRow | null> {
   const [row] = await db
@@ -155,6 +157,16 @@ async function acceptedCount(db: AppDatabase, missionId: string): Promise<number
       ),
     );
   return row?.value ?? 0;
+}
+
+/** Members to tell when a mission is completed or cancelled (slice 7). */
+async function membersToTellOfClosing(db: AppDatabase, missionId: string): Promise<string[]> {
+  const rows = await db
+    .select({ id: missionApplications.applicantId })
+    .from(missionApplications)
+    .leftJoin(experienceCertifications, withActiveValidation)
+    .where(and(eq(missionApplications.missionId, missionId), concernedByClosing));
+  return rows.map((row) => row.id);
 }
 
 /** Unknown or inactive skill ids are refused rather than silently dropped. */
@@ -387,8 +399,10 @@ export function registerMissionRoutes(
         return reply.code(422).send({ error: "content_rejected" });
       }
 
-      await db!.transaction(async (tx) => {
-        await tx
+      const closing =
+        body.status === "completed" || body.status === "cancelled" ? body.status : null;
+      const saved = await db!.transaction(async (tx) => {
+        const [row] = await tx
           .update(missions)
           .set({
             ...(body.kind ? { kind: body.kind } : {}),
@@ -404,9 +418,13 @@ export function registerMissionRoutes(
             ...(body.startsAt !== undefined ? { startsAt: startsAt ?? null } : {}),
             ...(body.endsAt !== undefined ? { endsAt: endsAt ?? null } : {}),
             ...(body.status ? { status: body.status } : {}),
+            ...(closing ? { closedAt: new Date() } : {}),
             updatedAt: new Date(),
           })
-          .where(eq(missions.id, mission.id));
+          // Closed in the meantime: nobody reopens it, and people are told once.
+          .where(and(eq(missions.id, mission.id), liveMission()))
+          .returning({ id: missions.id });
+        if (!row) return false;
         if (skillIds) {
           await tx.delete(missionSkills).where(eq(missionSkills.missionId, mission.id));
           if (skillIds.length > 0) {
@@ -415,8 +433,20 @@ export function registerMissionRoutes(
               .values(skillIds.map((skillId) => ({ missionId: mission.id, skillId })));
           }
         }
+        return true;
       });
+      if (!saved) {
+        return reply.code(409).send({ error: "mission_closed" });
+      }
 
+      if (closing) {
+        const members = await membersToTellOfClosing(db!, mission.id);
+        void notifyMissionMembers(db!, members, {
+          event: closing === "cancelled" ? "cancelled" : "closed",
+          mission: { ...mission, title: body.title ?? mission.title },
+          actor: { id: viewer.id, name: "" },
+        });
+      }
       return { item: (await loadMission(db!, mission.id, viewer.id))! };
     },
   );
@@ -435,16 +465,38 @@ export function registerMissionRoutes(
       if (mission.authorId !== viewer.id) {
         return reply.code(403).send({ error: "forbidden" });
       }
-      // ADR 0010 §6: once validated, a mission can only be cancelled.
-      const [validated] = await db!
-        .select({ id: experienceCertifications.id })
-        .from(experienceCertifications)
-        .where(eq(experienceCertifications.missionId, mission.id))
-        .limit(1);
-      if (validated) {
-        return reply.code(409).send({ error: "mission_has_certifications" });
+      const refusal = await db!.transaction(async (tx) => {
+        // The lock that accepting takes: nobody is accepted while it disappears.
+        await tx
+          .select({ id: missions.id })
+          .from(missions)
+          .where(eq(missions.id, mission.id))
+          .for("update");
+        // ADR 0010 §6: once validated, a mission can only be cancelled.
+        const [validated] = await tx
+          .select({ id: experienceCertifications.id })
+          .from(experienceCertifications)
+          .where(eq(experienceCertifications.missionId, mission.id))
+          .limit(1);
+        if (validated) return "mission_has_certifications";
+        // Slice 7: their work would vanish without a word. Cancelling tells them.
+        const [participant] = await tx
+          .select({ id: missionApplications.id })
+          .from(missionApplications)
+          .where(
+            and(
+              eq(missionApplications.missionId, mission.id),
+              eq(missionApplications.status, "accepted"),
+            ),
+          )
+          .limit(1);
+        if (participant) return "mission_has_participants";
+        await tx.delete(missions).where(eq(missions.id, mission.id));
+        return null;
+      });
+      if (refusal) {
+        return reply.code(409).send({ error: refusal });
       }
-      await db!.delete(missions).where(eq(missions.id, mission.id));
       void reply.code(204);
       return;
     },
@@ -507,6 +559,7 @@ export function registerMissionRoutes(
                 status: "pending",
                 message: parsed.data.message,
                 decidedAt: null,
+                leftAt: null,
                 updatedAt: new Date(),
               })
               .where(eq(missionApplications.id, existing.id));
@@ -553,27 +606,52 @@ export function registerMissionRoutes(
       if (!isUuid(id)) {
         return reply.code(404).send({ error: "application_not_found" });
       }
-      const [application] = await db!
-        .select()
-        .from(missionApplications)
-        .where(
-          and(
-            eq(missionApplications.missionId, id),
-            eq(missionApplications.applicantId, viewer.id),
-            ne(missionApplications.status, "withdrawn"),
-          ),
-        )
-        .limit(1);
-      if (!application) {
-        return reply.code(404).send({ error: "application_not_found" });
+      const result = await db!.transaction(async (tx) => {
+        // Locked: an answer given at the same moment is either seen, or refused.
+        const [application] = await tx
+          .select()
+          .from(missionApplications)
+          .where(
+            and(
+              eq(missionApplications.missionId, id),
+              eq(missionApplications.applicantId, viewer.id),
+              ne(missionApplications.status, "withdrawn"),
+            ),
+          )
+          .limit(1)
+          .for("update");
+        if (!application) return { refusal: { code: 404, error: "application_not_found" } };
+        if (await activeValidation(tx, application.id)) {
+          return { refusal: { code: 409, error: "already_validated" } };
+        }
+        const leaving = application.status === "accepted";
+        await tx
+          .update(missionApplications)
+          .set({
+            status: "withdrawn",
+            ...(leaving ? { leftAt: new Date() } : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(missionApplications.id, application.id));
+        return { applicationId: application.id, leaving };
+      });
+      if (result.refusal) {
+        return reply.code(result.refusal.code).send({ error: result.refusal.error });
       }
-      if (await activeValidation(db!, application.id)) {
-        return reply.code(409).send({ error: "already_validated" });
+      const mission = result.leaving ? await findMission(db!, id) : null;
+      // Slice 7: a place is free, which matters only while the mission runs.
+      if (mission && !CLOSED_STATUSES.includes(mission.status)) {
+        const [item] = await loadApplications(
+          db!,
+          eq(missionApplications.id, result.applicationId),
+        );
+        void notifyMission(db!, {
+          event: "left",
+          mission,
+          recipientId: mission.authorId,
+          actor: { id: viewer.id, name: item!.applicant.displayName },
+        });
       }
-      await db!
-        .update(missionApplications)
-        .set({ status: "withdrawn", updatedAt: new Date() })
-        .where(eq(missionApplications.id, application.id));
       void reply.code(204);
       return;
     },
@@ -619,12 +697,16 @@ export function registerMissionRoutes(
             }
             if (mission.hiddenAt) throw new ConflictError("mission_hidden");
             if (application.status !== "accepted") {
-              // Lock the mission row so two accepts cannot both take the last place.
-              await tx
-                .select({ id: missions.id })
+              // Lock the mission row so two accepts cannot both take the last place,
+              // and nobody joins a mission that is being closed or deleted.
+              const [locked] = await tx
+                .select({ status: missions.status, places: missions.places })
                 .from(missions)
                 .where(eq(missions.id, mission.id))
                 .for("update");
+              if (!locked || CLOSED_STATUSES.includes(locked.status)) {
+                throw new ConflictError("mission_closed");
+              }
               const [accepted] = await tx
                 .select({ value: count() })
                 .from(missionApplications)
@@ -634,7 +716,7 @@ export function registerMissionRoutes(
                     eq(missionApplications.status, "accepted"),
                   ),
                 );
-              if ((accepted?.value ?? 0) >= mission.places) {
+              if ((accepted?.value ?? 0) >= locked.places) {
                 throw new ConflictError("mission_full");
               }
             }
@@ -652,10 +734,17 @@ export function registerMissionRoutes(
             if (validation) throw new ConflictError("already_validated");
           }
           if (!changed) return;
-          await tx
+          const [answered] = await tx
             .update(missionApplications)
             .set({ status: decision, decidedAt: new Date(), updatedAt: new Date() })
-            .where(eq(missionApplications.id, application.id));
+            .where(
+              and(
+                eq(missionApplications.id, application.id),
+                ne(missionApplications.status, "withdrawn"),
+              ),
+            )
+            .returning({ id: missionApplications.id });
+          if (!answered) throw new ConflictError("application_withdrawn");
         });
       } catch (error) {
         if (error instanceof ConflictError) {
@@ -954,7 +1043,11 @@ export function registerMissionRoutes(
                   missionApplications.missionId,
                   items.map((m) => m.id),
                 ),
-                ne(missionApplications.status, "withdrawn"),
+                // Slice 7: a participant who left does not vanish from the board.
+                or(
+                  ne(missionApplications.status, "withdrawn"),
+                  isNotNull(missionApplications.leftAt),
+                ),
               )!,
             )
           : [];
@@ -964,7 +1057,9 @@ export function registerMissionRoutes(
           .filter((mission) => mission.status === "open" || mission.status === "in_progress")
           .map((mission) => [mission.id, mission]),
       );
-      const judged = applications.filter((a) => live.has(a.missionId));
+      const judged = applications.filter(
+        (a) => live.has(a.missionId) && a.status !== "withdrawn",
+      );
       const proofs = await loadMissionProofs(
         db!,
         judged.map((a) => ({

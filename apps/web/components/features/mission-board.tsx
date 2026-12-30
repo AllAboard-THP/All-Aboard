@@ -29,11 +29,13 @@ import { Textarea } from "@allaboard/ui/components/textarea";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { MissionAnswersSeen } from "@/components/features/mission-answers-seen";
+import { MissionEndDialog, type MissionEnding } from "@/components/features/mission-end-dialog";
 import { ApplicantProofs, countsMissions } from "@/components/features/mission-proofs";
 import { PushToggle } from "@/components/features/push-toggle";
+import { StartConversationButton } from "@/components/features/start-conversation-button";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { formatShortDateTime } from "@/lib/format-datetime";
+import { formatDate, formatShortDateTime } from "@/lib/format-datetime";
 import { certificationProofUrl } from "@/lib/intuition-proof";
 import { shownApplicationStatus } from "@/lib/mission-application-status";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
@@ -66,6 +68,7 @@ function useAction<TArgs extends unknown[]>(fn: (...args: TArgs) => Promise<unkn
     run: (...args: TArgs) => mutation.mutate(args),
     pending: mutation.isPending,
     error,
+    reset: mutation.reset,
   };
 }
 
@@ -194,7 +197,8 @@ function ApplicantRow({
                 </>
               }
             >
-              <div className="flex flex-wrap items-center gap-2">
+              {/* One gap for all: the quiet ones must not shift when they wrap. */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {application.status === "pending" && !closed ?
                   <Button
                     size="sm"
@@ -221,6 +225,7 @@ function ApplicantRow({
                   <Button
                     size="sm"
                     variant="quiet"
+                    className="not-first:ml-0"
                     disabled={pending}
                     onClick={() => decide.run("rejected")}
                   >
@@ -241,12 +246,19 @@ function ApplicantRow({
                   <Button
                     size="sm"
                     variant="quiet"
+                    className="not-first:ml-0"
                     disabled={pending}
                     onClick={() => unvalidate.run()}
                   >
                     {t("withdrawValidation")}
                   </Button>
                 : null}
+                <StartConversationButton
+                  recipientId={application.applicant.id}
+                  recipientName={application.applicant.displayName}
+                  label={t("writeTo", { name: application.applicant.displayName })}
+                  quiet
+                />
               </div>
             </RowFooter>
 
@@ -294,6 +306,14 @@ function ApplicantRow({
           </>
         }
       >
+        {application.leftAt ?
+          <RowText data-testid="mission-applicant-left">
+            {t("left", {
+              name: application.applicant.displayName,
+              date: formatDate(application.leftAt, locale),
+            })}
+          </RowText>
+        : null}
         {application.proofs ?
           <ApplicantProofs proofs={application.proofs} folded={application.status !== "pending"} />
         : null}
@@ -315,14 +335,25 @@ function AuthoredMissionCard({
 }) {
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const setStatus = useAction((status: "open" | "in_progress" | "completed" | "cancelled") =>
+  const [ending, setEnding] = useState<MissionEnding>("cancel");
+  const [asking, setAsking] = useState(false);
+  const setStatus = useAction((status: "open" | "in_progress") =>
     updateMission(mission.id, { status }),
   );
-  const remove = useAction(() => deleteMission(mission.id));
+  const end = useAction((how: MissionEnding) =>
+    (how === "delete" ?
+      deleteMission(mission.id)
+    : updateMission(mission.id, { status: how === "cancel" ? "cancelled" : "completed" })
+    ).then(() => setAsking(false)),
+  );
+  function ask(how: MissionEnding) {
+    end.reset();
+    setEnding(how);
+    setAsking(true);
+  }
   const closed = mission.status === "completed" || mission.status === "cancelled";
-  const hasValidation = applications.some((a) => a.validation);
-  const error = setStatus.error ?? remove.error;
+  /** Someone's work would vanish with it: the mission can only be cancelled. */
+  const hasParticipant = applications.some((a) => a.status === "accepted" || a.validation);
 
   return (
     <Panel
@@ -374,7 +405,8 @@ function AuthoredMissionCard({
               size="sm"
               variant="outline"
               disabled={setStatus.pending}
-              onClick={() => setStatus.run("completed")}
+              data-testid="mission-complete"
+              onClick={() => ask("complete")}
             >
               {t("complete")}
             </Button>
@@ -401,53 +433,51 @@ function AuthoredMissionCard({
 
       {!closed ?
         <div className="inset-rule flex flex-wrap items-center gap-2 px-(--gutter) py-3">
-          {confirmDelete ?
-            <>
-              <span className="text-sm text-copy">{t("deleteConfirm")}</span>
-              <Button
-                size="sm"
-                variant="destructive"
-                disabled={remove.pending}
-                onClick={() => remove.run()}
-              >
-                {t("deleteYes")}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setConfirmDelete(false)}>
-                {t("cancel")}
-              </Button>
-            </>
-          : <>
-              {mission.status === "in_progress" ?
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  disabled={setStatus.pending}
-                  data-testid="mission-reopen"
-                  onClick={() => setStatus.run("open")}
-                >
-                  {t("reopen")}
-                </Button>
-              : null}
-              <Button
-                size="sm"
-                variant="quiet"
-                disabled={setStatus.pending}
-                onClick={() => setStatus.run("cancelled")}
-              >
-                {t("cancelMission")}
-              </Button>
-              {!hasValidation ?
-                <Button size="sm" variant="quietDanger" onClick={() => setConfirmDelete(true)}>
-                  {t("delete")}
-                </Button>
-              : null}
-            </>
-          }
+          {mission.status === "in_progress" ?
+            <Button
+              size="sm"
+              variant="quiet"
+              disabled={setStatus.pending}
+              data-testid="mission-reopen"
+              onClick={() => setStatus.run("open")}
+            >
+              {t("reopen")}
+            </Button>
+          : null}
+          <Button
+            size="sm"
+            variant="quiet"
+            disabled={setStatus.pending}
+            data-testid="mission-cancel"
+            onClick={() => ask("cancel")}
+          >
+            {t("cancelMission")}
+          </Button>
+          {!hasParticipant ?
+            <Button
+              size="sm"
+              variant="quietDanger"
+              data-testid="mission-delete"
+              onClick={() => ask("delete")}
+            >
+              {t("delete")}
+            </Button>
+          : null}
         </div>
       : null}
-      {error ?
+      <MissionEndDialog
+        ending={ending}
+        open={asking}
+        mission={mission}
+        applications={applications}
+        pending={end.pending}
+        error={end.error}
+        onClose={() => setAsking(false)}
+        onConfirm={(how) => end.run(how)}
+      />
+      {setStatus.error ?
         <div className="px-(--gutter) pb-5">
-          <ErrorLine message={error} />
+          <ErrorLine message={setStatus.error} />
         </div>
       : null}
     </Panel>
@@ -472,7 +502,19 @@ function MyApplicationRow({
   const canWithdraw =
     !application.validation &&
     (application.status === "pending" || application.status === "accepted");
-  const canDeliver = application.status === "accepted" && !application.validation;
+  const accepted = application.status === "accepted";
+  const canDeliver = accepted && !application.validation;
+  /** The badge alone would still read "Accepted". */
+  const endedNote =
+    application.validation || (!accepted && application.status !== "pending") ? null
+    : mission.status === "cancelled" ?
+      !accepted ? t("cancelledNote")
+      : t(application.deliverableUrl ? "cancelledDelivered" : "cancelledParticipant", {
+          author: mission.author.displayName,
+        })
+    : mission.status === "completed" && accepted ?
+      t("completedParticipant", { author: mission.author.displayName })
+    : null;
 
   return (
     <Row
@@ -502,10 +544,20 @@ function MyApplicationRow({
               size="sm"
               variant="quiet"
               disabled={withdraw.pending}
-              onClick={() => withdraw.run()}
+              onClick={() => {
+                if (!accepted || window.confirm(tMissions("leaveConfirm"))) withdraw.run();
+              }}
             >
-              {tMissions("withdrawApplication")}
+              {accepted ? tMissions("leaveMission") : tMissions("withdrawApplication")}
             </Button>
+          : null}
+          {accepted ?
+            <StartConversationButton
+              recipientId={mission.author.id}
+              recipientName={mission.author.displayName}
+              label={t("writeTo", { name: mission.author.displayName })}
+              quiet
+            />
           : null}
         </RowFooter>
       }
@@ -513,6 +565,7 @@ function MyApplicationRow({
       {application.validation?.comment ?
         <RowText>{t("commentQuote", { comment: application.validation.comment })}</RowText>
       : null}
+      {endedNote ? <RowText data-testid="my-application-ended">{endedNote}</RowText> : null}
       {canDeliver ?
         <form
           className="mt-3.5 flex max-w-[38rem] flex-wrap items-center gap-2"
