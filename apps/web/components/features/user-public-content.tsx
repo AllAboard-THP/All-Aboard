@@ -4,6 +4,7 @@ import type {
   Project,
   PublicUserResponse,
   Response,
+  UserContactResponse,
   UserResourceScoreResponse,
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -15,6 +16,7 @@ import { PanelNote } from "@allaboard/ui/components/panel";
 import { Row, RowFooter, RowText, Rows } from "@allaboard/ui/components/rows";
 import { typeset } from "@allaboard/ui/lib/typeset";
 
+import { MemberContactNotice, MemberMenu } from "@/components/features/member-contact";
 import { PostCard } from "@/components/features/post-card";
 import { ProfileAvatar } from "@/components/features/profile-avatar";
 import { ProjectInviteDialog } from "@/components/features/project-invite-dialog";
@@ -53,6 +55,8 @@ type Props = {
   resourceScore?: UserResourceScoreResponse | null;
   /** The viewer's own projects this member can be invited to (projects.md, slice 9). */
   inviteProjects?: { id: string; title: string }[];
+  /** Write, report, block (connections.md, slice 2). Null when it could not be loaded. */
+  contact?: UserContactResponse | null;
 };
 
 function ResponseListItem({
@@ -93,6 +97,7 @@ export async function UserPublicContent({
   projects,
   resourceScore,
   inviteProjects,
+  contact,
 }: Props) {
   const t = await getTranslations("profile.public");
   const tFeed = await getTranslations("feed");
@@ -104,7 +109,9 @@ export async function UserPublicContent({
 
   const posts = data.tab === "posts" ? (data.items as HelpRequest[]) : [];
   const responses = data.tab === "responses" ? (data.items as Response[]) : [];
-  const canMessage = viewerId && viewerId !== userId;
+  const isSomeoneElse = Boolean(viewerId) && viewerId !== userId;
+  const member = { id: userId, name: profile.displayName };
+  const canWrite = !contact?.contactBlocker;
 
   return (
     <Page>
@@ -146,22 +153,22 @@ export async function UserPublicContent({
           </>
         }
         actions={
-          canMessage ?
+          isSomeoneElse ?
             <>
-              {inviteProjects && inviteProjects.length > 0 ?
-                <ProjectInviteDialog
-                  member={{ id: userId, name: profile.displayName }}
-                  projects={inviteProjects}
-                />
+              {/* A block refuses invitations too. */}
+              {inviteProjects?.length && contact?.contactBlocker !== "blocked" ?
+                <ProjectInviteDialog member={member} projects={inviteProjects} canWrite={canWrite} />
               : null}
-              <StartConversationButton
-                recipientId={userId}
-                recipientName={profile.displayName}
-              />
+              {canWrite ?
+                <StartConversationButton recipientId={member.id} recipientName={member.name} />
+              : null}
+              {contact ? <MemberMenu member={member} contact={contact} /> : null}
             </>
           : undefined
         }
-      />
+      >
+        {isSomeoneElse && contact ? <MemberContactNotice member={member} contact={contact} /> : null}
+      </PageHeader>
 
       {profile.bio ? (
         <section aria-label={t("aboutTitle")}>

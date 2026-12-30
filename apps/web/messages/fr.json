@@ -137,6 +137,7 @@
     "projectNotFound": "Projet introuvable.",
     "blocked": "Un blocage empêche d’écrire dans cette conversation.",
     "requestPending": "Cette demande attend encore une réponse.",
+    "contactNotAllowed": "Cette personne n’accepte que les messages de personnes déjà rencontrées sur All-Aboard.",
     "requestTextOnly": "Une demande de message ne contient que du texte.",
     "requestTooLong": "Une demande de message contient 500 caractères au plus.",
     "requestNotPending": "Cette demande a déjà reçu une réponse.",
@@ -799,6 +800,13 @@
       "paginationSummary": "Page {page} sur {totalPages} · {total, plural, one {# élément} other {# éléments}}",
       "paginationPrev": "Page précédente",
       "paginationNext": "Page suivante",
+      "contact": {
+        "menu": "Autres actions",
+        "blockConfirm": "Bloquer {name} ? Aucun de vous deux ne pourra plus écrire à l’autre, et les invitations et candidatures en attente entre vous seront annulées. Cette personne n’en sera pas avertie.",
+        "blockedByMe": "Vous avez bloqué {name}. Aucun de vous deux ne peut écrire à l’autre.",
+        "unblock": "Débloquer",
+        "blocked": "Vous ne pouvez pas écrire à {name}."
+      },
       "certifications": {
         "title": "Compétences validées",
         "description": "Des +1 donnés par les membres que cette personne a aidés.",
@@ -859,7 +867,24 @@
     "pushNotifications": "Notifications du navigateur",
     "notifyOnMessage": "Messages privés",
     "notifyOnMission": "Missions : candidatures, réponses, livrables et validations",
-    "pushNotificationsHint": "Active-les d’abord sur chaque navigateur, avec la cloche de la messagerie ou de « Mes missions »."
+    "pushNotificationsHint": "Active-les d’abord sur chaque navigateur, avec la cloche de la messagerie ou de « Mes missions ».",
+    "privacy": {
+      "title": "Confidentialité",
+      "legend": "Qui peut me contacter en premier",
+      "everyone": "Tout le monde",
+      "shared_context": "Les personnes avec qui j’ai quelque chose en commun",
+      "shared_contextHint": "Un projet, une mission ou une demande d’aide",
+      "nobody": "Personne",
+      "hint": "Les personnes à qui vous avez déjà répondu, ou avec qui vous travaillez, peuvent toujours vous écrire. Les demandes déjà reçues restent dans vos messages.",
+      "save": "Enregistrer ce choix",
+      "saved": "Choix enregistré.",
+      "blocksTitle": "Membres bloqués",
+      "blocksDescription": "Aucun de vous ne peut écrire à l’autre. Débloquer une personne ne rétablit ni invitation ni candidature.",
+      "blocksEmpty": "Vous n’avez bloqué personne. Pour bloquer un membre, ouvrez le menu de son profil ou de votre conversation.",
+      "blockedSince": "Depuis le {date}",
+      "unblock": "Débloquer",
+      "unblockAria": "Débloquer {name}"
+    }
   },
   "social": {
     "eyebrow": "Espace perso",
@@ -916,6 +941,7 @@
     "requestFirstMessage": "{name} recevra ce message comme une demande : un seul message, sans pièce jointe, jusqu’à sa réponse.",
     "requestWaiting": "En attente d’une réponse de {name}. Vous pourrez écrire à nouveau ensuite.",
     "requestLimit": "Vous avez envoyé 10 demandes en 24 heures. Réessayez plus tard.",
+    "contactRefused": "{name} n’accepte que les messages de personnes déjà rencontrées sur All-Aboard.",
     "selectConversation": "Sélectionnez une conversation pour commencer.",
     "loadErrorTitle": "Impossible de charger les messages",
     "threadErrorTitle": "Impossible de charger la conversation",
@@ -1005,6 +1031,7 @@
     "safetyReportMessageTitle": "Signaler ce message",
     "safetyReportPersonTitle": "Signaler {name}",
     "safetyReportDescription": "L’équipe d’All-Aboard verra le message signalé et votre motif, pas le reste de la conversation.",
+    "safetyReportPersonDescription": "L’équipe d’All-Aboard verra votre motif et vos précisions, pas votre conversation.",
     "safetyReasonLegend": "Motif",
     "safetyReasonSpam": "Spam ou publicité",
     "safetyReasonHarassment": "Harcèlement ou insultes",

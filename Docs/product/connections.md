@@ -1,6 +1,6 @@
 # Connections — message requests, crew and blocking
 
-**Status:** product decisions, 2026-12-29. **Slice 1 (message requests) built**, slices 2 to 4 not built. The alternatives that were set aside are in [Settled questions](#settled-questions).  
+**Status:** product decisions, 2026-12-29. **Slices 1 (message requests) and 2 (contact setting and blocking) built**, slices 3 and 4 not built. The alternatives that were set aside are in [Settled questions](#settled-questions).  
 **Builds on:** [messaging-essentials.md](messaging-essentials.md) (reports, blocks, live inbox, push), [certifications.md](certifications.md), [missions.md](missions.md), [projects.md](projects.md) (teams, invitations, open spots).
 
 This page covers lot 1 of the links between members: who can write to whom, how two members connect, and what a block cuts. Member search, suggestions, a notification centre and "ask my crew first" come in later lots ([Out of scope](#out-of-scope)).
@@ -11,9 +11,9 @@ In the app, a member's connections are their **crew** (« équipage » in French
 
 ## Why
 
-- **The chat is open to everyone.** Any signed-in member can open a conversation with any other and send as many messages, images and videos as they like (`POST /conversations`). The only protection is to block afterwards. The conversation even appears in the other person's inbox before the first message is written.
+- **The chat was open to everyone.** Before slice 1, any signed-in member could open a conversation with any other and send as many messages, images and videos as they liked (`POST /conversations`). The only protection was to block afterwards. The conversation even appeared in the other person's inbox before the first message was written.
 - **Good exchanges leave no trace.** Alice answers Bob's question, they get along, and the app gives them no way to stay in touch except the chat history.
-- **A block is hard to reach.** It exists only inside a conversation, and nothing lists the people a member has blocked.
+- **A block was hard to reach.** Before slice 2, it existed only inside a conversation, and nothing listed the people a member had blocked.
 
 What makes this different from adding friends elsewhere: All-Aboard already knows who helped whom, who worked on which mission and who built what together. A request can therefore say **why** two people know each other, instead of showing only a name.
 
@@ -148,13 +148,14 @@ Two settings on `/profile`, saved with `PATCH /users/me`.
 
 | Setting | Values | Default |
 | --- | --- | --- |
-| **Who can contact me first** (message requests and connection requests) | Everyone · People I share something with · Nobody | Everyone |
-| **Who sees my crew** | Only me · My crew | Only me |
+| **Who can contact me first** (message requests, built; connection requests, slice 3) | Everyone · People I share something with · Nobody | Everyone |
+| **Who sees my crew** (slice 4) | Only me · My crew | Only me |
 
 - "People I share something with" uses the [shared context](#shared-context).
 - "Nobody" stops requests only. People the member has dealt with still write to them under the ["acted first"](#when-a-message-goes-straight-to-the-inbox) rule. The member can still ask others to connect, and those people can answer.
-- A restricted profile says so ("Bob only accepts messages from people they know here") instead of failing after the click.
-- Changing the setting does not touch requests already received.
+- A restricted profile says so ("Bob only accepts messages from people they have already met on All-Aboard") instead of failing after the click. The text is the same for the last two values, so it does not tell which one Bob chose.
+- Changing the setting does not touch requests already received. A sender who deletes their request and writes another one starts again: the setting applies.
+- The setting is private: it is not in the public profile.
 - **A link shows to a third person only if both ends allow it.** If Alice shows her crew and Bob does not, Alice's list leaves Bob out, without saying that someone is missing.
 - No profile shows a number of connections, whatever the setting. A count invites collecting contacts, and would look like a score next to the skills.
 
@@ -175,8 +176,9 @@ Blocking keeps its current rules: either person can block, only the blocker can 
 | Pending connection request, either way | — | Cancelled, note erased. A new one is refused (**403** `blocked`) |
 | Pending message request received by the blocker | — | Moves to "Ignored" |
 
-- **From the profile**: "Block" in a menu next to "Write to", so nobody has to open a conversation to block someone. "Report" is in the same menu when there is something to report: a conversation between the two, or a connection request received.
-- **Blocked members**: a list on `/profile`, with "Unblock".
+- **From the profile** (built): "Block" in a menu next to "Write to", so nobody has to open a conversation to block someone. "Report" is in the same menu when there is something to report: a conversation in which that member wrote, even if they deleted the message since, or a connection request received (slice 3). An empty conversation is left out: "Report" would tell that someone opened it.
+- **On the profile of someone they blocked**, the blocker reads it, with "Unblock". The blocked person only reads "You cannot write to Alice".
+- **Blocked members** (built): a list on `/profile`, newest first, with "Unblock".
 - Unblocking restores nothing. The two are strangers again, and the ordinary rules apply.
 - All of it happens in the transaction of `blockUser`, which already cancels invitations and applications.
 - A blocked member can still read public pages and answer public help requests, as today. See [Out of scope](#out-of-scope).
@@ -211,7 +213,7 @@ Indexes on `(recipient_id, status, requested_at)` and `(requester_id, status, re
 | Table | Change |
 | --- | --- |
 | `conversation_participants` | `request_state`: `accepted` (default, existing rows included), `pending`, `ignored`. `requested_at`, nullable: when the first message of the request arrived. Each person has their own state; the sender's is always `accepted` |
-| `users` | `contact_policy`: `everyone` (default), `shared_context`, `nobody`. `connections_visibility`: `only_me` (default), `connections` |
+| `users` | `contact_policy` (built, migration `0051`): `everyone` (default), `shared_context`, `nobody`. `connections_visibility`: `only_me` (default), `connections` |
 | `chat_reports` | `source`: `message` (default) or `connection_request`. `conversation_id` becomes nullable, and required by a check when `source` is `message`. `snapshot_body` holds the note |
 
 `help_requests.author_id` and `responses.author_id` are text columns that hold account ids (`0049_account_author_ids`): cast the uuid when comparing them.
@@ -227,9 +229,9 @@ All routes need a session. `:id` is the other member.
 | Route | Notes |
 | --- | --- |
 | `GET /conversations` | Items gain `requestState` (`accepted` or `pending`), `context?`, `sendBlocker?` (`blocked` or `request_pending`) and `nextMessageIsRequest?`, for the composer. Ignored ones only with `?requests=ignored` |
-| `GET /conversations/:id/messages` | Gains the same fields. `peerLastReadAt` is left out while the other person has not accepted |
-| `POST /conversations` | Slice 2: **403** `contact_not_allowed` when the other member's setting refuses it |
-| `POST /conversations/:id/messages` | While waiting: **403** `request_pending` for a second message, **400** `request_text_only` for an attachment, `request_too_long` over 500 characters. Slice 2: **403** `contact_not_allowed` if the setting changed before the first message. **429** `rate_limited` |
+| `GET /conversations/:id/messages` | Gains the same fields, and `sendBlocker: contact_not_allowed` when the setting refuses a first message. `peerLastReadAt` is left out while the other person has not accepted |
+| `POST /conversations` | **403** `contact_not_allowed` when the other member's setting refuses it. An existing conversation still opens |
+| `POST /conversations/:id/messages` | While waiting: **403** `request_pending` for a second message, **400** `request_text_only` for an attachment, `request_too_long` over 500 characters. **403** `contact_not_allowed` if the setting changed before the first message. **429** `rate_limited` |
 | `PATCH /conversations/:id/messages/:messageId`, and its reactions | **403** `request_pending` while waiting |
 | `PATCH /conversations/:id/request` | `{ status: "accepted" \| "ignored" }`, recipient only. **409** `request_not_pending` |
 
@@ -250,8 +252,9 @@ All routes need a session. `:id` is the other member.
 
 | Route | Notes |
 | --- | --- |
-| `PATCH /users/me` | Gains `contactPolicy`, `connectionsVisibility` |
-| `GET /me/blocks` | People the viewer blocked, newest first |
+| `PATCH /users/me` | Gains `contactPolicy` (built), `connectionsVisibility` (slice 4) |
+| `GET /me/blocks` | People the viewer blocked, newest first (built) |
+| `GET /users/:id/contact` | For the profile: `{ blockedByMe, contactBlocker?, reportConversationId? }` (built) |
 | `GET /me/badges` | Gains `messageRequests`, `connectionRequests`, `connectionAnswers`. `unreadMessages` stops counting pending and ignored conversations |
 
 **Live updates**: `inbox.changed` also goes out when a request arrives, is accepted or is ignored; for an ignored one, to the recipient only. The conversation socket gains `conversation.request_accepted` `{ type, conversationId }`, which gives the sender their composer back. Neither `conversation.read` nor `conversation.typing` leaves a recipient who has not accepted.
@@ -268,7 +271,7 @@ All routes need a session. `:id` is the other member.
 | `/crew` | Requests received, then the crew (photo, name, headline, "Write to", "Remove"), then the requests sent with their state and "Cancel" |
 | `/users/[id]` | "Add to my crew", "Waiting" with "Cancel", "Accept", or "In your crew". Menu with "Block", and "Report" when there is something to report. "Crew" card when the viewer may see it |
 | `/requests/[id]` | "Add to my crew" next to each answer once resolved, for the author only |
-| `/profile` | The two settings and the blocked members |
+| `/profile` | A "Privacy" panel with the settings, then the blocked members |
 
 - "Crew" is a new entry in the "Community" group of the sidebar, next to "Messages". Its count adds the requests received and the acceptances not seen yet.
 - Empty `/crew`: "Your crew starts with a good answer. Help someone, or ask a question.", with links to the feed and to "New request".
@@ -283,7 +286,7 @@ One branch and one pull request per step, API before web.
 | Slice | Content | Effort |
 | --- | --- | --- |
 | 1 — Message requests (**built**) | "Acted first" rule, request state, sender limits, Requests tab, counts, no push for requests, `notify_on_message` respected | M |
-| 2 — Contact setting and blocking | "Who can contact me first", block and report from the profile, list of blocked members | S |
+| 2 — Contact setting and blocking (**built**) | "Who can contact me first", block and report from the profile, list of blocked members | S |
 | 3 — Connections | `member_connections`, `/crew`, profile button, shared context, reports, effect of a block on connections | M |
 | 4 — At the right moment | "Add to my crew" on a resolved help request, "Who sees my crew" and its profile card | S |
 
@@ -297,6 +300,7 @@ With slice 1, update [messaging-essentials.md](messaging-essentials.md) and the 
 
 - **Rule**: one test per line of the "acted first" table, and one per action of the sender that must not open the inbox (answer, invitation, application).
 - **No leak**: for the requester, the responses are identical whether the request is unopened, read, ignored or reported, in the REST fields and on the sockets.
+- **Contact setting**: a stranger is refused by the last two values, before a conversation is created; people the member dealt with, and admins, are not; a request already received stays.
 - **Limits**: second message refused, attachment refused, edit refused, delete then write again allowed, 11th message request and 21st connection request refused.
 - **Existing conversations**: after the migration, every inbox has the same content and the same unread count.
 - **Crossed requests** sent at the same time: one row, both connected.

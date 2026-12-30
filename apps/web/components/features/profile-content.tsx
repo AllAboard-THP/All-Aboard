@@ -1,4 +1,4 @@
-import type { AuthMeResponse, Subject } from "@allaboard/types";
+import type { AuthMeResponse, BlockedMember, Subject } from "@allaboard/types";
 import { getTranslations } from "next-intl/server";
 
 import {
@@ -10,6 +10,8 @@ import {
 } from "@allaboard/ui/components/card";
 import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 
+import { BlockedMembersPanel } from "@/components/features/blocked-members-panel";
+import { ContactPolicyForm } from "@/components/features/contact-policy-form";
 import { ProfileAvatar } from "@/components/features/profile-avatar";
 import { ProfileForm } from "@/components/features/profile-form";
 import { Link } from "@/i18n/navigation";
@@ -20,9 +22,11 @@ type Props = {
   profile: AuthMeResponse;
   subjects: Subject[];
   locale: AppLocale;
+  /** Null when they could not be loaded: the panel is hidden. */
+  blockedMembers: BlockedMember[] | null;
 };
 
-export async function ProfileContent({ profile, subjects, locale }: Props) {
+export async function ProfileContent({ profile, subjects, locale, blockedMembers }: Props) {
   const t = await getTranslations("profile");
   const tRoles = await getTranslations("admin.users");
   const displayName =
@@ -65,6 +69,20 @@ export async function ProfileContent({ profile, subjects, locale }: Props) {
           />
         </CardContent>
       </Card>
+
+      {/* Missing for a moment when the API is older than the site. */}
+      {profile.contactPolicy ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("privacy.title")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ContactPolicyForm initialPolicy={profile.contactPolicy} />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {blockedMembers ? <BlockedMembersPanel members={blockedMembers} locale={locale} /> : null}
     </Page>
   );
 }

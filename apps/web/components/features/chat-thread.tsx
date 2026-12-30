@@ -38,7 +38,6 @@ import {
   ChatMessageMenu,
   ChatReportDialog,
   type ChatReportSubmission,
-  type ChatSafetyLabels,
 } from "@allaboard/ui/patterns/chat-safety";
 import { useTranslations } from "next-intl";
 import {
@@ -98,6 +97,7 @@ import { stripImageMetadata } from "@/lib/chat-image-upload";
 import { fetchLatestMessages, fetchOlderMessages, prependOlder } from "@/lib/chat-search-client";
 import { Link } from "@/i18n/navigation";
 import { useRouter } from "@/i18n/navigation";
+import { useSafetyLabels } from "@/lib/use-safety-labels";
 
 type CurrentUser = {
   userId: string;
@@ -123,7 +123,10 @@ type Props = {
   /** connections.md, slice 1: a stranger's request to the viewer, waiting or ignored. */
   requestState?: ConversationRequestState;
   requestContext?: SharedContext;
-  /** `request_pending`: the viewer wrote once and waits for an answer. */
+  /**
+   * `request_pending`: the viewer wrote once and waits for an answer.
+   * `contact_not_allowed`: the other person's setting refuses a first message.
+   */
   sendBlocker?: ConversationSendBlocker;
   /** The viewer's next message is a request: text only, 500 characters. */
   nextMessageIsRequest?: boolean;
@@ -307,11 +310,13 @@ export function ChatThread({
   routerRef.current = router;
   const [messages, setMessages] = useState<DisplayMessage[]>(initialMessages);
   const [blockedByMe, setBlockedByMe] = useState(initialBlockedByMe);
-  const initialWaiting = initialSendBlocker === "request_pending";
-  /** False while a block holds. Waiting for an answer is `waiting`. */
-  const [canSend, setCanSend] = useState(initialCanSend || initialWaiting);
+  const initialUnblocked =
+    initialCanSend || (initialSendBlocker !== undefined && initialSendBlocker !== "blocked");
+  /** False while a block holds. The other reasons not to write are `heldBack`. */
+  const [canSend, setCanSend] = useState(initialUnblocked);
   const [requestState, setRequestState] = useState(initialRequestState);
-  const [waiting, setWaiting] = useState(initialWaiting);
+  const [heldBack, setHeldBack] = useState(initialSendBlocker);
+  const waiting = heldBack === "request_pending";
   const [nextIsRequest, setNextIsRequest] = useState(initialNextIsRequest);
   /** Moves on each change above, so that an older response does not undo it. */
   const requestVersionRef = useRef(0);
@@ -349,36 +354,7 @@ export function ChatThread({
     fileSize: (bytes) => formatFileSize(bytes, locale === "fr" ? "fr-FR" : "en-US"),
   };
 
-  const safetyLabels: ChatSafetyLabels = {
-    messageActions: t("safetyMessageActions"),
-    conversationActions: t("safetyConversationActions"),
-    deleteMessage: t("safetyDelete"),
-    reportMessage: t("safetyReport"),
-    reportPerson: t("safetyReportPerson", { name: peerDisplayName }),
-    block: t("safetyBlock", { name: peerDisplayName }),
-    unblock: t("safetyUnblock", { name: peerDisplayName }),
-    deleteTitle: t("safetyDeleteTitle"),
-    deleteDescription: t("safetyDeleteDescription"),
-    deleteConfirm: t("safetyDeleteConfirm"),
-    cancel: t("safetyCancel"),
-    reportMessageTitle: t("safetyReportMessageTitle"),
-    reportPersonTitle: t("safetyReportPersonTitle", { name: peerDisplayName }),
-    reportDescription: t("safetyReportDescription"),
-    reasonLegend: t("safetyReasonLegend"),
-    reasons: {
-      spam: t("safetyReasonSpam"),
-      harassment: t("safetyReasonHarassment"),
-      inappropriate: t("safetyReasonInappropriate"),
-      other: t("safetyReasonOther"),
-    },
-    detailsLabel: t("safetyDetailsLabel"),
-    detailsPlaceholder: t("safetyDetailsPlaceholder"),
-    alsoBlock: t("safetyAlsoBlock", { name: peerDisplayName }),
-    reportSubmit: t("safetyReportSubmit"),
-    reportSent: t("safetyReportSent"),
-    blockedByMe: t("safetyBlockedByMe", { name: peerDisplayName }),
-    blockedByOther: t("safetyBlockedByOther"),
-  };
+  const safetyLabels = useSafetyLabels(peerDisplayName);
 
   const extrasLabels: ChatMessageExtrasLabels = {
     react: t("extrasReact"),
@@ -463,13 +439,13 @@ export function ChatThread({
 
   useEffect(() => {
     setBlockedByMe(initialBlockedByMe);
-    setCanSend(initialCanSend || initialWaiting);
-  }, [conversationId, initialBlockedByMe, initialCanSend, initialWaiting]);
+    setCanSend(initialUnblocked);
+  }, [conversationId, initialBlockedByMe, initialUnblocked]);
 
   const applyRequest = useCallback((fields: ConversationRequestFields) => {
     requestVersionRef.current += 1;
     setRequestState(fields.requestState ?? "accepted");
-    setWaiting(fields.sendBlocker === "request_pending");
+    setHeldBack(fields.sendBlocker);
     setNextIsRequest(Boolean(fields.nextMessageIsRequest));
   }, []);
 
@@ -719,7 +695,9 @@ export function ChatThread({
   const afterSendingFailed = useCallback(
     (error: unknown) => {
       if (isBlockedError(error)) setCanSend(false);
-      if (hasCode(error, "request_pending")) applyRequest({ sendBlocker: "request_pending" });
+      for (const sendBlocker of ["request_pending", "contact_not_allowed"] as const) {
+        if (hasCode(error, sendBlocker)) applyRequest({ sendBlocker });
+      }
       if (nextIsRequest && hasCode(error, "rate_limited")) toast.error(t("requestLimit"));
     },
     [applyRequest, nextIsRequest, t],
@@ -1389,6 +1367,10 @@ export function ChatThread({
       {waiting && canSend ? (
         <ChatRequestNote testId="chat-request-waiting">
           {t("requestWaiting", { name: peerDisplayName })}
+        </ChatRequestNote>
+      ) : heldBack === "contact_not_allowed" && canSend ? (
+        <ChatRequestNote testId="chat-contact-refused">
+          {t("contactRefused", { name: peerDisplayName })}
         </ChatRequestNote>
       ) : canSend ? (
         <ChatComposerSession

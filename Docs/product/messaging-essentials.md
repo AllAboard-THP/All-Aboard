@@ -113,7 +113,7 @@ Run daily by a Dokploy schedule on each environment's API. The storage doc gets 
 
 - Sending a message, a media message or an annotation in a conversation with a block in either direction returns 403 `blocked`. Opening a new conversation with that person too.
 - `GET /conversations` and the thread tell the viewer `blockedByMe` / `canSend`.
-- Web: "Report" and "Block" in a message's menu and in the conversation header. A "Chat reports" tab in the admin moderation page.
+- Web: "Report" and "Block" in a message's menu and in the conversation header. A "Chat reports" tab in the admin moderation page. Both actions are also on the member's profile, and `/profile` lists the blocked members ([connections.md](connections.md#blocking)).
 
 ---
 

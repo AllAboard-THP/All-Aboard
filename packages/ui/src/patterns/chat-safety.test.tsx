@@ -78,6 +78,21 @@ describe("chat safety controls (#241)", () => {
     expect(onUnblock).toHaveBeenCalledOnce();
   });
 
+  it("leaves Report out of the menu when there is nothing to report", () => {
+    render(
+      <ChatConversationMenu
+        prominent
+        labels={labels}
+        blockedByMe={false}
+        onBlock={vi.fn()}
+        onUnblock={vi.fn()}
+      />,
+    );
+    openMenu("chat-conversation-menu");
+    expect(screen.getByTestId("chat-block")).toBeTruthy();
+    expect(screen.queryByTestId("chat-report-person")).toBeNull();
+  });
+
   it("needs a reason before sending a report, and sends trimmed details and the block choice", () => {
     const onSubmit = vi.fn();
     render(
