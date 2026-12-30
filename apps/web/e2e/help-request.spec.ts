@@ -85,6 +85,35 @@ test.describe("parcours création demande", () => {
   });
 });
 
+test.describe("code dans une réponse", () => {
+  test("l'auteur ajoute, modifie puis retire le code de sa réponse", async ({ page }) => {
+    await createHelpRequest(page, e2eTitle("code"));
+
+    await page.getByRole("textbox", { name: "Votre réponse" }).fill("Essayez ceci.");
+    await page.getByRole("button", { name: "Ajouter du code" }).click();
+    await page.getByRole("textbox", { name: "Extrait de code" }).fill("  load();\n  render();");
+    await page.getByRole("textbox", { name: "Langage du code" }).fill("javascript");
+    await page.getByRole("button", { name: "Publier la réponse" }).click();
+
+    const code = page.getByTestId("response-code");
+    await expect(code).toContainText("load();", { timeout: 15_000 });
+    await expect(code).toContainText("javascript");
+    await expect(page.getByTestId("response-code-fields")).toHaveCount(0);
+
+    await page.getByTestId("response-edit-button").click();
+    await page.getByRole("textbox", { name: "Extrait de code" }).fill("reload();");
+    await page.getByTestId("response-save-button").click();
+    await expect(code).toContainText("reload();");
+    await expect(code).toContainText("javascript");
+
+    await page.getByTestId("response-edit-button").click();
+    await page.getByRole("button", { name: "Retirer le code" }).click();
+    await page.getByTestId("response-save-button").click();
+    await expect(code).toHaveCount(0);
+    await expect(page.getByTestId("response-item-owned")).toContainText("Essayez ceci.");
+  });
+});
+
 test.describe("raccourci +1 sous les réponses", () => {
   test("l'auteur de la demande peut donner un +1 à chaque autre membre", async ({
     page,

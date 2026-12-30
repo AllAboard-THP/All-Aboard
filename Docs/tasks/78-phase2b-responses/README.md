@@ -24,6 +24,7 @@ Per-batch detail: [#82 mentor notifications](../82-mentor-notifications/README.m
 - BFF `POST /api/help-requests/[id]/responses`.
 - Page `/requests/[id]` — response list + form (inline login + TanStack invalidation).
 - OpenAPI + types `CreateResponseBody` / `CreateResponseResponse`.
+- **Code in a reply** (added later): the API has taken `codeSnippet` and `codeLanguage` since the Rails parity. The page shows them, and `components/features/response-fields.tsx` lets the author add, change or remove them, when writing a reply and when editing it. An edit only sends the code when it changed, `null` to remove it.
 
 ### Files (#79–#81)
 
