@@ -416,6 +416,13 @@
       "breakpoints": true
     },
     {
+      "idx": 59,
+      "version": "7",
+      "when": 1752249600000,
+      "tag": "0058_helpful_response",
+      "breakpoints": true
+    },
+    {
       "idx": 60,
       "version": "7",
       "when": 1752336000000,

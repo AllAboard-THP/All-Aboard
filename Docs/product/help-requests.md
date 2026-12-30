@@ -1,9 +1,9 @@
-# Help requests — notifications
+# Help requests — the reply that helped, and notifications
 
-**Status:** product decisions, 2026-12-30. **Built:** the service worker, the push of the API, the button on the request and the option of the profile.  
+**Status:** product decisions, 2026-12-30 and 2026-12-31. **Built:** notifications of replies (service worker, API, button on the request, option of the profile), and the API of [the reply that helped](#the-reply-that-helped). Its page is not built yet.  
 **Builds on:** the web push of the chat ([messaging-essentials.md](messaging-essentials.md), section 3.3) and of missions ([missions.md](missions.md#slice-6--push-notifications-built)). Same browsers, same keys, nothing new to configure.
 
-The journey itself (publish, reply, resolve) is in [user-journeys.md](user-journeys.md). This page only covers what tells people that something happened.
+The journey itself (publish, reply, resolve) is in [user-journeys.md](user-journeys.md). This page covers what the author says about the replies, and what tells people that something happened.
 
 ---
 
@@ -13,35 +13,53 @@ Someone who asks a question does not know that it was answered, unless they open
 
 ---
 
-## A reply to your request
+## The reply that helped
+
+"Mark as resolved" does not say what solved the problem. The helper hears nothing, and someone with the same problem has to read the whole discussion.
+
+- **The author of the request says "This reply helped me"** under a reply. Nobody else can, admins included: only they know. Not under their own replies.
+- **One reply per request.** Readers find the solution at a glance, and the mark keeps its meaning. When two people helped, the author can still give a +1 to each one.
+- **It resolves the request.** "Mark as resolved" stays, for a problem solved another way.
+- The reply goes first, marked "Helped Bob". The others keep their order. The certification filter of mentors never hides it, nor what the mentor wrote.
+- **The author can change their mind**: choose another reply, take the mark off (the request stays resolved), or reopen the request, which also takes the mark off.
+- A reply that is deleted loses the mark with it. One that moderation hides keeps it, but nobody sees it until the reply can be read again.
+- **The +1 is offered on the spot**, under the reply, and never given by itself. It names a skill, can be published on Intuition, and stays there once it is ("[certifications.md](certifications.md)"). Until now the author had to go to the profile of the helper.
+- **The automatic summary** quotes this reply as the solution. Without one, it quotes the last reply and does not call it a solution. It is written again when the author changes their mind, or when a reply it may quote is deleted.
+- Nothing about it goes on-chain, and it is not a score: no count on the profile, no ranking.
+
+---
+
+## A reply to your request, and a reply that helped
 
 | Event | To | Title | Text | Opens |
 | --- | --- | --- | --- | --- |
 | A reply becomes visible | Author of the request | The title of the request | "Alice replied to your request" | The request |
+| The author says that a reply helped | Who wrote the reply | The title of the request | "Your reply helped Bob" | The request |
 
 - **Never the text of the reply**, nor its code: lock screens show notifications.
 - **A reply becomes visible** when it is posted, or later if moderation held it back: when an admin approves it, or when its author edits what was held. The author of the request is never told about a reply they cannot read.
 - Nothing for their own replies, nor for a request that is deleted or under moderation.
 - Nothing when either one blocked the other.
 - **At most one push every 15 minutes per person who replies, on the same request.** Two people who answer one after the other are both announced: each one may have the solution. Someone who sends three replies in a row is announced once.
+- **A reply that helped is announced once**, in the same 15 minutes, whatever the author does with the mark. Taking it off says nothing.
 - A resolved request still tells its author: a better answer can come later.
 - A push that fails never makes the reply fail.
 
 ### Turning them on and off
 
 - **On the request**, its author sees "Notify me of replies" while the request is open. This is the moment they need it. The button turns on the notifications of this browser, like the bell of the messages.
-- **On the profile**, under "Browser notifications", the option "Replies to my help requests", on at first.
+- **On the profile**, under "Browser notifications", the option "Help requests: replies, and replies that helped", on at first.
 - The browser's permission covers the whole site: a browser that already gets messages or missions gets these too.
 - The option uses `users.notify_on_comment`. It was a box for e-mails that were never sent, and nothing read it. Members who had turned it off keep it off: they said that they did not want to be told about replies, and nobody loses a notification they have today. Their request says so, with a link to the profile.
 
 ### Order of deployment
 
-Browsers keep their version of `public/sw.js` for a while. The version before this page shows an unknown push as "New message" and opens the inbox. So the service worker goes first, in its own pull request, and the API sends the notification once that is deployed. An event added later reads "There is news about this request" and opens the request.
+Browsers keep their version of `public/sw.js` for a while. The version before this page shows an unknown push as "New message" and opens the inbox. So the service worker goes first, in its own pull request, and the API sends the notification once that is deployed. An event added later reads "There is news about this request" and opens the request. That is why "Your reply helped Bob" did not need a pull request of its own.
 
 ---
 
 ## Not in this lot
 
 - Telling the other people of the discussion, for example the helper when the author answers them.
-- "This reply helped me", which will tell the person who helped.
+- Several replies that helped on one request.
 - E-mails. The app cannot send any.

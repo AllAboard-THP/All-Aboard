@@ -159,6 +159,7 @@ describe("web push on the web (#241 lot 3)", () => {
     // Typed by event: a new one does not compile until its texts are written here.
     const texts: Record<HelpRequestPushEvent, [fr: string, en: string]> = {
       reply: ["Alice a répondu à votre demande", "Alice replied to your request"],
+      helpful: ["Votre réponse a aidé Alice", "Your reply helped Alice"],
     };
     const fr = loadServiceWorker("fr-FR");
     const en = loadServiceWorker("en-US");
@@ -187,6 +188,7 @@ describe("web push on the web (#241 lot 3)", () => {
       data: { url: "/requests/r1" },
     });
     expect(en.build({ ...payload, actorName: undefined }).options.body).toBe("Someone replied to your request");
+    expect(fr.build({ ...payload, event: "helpful", actorName: undefined }).options.body).toBe("Votre réponse a aidé");
     // An address outside requests: the usual fallback.
     for (const url of ["/requests/", "/requestsevil/r1", "https://evil.example"]) {
       expect(en.build({ ...payload, url }).options).toMatchObject({ data: { url: "/messages" } });

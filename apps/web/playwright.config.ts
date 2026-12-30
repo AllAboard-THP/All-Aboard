@@ -11,6 +11,10 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: 1,
   timeout: 60_000,
+  // `next dev` compiles a route the first time it is called: over 5 s (Playwright's
+  // default) on a CI machine, for a page or an answer that works. A check still ends as
+  // soon as it is true, so this costs time only when a test fails.
+  expect: { timeout: 15_000 },
   reporter: "list",
   use: {
     baseURL: webUrl,

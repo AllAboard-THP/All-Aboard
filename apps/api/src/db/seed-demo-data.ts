@@ -196,6 +196,8 @@ export type DemoResponseSpec = {
   codeSnippet?: string;
   codeLanguage?: string;
   flaggedForModeration?: boolean;
+  /** The author of the request says that it helped. Its request is resolved. */
+  helpful?: boolean;
   hoursAgo: number;
 };
 
@@ -1161,6 +1163,7 @@ export function demoResponses(): DemoResponseSpec[] {
       codeSnippet:
         "git reflog\ngit reset --hard HEAD@{9}",
       codeLanguage: "bash",
+      helpful: true,
       hoursAgo: 29,
     },
     {
@@ -1192,6 +1195,7 @@ export function demoResponses(): DemoResponseSpec[] {
       codeSnippet:
         "has_many :approved_comments, -> { where(approved: true) }, class_name: 'Comment'\n# Post.includes(:approved_comments)",
       codeLanguage: "ruby",
+      helpful: true,
       hoursAgo: 110,
     },
     {

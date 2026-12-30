@@ -248,6 +248,12 @@ export async function seedDemoContent(db: AppDatabase): Promise<void> {
       });
       responseCount += 1;
     }
+    if (spec.helpful) {
+      await db
+        .update(helpRequests)
+        .set({ helpfulResponseId: spec.id })
+        .where(and(eq(helpRequests.id, spec.helpRequestId), eq(helpRequests.status, "resolved")));
+    }
   }
 
   for (const spec of demoLikes()) {
