@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.52.0
+  version: 0.53.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -5053,6 +5053,46 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /missions/alert-reach:
+    get:
+      operationId: getMissionAlertReach
+      tags: [missions]
+      summary: How many members a mission with these skills would reach (mentors)
+      parameters:
+        - name: skillIds
+          in: query
+          description: Up to 10 ids, separated by commas
+          schema:
+            type: string
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Members with an alert on one of the skills, each one once, without the viewer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: integer
+                    minimum: 5
+                    description: Left out below 5
+        "400":
+          description: "`invalid_query`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`mentor_only`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /missions/{id}:
     parameters:
       - $ref: "#/components/parameters/MissionId"
@@ -5452,6 +5492,83 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MyMissionsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/mission-alerts:
+    get:
+      operationId: listMyMissionAlerts
+      tags: [missions]
+      summary: Skills the viewer has an alert for (slice 8)
+      description: Private. No route says who has an alert.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active skills, by label
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/mission-alerts/{skillId}:
+    parameters:
+      - name: skillId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: turnMissionAlertOn
+      tags: [missions]
+      summary: Alert the viewer about new missions with this skill
+      description: |
+        Doing it twice changes nothing. When a mission with the skill is published, the viewer gets a push,
+        three of them at most in 24 hours, and `missionAlerts` counts it.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: On
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`skill_not_found` — unknown or retired"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: turnMissionAlertOff
+      tags: [missions]
+      summary: Stop alerting the viewer about this skill
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Off
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`skill_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/mission-alerts/seen:
+    post:
+      operationId: markMissionAlertsSeen
+      tags: [missions]
+      summary: The viewer opened the list of missions
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Nothing is new any more
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -7745,6 +7862,7 @@ components:
         - missionApplications
         - missionDeliverables
         - missionAnswers
+        - missionAlerts
         - messageRequests
         - connectionRequests
         - connectionAnswers
@@ -7792,6 +7910,10 @@ components:
           type: integer
           minimum: 0
           description: Answers, validations and ended missions on the viewer's applications, not seen yet
+        missionAlerts:
+          type: integer
+          minimum: 0
+          description: New missions that match an alert of the viewer, since `POST /me/mission-alerts/seen`
 
     LoginBody:
       type: object
@@ -10440,6 +10562,10 @@ components:
               format: uuid
             status:
               $ref: "#/components/schemas/MissionApplicationStatus"
+        isNew:
+          type: boolean
+          enum: [true]
+          description: On `GET /missions` — matches an alert, and the viewer has not opened the list since
         viewerProofs:
           description: Sur `GET /missions/{id}`, pour un membre qui peut candidater — ce que l'auteur verra
           allOf:

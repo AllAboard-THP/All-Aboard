@@ -873,7 +873,7 @@
     },
     "pushNotifications": "Browser notifications",
     "notifyOnMessage": "Private messages",
-    "notifyOnMission": "Missions: applications, answers, deliverables and validations",
+    "notifyOnMission": "Missions: applications, answers, deliverables, validations and alerts",
     "pushNotificationsHint": "Turn them on in each browser first, with the bell in your messages or in “My missions”.",
     "privacy": {
       "title": "Privacy",
@@ -1420,6 +1420,19 @@
       "repoInvalid": "The address must be a GitHub repository: https://github.com/owner/repo.",
       "placesInvalid": "The number of places must be between 1 and 500.",
       "datesInvalid": "The end date must come after the start date."
+    },
+    "alerts": {
+      "turnOn": "Alert me about {skill} missions",
+      "on": "{skill} alerts are on.",
+      "turnOff": "Turn off",
+      "turnOffAria": "Turn off {skill} alerts",
+      "inApp": "New missions will show under “Missions”.",
+      "bell": "Turn on the bell to get a notification too.",
+      "push": "You will get a notification, three a day at most.",
+      "cardTitle": "Mission alerts",
+      "cardDescription": "Pick the skills you care about: you will know when a mission asks for them. This choice stays private.",
+      "reach": "{count, plural, one {# member gets} other {# members get}} alerts for these skills.",
+      "new": "New"
     },
     "board": {
       "title": "My missions",

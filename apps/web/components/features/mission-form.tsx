@@ -12,6 +12,7 @@ import { Label } from "@allaboard/ui/components/label";
 import { NativeSelect } from "@allaboard/ui/components/native-select";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
+import { MissionAlertReach } from "@/components/features/mission-alert-reach";
 import { useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import { createMission, updateMission } from "@/lib/mission-client";
@@ -227,6 +228,8 @@ export function MissionForm({ skills, initial }: Props) {
               );
             })}
           </div>
+          {/* Only a new mission is announced. */}
+          {initial ? null : <MissionAlertReach skillIds={skillIds} />}
         </fieldset>
       : null}
 

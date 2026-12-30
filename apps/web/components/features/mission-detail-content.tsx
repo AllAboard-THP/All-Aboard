@@ -18,9 +18,17 @@ type Props = {
   viewerId: string;
   viewerIsAdmin: boolean;
   signedIn: boolean;
+  /** Skills the viewer has an alert for, once this mission takes no application. */
+  alerts: string[] | null;
 };
 
-export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin, signedIn }: Props) {
+export async function MissionDetailContent({
+  mission,
+  viewerId,
+  viewerIsAdmin,
+  signedIn,
+  alerts,
+}: Props) {
   const t = await getTranslations("missions");
   const locale = (await getLocale()) as AppLocale;
 
@@ -135,7 +143,12 @@ export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin, s
         )
       : <Card>
           <CardContent>
-            <MissionApplyPanel mission={mission} viewerId={viewerId} signedIn={signedIn} />
+            <MissionApplyPanel
+              mission={mission}
+              viewerId={viewerId}
+              signedIn={signedIn}
+              alerts={alerts}
+            />
           </CardContent>
         </Card>
       }

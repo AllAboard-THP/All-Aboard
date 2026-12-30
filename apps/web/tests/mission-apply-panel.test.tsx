@@ -32,7 +32,14 @@ const mission: Mission = {
   updatedAt: "2026-11-24T00:00:00.000Z",
 };
 
-function renderPanel(props: { mission?: Mission; viewerId?: string; signedIn?: boolean } = {}) {
+function renderPanel(
+  props: {
+    mission?: Mission;
+    viewerId?: string;
+    signedIn?: boolean;
+    alerts?: string[] | null;
+  } = {},
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -42,6 +49,7 @@ function renderPanel(props: { mission?: Mission; viewerId?: string; signedIn?: b
         mission={props.mission ?? mission}
         viewerId={props.viewerId ?? "dev-1"}
         signedIn={props.signedIn}
+        alerts={props.alerts}
       />
     </QueryClientProvider>,
   );
@@ -151,6 +159,26 @@ describe("MissionApplyPanel", () => {
     expect(closed({ status: "completed", applicationsClosedReason: "closed" })).toBe(
       "Cette mission n’accepte plus de candidatures.",
     );
+  });
+
+  it("offers an alert for each skill of a mission that is closed to the viewer", () => {
+    const skill = (id: string, label: string, active = true) => ({ id, slug: id, label, active });
+    const full: Mission = {
+      ...mission,
+      applicationsOpen: false,
+      applicationsClosedReason: "full",
+      skills: [skill("s1", "React"), skill("s2", "Docker"), skill("s3", "Retired", false)],
+    };
+    renderPanel({ mission: full, alerts: ["s2"] });
+    expect(screen.getAllByTestId("mission-alert-on").map((button) => button.textContent)).toEqual([
+      "M’alerter des missions React",
+    ]);
+    expect(screen.getByRole("status").textContent).toBe("Alertes Docker activées.");
+    cleanup();
+    // A visitor, or a list that could not be read.
+    renderPanel({ mission: full, signedIn: false });
+    expect(screen.getByTestId("mission-closed")).toBeTruthy();
+    expect(screen.queryByTestId("mission-alert-offer")).toBeNull();
   });
 
   it("does not leave an application waiting on a mission that is over", () => {

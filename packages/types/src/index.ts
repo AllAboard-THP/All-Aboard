@@ -242,6 +242,8 @@ export type MeBadgesResponse = {
   missionDeliverables: number;
   /** Answers and validations the viewer has not seen, on their applications to missions. */
   missionAnswers: number;
+  /** New missions that match an alert of the viewer, since they last opened the list (slice 8). */
+  missionAlerts: number;
 };
 
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
@@ -1841,6 +1843,18 @@ export type Mission = {
   viewerApplication?: MissionViewerApplication;
   /** On `GET /missions/:id`, for a member who can apply: what the author will see. */
   viewerProofs?: MissionProofs;
+  /** On `GET /missions`: matches an alert, published since the viewer last opened the list. */
+  isNew?: true;
+};
+
+/** `GET /me/mission-alerts`: skills the viewer has an alert for (missions.md, slice 8). */
+export type MissionAlertsResponse = {
+  items: Skill[];
+};
+
+/** `GET /missions/alert-reach`. `members` is left out below 5. */
+export type MissionAlertReachResponse = {
+  members?: number;
 };
 
 export type MissionsResponse = {

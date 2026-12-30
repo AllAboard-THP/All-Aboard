@@ -1,4 +1,4 @@
-import type { AuthMeResponse, BlockedMember, Subject } from "@allaboard/types";
+import type { AuthMeResponse, BlockedMember, Skill, Subject } from "@allaboard/types";
 import { getTranslations } from "next-intl/server";
 
 import {
@@ -12,6 +12,7 @@ import { Page, PageHeader } from "@allaboard/ui/components/page-header";
 
 import { BlockedMembersPanel } from "@/components/features/blocked-members-panel";
 import { ContactPolicyForm } from "@/components/features/contact-policy-form";
+import { MissionAlertChoices } from "@/components/features/mission-alerts";
 import { ProfileAvatar } from "@/components/features/profile-avatar";
 import { ProfileForm } from "@/components/features/profile-form";
 import { Link } from "@/i18n/navigation";
@@ -24,10 +25,21 @@ type Props = {
   locale: AppLocale;
   /** Null when they could not be loaded: the panel is hidden. */
   blockedMembers: BlockedMember[] | null;
+  skills: Skill[];
+  /** Skills with an alert about new missions. Null when they could not be loaded. */
+  missionAlerts: string[] | null;
 };
 
-export async function ProfileContent({ profile, subjects, locale, blockedMembers }: Props) {
+export async function ProfileContent({
+  profile,
+  subjects,
+  locale,
+  blockedMembers,
+  skills,
+  missionAlerts,
+}: Props) {
   const t = await getTranslations("profile");
+  const tAlerts = await getTranslations("missions.alerts");
   const tRoles = await getTranslations("admin.users");
   const displayName =
     profile.fullName?.trim() ||
@@ -69,6 +81,18 @@ export async function ProfileContent({ profile, subjects, locale, blockedMembers
           />
         </CardContent>
       </Card>
+
+      {missionAlerts && skills.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{tAlerts("cardTitle")}</CardTitle>
+            <CardDescription>{tAlerts("cardDescription")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <MissionAlertChoices skills={skills} initial={missionAlerts} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* Missing for a moment when the API is older than the site. */}
       {profile.contactPolicy ? (

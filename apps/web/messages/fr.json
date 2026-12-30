@@ -873,7 +873,7 @@
     },
     "pushNotifications": "Notifications du navigateur",
     "notifyOnMessage": "Messages privés",
-    "notifyOnMission": "Missions : candidatures, réponses, livrables et validations",
+    "notifyOnMission": "Missions : candidatures, réponses, livrables, validations et alertes",
     "pushNotificationsHint": "Active-les d’abord sur chaque navigateur, avec la cloche de la messagerie ou de « Mes missions ».",
     "privacy": {
       "title": "Confidentialité",
@@ -1420,6 +1420,19 @@
       "repoInvalid": "L’adresse doit être un dépôt GitHub : https://github.com/propriétaire/dépôt.",
       "placesInvalid": "Le nombre de places doit être compris entre 1 et 500.",
       "datesInvalid": "La date de fin doit suivre la date de début."
+    },
+    "alerts": {
+      "turnOn": "M’alerter des missions {skill}",
+      "on": "Alertes {skill} activées.",
+      "turnOff": "Désactiver",
+      "turnOffAria": "Désactiver les alertes {skill}",
+      "inApp": "Les nouvelles missions s’afficheront dans « Missions ».",
+      "bell": "Active la cloche pour recevoir aussi une notification.",
+      "push": "Tu recevras une notification, trois par jour au plus.",
+      "cardTitle": "Alertes de missions",
+      "cardDescription": "Choisis les compétences qui t’intéressent : tu sauras quand une mission les demande. Ce choix reste privé.",
+      "reach": "{count, plural, one {# membre a} other {# membres ont}} une alerte sur ces compétences.",
+      "new": "Nouvelle"
     },
     "board": {
       "title": "Mes missions",

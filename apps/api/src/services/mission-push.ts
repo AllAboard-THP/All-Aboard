@@ -3,11 +3,12 @@ import type { MissionPushPayload } from "@allaboard/types";
 
 import type { AppDatabase } from "../db/client.js";
 import { users } from "../db/schema.js";
+import { membersToAlert } from "../lib/mission-alerts.js";
 import { canSendWith, loadBlockState } from "./chat-safety.js";
 import { getPushSender, pushLog, pushToUser } from "./push.js";
 
 /**
- * Web push about missions (Docs/product/missions.md, slices 6 and 7). Same browsers and
+ * Web push about missions (Docs/product/missions.md, slices 6 to 8). Same browsers and
  * keys as the chat. The payload never carries a message or a comment, and does
  * not say whether an answer is a yes or a no: lock screens show it.
  */
@@ -18,9 +19,20 @@ export const MISSION_PUSH_INTERVAL_MS = 15 * 60 * 1000;
 const REMEMBERED_MAX = 1000;
 const lastPushAt = new Map<string, number>();
 
+/** Alerts about new missions one member gets in a rolling 24 hours (decision 18). */
+export const MISSION_ALERTS_PER_DAY = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** When each member was last alerted. In memory, like the rest: the count in the app has no limit. */
+const alertedAt = new Map<string, number[]>();
+
+function alertsToday(memberId: string, now: number): number[] {
+  return (alertedAt.get(memberId) ?? []).filter((at) => now - at < DAY_MS);
+}
+
 /** Test helper: forgets who was told recently. */
 export function resetMissionPushForTests(): void {
   lastPushAt.clear();
+  alertedAt.clear();
 }
 
 export type MissionPushInput = {
@@ -29,6 +41,8 @@ export type MissionPushInput = {
   recipientId: string;
   /** Who did it. Their name is only sent when they apply, deliver or leave. */
   actor: { id: string; name: string };
+  /** `published` only: labels of the skills that match the alerts of the recipient. */
+  skills?: string[];
 };
 
 export type MissionPushOutcome =
@@ -39,6 +53,7 @@ export type MissionPushOutcome =
   | "option_off"
   | "blocked"
   | "throttled"
+  | "daily_limit"
   | "no_subscription";
 
 /** Tells someone what happened on a mission. Never throws: the action itself is already saved. */
@@ -64,21 +79,42 @@ const TOLD_AT_ONCE = 5;
 /** Tells several people the same thing, a few at a time. Never throws. */
 export async function notifyMissionMembers(
   db: AppDatabase,
-  recipientIds: string[],
-  input: Omit<MissionPushInput, "recipientId">,
+  recipients: Pick<MissionPushInput, "recipientId" | "skills">[],
+  input: Omit<MissionPushInput, "recipientId" | "skills">,
 ): Promise<void> {
-  for (let start = 0; start < recipientIds.length; start += TOLD_AT_ONCE) {
+  for (let start = 0; start < recipients.length; start += TOLD_AT_ONCE) {
     await Promise.all(
-      recipientIds
+      recipients
         .slice(start, start + TOLD_AT_ONCE)
-        .map((recipientId) => notifyMission(db, { ...input, recipientId })),
+        .map((recipient) => notifyMission(db, { ...input, ...recipient })),
+    );
+  }
+}
+
+/** A mission was published: tells the members with an alert on one of its skills. Never throws. */
+export async function announceMission(
+  db: AppDatabase,
+  mission: MissionPushInput["mission"] & { authorId: string },
+  skillIds: string[],
+): Promise<void> {
+  if (!getPushSender()) return;
+  try {
+    const { authorId, ...about } = mission;
+    await notifyMissionMembers(db, await membersToAlert(db, skillIds, authorId), {
+      event: "published",
+      mission: about,
+      actor: { id: authorId, name: "" },
+    });
+  } catch (error) {
+    pushLog(
+      `mission.published mission=${mission.id} error=${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }
 
 async function decideAndSend(
   db: AppDatabase,
-  { event, mission, recipientId, actor }: MissionPushInput,
+  { event, mission, recipientId, actor, skills }: MissionPushInput,
   now: number,
 ): Promise<{ outcome: MissionPushOutcome; detail?: string }> {
   if (!getPushSender()) return { outcome: "off" };
@@ -95,6 +131,11 @@ async function decideAndSend(
   if (!recipient?.wanted) return { outcome: "option_off" };
   if (!canSendWith(await loadBlockState(db, actor.id, recipientId))) return { outcome: "blocked" };
 
+  const alert = event === "published";
+  if (alert && alertsToday(recipientId, now).length >= MISSION_ALERTS_PER_DAY) {
+    return { outcome: "daily_limit" };
+  }
+
   const named = event === "application" || event === "deliverable" || event === "left";
   const payload: MissionPushPayload = {
     type: "mission",
@@ -102,7 +143,8 @@ async function decideAndSend(
     missionTitle: mission.title,
     event,
     ...(named ? { actorName: actor.name } : {}),
-    url: "/dashboard/missions",
+    ...(alert && skills ? { skills } : {}),
+    url: alert ? `/missions/${mission.id}` : "/dashboard/missions",
   };
   return pushToUser(db, recipientId, payload, now, () => {
     if (lastPushAt.size >= REMEMBERED_MAX) {
@@ -111,5 +153,13 @@ async function decideAndSend(
       }
     }
     lastPushAt.set(key, now);
+    if (alert) {
+      if (alertedAt.size >= REMEMBERED_MAX) {
+        for (const member of alertedAt.keys()) {
+          if (alertsToday(member, now).length === 0) alertedAt.delete(member);
+        }
+      }
+      alertedAt.set(recipientId, [...alertsToday(recipientId, now), now]);
+    }
   });
 }

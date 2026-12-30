@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slice 7 (nobody is left behind) built, slices 8 to 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slices 7 (nobody is left behind) and 8 (alerts by skill) built, slices 9 to 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -477,7 +477,7 @@ This lot adds six events. The first three are used in this slice.
 - **The service worker goes first**, in its own small pull request, deployed before the API sends any of these. The version in browsers today shows an event it does not know as "New message" and opens the inbox. The new one knows all six, and shows any later one as "There is news about this mission".
 - One action can now tell hundreds of people. The pushes leave after the reply, 5 people at a time, which leaves half of the database connections to the requests. If the API restarts meanwhile, the rest is lost, and the count in the app still says it.
 
-### Slice 8 — Alerts by skill
+### Slice 8 — Alerts by skill (built)
 
 **Turning an alert on**
 
@@ -493,7 +493,8 @@ This lot adds six events. The first three are used in this slice.
 - **When a mission is published**, members with an alert on at least one of its skills get one push, even when several skills match. Never its author, nor someone blocked either way.
 - A skill added later sends nothing. Neither does reopening a mission, or showing it again after moderation.
 - **In the app**, the "Missions" count in the sidebar adds the missions published since the member last opened `/missions` that match an alert and take applications. On the list they carry a "New" label while the page stays open. Opening the list, whatever the filter, brings this count back to zero.
-- Turning an alert on never lights up older missions.
+- Turning an alert on never lights up older missions. Nor does a mission the member already applied to.
+- The board button of `/missions` keeps its own count: it leaves the alerts out, since they are on the list.
 - With the "Missions" option of the profile off, the count stays and the pushes stop.
 - The match is exact: a skill the member picked, and a skill the author picked. Nothing is guessed from their profile or their answers. This also keeps alerts away from targeted job advertisements by an AI system, which are high-risk under the EU AI Act ([Annex III, point 4](https://artificialintelligenceact.eu/annex/3/)).
 
@@ -501,6 +502,7 @@ This lot adds six events. The first three are used in this slice.
 
 - Under the skills of the mission form: "12 members get alerts for these skills". Someone with alerts for two of them counts once.
 - Below 5 members, nothing is shown: a small number would put people off, and could give someone away.
+- Only on a new mission. Editing one announces nothing.
 
 **Risk.** A mission that breaks the rules now reaches people before an admin can hide it. This is acceptable while an admin gives the right to post. To look at again before organisations can post, with the reports.
 
@@ -657,7 +659,7 @@ Nothing changes. An experience earned after an invitation is published like any 
 | --- | --- | --- | --- | --- |
 | 7a — Service worker (**built**) | The six events, and a text for later ones | None | S | |
 | 7 — Nobody is left behind (**built**) | Deleting, cancelling, completing, leaving, "Write to" | Yes | S | 7a, deployed |
-| 8 — Alerts by skill | Alerts, count, "New", reach in the form | Yes | M | 7, to push to many people |
+| 8 — Alerts by skill (**built**) | Alerts, count, "New", reach in the form | Yes | M | 7, to push to many people |
 | 9 — Practical details | Four fields, deadline, "Remote" filter | Yes | S | |
 | 10 — Track record | Author block, profile card, answer time, answering everyone left | Yes | M | 7, for the confirmation when completing |
 | 11 — Posting again | Copy, invitations | Yes | M | 7a; 9 for the fields to copy |

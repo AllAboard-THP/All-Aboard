@@ -10,6 +10,9 @@ import { POST as validatePost } from "@/app/api/missions/[id]/applications/[appl
 import { DELETE as validationDelete } from "@/app/api/missions/[id]/applications/[applicationId]/validation/route";
 import { GET as myMissionsGet } from "@/app/api/me/missions/route";
 import { POST as answersSeen } from "@/app/api/me/mission-applications/seen/route";
+import { DELETE as alertOff, PUT as alertOn } from "@/app/api/me/mission-alerts/[skillId]/route";
+import { POST as alertsSeen } from "@/app/api/me/mission-alerts/seen/route";
+import { GET as alertReach } from "@/app/api/missions/alert-reach/route";
 import { DELETE as hiddenDelete, PUT as hiddenPut } from "@/app/api/admin/missions/[id]/hidden/route";
 import { GET as experiencesGet } from "@/app/api/users/[id]/experiences/route";
 
@@ -46,6 +49,25 @@ describe("BFF missions (#193)", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("relays the alerts about new missions (slice 8)", async () => {
+    fetchMock.mockImplementation(async () => new Response(null, { status: 204 }));
+    const request = new Request("http://localhost/x");
+    await alertOn(request, params({ skillId: "s1" }));
+    await alertOff(request, params({ skillId: "s1" }));
+    await alertsSeen();
+    fetchMock.mockResolvedValueOnce(json({ members: 12 }));
+    const reach = await alertReach(
+      new Request("http://localhost/api/missions/alert-reach?skillIds=s1,s2"),
+    );
+    expect(await reach.json()).toEqual({ members: 12 });
+    expect(fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`)).toEqual([
+      "PUT http://api.test:4000/me/mission-alerts/s1",
+      "DELETE http://api.test:4000/me/mission-alerts/s1",
+      "POST http://api.test:4000/me/mission-alerts/seen",
+      expect.stringMatching(/^GET http:\/\/api\.test:4000\/missions\/alert-reach\?skillIds=s1(,|%2C)s2$/),
+    ]);
   });
 
   it("GET /api/missions forwards the query string with the Bearer token", async () => {

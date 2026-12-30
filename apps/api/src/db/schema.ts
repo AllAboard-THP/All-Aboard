@@ -57,6 +57,8 @@ export const users = pgTable("users", {
   notifyOnMessage: boolean("notify_on_message").notNull().default(true),
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission: boolean("notify_on_mission").notNull().default(true),
+  /** When they last opened `/missions`: what is newer can be "New" (missions.md, slice 8). */
+  missionAlertsSeenAt: timestamp("mission_alerts_seen_at", { withTimezone: true }),
   contactPolicy: contactPolicyEnum("contact_policy").notNull().default("everyone"),
   /** Tags domaine / stack pour filtrage réponses mentor (MOC étape 8). */
   certificationTags: text("certification_tags").array().notNull().default([]),
@@ -1183,6 +1185,26 @@ export const missionSkills = pgTable(
       table.skillId,
     ),
     index("mission_skills_skill_idx").on(table.skillId),
+  ],
+);
+
+/** Members who want to hear about new missions with a skill (missions.md, slice 8). */
+export const missionSkillAlerts = pgTable(
+  "mission_skill_alerts",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.skillId] }),
+    index("mission_skill_alerts_skill_idx").on(table.skillId),
   ],
 );
 

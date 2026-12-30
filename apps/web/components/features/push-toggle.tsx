@@ -14,7 +14,7 @@ import {
   fetchPushConfig,
 } from "@/lib/push-client";
 
-type State = "hidden" | "needs_home_screen" | "denied" | "off" | "on" | "busy";
+export type PushState = "hidden" | "needs_home_screen" | "denied" | "off" | "on" | "busy";
 
 function BellIcon({ off }: { off?: boolean }) {
   return (
@@ -36,9 +36,11 @@ function BellIcon({ off }: { off?: boolean }) {
 }
 
 /** Turns the notifications of messages (#241 lot 3) and missions on or off for this browser. */
-export function PushToggle() {
+export function PushToggle({ onStateChange }: { onStateChange?: (state: PushState) => void }) {
   const t = useTranslations("messages");
-  const [state, setState] = useState<State>("hidden");
+  const [state, setState] = useState<PushState>("hidden");
+
+  useEffect(() => onStateChange?.(state), [state, onStateChange]);
 
   useEffect(() => {
     let cancelled = false;
