@@ -20,7 +20,7 @@ Someone who asks a question does not know that it was answered, unless they open
 - **The author of the request says "This reply helped me"** under a reply. Nobody else can, admins included: only they know. Not under their own replies.
 - **One reply per request.** Readers find the solution at a glance, and the mark keeps its meaning. When two people helped, the author can still give a +1 to each one.
 - **It resolves the request.** "Mark as resolved" stays, for a problem solved another way.
-- The reply goes first, marked "Helped Bob". The others keep their order. The certification filter of mentors never hides it.
+- The reply goes first, marked "Helped Bob". The others keep their order. The certification filter of mentors never hides it, nor what the mentor wrote.
 - **The author can change their mind**: choose another reply, take the mark off (the request stays resolved), or reopen the request, which also takes the mark off.
 - A reply that is deleted loses the mark with it. One that moderation hides keeps it, but nobody sees it until the reply can be read again.
 - **The +1 is offered on the spot**, under the reply, and never given by itself. It names a skill, can be published on Intuition, and stays there once it is ("[certifications.md](certifications.md)"). Until now the author had to go to the profile of the helper.

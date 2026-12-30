@@ -161,6 +161,9 @@ describe.skipIf(!process.env.DATABASE_URL)("the reply that helped (database)", (
     expect(await filtered()).toEqual([]);
     await choose(id, chosen);
     expect(await filtered()).toEqual([chosen]);
+    // Nor does the filter hide what the mentor wrote.
+    const own = await reply(mentor, id, "A third way.");
+    expect(await filtered()).toEqual([chosen, own]);
   });
 
   describe("the summary", () => {

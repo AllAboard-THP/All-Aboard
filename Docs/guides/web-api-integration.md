@@ -165,7 +165,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **Auth:** JWT of the author of the request, nobody else ([help-requests.md](../product/help-requests.md#the-reply-that-helped)).
 - **PUT** `{ responseId }`: **200** `UpdateHelpRequestResponse`. One reply per request: another choice replaces it. The request becomes `resolved`. **400** `own_response`; **404** `not_found`, `response_not_found` (unknown, on another request, or under moderation).
 - **DELETE**: **204**. The request stays resolved. `PATCH` with `status: "open"` also takes the mark off.
-- `GET /help-requests/:id` marks the reply with `helpful: true`. The certification filter of mentors never hides it.
+- `GET /help-requests/:id` marks the reply with `helpful: true`. The certification filter of mentors never hides it, nor the replies of the mentor who asks.
 
 ### `POST /help-requests/:id/likes` · `POST /help-requests/:id/bookmarks`
 

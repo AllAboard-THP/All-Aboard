@@ -4,7 +4,11 @@ import { resolveAgentBaseUrl } from "./routing.js";
 const DEFAULT_AGENT_TIMEOUT_MS = 10_000;
 
 function stubSummary(body: AgentSummaryGenerateBody): AgentSummaryGenerateResponse {
-  const problem = [body.title, body.body?.trim()].filter(Boolean).join(" — ");
+  // The sentence gets its own full stop.
+  const problem = [body.title, body.body?.trim()]
+    .filter(Boolean)
+    .join(" — ")
+    .replace(/[\s.]+$/, "");
   const helpful = body.responses?.find((response) => response.helpful);
   const quoted = helpful ?? body.responses?.at(-1);
   const text = quoted

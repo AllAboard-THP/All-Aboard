@@ -188,7 +188,9 @@ export function registerHelpRequestRoutes(
         const requestTags = loaded.helpRequest.tags ?? [];
         visibleRows = allowedRows.filter(
           (r) =>
+            // Never hidden: the reply that helped, and what the mentor wrote.
             r.id === loaded.helpRequest.helpfulResponseId ||
+            r.authorId === viewerId ||
             responseVisibleUnderCertificationFilter(
               r.authorId,
               loaded.helpRequest.authorId,

@@ -108,7 +108,7 @@ describe("agent", () => {
       method: "POST",
       url: "/summary/generate",
       payload: {
-        title: "Bug React",
+        title: "Bug React.",
         responses: [
           { authorName: "Alice", body: "Utilise un callback.", helpful: true },
           { authorName: "Bob", body: "Merci !" },

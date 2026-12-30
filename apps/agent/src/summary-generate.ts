@@ -26,7 +26,11 @@ export function generateSummaryFallback(input: {
   codeSnippet?: string;
   responses?: Array<{ authorName: string; body: string; helpful?: boolean }>;
 }): string {
-  const problem = [input.title, input.body?.trim()].filter(Boolean).join(" — ");
+  // The sentence gets its own full stop.
+  const problem = [input.title, input.body?.trim()]
+    .filter(Boolean)
+    .join(" — ")
+    .replace(/[\s.]+$/, "");
   const helpful = input.responses?.find((response) => response.helpful);
   const quoted = helpful ?? input.responses?.at(-1);
   const text = quoted
