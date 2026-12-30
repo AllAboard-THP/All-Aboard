@@ -94,7 +94,7 @@ describe("ProfileForm", () => {
     expect(screen.queryByText("Notifications par e-mail")).toBeNull();
     // An API older than the site does not know these options: neither shown nor sent.
     expect(body).not.toHaveProperty("notifyOnComment");
-    expect(screen.queryByLabelText(/^Réponses/)).toBeNull();
+    expect(screen.queryByLabelText(/^Demandes d’aide/)).toBeNull();
     expect(body).not.toHaveProperty("notifyOnMission");
     expect(body).not.toHaveProperty("notifyOnMessage");
     expect(screen.queryByLabelText(/^Missions/)).toBeNull();
@@ -114,7 +114,7 @@ describe("ProfileForm", () => {
 
   it("turns reply notifications off", async () => {
     renderProfileForm({ notifyOnMission: true });
-    const option = screen.getByLabelText<HTMLInputElement>("Réponses à mes demandes d’aide");
+    const option = screen.getByLabelText<HTMLInputElement>(/^Demandes d’aide/);
     expect(option.checked).toBe(true);
     fireEvent.click(option);
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));

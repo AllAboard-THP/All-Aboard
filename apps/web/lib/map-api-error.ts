@@ -124,6 +124,7 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   missing_token: "missingToken",
   forbidden: "forbidden",
   not_found: "notFound",
+  response_not_found: "notFound",
   duplicate: "duplicate",
   invalid_body: "invalidBody",
   invalid_subject: "invalidSubject",

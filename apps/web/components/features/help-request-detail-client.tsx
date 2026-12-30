@@ -10,13 +10,14 @@ import type {
   UpdateResponseBody,
 } from "@allaboard/types";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
+import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
 import { Card, CardContent } from "@allaboard/ui/components/card";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
@@ -28,8 +29,10 @@ import { PostCardCodeBlock } from "@allaboard/ui/patterns/post-card";
 import {
   authorDisplayLabel,
   AuthorName,
+  readableAuthor,
   resolveAuthorProfileHref,
 } from "@/components/features/author-profile-link";
+import { HelperRecognition, HelpfulReplyButton } from "@/components/features/helpful-reply";
 import { HelperConnection } from "@/components/features/helper-connection";
 import {
   createResponseBody,
@@ -99,10 +102,11 @@ async function createResponse(input: {
   return JSON.parse(createText) as CreateResponseResponse;
 }
 
-/** Who replied and when. */
-function ResponseHeader({ response }: { response: Response }) {
+/** Who replied and when, and whether it helped the author of the request. */
+function ResponseHeader({ response, askerName }: { response: Response; askerName: string }) {
   const locale = useLocale() as AppLocale;
-  return (
+  const t = useTranslations("helpRequest");
+  const facts = (
     <p className="facts m-0 text-meta text-muted-foreground">
       <span data-testid="response-author">
         <AuthorName item={response} className="link-quiet text-sm font-[600]" />
@@ -113,6 +117,13 @@ function ResponseHeader({ response }: { response: Response }) {
         </time>
       ) : null}
     </p>
+  );
+  if (!response.helpful) return facts;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      {facts}
+      <Badge data-testid="response-helpful">{t("helpedAuthor", { name: askerName })}</Badge>
+    </div>
   );
 }
 
@@ -141,10 +152,20 @@ function ResponseItem({
   currentUserId,
   viewerAskedRequest,
   resolved,
+  askerName,
+  tags,
+  anyHelpful,
+  onChosen,
 }: {
   response: Response;
   requestId: string;
   currentUserId: string | undefined;
+  /** Who wrote the request. */
+  askerName: string;
+  tags: string[];
+  /** The author already chose a reply, this one or another. */
+  anyHelpful: boolean;
+  onChosen: (responseId: string) => void;
   /** The viewer wrote the request, so they can give repliers a +1 (ADR 0009 §4). */
   viewerAskedRequest: boolean;
   /** The help worked: the moment to stay in touch (connections.md, slice 4). */
@@ -197,35 +218,49 @@ function ResponseItem({
 
   if (!isAuthor) {
     return (
-      <Card>
+      <Card className={response.helpful ? "surface-card--arrival" : undefined}>
         <CardContent className="grid grid-cols-1 gap-3">
-          <ResponseHeader response={response} />
+          <ResponseHeader response={response} askerName={askerName} />
           <ResponseContent response={response} />
-          {viewerAskedRequest && response.authorProfileId ? (
-            <div className="flex flex-wrap items-center gap-2">
+          {viewerAskedRequest ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <HelpfulReplyButton
+                requestId={requestId}
+                response={response}
+                chosen={anyHelpful}
+                onChosen={() => onChosen(response.id)}
+              />
               {/* A long name goes on a second line on a phone. */}
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-auto min-h-9 max-w-full shrink py-2 text-left leading-snug whitespace-normal"
-                asChild
-              >
-                <Link
-                  href={`${resolveAuthorProfileHref(
-                    response.authorId,
-                    response.authorProfileId,
-                  )}#${CERTIFICATIONS_ANCHOR}`}
-                  data-testid="response-give-certification"
+              {response.authorProfileId && !response.helpful ? (
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  className="max-w-full shrink text-left leading-snug whitespace-normal not-first:ml-0"
+                  asChild
                 >
-                  {tCertifications("give", { name: authorDisplayLabel(response) })}
-                </Link>
-              </Button>
-              {resolved ? (
+                  <Link
+                    href={`${resolveAuthorProfileHref(
+                      response.authorId,
+                      response.authorProfileId,
+                    )}#${CERTIFICATIONS_ANCHOR}`}
+                    data-testid="response-give-certification"
+                  >
+                    {tCertifications("give", { name: authorDisplayLabel(response) })}
+                  </Link>
+                </Button>
+              ) : null}
+              {resolved && response.authorProfileId ? (
                 <HelperConnection
                   member={{ id: response.authorProfileId, name: authorDisplayLabel(response) }}
                 />
               ) : null}
             </div>
+          ) : null}
+          {viewerAskedRequest && response.helpful && response.authorProfileId ? (
+            <HelperRecognition
+              member={{ id: response.authorProfileId, name: authorDisplayLabel(response) }}
+              tags={tags}
+            />
           ) : null}
         </CardContent>
       </Card>
@@ -233,7 +268,10 @@ function ResponseItem({
   }
 
   return (
-    <Card data-testid="response-item-owned">
+    <Card
+      className={response.helpful ? "surface-card--arrival" : undefined}
+      data-testid="response-item-owned"
+    >
       <CardContent className="grid grid-cols-1 gap-3">
         {editing ? (
           <>
@@ -266,7 +304,7 @@ function ResponseItem({
           </>
         ) : (
           <>
-            <ResponseHeader response={response} />
+            <ResponseHeader response={response} askerName={askerName} />
             <ResponseContent response={response} />
             <div className="flex flex-wrap gap-2">
               <Button
@@ -379,7 +417,20 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
   });
 
   const detail = q.data ?? initialDetail;
-  const responses = detail.responses ?? [];
+  // The reply that helped goes first, the others keep their order.
+  const all = detail.responses ?? [];
+  const responses = [...all.filter((r) => r.helpful), ...all.filter((r) => !r.helpful)];
+  const helpfulId = all.find((r) => r.helpful)?.id;
+
+  // The reply just chosen moves to the top: the reader goes with it.
+  const justChosen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!helpfulId || justChosen.current !== helpfulId) return;
+    justChosen.current = null;
+    const item = document.getElementById(`reply-${helpfulId}`);
+    item?.focus({ preventScroll: true });
+    item?.scrollIntoView?.({ block: "nearest" });
+  }, [helpfulId]);
   const hiddenCount =
     detail.certificationFilter &&
     detail.certificationFilter.totalCount > detail.certificationFilter.visibleCount
@@ -451,14 +502,26 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
             data-testid="responses-list"
           >
             {responses.map((r) => (
-              <li key={r.id} data-testid="response-item">
-                <Node />
+              <li
+                key={r.id}
+                id={`reply-${r.id}`}
+                tabIndex={-1}
+                className="scroll-mt-28 outline-none"
+                data-testid="response-item"
+              >
+                <Node on={Boolean(r.helpful)} />
                 <ResponseItem
                   response={r}
                   requestId={requestId}
                   currentUserId={authQuery.data?.userId}
                   viewerAskedRequest={viewerAskedRequest}
                   resolved={detail.item.status === "resolved"}
+                  askerName={readableAuthor(detail.item) ?? t("helpedAuthorUnknown")}
+                  tags={detail.item.tags ?? []}
+                  anyHelpful={Boolean(helpfulId)}
+                  onChosen={(id) => {
+                    justChosen.current = id;
+                  }}
                 />
               </li>
             ))}

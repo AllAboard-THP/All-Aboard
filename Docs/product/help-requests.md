@@ -1,6 +1,6 @@
 # Help requests — the reply that helped, and notifications
 
-**Status:** product decisions, 2026-12-30 and 2026-12-31. **Built:** notifications of replies (service worker, API, button on the request, option of the profile), and the API of [the reply that helped](#the-reply-that-helped). Its page is not built yet.  
+**Status:** product decisions, 2026-12-30 and 2026-12-31. **Built:** [the reply that helped](#the-reply-that-helped), and notifications (replies, and replies that helped).  
 **Builds on:** the web push of the chat ([messaging-essentials.md](messaging-essentials.md), section 3.3) and of missions ([missions.md](missions.md#slice-6--push-notifications-built)). Same browsers, same keys, nothing new to configure.
 
 The journey itself (publish, reply, resolve) is in [user-journeys.md](user-journeys.md). This page covers what the author says about the replies, and what tells people that something happened.
@@ -25,6 +25,7 @@ Someone who asks a question does not know that it was answered, unless they open
 - A reply that is deleted loses the mark with it. One that moderation hides keeps it, but nobody sees it until the reply can be read again.
 - **The +1 is offered on the spot**, under the reply, and never given by itself. It names a skill, can be published on Intuition, and stays there once it is ("[certifications.md](certifications.md)"). Until now the author had to go to the profile of the helper.
 - **The automatic summary** quotes this reply as the solution. Without one, it quotes the last reply and does not call it a solution. It is written again when the author changes their mind, or when a reply it may quote is deleted.
+- **Reopening a request** is a new action for its author, next to "Resolved". It is also the way back from a click by mistake.
 - Nothing about it goes on-chain, and it is not a score: no count on the profile, no ranking.
 
 ---
