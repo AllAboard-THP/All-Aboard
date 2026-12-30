@@ -28,12 +28,15 @@ export async function openMissionWorld() {
   await ensureMigrated(process.env.DATABASE_URL!);
   const app = await buildApp();
   const run = randomUUID().slice(0, 8);
+  /** Numbered, not random: tests create dozens of people with the same name. */
+  let created = 0;
 
   async function user(name: string, role: "student" | "mentor" | "admin" = "student") {
+    created += 1;
     const [row] = await db
       .insert(users)
       .values({
-        email: `missions-${name}-${randomUUID().slice(0, 4)}-${run}@test.local`,
+        email: `missions-${name}-${created}-${run}@test.local`,
         passwordHash: null,
         role,
         fullName: `${name} ${run}`,

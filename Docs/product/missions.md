@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slices 7 to 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slice 7 (nobody is left behind) built, slices 8 to 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -428,12 +428,12 @@ The other rules below were settled while writing this spec, and can be changed w
 4. Sofia accepts Marc, and writes to him from her board. She answers the four other applicants in one click.
 5. The client gives up. Sofia cancels the mission. The app first says who will be told, then Alice and Marc read "The mission was cancelled" on their phones.
 
-### Slice 7 — Nobody is left behind
+### Slice 7 — Nobody is left behind (built)
 
 **Deleting**
 
 - Refused while the mission has an accepted participant (**409** `mission_has_participants`), and, as today, once somebody was validated. The board then offers "Cancel the mission" only.
-- With pending applications only, deleting stays possible. The confirmation says so and offers the other way out: "3 people applied. Their applications will be erased, and they will not be told. Cancel the mission to let them know."
+- With pending applications only, deleting stays possible. The confirmation says so and offers the other way out: "3 people are waiting for an answer. Their applications will be erased, and they will not be told. Cancelling the mission tells everyone."
 - The check and the deletion run in one transaction that locks the mission, as accepting does, so nobody is accepted while it disappears.
 
 **Cancelling and completing**
@@ -443,11 +443,14 @@ The other rules below were settled while writing this spec, and can be changed w
 - Completing with participants not validated yet: "Alice and Marc are not validated yet. You can still do it afterwards." Validation already works after completion, but their deliverable leaves the count at that moment, and is easily forgotten.
 - Work already delivered can still be validated after a cancellation (decision 7). The confirmation says so when there is some.
 - No reason is asked for. The author can write to people (below).
+- On "My applications", a line says that the mission was cancelled or is over, and that the author can still validate the work. The badge alone would still read "Accepted".
 
 **A participant who leaves**
 
 - An accepted participant can withdraw today. They disappear from the board, and the author is not told.
 - The author now gets a push, and the board keeps the line: "Marc left the mission on 3 January". Their place is free, as today.
+- Leaving now asks for a confirmation, and reads "Leave the mission" instead of "Withdraw my application".
+- Once the mission is over, the line stays on the board but the author gets no push: there is no place to fill.
 - A pending applicant who withdraws still disappears without a notification.
 
 **Writing to people**
@@ -472,7 +475,7 @@ This lot adds six events. The first three are used in this slice.
 
 - The rules of slice 6 apply: 15 minutes per person, mission and event; blocks; hidden missions; the "Missions" option on the profile.
 - **The service worker goes first**, in its own small pull request, deployed before the API sends any of these. The version in browsers today shows an event it does not know as "New message" and opens the inbox. The new one knows all six, and shows any later one as "There is news about this mission".
-- One action can now tell hundreds of people. The pushes leave after the reply, 10 at a time. If the API restarts meanwhile, the rest is lost, and the count in the app still says it.
+- One action can now tell hundreds of people. The pushes leave after the reply, 5 people at a time, which leaves half of the database connections to the requests. If the API restarts meanwhile, the rest is lost, and the count in the app still says it.
 
 ### Slice 8 — Alerts by skill
 
@@ -652,8 +655,8 @@ Nothing changes. An experience earned after an invitation is published like any 
 
 | Slice | Scope | Migration | Effort | Depends on |
 | --- | --- | --- | --- | --- |
-| 7a — Service worker | The six events, and a text for later ones | None | S | |
-| 7 — Nobody is left behind | Deleting, cancelling, completing, leaving, "Write to" | Yes | S | 7a, deployed |
+| 7a — Service worker (**built**) | The six events, and a text for later ones | None | S | |
+| 7 — Nobody is left behind (**built**) | Deleting, cancelling, completing, leaving, "Write to" | Yes | S | 7a, deployed |
 | 8 — Alerts by skill | Alerts, count, "New", reach in the form | Yes | M | 7, to push to many people |
 | 9 — Practical details | Four fields, deadline, "Remote" filter | Yes | S | |
 | 10 — Track record | Author block, profile card, answer time, answering everyone left | Yes | M | 7, for the confirmation when completing |

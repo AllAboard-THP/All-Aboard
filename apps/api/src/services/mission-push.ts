@@ -7,7 +7,7 @@ import { canSendWith, loadBlockState } from "./chat-safety.js";
 import { getPushSender, pushLog, pushToUser } from "./push.js";
 
 /**
- * Web push about missions (Docs/product/missions.md, slice 6). Same browsers and
+ * Web push about missions (Docs/product/missions.md, slices 6 and 7). Same browsers and
  * keys as the chat. The payload never carries a message or a comment, and does
  * not say whether an answer is a yes or a no: lock screens show it.
  */
@@ -27,7 +27,7 @@ export type MissionPushInput = {
   event: MissionPushPayload["event"];
   mission: { id: string; title: string; hiddenAt: Date | null };
   recipientId: string;
-  /** Who did it. Their name is only sent when they apply or deliver. */
+  /** Who did it. Their name is only sent when they apply, deliver or leave. */
   actor: { id: string; name: string };
 };
 
@@ -58,6 +58,24 @@ export async function notifyMission(
   }
 }
 
+/** Members told at the same time: half of the database connections stay free for requests. */
+const TOLD_AT_ONCE = 5;
+
+/** Tells several people the same thing, a few at a time. Never throws. */
+export async function notifyMissionMembers(
+  db: AppDatabase,
+  recipientIds: string[],
+  input: Omit<MissionPushInput, "recipientId">,
+): Promise<void> {
+  for (let start = 0; start < recipientIds.length; start += TOLD_AT_ONCE) {
+    await Promise.all(
+      recipientIds
+        .slice(start, start + TOLD_AT_ONCE)
+        .map((recipientId) => notifyMission(db, { ...input, recipientId })),
+    );
+  }
+}
+
 async function decideAndSend(
   db: AppDatabase,
   { event, mission, recipientId, actor }: MissionPushInput,
@@ -77,7 +95,7 @@ async function decideAndSend(
   if (!recipient?.wanted) return { outcome: "option_off" };
   if (!canSendWith(await loadBlockState(db, actor.id, recipientId))) return { outcome: "blocked" };
 
-  const named = event === "application" || event === "deliverable";
+  const named = event === "application" || event === "deliverable" || event === "left";
   const payload: MissionPushPayload = {
     type: "mission",
     missionId: mission.id,

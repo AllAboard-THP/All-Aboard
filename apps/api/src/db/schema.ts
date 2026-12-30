@@ -1151,6 +1151,8 @@ export const missions = pgTable(
     /** An admin hid it (slice 2): 404 for everyone but its author and admins. */
     hiddenAt: timestamp("hidden_at", { withTimezone: true }),
     hiddenBy: uuid("hidden_by").references(() => users.id, { onDelete: "set null" }),
+    /** When it was completed or cancelled (slice 7). Empty on missions closed before. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1200,6 +1202,8 @@ export const missionApplications = pgTable(
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     /** When the applicant last read their answers (slice 5). */
     seenAt: timestamp("seen_at", { withTimezone: true }),
+    /** An accepted participant withdrew (slice 7). Empty again when they apply again. */
+    leftAt: timestamp("left_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

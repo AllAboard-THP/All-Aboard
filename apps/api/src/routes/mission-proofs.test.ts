@@ -51,10 +51,14 @@ describe.skipIf(!process.env.DATABASE_URL)("missions: proofs (database)", () => 
       .insert(certifications)
       .values({ attesterId: from.id, recipientId: to.id, skillId: skill.id, revokedAt });
 
+  /** One day apart: the newest comes first, and two rows can share a millisecond. */
+  let day = 0;
   async function project(owner: User, title: string, skills: Skill[], more = {}) {
+    day += 1;
+    const createdAt = new Date(Date.UTC(2026, 0, day));
     const [row] = await world.db
       .insert(projects)
-      .values({ ownerId: owner.id, title, summary: "A small project.", ...more })
+      .values({ ownerId: owner.id, title, summary: "A small project.", createdAt, ...more })
       .returning({ id: projects.id });
     if (skills.length > 0) {
       await world.db
