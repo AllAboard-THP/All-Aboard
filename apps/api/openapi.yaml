@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.50.0
+  version: 0.51.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -54,6 +54,8 @@ tags:
     description: Ressources pédagogiques (workflow modération)
   - name: subject-requests
     description: Demandes de nouvelles matières
+  - name: connections
+    description: Connections between members (their crew)
   - name: conversations
     description: Messagerie directe (inbox, messages, lecture)
   - name: admin
@@ -3704,6 +3706,335 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /me/connections:
+    get:
+      operationId: listMyConnections
+      tags: [connections]
+      summary: The viewer's crew, or the connection requests they received or sent
+      description: >
+        24 per page. `accepted`: newest first. `incoming`: requests to answer,
+        those with something in common first. `outgoing`: requests sent, without
+        an answer for up to 60 days. Spec: Docs/product/connections.md (slice 3).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum: [accepted, incoming, outgoing]
+            default: accepted
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyConnectionsResponse"
+        "400":
+          description: "`invalid_state`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /me/connections/seen:
+    post:
+      operationId: markConnectionAnswersSeen
+      tags: [connections]
+      summary: The viewer saw who accepted their requests
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Taken off `connectionAnswers` in `GET /me/badges`
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /users/{id}/connection:
+    get:
+      operationId: getUserConnection
+      tags: [connections]
+      summary: Where the viewer and a member stand
+      description: >
+        A request of the viewer reads `outgoing` whether it is unopened or
+        ignored. Nothing tells its author which.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: State of the pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionResponse"
+        "400":
+          description: "`self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: requestConnection
+      tags: [connections]
+      summary: Ask a member to connect
+      description: >
+        When that member had already asked the viewer, even if the viewer ignored
+        it, both are connected at once (**200**).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConnectionBody"
+      responses:
+        "200":
+          description: "Crossed requests: connected"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionResponse"
+        "201":
+          description: Request sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionResponse"
+        "400":
+          description: "`invalid_body`, `self_connection`, or `note_required`: nothing in common and a note under 20 characters"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`blocked`, or `contact_not_allowed` (the setting of that member)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`already_connected`, `already_requested`, or `request_too_soon`: less than 30 days after the last request, or two in a row without an acceptance"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`: moderation of the note"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`: 20 requests in 24 hours"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: answerConnectionRequest
+      tags: [connections]
+      summary: Accept or ignore the request of a member
+      description: >
+        For its recipient. Accepting also accepts a message request between the
+        two, and turns the note into the first message. An ignored request can
+        still be accepted until it expires, 30 days after it was sent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateConnectionBody"
+      responses:
+        "200":
+          description: New state of the pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionResponse"
+        "400":
+          description: "`invalid_body` or `self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`request_not_pending`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: endConnection
+      tags: [connections]
+      summary: Take a request back, or remove a connection
+      description: Removing a connection takes effect for both. The other member is not told.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Done
+        "400":
+          description: "`self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`, or `connection_not_found`: not connected, and no request of the viewer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /users/{id}/connection/reports:
+    post:
+      operationId: reportConnectionRequest
+      tags: [connections]
+      summary: Report the connection request of a member
+      description: >
+        For its recipient, while it can be answered. Handled with the chat
+        reports. The report keeps the note as it was. `block: true` also blocks
+        its author.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConnectionReportBody"
+      responses:
+        "201":
+          description: Report recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateChatReportResponse"
+        "400":
+          description: "`invalid_body` or `self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`request_not_pending`, or `already_reported` (an open report by the viewer)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /users/{id}/contact:
     get:
       operationId: getUserContact
@@ -3937,6 +4268,7 @@ paths:
         reported message for both participants, as its author would, and
         pushes `message.deleted`. Closing the report releases its media
         evidence: the cleanup job removes it once no message references it.
+        For a connection request, `deleteMessage` erases its note.
       security:
         - bearerAuth: []
       parameters:
@@ -7407,6 +7739,8 @@ components:
         - missionDeliverables
         - missionAnswers
         - messageRequests
+        - connectionRequests
+        - connectionAnswers
       properties:
         unreadMessages:
           type: integer
@@ -7416,6 +7750,14 @@ components:
           type: integer
           minimum: 0
           description: Message requests the viewer has neither accepted nor ignored
+        connectionRequests:
+          type: integer
+          minimum: 0
+          description: Connection requests the viewer has neither accepted nor ignored
+        connectionAnswers:
+          type: integer
+          minimum: 0
+          description: Requests of the viewer accepted since they last called `POST /me/connections/seen`
         answeredHelpRequests:
           type: integer
           minimum: 0
@@ -8196,8 +8538,8 @@ components:
     SharedContext:
       type: object
       description: >
-        On a pending or ignored request: the most telling thing the two members
-        share, computed on read. For its recipient only
+        The most telling thing two members share, computed on read: on a message
+        request for its recipient, on a connection for both
       required: [kind, id, title]
       properties:
         kind:
@@ -8814,6 +9156,145 @@ components:
         blocked:
           type: boolean
 
+    ConnectionMember:
+      type: object
+      required: [id, displayName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+        headline:
+          type: string
+
+    MemberConnection:
+      type: object
+      required: [member, since]
+      properties:
+        member:
+          $ref: "#/components/schemas/ConnectionMember"
+        since:
+          type: string
+          format: date-time
+        unseen:
+          type: boolean
+          enum: [true]
+          description: They accepted the viewer's request, who has not seen it yet
+
+    IncomingConnectionRequest:
+      type: object
+      required: [member, requestedAt]
+      properties:
+        member:
+          $ref: "#/components/schemas/ConnectionMember"
+        requestedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        context:
+          $ref: "#/components/schemas/SharedContext"
+
+    OutgoingConnectionRequest:
+      type: object
+      required: [member, requestedAt, state]
+      properties:
+        member:
+          $ref: "#/components/schemas/ConnectionMember"
+        requestedAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum: [waiting, expired]
+          description: "`waiting` also covers an ignored request"
+
+    MyConnectionsResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/MemberConnection"
+              - $ref: "#/components/schemas/IncomingConnectionRequest"
+              - $ref: "#/components/schemas/OutgoingConnectionRequest"
+          description: By `state`, in that order
+        pagination:
+          type: object
+          required: [page, limit, hasMore]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            hasMore:
+              type: boolean
+
+    UserConnectionResponse:
+      type: object
+      required: [state, canRequest, noteRequired]
+      properties:
+        state:
+          type: string
+          enum: [none, outgoing, incoming, connected]
+        canRequest:
+          type: boolean
+        requestBlocker:
+          type: string
+          enum: [blocked, contact_not_allowed, request_too_soon]
+          description: Why `canRequest` is false while `state` is `none`
+        noteRequired:
+          type: boolean
+          description: "Nothing in common: 20 characters at least"
+        context:
+          $ref: "#/components/schemas/SharedContext"
+        at:
+          type: string
+          format: date-time
+          description: When the request was sent, or since when they are connected
+        note:
+          type: string
+          description: "`incoming` only"
+        ignored:
+          type: boolean
+          enum: [true]
+          description: "`incoming` only: the viewer ignored it, and can still accept"
+
+    CreateConnectionBody:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: string
+          maxLength: 200
+
+    UpdateConnectionBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [accepted, ignored]
+
+    CreateConnectionReportBody:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: "#/components/schemas/ChatReportReason"
+        details:
+          type: string
+          maxLength: 1000
+        block:
+          type: boolean
+
     BlockedMember:
       type: object
       required: [id, displayName, blockedAt]
@@ -8875,7 +9356,7 @@ components:
 
     AdminChatReport:
       type: object
-      required: [id, reason, status, createdAt, reporter, reportedUser, conversationId]
+      required: [id, reason, status, createdAt, reporter, reportedUser, source]
       properties:
         id:
           type: string
@@ -8898,9 +9379,26 @@ components:
           $ref: "#/components/schemas/AdminChatReportUser"
         reportedUser:
           $ref: "#/components/schemas/AdminChatReportUser"
+        source:
+          type: string
+          enum: [message, connection_request]
         conversationId:
           type: string
           format: uuid
+          description: Missing for a connection request
+        connectionRequest:
+          type: object
+          description: The reported connection request, as it was
+          required: [sentAt, erasedSince]
+          properties:
+            note:
+              type: string
+            sentAt:
+              type: string
+              format: date-time
+            erasedSince:
+              type: boolean
+              description: "The note is no longer in the request: answered, taken back, or erased by an admin"
         message:
           type: object
           description: The reported message as it was when reported. Absent when a person is reported

@@ -188,6 +188,7 @@ Rule ([messaging-essentials.md](../product/messaging-essentials.md), decision 3)
 
 - **Deleting a message** (`DELETE /conversations/:id/messages/:messageId`) clears the row and removes its object at once. If that storage call fails, the message is still deleted and the API logs `message media delete failed; media:gc will remove it`.
 - **Cleanup job** `media:gc` removes every object under the key prefix that no `messages.attachment_key` references and that is **older than 24 h** (an upload in flight is kept). It catches failed deletes, aborted uploads, and the files of deleted users and conversations, whose message rows go by cascade.
+- **Connection requests**: the same job erases the notes of requests without an answer after 30 days ([connections.md](../product/connections.md#data-model)).
 - **Reported media is evidence** (#241): while a report on a message is open, its object is kept even if the author deletes the message, and `media:gc` counts it as referenced. Once an admin resolves or dismisses the report, the next run removes it if no message references it.
 - It needs `DATABASE_URL` and refuses to run without it: with no list of referenced keys, every object would look orphaned.
 

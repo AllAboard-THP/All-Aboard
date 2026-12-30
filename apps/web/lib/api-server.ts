@@ -1315,6 +1315,8 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
     missionDeliverables: count("missionDeliverables"),
     missionAnswers: count("missionAnswers"),
     messageRequests: count("messageRequests"),
+    connectionRequests: count("connectionRequests"),
+    connectionAnswers: count("connectionAnswers"),
   };
 }
 
@@ -1587,7 +1589,8 @@ function isAdminChatReport(value: unknown): value is AdminChatReport {
     typeof o.reason !== "string" ||
     typeof o.status !== "string" ||
     typeof o.createdAt !== "string" ||
-    typeof o.conversationId !== "string" ||
+    // A connection request has no conversation.
+    (o.conversationId !== undefined && typeof o.conversationId !== "string") ||
     !isAdminChatReportUser(o.reporter) ||
     !isAdminChatReportUser(o.reportedUser)
   ) {

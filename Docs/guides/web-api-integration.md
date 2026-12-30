@@ -338,12 +338,32 @@ Product: [connections.md](../product/connections.md) (slice 2). OpenAPI 0.50.0.
 
 The blocked person also reads `contactBlocker: blocked`. Tell them that they cannot write, not that they were blocked.
 
+### Connections
+
+Product: [connections.md](../product/connections.md) (slice 3). OpenAPI 0.51.0. In the app, a member's connections are their « équipage » (crew).
+
+One row per pair in `member_connections`. The rules are in `apps/api/src/lib/connections.ts`, what an acceptance opens in `apps/api/src/services/connections.ts`.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /me/connections?state=accepted\|incoming\|outgoing&page=` | Signed in | 24 per page, `pagination.hasMore`. `incoming`: something in common first, with `context` and `note`. `outgoing`: `waiting` or `expired` |
+| `POST /me/connections/seen` | Signed in | **204**. Takes the acceptances off `connectionAnswers` |
+| `GET /users/:id/connection` | Signed in | `{ state, canRequest, requestBlocker?, noteRequired, context?, at?, note?, ignored? }`, for the profile |
+| `POST /users/:id/connection` | Signed in | `{ note? }`, 200 characters at most. **201** sent, **200** connected (crossed requests). **400** `self_connection`, `note_required` (20 characters, when `noteRequired`); **403** `blocked`, `contact_not_allowed`; **409** `already_connected`, `already_requested`, `request_too_soon`; **422** `content_rejected`; **429** `rate_limited` (20 in 24 hours) |
+| `PATCH /users/:id/connection` | Recipient | `{ status: "accepted" \| "ignored" }`. **409** `request_not_pending` |
+| `DELETE /users/:id/connection` | Requester, or either once connected | **204**. **404** `connection_not_found` |
+| `POST /users/:id/connection/reports` | Recipient | `{ reason, details?, block? }`. **409** `request_not_pending`, `already_reported`. Handled in `GET /admin/chat-reports` with `source: connection_request` and `connectionRequest` in place of `message` |
+
+A request that was ignored, reported or never opened reads the same for its author. Never show them more than "waiting", then "no answer" after 30 days.
+
+Connected members write to each other's inbox directly. Accepting also accepts a message request between the two, and the note becomes the first message. A block removes the connection or cancels the request. `GET /me/badges` has `connectionRequests` and `connectionAnswers`, and `inbox.changed` goes out without a `conversationId` when only a connection changed.
+
 ### Live chat channels (#241)
 
 | Socket | Token | Events |
 | --- | --- | --- |
 | `GET /conversations/:id/ws?token=` | `GET /conversations/:id/ws-token` | Everything in an open thread. Also marks the user as present, which skips web push |
-| `GET /me/ws?token=` | `GET /me/ws-token` | `{ type: "inbox.changed", conversationId }` when a message is sent, edited or deleted (both participants) or read (the reader): refetch `GET /conversations` (inbox) and `GET /me/badges` (navbar). One socket per tab, open on every signed-in page with the sidebar. Does not count as present |
+| `GET /me/ws?token=` | `GET /me/ws-token` | `{ type: "inbox.changed", conversationId? }` when a message is sent, edited or deleted (both participants) or read (the reader), or when a [connection](#connections) changes: refetch `GET /conversations` (inbox) and `GET /me/badges` (navbar). One socket per tab, open on every signed-in page with the sidebar. Does not count as present |
 
 Both tokens last 60 seconds and are only checked on connection. The BFF token routes add `apiBaseUrl` (`PUBLIC_API_URL`). The API pings every 30 seconds so proxies keep idle sockets; each time a socket opens, the first one included, the browser refetches once, because nothing reports what changed between the server render (or the lost connection) and the opening. A list that joins an inbox socket already open does the same. In an open conversation this adds the missed messages and updates the ones on screen: text, deletion, quotes, reactions and "Seen" (latest page only, not the block state), and whether a message request was accepted. The hub is in memory: one API instance per environment.
 
