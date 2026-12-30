@@ -57,6 +57,22 @@ export const Thread: Story = {
   ),
 };
 
+/** On a profile: beside the main action, with nothing to report yet. */
+export const ProfileMenu: Story = {
+  render: () => (
+    <div className="flex items-center gap-2">
+      <Button>Message à Alice Martin</Button>
+      <ChatConversationMenu
+        prominent
+        labels={{ ...labels, conversationActions: "Autres actions" }}
+        blockedByMe={false}
+        onBlock={() => {}}
+        onUnblock={() => {}}
+      />
+    </div>
+  ),
+};
+
 export const ReportDialog: Story = {
   render: () => {
     const [open, setOpen] = useState(true);

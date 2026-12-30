@@ -12,7 +12,7 @@ import { Page } from "@allaboard/ui/components/page-header";
 import { ProfileContent } from "@/components/features/profile-content";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { fetchAuthMe, fetchSubjects } from "@/lib/api-server";
+import { fetchAuthMe, fetchMyBlocks, fetchSubjects } from "@/lib/api-server";
 
 export const dynamic = "force-dynamic";
 
@@ -42,9 +42,10 @@ export default async function ProfilePage() {
     );
   }
 
-  const [meResult, subjectsResult] = await Promise.all([
+  const [meResult, subjectsResult, blocksResult] = await Promise.all([
     fetchAuthMe(token),
     fetchSubjects(),
+    fetchMyBlocks(token),
   ]);
 
   if (!meResult.ok) {
@@ -68,6 +69,7 @@ export default async function ProfilePage() {
       profile={meResult.data}
       subjects={subjectsResult.ok ? subjectsResult.data.items : []}
       locale={locale}
+      blockedMembers={blocksResult.ok ? blocksResult.data.items : null}
     />
   );
 }

@@ -44,6 +44,7 @@ import type {
   MyMissionsResponse,
   MessagesListResponse,
   MeBadgesResponse,
+  MyBlocksResponse,
   MyHelpRequestsResponse,
   PublicUserResponse,
   Resource,
@@ -59,6 +60,7 @@ import type {
   SubjectDetailResponse,
   ResourceVotesResponse,
   UserCertificationsResponse,
+  UserContactResponse,
   UserResourceScoreResponse,
   UserExperiencesResponse,
   UserProjectSkillVouchesResponse,
@@ -283,6 +285,13 @@ export function parseAuthMeResponse(data: unknown): AuthMeResponse {
   }
   if (typeof o.notifyOnMission === "boolean") {
     result.notifyOnMission = o.notifyOnMission;
+  }
+  if (
+    o.contactPolicy === "everyone" ||
+    o.contactPolicy === "shared_context" ||
+    o.contactPolicy === "nobody"
+  ) {
+    result.contactPolicy = o.contactPolicy;
   }
   if (
     Array.isArray(o.certificationTags) &&
@@ -770,7 +779,11 @@ function parseRequestFields(o: Record<string, unknown>): ConversationRequestFiel
     ...(o.requestState === "accepted" || o.requestState === "pending" || o.requestState === "ignored" ?
       { requestState: o.requestState }
     : {}),
-    ...(o.sendBlocker === "blocked" || o.sendBlocker === "request_pending" ?
+    ...((
+      o.sendBlocker === "blocked" ||
+      o.sendBlocker === "request_pending" ||
+      o.sendBlocker === "contact_not_allowed"
+    ) ?
       { sendBlocker: o.sendBlocker }
     : {}),
     ...(o.nextMessageIsRequest === true ? { nextMessageIsRequest: true } : {}),
@@ -1907,6 +1920,27 @@ export async function canSuggestProject(accessToken: string): Promise<boolean> {
     "Project suggestions",
   );
   return result.ok && result.data.available === true;
+}
+
+/** Write, report or unblock from a profile (`GET /users/:id/contact`, connections.md slice 2). */
+export function fetchUserContact(
+  userId: string,
+  accessToken: string,
+): Promise<FetchJsonResult<UserContactResponse>> {
+  return fetchTypedJson<UserContactResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/contact`,
+    bearer(accessToken),
+    "Contact",
+  );
+}
+
+/** Members the viewer blocked (`GET /me/blocks`, connections.md slice 2). */
+export function fetchMyBlocks(accessToken: string): Promise<FetchJsonResult<MyBlocksResponse>> {
+  return fetchTypedJson<MyBlocksResponse>(
+    `${getApiBaseUrl()}/me/blocks`,
+    bearer(accessToken),
+    "Blocked members",
+  );
 }
 
 /** Team page (`GET /projects/:id/contributors`, slice 9): owner or admin, 403 otherwise. */

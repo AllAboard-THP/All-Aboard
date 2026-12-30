@@ -24,10 +24,12 @@ type Props = {
   member: { id: string; name: string };
   /** The viewer's own projects this member is not on yet. */
   projects: { id: string; title: string }[];
+  /** False when the member does not take a first message from the viewer. */
+  canWrite?: boolean;
 };
 
 /** On a profile: invites the member to one of the viewer's projects (projects.md, slice 9). */
-export function ProjectInviteDialog({ member, projects }: Props) {
+export function ProjectInviteDialog({ member, projects, canWrite = true }: Props) {
   const t = useTranslations("projects.team");
   const [open, setOpen] = useState(false);
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
@@ -58,7 +60,9 @@ export function ProjectInviteDialog({ member, projects }: Props) {
         </DialogHeader>
         {mutation.isSuccess ?
           <div className="flex flex-wrap items-center gap-2">
-            <StartConversationButton recipientId={member.id} recipientName={member.name} />
+            {canWrite ?
+              <StartConversationButton recipientId={member.id} recipientName={member.name} />
+            : null}
             <Button variant="quiet" onClick={() => setOpen(false)}>
               {t("close")}
             </Button>

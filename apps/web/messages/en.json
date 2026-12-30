@@ -137,6 +137,7 @@
     "projectNotFound": "Project not found.",
     "blocked": "A block prevents writing in this conversation.",
     "requestPending": "This request is still waiting for an answer.",
+    "contactNotAllowed": "This person only accepts messages from people they have already met on All-Aboard.",
     "requestTextOnly": "A message request can only contain text.",
     "requestTooLong": "A message request can contain 500 characters at most.",
     "requestNotPending": "This request has already been answered.",
@@ -799,6 +800,13 @@
       "paginationSummary": "Page {page} of {totalPages} · {total, plural, one {# item} other {# items}}",
       "paginationPrev": "Previous page",
       "paginationNext": "Next page",
+      "contact": {
+        "menu": "More actions",
+        "blockConfirm": "Block {name}? Neither of you will be able to write to the other, and pending invitations and applications between you will be cancelled. They will not be told.",
+        "blockedByMe": "You blocked {name}. Neither of you can write to the other.",
+        "unblock": "Unblock",
+        "blocked": "You cannot write to {name}."
+      },
       "certifications": {
         "title": "Validated skills",
         "description": "+1s given by members this person helped.",
@@ -859,7 +867,24 @@
     "pushNotifications": "Browser notifications",
     "notifyOnMessage": "Private messages",
     "notifyOnMission": "Missions: applications, answers, deliverables and validations",
-    "pushNotificationsHint": "Turn them on in each browser first, with the bell in your messages or in “My missions”."
+    "pushNotificationsHint": "Turn them on in each browser first, with the bell in your messages or in “My missions”.",
+    "privacy": {
+      "title": "Privacy",
+      "legend": "Who can contact me first",
+      "everyone": "Everyone",
+      "shared_context": "People I share something with",
+      "shared_contextHint": "A project, a mission or a help request",
+      "nobody": "Nobody",
+      "hint": "People you have already answered, or work with, can always write to you. Requests you already received stay in your messages.",
+      "save": "Save this choice",
+      "saved": "Choice saved.",
+      "blocksTitle": "Blocked members",
+      "blocksDescription": "Neither of you can write to the other. Unblocking someone does not restore invitations or applications.",
+      "blocksEmpty": "You have not blocked anyone. To block a member, open the menu on their profile or in your conversation.",
+      "blockedSince": "Since {date}",
+      "unblock": "Unblock",
+      "unblockAria": "Unblock {name}"
+    }
   },
   "social": {
     "eyebrow": "Personal",
@@ -916,6 +941,7 @@
     "requestFirstMessage": "{name} will receive this message as a request: one message, without attachments, until they answer.",
     "requestWaiting": "Waiting for {name} to reply. You can write again after that.",
     "requestLimit": "You sent 10 requests in 24 hours. Try again later.",
+    "contactRefused": "{name} only accepts messages from people they have already met on All-Aboard.",
     "selectConversation": "Select a conversation to get started.",
     "loadErrorTitle": "Unable to load messages",
     "threadErrorTitle": "Unable to load this conversation",
@@ -1005,6 +1031,7 @@
     "safetyReportMessageTitle": "Report this message",
     "safetyReportPersonTitle": "Report {name}",
     "safetyReportDescription": "The All-Aboard team will see the reported message and your reason, not the rest of the conversation.",
+    "safetyReportPersonDescription": "The All-Aboard team will see your reason and your details, not your conversation.",
     "safetyReasonLegend": "Reason",
     "safetyReasonSpam": "Spam or advertising",
     "safetyReasonHarassment": "Harassment or insults",
