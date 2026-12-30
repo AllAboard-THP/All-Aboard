@@ -1,6 +1,6 @@
 # Missions — experience certifications
 
-**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
+**Status:** product decisions, 2026-11-24. **API built** (routes, `experience.attested` publisher; contract in [web-api-integration.md](../guides/web-api-integration.md#missions-193-adr-0010)). **Web built**: `/missions`, `/missions/[id]`, `/missions/new`, `/missions/[id]/edit`, `/dashboard/missions`, the profile "Experience" card and the `/m/[id]` alias. **Slices 2 (corrections), 3 (public page), 4 (proofs next to applications), 5 (counts) and 6 (push notifications) built** ([Slices 2 to 6](#slices-2-to-6--missions-worth-posting-specified-2026-12-29)). **Slices 7 to 11 specified, not built** ([Slices 7 to 11](#slices-7-to-11--missions-worth-coming-back-to-specified-2026-12-30)): participants never left behind, alerts by skill, practical details, the author's track record, posting again. Epic: [#193](https://github.com/AllAboard-THP/All-Aboard/issues/193).  
 **Builds on:** [certifications.md](certifications.md) (skill +1, live on dev) and [ADR 0009](../adr/0009-certifications-intuition.md). Technical decisions: [ADR 0010](../adr/0010-experience-certifications-missions.md) (proposed).
 
 This page is the product source of truth for missions. It turns the "Experience certifications (later)" section of [certifications.md](certifications.md#experience-certifications-later--do-not-implement-yet) into a spec.
@@ -397,3 +397,292 @@ One PR each, in this order. Each one is useful alone.
 
 - **The profile offered "Email notifications" that do not exist.** The two boxes are gone (#325). `notify_on_comment` and `notify_on_message` stay in the database and in the API. Nothing reads the first. The second controls the chat pushes since the message requests ([connections.md](connections.md#privacy-settings)).
 - **A member without a name shows the start of their e-mail address**, on public pages too (`displayNameFromUser`). It already happens on projects and profiles, and slice 3 adds the author of a mission.
+
+---
+
+## Slices 7 to 11 — Missions worth coming back to, specified 2026-12-30
+
+**Why.** Slices 2 to 6 help someone who posts a mission to choose. Two things are still missing. Applicants have to come to the site to discover a mission, so a good one can stay empty. And nothing makes the second mission easier than the first: the author fills in the same form again and starts over with strangers. This lot brings applicants to missions, and gives the author a reason to post the next one here.
+
+It adds no new role. Organisation accounts come after it: their page will then have a history to show.
+
+### Decisions (2026-12-30)
+
+| # | Question | Decision | Why |
+| --- | --- | --- | --- |
+| 16 | When can a mission be deleted? | **Not while it has an accepted participant.** It can be cancelled, which tells them | Today, deleting it erases their participation and their deliverable link, and nobody is told |
+| 17 | Who gets alerts about new missions? | **Members who ask for them, skill by skill.** Off for everyone at first | An alert nobody asked for teaches people to turn notifications off, and those also carry the answers to their applications |
+| 18 | How many alerts? | **3 push notifications per member in 24 hours**, one per mission. The count in the app has no limit | A busy day must not empty the list of subscribers |
+| 19 | Which practical details are required? | **Where the work happens** is asked in the form. Time needed and application deadline are optional. Pay stays free text (decision 5) | It is the first thing that rules a mission in or out, and it has a short list of answers. The others do not fit in a list |
+| 20 | Does the track record show what went badly? | **No.** A fact that is too weak or too thin is left out, never shown as a bad figure. The author alone sees what is missing | With two or three missions, one cancellation would read as a verdict. The author still has a reason to answer everyone |
+| 21 | Who can be invited to a mission? | **Only people who already took part in one of the author's missions** | They chose to work together once. Inviting strangers needs their consent first, which is another lot |
+| 22 | Does an invited person apply? | **No. Accepting the invitation makes them a participant** | The author has already chosen them |
+
+The other rules below were settled while writing this spec, and can be changed when it is reviewed.
+
+### Journey
+
+1. Marc turns on alerts for React. Two days later his phone shows "Accessible booking form, part 2" and "New mission: React".
+2. He opens it: remote, about two days a week, apply by 10 January. Next to Sofia's name he reads "2 missions completed · 3 people validated · Usually answers within 2 days". He applies.
+3. Sofia posted that mission by copying the first one. She invited Alice, who had worked on it. Alice accepts and is on the team at once, without an application.
+4. Sofia accepts Marc, and writes to him from her board. She answers the four other applicants in one click.
+5. The client gives up. Sofia cancels the mission. The app first says who will be told, then Alice and Marc read "The mission was cancelled" on their phones.
+
+### Slice 7 — Nobody is left behind
+
+**Deleting**
+
+- Refused while the mission has an accepted participant (**409** `mission_has_participants`), and, as today, once somebody was validated. The board then offers "Cancel the mission" only.
+- With pending applications only, deleting stays possible. The confirmation says so and offers the other way out: "3 people applied. Their applications will be erased, and they will not be told. Cancel the mission to let them know."
+- The check and the deletion run in one transaction that locks the mission, as accepting does, so nobody is accepted while it disappears.
+
+**Cancelling and completing**
+
+- Today both take one click and cannot be undone. Both now ask for a confirmation, with the number of people who will be told.
+- Everyone still **pending**, and every **accepted participant without a validation**, learns that the mission was cancelled or completed: a push, and the count of slice 5 until they open their board. Someone not selected, or already validated, gets nothing.
+- Completing with participants not validated yet: "Alice and Marc are not validated yet. You can still do it afterwards." Validation already works after completion, but their deliverable leaves the count at that moment, and is easily forgotten.
+- Work already delivered can still be validated after a cancellation (decision 7). The confirmation says so when there is some.
+- No reason is asked for. The author can write to people (below).
+
+**A participant who leaves**
+
+- An accepted participant can withdraw today. They disappear from the board, and the author is not told.
+- The author now gets a push, and the board keeps the line: "Marc left the mission on 3 January". Their place is free, as today.
+- A pending applicant who withdraws still disappears without a notification.
+
+**Writing to people**
+
+- "Write to Alice" next to each application on the board, whatever its status, with the button that applications to project spots already have.
+- "Write to Sofia" on "My applications", once accepted.
+- These messages go straight to the inbox: applying, and accepting, both count as [having acted first](connections.md#when-a-message-goes-straight-to-the-inbox). Nothing to add to that rule. Someone who withdrew no longer counts as such: a message to them can be a request, unless the two already talk.
+- Until they are accepted, applicants write from the author's profile, as a message request. A button here would invite everyone to ask again.
+
+**Pushes**
+
+This lot adds six events. The first three are used in this slice.
+
+| Event | To | Text | Opens | Slice |
+| --- | --- | --- | --- | --- |
+| `cancelled` | Pending applicants, participants not validated | "The mission was cancelled" | Board | 7 |
+| `closed` | The same | "The mission is over" | Board | 7 |
+| `left` | Author | "Marc left the mission" | Board | 7 |
+| `published` | Members with an alert | "New mission: React, Accessibility" | The mission | 8 |
+| `invited` | Invited person | "Sofia invites you to this mission" | The mission | 11 |
+| `joined` | Author | "Alice accepted your invitation" | Board | 11 |
+
+- The rules of slice 6 apply: 15 minutes per person, mission and event; blocks; hidden missions; the "Missions" option on the profile.
+- **The service worker goes first**, in its own small pull request, deployed before the API sends any of these. The version in browsers today shows an event it does not know as "New message" and opens the inbox. The new one knows all six, and shows any later one as "There is news about this mission".
+- One action can now tell hundreds of people. The pushes leave after the reply, 10 at a time. If the API restarts meanwhile, the rest is lost, and the count in the app still says it.
+
+### Slice 8 — Alerts by skill
+
+**Turning an alert on**
+
+- "Alert me about React missions" is offered where someone has just looked for one:
+  - on `/missions`, when the list is filtered by a skill, including when it is empty;
+  - on a mission that no longer takes applications, for each of its skills.
+- `/profile` lists every skill of the catalogue (about ten) under "Mission alerts", to turn on or off.
+- If this browser does not have notifications on, the button says that the alert will show in the app, and offers the bell of slice 6.
+- Alerts are private. No page shows who has them.
+
+**What it does**
+
+- **When a mission is published**, members with an alert on at least one of its skills get one push, even when several skills match. Never its author, nor someone blocked either way.
+- A skill added later sends nothing. Neither does reopening a mission, or showing it again after moderation.
+- **In the app**, the "Missions" count in the sidebar adds the missions published since the member last opened `/missions` that match an alert and take applications. On the list they carry a "New" label while the page stays open. Opening the list, whatever the filter, brings this count back to zero.
+- Turning an alert on never lights up older missions.
+- With the "Missions" option of the profile off, the count stays and the pushes stop.
+- The match is exact: a skill the member picked, and a skill the author picked. Nothing is guessed from their profile or their answers. This also keeps alerts away from targeted job advertisements by an AI system, which are high-risk under the EU AI Act ([Annex III, point 4](https://artificialintelligenceact.eu/annex/3/)).
+
+**What the author sees**
+
+- Under the skills of the mission form: "12 members get alerts for these skills". Someone with alerts for two of them counts once.
+- Below 5 members, nothing is shown: a small number would put people off, and could give someone away.
+
+**Risk.** A mission that breaks the rules now reaches people before an admin can hide it. This is acceptable while an admin gives the right to post. To look at again before organisations can post, with the reports.
+
+### Slice 9 — Practical details
+
+| Field | Form | Shown as |
+| --- | --- | --- |
+| **Where** | Required: "Remote", "On site" or "Hybrid". Nothing is selected at first | "Remote" |
+| **City** | Required for "On site" and "Hybrid", 100 characters. The hint asks for a city, not an address: the page is public | "Lyon, on site", "Lyon, hybrid" |
+| **Time needed** | Optional, 100 characters. Placeholder: "About 2 days a week for 3 weeks" | As written |
+| **Apply by** | Optional date | "Apply by 10 January" |
+
+- They show on the mission page. The list shows where and the deadline.
+- City and time needed are moderated, like the pay. Choosing "Remote" erases the city.
+- Existing missions have none of them, and their page simply leaves them out. The edit form asks where the work happens the next time the author saves.
+
+**The deadline**
+
+- It is a fifth reason to stop taking applications, in the single rule of slice 2: `deadline`, "Applications closed on 10 January". It comes after `closed`, `ended` and `started`, and before `full`: a place that becomes free does not reopen anything once the date has passed.
+- The last day counts in full, in Europe/Paris, like the end date.
+- It cannot be later than the end date (**400** `deadline_after_end`). It can be later than the start date, for a mission that people join along the way.
+- Moving it to a later date opens applications again. The author can still accept someone after it, as after the start.
+- The mission stays in the default list, marked "Applications closed", until it starts or ends. On the board: "Applications are closed. Choose your participants, then start the mission."
+
+**Filter**
+
+- "Remote" on `/missions`, in the address (`?where=remote`), combined with the type, the skill and "completed". Hybrid missions are not included.
+- No search by city: there are too few missions for it, and free text would miss half of them.
+
+### Slice 10 — The author's track record
+
+An applicant sees a name today. The mission page gains a block about its author, for visitors too:
+
+> **Sofia Martin** · Lead developer
+>
+> 2 missions completed · 3 people validated · Usually answers within 2 days
+
+| Fact | Rule |
+| --- | --- |
+| Missions completed | `completed`, with at least one active validation. A mission closed without anybody validated says nothing, so it is left out |
+| People validated | Distinct people with an active validation from this author |
+| Answer time | See below |
+
+- A fact at zero is left out. With none, the block keeps the name, the headline and the link to the profile.
+- Missions hidden by moderation do not count.
+- The public profile gains a "Missions posted" card with the same facts and the 5 latest missions, so that anyone can check. It leaves out cancelled and hidden ones. No card for someone who never posted.
+- Participants are counted, never named. Their own profile already says what they did.
+- **No stars, score, rank or sorting by these facts**, and none on the cards of the list, where they would turn into a comparison. Nothing goes on Intuition.
+
+**Answer time**
+
+- It looks at the applications of the last 12 months that the author answered, or left without an answer for more than 14 days.
+- Left out: applications withdrawn before an answer, those of a cancelled or hidden mission, and people who joined by invitation.
+- An answer is "accepted" or "not selected". Completing the mission is not one: the applicant only reads "Mission closed".
+- It is the **median** time to the first answer, in days, rounded up. It shows with **at least 5** such applications, **4 out of 5 answered**, and a median of 14 days or less. Otherwise it is left out, without saying why (decision 20).
+- The board tells the author, and only them: "Applicants read: usually answers within 2 days", or "6 of your last 10 applicants got an answer. Answer 2 more, and your answer time will show on your missions."
+
+**Answering everyone left**
+
+- A mission with 40 applicants for 2 places needs 38 clicks today, so most people never hear back. The board gains **"Tell the others they were not selected"**, once at least one participant is accepted, with a confirmation that gives the number.
+- It is the same answer as one by one: same push, same count, and each one can still be accepted afterwards.
+- The confirmation for completing a mission offers it too, when some applications are pending.
+
+### Slice 11 — Posting again
+
+**Copying a mission**
+
+- "Copy this mission" on the board, for each of the author's missions, closed ones included. It opens the form filled with the type, title, description, skills, repository, pay, places, where, city and time needed. **Not the dates**, which are over.
+- Nothing is saved before "Publish the mission". Moderation and the daily limit apply as for any mission. Alerts go out as for any new mission.
+- Only the author can copy it, and only with the right to post. Not a mission hidden by moderation.
+
+**Inviting past participants**
+
+- On the page of their mission, the author gets "Invite people you have worked with". It lists everyone accepted in one of their other missions, latest first, with the name of that mission and "Validated" when they were. Someone who left it is not listed, nor someone blocked either way.
+- One click sends the invitation. It has no text, so there is nothing to moderate. The author can write to the person next to it.
+- **Accepting makes them a participant** (decision 22). The board reads "Joined by invitation" in place of a message.
+- **An invitation does not hold a place.** With one place left, the author can invite three people, and the first to accept gets it. The others read "Every place is taken". Two people accepting at once are told apart by the lock that accepting already uses.
+- It can be sent and accepted as long as the author could accept someone: the mission is open or in progress, not over, not hidden, and a place is free. The start and the deadline do not stop it, which helps to replace someone who left.
+- The invited person sees it at the top of their board, and on the mission page in place of the form, with "Join the mission" and "No thanks". It adds one to the "Missions" count until they answer.
+- Declining tells the author "Declined" on the page, without a push. That person cannot be invited to the same mission again. The author can cancel an invitation that has no answer yet.
+- Someone who applied and is waiting is not invited: the author accepts their application. Someone not selected, or who withdrew, can be.
+- 20 invitations per author in a rolling 24 hours. Blocking cancels a pending one, as for projects.
+- Invitations are private: only the author, the invited person and admins see them.
+
+### Data model
+
+| Table | Slice | Change |
+| --- | --- | --- |
+| `missions` | 7 | `closed_at` (nullable): when it was completed or cancelled. Stays empty on missions closed before, so that nothing old lights up |
+| `mission_applications` | 7 | `left_at` (nullable): an accepted participant withdrew. Back to empty when they apply again |
+| `mission_skill_alerts` | 8 | New: `user_id`, `skill_id` (primary key together, cascade on both), `created_at` |
+| `users` | 8 | `mission_alerts_seen_at` (nullable): when they last opened `/missions` |
+| `missions` | 9 | `work_mode` enum (`remote` \| `on_site` \| `hybrid`), `city`, `workload`, `apply_by`, all nullable |
+| `mission_applications` | 10 | `applied_at` and `first_answered_at`. Existing rows take `created_at` and `decided_at` |
+| `mission_invitations` | 11 | New: `mission_id`, `user_id` (unique together, cascade on both), `status` (`pending` \| `accepted` \| `declined` \| `cancelled`), `invited_at`, `answered_at` |
+| `mission_applications` | 11 | `joined_by_invitation`, boolean, default `false`. The message of such a row is empty |
+
+- **A closing is unseen** when `closed_at` is later than `seen_at`, for an application still pending, or accepted without a validation. Opening the board must then mark pending applications as seen too, which it does not do today.
+- **Why two new dates in slice 10.** `created_at` keeps the date of the first application when someone withdraws and applies again, and `decided_at` moves each time the author changes their mind. Neither one gives the time to the first answer.
+- **A new mission counts for an alert** when `created_at` is later than both `mission_alerts_seen_at` and the `created_at` of the alert.
+- Everything in the track record is computed on read, in a fixed number of queries. Nothing is stored.
+
+### API
+
+| Route | Slice | Change |
+| --- | --- | --- |
+| `DELETE /missions/:id` | 7 | **409** `mission_has_participants` |
+| `PATCH /missions/:id` | 7 | Closing a mission sets `closed_at` and tells people |
+| `DELETE /missions/:id/applications/mine` | 7 | Sets `left_at` and tells the author when the application was accepted |
+| `GET /me/missions` | 7 | Applications of participants who left are included, with `leftAt` |
+| `GET /me/mission-applications` | 7 | `unseen` also covers a closing |
+| `GET /me/mission-alerts` | 8 | Skills the viewer has an alert for |
+| `PUT` / `DELETE /me/mission-alerts/:skillId` | 8 | On, off. Doing it twice changes nothing. **204**; **404** `skill_not_found` |
+| `POST /me/mission-alerts/seen` | 8 | The list was opened. **204** |
+| `GET /missions` | 8 | Items gain `isNew?` |
+| `GET /missions/alert-reach?skillIds=` | 8 | `{ members?: number }`, left out below 5. **403** `mentor_only` |
+| `GET /me/badges` | 8, 11 | Gains `missionAlerts`, then `missionInvitations` |
+| Every mission read and write | 9 | `workMode?`, `city?`, `workload?`, `applyBy?`. **400** `city_required`, `deadline_after_end` |
+| `GET /missions` | 9 | `where=remote` |
+| `POST /missions/:id/applications` | 9 | **409** `mission_deadline_passed` |
+| `GET /missions/:id` | 10 | Gains `authorRecord`, public |
+| `GET /users/:id/missions` | 10 | Public: `{ record, items }`, for the profile card |
+| `GET /me/missions` | 10 | Gains `answers`: `{ received, answered, days? }` |
+| `POST /missions/:id/applications/decline-pending` | 10 | Author: every pending application becomes "not selected". `{ declined: number }` |
+| `GET /missions/:id/invitations` | 11 | Author, admin: invitations, and the people who can be invited |
+| `POST /missions/:id/invitations` | 11 | `{ userId }`. **403** `forbidden`, `blocked`, `not_a_past_participant`; **409** `already_applied`, `already_invited`, `mission_invitation_declined` (the text of `invitation_declined` speaks of projects), `mission_full`, `mission_ended`, `mission_closed`, `mission_hidden`; **429** `rate_limited` |
+| `DELETE /missions/:id/invitations/:userId` | 11 | Author: cancels a pending one. **204** |
+| `PATCH /missions/:id/invitations/mine` | 11 | `{ status: "accepted" \| "declined" }`. **409** `invitation_not_pending`, `mission_full`, `mission_ended`, `mission_closed` |
+| `GET /me/mission-invitations` | 11 | Pending invitations the viewer can still accept |
+| `POST /missions/:id/applications` | 11 | **409** `invitation_pending`: the page offers to join instead |
+
+```ts
+type MissionAuthorRecord = {
+  completedMissions: number;
+  validatedPeople: number;
+  /** Median days to the first answer. Absent when it is not shown. */
+  answerDays?: number;
+};
+```
+
+The API accepts a mission without `workMode`, so that the older web app keeps working during a deployment. The form is what asks for it.
+
+### Privacy
+
+`/legal/privacy` names three new things, each in the slice that adds it: the skills someone has alerts for (8), the answer time computed from what an author does (10), and invitations (11).
+
+### On Intuition
+
+Nothing changes. An experience earned after an invitation is published like any other.
+
+### Delivery
+
+| Slice | Scope | Migration | Effort | Depends on |
+| --- | --- | --- | --- | --- |
+| 7a — Service worker | The six events, and a text for later ones | None | S | |
+| 7 — Nobody is left behind | Deleting, cancelling, completing, leaving, "Write to" | Yes | S | 7a, deployed |
+| 8 — Alerts by skill | Alerts, count, "New", reach in the form | Yes | M | 7, to push to many people |
+| 9 — Practical details | Four fields, deadline, "Remote" filter | Yes | S | |
+| 10 — Track record | Author block, profile card, answer time, answering everyone left | Yes | M | 7, for the confirmation when completing |
+| 11 — Posting again | Copy, invitations | Yes | M | 7a; 9 for the fields to copy |
+
+One pull request each, in this order, straight to `Dev`: each one starts once the previous one is merged. Slices 9 and 10 can go before 8 if they become more urgent.
+
+### Tests
+
+- **API, slice 7**: deleting refused with a participant, allowed with pending applications only; accepting and deleting at the same time; who is told, and who is not, when cancelling and when completing; the count goes up, then down once the board is open, pending applications included; old closed missions stay quiet after the migration; a participant who leaves, then applies again.
+- **API, slice 8**: one push for two matching skills; nothing for the author, a blocked member, an edited, reopened or shown-again mission; the fourth push of the day is held back and the count still goes up; an alert turned on today ignores yesterday's mission; the reach counts a member once and disappears below 5; publishing answers before the pushes leave.
+- **API, slice 9**: the deadline at 23:59 and 00:01 in Paris, in winter and in summer; the order of the reasons; a city required on site and erased when remote; an older client that sends none of the fields.
+- **API, slice 10**: 4 and 5 applications; just under and just at 4 out of 5; an application of 13 and of 15 days without an answer; a withdrawn validation leaves the count; a decision changed later does not move the first answer; no name of a participant and no private figure in a public response; the number of queries is the same with 1 and with 50 missions.
+- **API, slice 11**: each refusal; the last place, for two people at once; joining after the start and after the deadline; declining, then being invited again; blocking cancels; invitations absent from every public response; joining does not count in the answer time.
+- **Web**: the confirmations with their numbers; the service worker with the six events, an unknown one, and the payloads of the chat; the alert button on, off, and without notifications; the form filled from a copy, without the dates; the author block full, partial and empty.
+- **Browser**: the journey above from end to end with three accounts and a visitor, in French and English, at 390 and 320 px.
+
+### Out of scope
+
+- Organisation accounts, and reporting a mission, which must come before them.
+- A page for organisations on the public site, with a request for the right to post.
+- Inviting or suggesting members who never worked with the author.
+- A validation that names skills, and checking a contribution on GitHub.
+- A review of the author by the participants.
+- Alerts by type, place or pay. A daily or weekly summary.
+- E-mails. The app cannot send any today, so an alert reaches only people who open the app or have notifications on.
+- Sorting or suggesting applicants, and pay as a structured field, as in the previous lot.
+
+### Found while writing, not part of this lot
+
+- **Editing a mission tells nobody.** Its dates, its place or its pay can change after someone was accepted. Telling the participants needs a trace of what changed, which does not exist.
+- **The list stops at 100 missions**, without a next page or a message. Far away today, but alerts and copies will bring more.
