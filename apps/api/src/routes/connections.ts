@@ -5,13 +5,21 @@ import type {
   MyConnectionsResponse,
   MyConnectionsState,
   UserConnectionResponse,
+  UserConnectionsResponse,
 } from "@allaboard/types";
 
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import { getJwtUser } from "../lib/auth-helpers.js";
-import { findConnection, markConnectionAnswersSeen, pairState } from "../lib/connections.js";
+import {
+  canSeeCrew,
+  CONNECTIONS_PAGE_SIZE,
+  findConnection,
+  loadVisibleCrew,
+  markConnectionAnswersSeen,
+  pairState,
+} from "../lib/connections.js";
 import { Refusal } from "../lib/project-change.js";
 import { createConnectionBodySchema, updateConnectionBodySchema } from "../lib/schemas.js";
 import {
@@ -29,6 +37,9 @@ import {
 } from "../services/connections.js";
 import { contentShouldBeFlagged } from "../services/profanity.js";
 import { loadUserById, loadUserFromJwtSub } from "../services/user-profile.js";
+
+const parsePage = (page: string | undefined) =>
+  Math.min(500, Math.max(1, Number.parseInt(page ?? "1", 10) || 1));
 
 const STATES = new Set<MyConnectionsState>(["accepted", "incoming", "outgoing"]);
 
@@ -87,8 +98,7 @@ export function registerConnectionRoutes(
       const query = request.query as { state?: string; page?: string };
       const state = (query.state ?? "accepted") as MyConnectionsState;
       if (!STATES.has(state)) return reply.code(400).send({ error: "invalid_state" });
-      const page = Math.min(500, Math.max(1, Number.parseInt(query.page ?? "1", 10) || 1));
-      return loadMyConnections(db!, viewer.id, state, page);
+      return loadMyConnections(db!, viewer.id, state, parsePage(query.page));
     },
   );
 
@@ -107,6 +117,23 @@ export function registerConnectionRoutes(
       const pair = await pairOrReply(request, reply);
       if (!pair) return;
       return loadUserConnection(db!, pair.viewer.id, pair.other);
+    },
+  );
+
+  /** Slice 4: the crew of a member, for the people in it. One's own is on `/me/connections`. */
+  app.get(
+    "/users/:id/connections",
+    authenticated,
+    async (request, reply): Promise<UserConnectionsResponse | void> => {
+      const pair = await pairOrReply(request, reply);
+      if (!pair) return;
+      const { viewer, other } = pair;
+      if (!(await canSeeCrew(db!, viewer.id, other))) {
+        return reply.code(403).send({ error: "forbidden" });
+      }
+      const page = parsePage((request.query as { page?: string }).page);
+      const { items, hasMore } = await loadVisibleCrew(db!, viewer.id, other.id, page);
+      return { items, pagination: { page, limit: CONNECTIONS_PAGE_SIZE, hasMore } };
     },
   );
 
