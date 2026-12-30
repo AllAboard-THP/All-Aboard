@@ -8199,6 +8199,7 @@ components:
           format: date-time
         notifyOnComment:
           type: boolean
+          description: Notifications push des réponses aux demandes d'aide de ce membre
         notifyOnMessage:
           type: boolean
         notifyOnMission:
@@ -8289,6 +8290,7 @@ components:
           format: date-time
         notifyOnComment:
           type: boolean
+          description: Notifications push des réponses aux demandes d'aide de ce membre
         notifyOnMessage:
           type: boolean
         notifyOnMission:
@@ -8338,6 +8340,7 @@ components:
           nullable: true
         notifyOnComment:
           type: boolean
+          description: Notifications push des réponses aux demandes d'aide de ce membre
         notifyOnMessage:
           type: boolean
         notifyOnMission:

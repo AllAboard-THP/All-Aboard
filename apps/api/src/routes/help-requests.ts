@@ -29,6 +29,7 @@ import {
   contentShouldBeFlagged,
   moderationContentFromFields,
 } from "../services/profanity.js";
+import { notifyReply } from "../services/help-request-push.js";
 import { loadHelpRequestRow } from "../lib/help-request-query.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
 import { loadRequestProjects } from "../lib/project-help.js";
@@ -603,6 +604,9 @@ export function registerHelpRequestRoutes(
         })
         .where(eq(helpRequests.id, id));
 
+      // Web push to the author of the request. Never blocks the reply, never throws.
+      void notifyReply(db, row);
+
       void reply.code(201);
       return { item: rowToResponse(row) };
     },
@@ -678,6 +682,8 @@ export function registerHelpRequestRoutes(
       if (!updatedRow) {
         return reply.code(500).send({ error: "update_failed" });
       }
+      // The edit removed what moderation held: the author can read it from now on.
+      if (row.flaggedForModeration) void notifyReply(db, updatedRow);
       return { item: rowToResponse(updatedRow) };
     },
   );

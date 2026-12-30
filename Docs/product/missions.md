@@ -311,7 +311,7 @@ The title of the notification is the title of the mission. The text says what ha
 - Nothing when either one blocked the other, or when the mission is hidden.
 - Nothing when nothing changed: the same answer again, the same link, or a link removed. The same answer again does not light the count of slice 5 either.
 - A push that fails never makes the action fail, as in the chat.
-- **Turning them off**: a "Missions" option on the profile, under "Browser notifications", on at first. The browser's permission covers the whole site, so browsers that turned notifications on for messages get these too. The button of the inbox says so ("Turn on message and mission notifications") and also shows on the board.
+- **Turning them off**: a "Missions" option on the profile, under "Browser notifications", on at first. The browser's permission covers the whole site, so browsers that turned notifications on for messages get these too. The button of the inbox says so ("Turn on notifications for messages, replies and missions") and also shows on the board.
 - No e-mail: the app cannot send any today. It becomes necessary with organisation accounts.
 
 ### Data model
@@ -395,7 +395,7 @@ One PR each, in this order. Each one is useful alone.
 
 ### Found while writing, not part of this lot
 
-- **The profile offered "Email notifications" that do not exist.** The two boxes are gone (#325). `notify_on_comment` and `notify_on_message` stay in the database and in the API. Nothing reads the first. The second controls the chat pushes since the message requests ([connections.md](connections.md#privacy-settings)).
+- **The profile offered "Email notifications" that do not exist.** The two boxes are gone (#325). `notify_on_comment` and `notify_on_message` stay in the database and in the API. The first controls the pushes about replies ([help-requests.md](help-requests.md)), the second those of the chat since the message requests ([connections.md](connections.md#privacy-settings)).
 - **A member without a name shows the start of their e-mail address**, on public pages too (`displayNameFromUser`). It already happens on projects and profiles, and slice 3 adds the author of a mission.
 
 ---

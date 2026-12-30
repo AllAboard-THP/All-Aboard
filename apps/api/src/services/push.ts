@@ -1,7 +1,12 @@
 import { and, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
 import { z } from "zod";
-import type { MessageKind, MissionPushPayload, PushNotificationPayload } from "@allaboard/types";
+import type {
+  HelpRequestPushPayload,
+  MessageKind,
+  MissionPushPayload,
+  PushNotificationPayload,
+} from "@allaboard/types";
 
 import type { AppDatabase } from "../db/client.js";
 import { pushSubscriptions } from "../db/schema.js";
@@ -259,7 +264,7 @@ async function decideAndSend(
 export async function pushToUser(
   db: AppDatabase,
   userId: string,
-  payload: PushNotificationPayload | MissionPushPayload,
+  payload: PushNotificationPayload | MissionPushPayload | HelpRequestPushPayload,
   now: number,
   onSending: () => void,
 ): Promise<{ outcome: "off" | "no_subscription" | "sent"; detail?: string }> {

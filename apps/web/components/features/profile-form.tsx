@@ -57,6 +57,7 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
   /** Undefined for a moment when the API is older than the site: no option then. */
   const [notifyOnMission, setNotifyOnMission] = useState(initialProfile.notifyOnMission);
   const [notifyOnMessage, setNotifyOnMessage] = useState(initialProfile.notifyOnMessage ?? true);
+  const [notifyOnComment, setNotifyOnComment] = useState(initialProfile.notifyOnComment ?? true);
   const [subjectIds, setSubjectIds] = useState<string[]>(
     initialProfile.competenceSubjects?.map((s) => s.id) ?? [],
   );
@@ -100,7 +101,9 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       headline: headline.trim() || null,
       bio: bio.trim() || null,
       educationLevel: educationLevel.trim() || null,
-      ...(notifyOnMission === undefined ? {} : { notifyOnMission, notifyOnMessage }),
+      ...(notifyOnMission === undefined ?
+        {}
+      : { notifyOnMission, notifyOnMessage, notifyOnComment }),
       ...(isMentor ? { subjectIds } : {}),
     });
   }
@@ -196,6 +199,14 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
                 onChange={(e) => setNotifyOnMessage(e.target.checked)}
               />
               <span>{t("notifyOnMessage")}</span>
+            </label>
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
+              <NativeCheck
+                checked={notifyOnComment}
+                aria-describedby="push-notifications-hint"
+                onChange={(e) => setNotifyOnComment(e.target.checked)}
+              />
+              <span>{t("notifyOnComment")}</span>
             </label>
             <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
               <NativeCheck

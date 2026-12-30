@@ -1,6 +1,6 @@
 # Help requests — notifications
 
-**Status:** product decisions, 2026-12-30. The service worker knows the notification. **The API does not send it yet.**  
+**Status:** product decisions, 2026-12-30. **Built:** the service worker, the push of the API, the button on the request and the option of the profile.  
 **Builds on:** the web push of the chat ([messaging-essentials.md](messaging-essentials.md), section 3.3) and of missions ([missions.md](missions.md#slice-6--push-notifications-built)). Same browsers, same keys, nothing new to configure.
 
 The journey itself (publish, reply, resolve) is in [user-journeys.md](user-journeys.md). This page only covers what tells people that something happened.
