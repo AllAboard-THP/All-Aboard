@@ -9,26 +9,31 @@ export const summaryGenerateBodySchema = z.object({
       z.object({
         authorName: z.string().max(200),
         body: z.string().max(10_000),
+        helpful: z.boolean().optional(),
       }),
     )
     .max(100)
     .optional(),
 });
 
-/** Without a model: the problem, then the last reply, which may not be the solution. */
+/**
+ * Without a model: the problem, then the reply that the author says helped.
+ * Otherwise the last one, which may not be the solution.
+ */
 export function generateSummaryFallback(input: {
   title: string;
   body?: string;
   codeSnippet?: string;
-  responses?: Array<{ authorName: string; body: string }>;
+  responses?: Array<{ authorName: string; body: string; helpful?: boolean }>;
 }): string {
   const problem = [input.title, input.body?.trim()].filter(Boolean).join(" — ");
-  const lastResponse = input.responses?.at(-1);
-  const lastReply = lastResponse
-    ? `${lastResponse.authorName} : ${lastResponse.body.trim().slice(0, 300)}`
+  const helpful = input.responses?.find((response) => response.helpful);
+  const quoted = helpful ?? input.responses?.at(-1);
+  const text = quoted
+    ? `${quoted.authorName} : ${quoted.body.trim().slice(0, 300)}`
     : "aucune.";
   const codeNote = input.codeSnippet?.trim()
     ? " Un extrait de code accompagnait la demande."
     : "";
-  return `Problème : ${problem}.${codeNote} Dernière réponse : ${lastReply}`;
+  return `Problème : ${problem}.${codeNote} ${helpful ? "Solution" : "Dernière réponse"} : ${text}`;
 }

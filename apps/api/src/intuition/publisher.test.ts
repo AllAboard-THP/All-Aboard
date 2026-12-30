@@ -6,7 +6,7 @@ import { helpRequests, outboxEvents } from "../db/schema.js";
 import { ensureMigrated } from "../test/ensure-migrated.js";
 import {
   enqueueHelpRequestCreated,
-  enqueueHelpRequestSummaryRequested,
+  enqueueHelpRequestSummary,
   HELP_REQUEST_CREATED,
 } from "./outbox.js";
 import { processPendingOutboxEvents } from "./publisher.js";
@@ -270,7 +270,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
         })
         .returning();
       const row = inserted[0]!;
-      await enqueueHelpRequestSummaryRequested(db, row.id);
+      await enqueueHelpRequestSummary(db, row.id);
 
       await processPendingOutboxEvents(db);
 

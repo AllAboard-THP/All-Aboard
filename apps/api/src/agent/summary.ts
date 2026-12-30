@@ -5,12 +5,13 @@ const DEFAULT_AGENT_TIMEOUT_MS = 10_000;
 
 function stubSummary(body: AgentSummaryGenerateBody): AgentSummaryGenerateResponse {
   const problem = [body.title, body.body?.trim()].filter(Boolean).join(" — ");
-  const last = body.responses?.at(-1);
-  const lastReply = last
-    ? `${last.authorName} : ${last.body.trim().slice(0, 300)}`
+  const helpful = body.responses?.find((response) => response.helpful);
+  const quoted = helpful ?? body.responses?.at(-1);
+  const text = quoted
+    ? `${quoted.authorName} : ${quoted.body.trim().slice(0, 300)}`
     : "aucune.";
   return {
-    summary: `Problème : ${problem}. Dernière réponse : ${lastReply}`,
+    summary: `Problème : ${problem}. ${helpful ? "Solution" : "Dernière réponse"} : ${text}`,
   };
 }
 

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { HelpRequestPushPayload } from "@allaboard/types";
+import type { HelpRequestPushEvent, HelpRequestPushPayload } from "@allaboard/types";
 
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
@@ -13,7 +13,7 @@ import { authorProfileFor, loadAuthorProfiles } from "./user-profile.js";
  * and keys as the chat. The payload never carries the text of the reply.
  */
 
-/** At most one push per request and person who replies in this window. */
+/** At most one push per request, event and person who replies in this window. */
 export const REPLY_PUSH_INTERVAL_MS = 15 * 60 * 1000;
 /** Above this many entries, the ones that no longer hold anything back are dropped. */
 const REMEMBERED_MAX = 1000;
@@ -47,14 +47,32 @@ export type ReplyPushInput = {
  * Tells the author of a request that a reply can be read. Call it each time a
  * reply becomes visible. Never throws: the reply itself is already saved.
  */
-export async function notifyReply(
+export function notifyReply(
   db: AppDatabase,
   reply: ReplyPushInput,
   now = Date.now(),
 ): Promise<ReplyPushOutcome> {
-  const about = `help_request.reply request=${reply.helpRequestId}`;
+  return notify(db, "reply", reply, now);
+}
+
+/** Tells who replied that it helped the author. Never throws: the mark is already saved. */
+export function notifyHelpful(
+  db: AppDatabase,
+  reply: ReplyPushInput,
+  now = Date.now(),
+): Promise<ReplyPushOutcome> {
+  return notify(db, "helpful", reply, now);
+}
+
+async function notify(
+  db: AppDatabase,
+  event: HelpRequestPushEvent,
+  reply: ReplyPushInput,
+  now: number,
+): Promise<ReplyPushOutcome> {
+  const about = `help_request.${event} request=${reply.helpRequestId}`;
   try {
-    const { outcome, detail } = await decideAndSend(db, reply, now);
+    const { outcome, detail } = await decideAndSend(db, event, reply, now);
     pushLog(`${about} outcome=${outcome}${detail ? ` ${detail}` : ""}`);
     return outcome;
   } catch (error) {
@@ -65,12 +83,13 @@ export async function notifyReply(
 
 async function decideAndSend(
   db: AppDatabase,
+  event: HelpRequestPushEvent,
   { helpRequestId, authorId: replierId, flaggedForModeration }: ReplyPushInput,
   now: number,
 ): Promise<{ outcome: ReplyPushOutcome; detail?: string }> {
   if (!getPushSender()) return { outcome: "off" };
   if (flaggedForModeration) return { outcome: "hidden" };
-  const key = `${helpRequestId}:${replierId}`;
+  const key = `${event}:${helpRequestId}:${replierId}`;
   const last = lastPushAt.get(key);
   if (last !== undefined && now - last < REPLY_PUSH_INTERVAL_MS) return { outcome: "throttled" };
 
@@ -89,27 +108,28 @@ async function decideAndSend(
   // `author_id` is text: an old row may hold an email or a short name (migration 0049).
   if (!isUuid(request.authorId) || !isUuid(replierId)) return { outcome: "no_account" };
 
+  // A reply goes to who asked; the news that it helped goes to who replied.
+  const [recipientId, actorId] =
+    event === "reply" ? [request.authorId, replierId] : [replierId, request.authorId];
   const [recipient] = await db
     .select({ wanted: users.notifyOnComment })
     .from(users)
-    .where(eq(users.id, request.authorId))
+    .where(eq(users.id, recipientId))
     .limit(1);
   if (!recipient) return { outcome: "no_account" };
   if (!recipient.wanted) return { outcome: "option_off" };
-  if (!canSendWith(await loadBlockState(db, replierId, request.authorId))) {
-    return { outcome: "blocked" };
-  }
+  if (!canSendWith(await loadBlockState(db, actorId, recipientId))) return { outcome: "blocked" };
 
-  const replier = authorProfileFor(await loadAuthorProfiles(db, [replierId]), replierId);
+  const actor = authorProfileFor(await loadAuthorProfiles(db, [actorId]), actorId);
   const payload: HelpRequestPushPayload = {
     type: "help_request",
     helpRequestId,
     requestTitle: request.title,
-    event: "reply",
-    ...(replier ? { actorName: replier.displayName } : {}),
+    event,
+    ...(actor ? { actorName: actor.displayName } : {}),
     url: `/requests/${helpRequestId}`,
   };
-  return pushToUser(db, request.authorId, payload, now, () => {
+  return pushToUser(db, recipientId, payload, now, () => {
     if (lastPushAt.size >= REMEMBERED_MAX) {
       for (const [old, at] of lastPushAt) {
         if (now - at >= REPLY_PUSH_INTERVAL_MS) lastPushAt.delete(old);

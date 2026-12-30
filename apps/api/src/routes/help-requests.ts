@@ -13,7 +13,7 @@ import type { EvaluateModerationFn } from "../agent/moderation.js";
 import type { EvaluateRoutingFn } from "../agent/routing.js";
 import {
   enqueueHelpRequestCreated,
-  enqueueHelpRequestSummaryRequested,
+  enqueueHelpRequestSummary,
 } from "../intuition/outbox.js";
 import {
   getJwtUser,
@@ -186,13 +186,15 @@ export function registerHelpRequestRoutes(
           allowedRows.map((r) => r.authorId),
         );
         const requestTags = loaded.helpRequest.tags ?? [];
-        visibleRows = allowedRows.filter((r) =>
-          responseVisibleUnderCertificationFilter(
-            r.authorId,
-            loaded.helpRequest.authorId,
-            requestTags,
-            certByAuthorId.get(r.authorId) ?? [],
-          ),
+        visibleRows = allowedRows.filter(
+          (r) =>
+            r.id === loaded.helpRequest.helpfulResponseId ||
+            responseVisibleUnderCertificationFilter(
+              r.authorId,
+              loaded.helpRequest.authorId,
+              requestTags,
+              certByAuthorId.get(r.authorId) ?? [],
+            ),
         );
       }
 
@@ -209,12 +211,10 @@ export function registerHelpRequestRoutes(
           authorProfileFor(authorProfiles, loaded.helpRequest.authorId),
           requestProjects.get(loaded.helpRequest.projectId ?? ""),
         ),
-        responses: visibleRows.map((row) =>
-          rowToResponse(
-            row,
-            authorProfileFor(authorProfiles, row.authorId),
-          ),
-        ),
+        responses: visibleRows.map((row) => ({
+          ...rowToResponse(row, authorProfileFor(authorProfiles, row.authorId)),
+          ...(row.id === loaded.helpRequest.helpfulResponseId ? { helpful: true as const } : {}),
+        })),
         ...(filterByCertifications
           ? {
               certificationFilter: {
@@ -453,6 +453,8 @@ export function registerHelpRequestRoutes(
           ...(parsed.data.status !== undefined
             ? { status: parsed.data.status }
             : {}),
+          // Open again: nothing has solved it yet.
+          ...(parsed.data.status === "open" ? { helpfulResponseId: null } : {}),
           ...(parsed.data.educationLevel !== undefined
             ? { educationLevel: parsed.data.educationLevel }
             : {}),
@@ -477,10 +479,9 @@ export function registerHelpRequestRoutes(
 
       if (
         parsed.data.status === "resolved" &&
-        loaded.helpRequest.status !== "resolved" &&
-        !loaded.helpRequest.aiSummary?.trim()
+        loaded.helpRequest.status !== "resolved"
       ) {
-        await enqueueHelpRequestSummaryRequested(db, id);
+        await enqueueHelpRequestSummary(db, id);
       }
 
       const reloaded = await loadHelpRequestRow(db, id);
@@ -764,13 +765,16 @@ export function registerHelpRequestRoutes(
         return reply.code(403).send({ error: "forbidden" });
       }
       await db.delete(responses).where(eq(responses.id, responseId));
-      await db
+      const [parent] = await db
         .update(helpRequests)
         .set({
           responsesCount: sql`GREATEST(0, ${helpRequests.responsesCount} - 1)`,
           updatedAt: new Date(),
         })
-        .where(eq(helpRequests.id, id));
+        .where(eq(helpRequests.id, id))
+        .returning({ status: helpRequests.status });
+      // The summary may quote this reply.
+      if (parent?.status === "resolved") await enqueueHelpRequestSummary(db, id);
       void reply.code(204);
       return;
     },

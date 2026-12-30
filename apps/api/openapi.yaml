@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.55.0
+  version: 0.56.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -1574,6 +1574,94 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Demande absente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /help-requests/{id}/helpful-response:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: putHelpfulResponse
+      tags: [help-requests]
+      summary: Dire quelle réponse a aidé (auteur de la demande)
+      description: >
+        Une seule réponse par demande ; en choisir une autre la remplace. Passe la
+        demande à `resolved`. Refaire le même choix ne change rien.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [responseId]
+              properties:
+                responseId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Demande résolue, réponse retenue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateHelpRequestResponse"
+        "400":
+          description: "`invalid_body`, ou `own_response` (sa propre réponse)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Non auteur de la demande, admins compris
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`not_found` (demande absente ou supprimée), `response_not_found` (absente, d'une autre demande ou en modération)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteHelpfulResponse
+      tags: [help-requests]
+      summary: Ne plus retenir de réponse (auteur de la demande)
+      description: La demande reste résolue. `PATCH` avec `status=open` la rouvre et retire aussi la réponse retenue.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Plus de réponse retenue
+        "401":
+          description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Non auteur de la demande, admins compris
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Demande absente ou supprimée
           content:
             application/json:
               schema:
@@ -7412,6 +7500,10 @@ components:
           description: |
             True si modération requise (regex/denylist + second avis Claude via agent).
             Masque l'entrée du fil public tant qu'un admin n'a pas approuvé.
+        helpful:
+          type: boolean
+          const: true
+          description: L'auteur de la demande dit que cette réponse l'a aidé. Une seule par demande.
 
     FeedResponse:
       type: object
@@ -8384,7 +8476,7 @@ components:
           format: date-time
         notifyOnComment:
           type: boolean
-          description: Notifications push des réponses aux demandes d'aide de ce membre
+          description: Notifications push de l'entraide (réponses à ses demandes, réponses qui ont aidé)
         notifyOnMessage:
           type: boolean
         notifyOnMission:
@@ -8477,7 +8569,7 @@ components:
           format: date-time
         notifyOnComment:
           type: boolean
-          description: Notifications push des réponses aux demandes d'aide de ce membre
+          description: Notifications push de l'entraide (réponses à ses demandes, réponses qui ont aidé)
         notifyOnMessage:
           type: boolean
         notifyOnMission:
@@ -8556,7 +8648,7 @@ components:
           nullable: true
         notifyOnComment:
           type: boolean
-          description: Notifications push des réponses aux demandes d'aide de ce membre
+          description: Notifications push de l'entraide (réponses à ses demandes, réponses qui ont aidé)
         notifyOnMessage:
           type: boolean
         notifyOnMission:

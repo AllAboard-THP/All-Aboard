@@ -23,7 +23,7 @@ Peer +1s (`certifications`) are **not** seeded: the skill catalogue exists, but 
 
 ## Covered states
 
-- **Help requests** (36): every subject, open/resolved, urgent, mentor help requested, AI summary, code snippets in 10 languages, flagged for moderation, one soft-deleted, posts with no answers, posts from 6 minutes to 5 weeks old.
+- **Help requests** (36): every subject, open/resolved, urgent, mentor help requested, AI summary, code snippets in 10 languages, flagged for moderation, one soft-deleted, two with the reply that helped, posts with no answers, posts from 6 minutes to 5 weeks old.
 - **Responses** (48): with and without code, by mentors and students, one flagged.
 - **Resources** (19): published in every subject, 3 pending (mentor review queue), 2 rejected.
 - **Subject requests** (7): pending, approved, rejected.

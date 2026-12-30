@@ -40,6 +40,8 @@ export const createResponseBodySchema = z.object({
   codeLanguage: z.string().max(64).optional(),
 });
 
+export const setHelpfulResponseBodySchema = z.object({ responseId: z.string().uuid() });
+
 export const updateResponseBodySchema = z
   .object({
     body: z.string().min(1).max(10_000).optional(),

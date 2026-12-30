@@ -29,6 +29,7 @@ const TEXTS = {
     missionNews: "Il y a du nouveau sur cette mission",
     helpRequest: {
       reply: (name) => `${name || "Quelqu’un"} a répondu à votre demande`,
+      helpful: (name) => (name ? `Votre réponse a aidé ${name}` : "Votre réponse a aidé"),
     },
     helpRequestNews: "Il y a du nouveau sur cette demande",
   },
@@ -52,6 +53,7 @@ const TEXTS = {
     missionNews: "There is news about this mission",
     helpRequest: {
       reply: (name) => `${name || "Someone"} replied to your request`,
+      helpful: (name) => (name ? `Your reply helped ${name}` : "Your reply helped"),
     },
     helpRequestNews: "There is news about this request",
   },

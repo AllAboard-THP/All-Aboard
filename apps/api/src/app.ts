@@ -58,6 +58,7 @@ import { registerProjectTeamRoutes } from "./routes/project-team.js";
 import type { GithubFetch } from "./lib/github-readme.js";
 import { registerFeedRoutes } from "./routes/feed.js";
 import { registerHelpRequestRoutes } from "./routes/help-requests.js";
+import { registerHelpfulResponseRoutes } from "./routes/helpful-response.js";
 import { registerLegalRoutes } from "./routes/legal.js";
 import { registerMeRoutes } from "./routes/me.js";
 import { registerConnectionRoutes } from "./routes/connections.js";
@@ -190,6 +191,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerFeedRoutes(app, db);
   registerSubjectRoutes(app, db);
   registerHelpRequestRoutes(app, db, evaluateRouting, evaluateModeration);
+  registerHelpfulResponseRoutes(app, db);
   registerSuggestTagsRoutes(app, db, suggestTags);
   registerSocialRoutes(app, db);
   registerMeRoutes(app, db);

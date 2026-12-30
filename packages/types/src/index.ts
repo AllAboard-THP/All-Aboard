@@ -118,6 +118,13 @@ export type Response = {
   codeSnippet?: string;
   codeLanguage?: string;
   flaggedForModeration?: boolean;
+  /** The author of the request says that this reply helped. One per request. */
+  helpful?: true;
+};
+
+/** `PUT /help-requests/:id/helpful-response`. `DELETE` takes the mark off. */
+export type SetHelpfulResponseBody = {
+  responseId: string;
 };
 
 /** Corps JSON pour `POST /help-requests` (auteur = sujet JWT, voir ADR 0001). */
@@ -1132,15 +1139,19 @@ export type MissionPushPayload = {
  * What a push about a help request says (help-requests.md). `public/sw.js` has a
  * text for each one, and must be deployed before the API sends a new one.
  */
-export type HelpRequestPushEvent = "reply";
+export type HelpRequestPushEvent =
+  /** To the author of the request: someone replied. */
+  | "reply"
+  /** To who replied: the author says that it helped. */
+  | "helpful";
 
-/** A push about a help request, to its author. Never the text of the reply. */
+/** A push about a help request. Never the text of the reply. */
 export type HelpRequestPushPayload = {
   type: "help_request";
   helpRequestId: string;
   requestTitle: string;
   event: HelpRequestPushEvent;
-  /** Who replied. */
+  /** Who replied, or whom the reply helped. */
   actorName?: string;
   /** Path to open, without locale. */
   url: string;
@@ -1578,7 +1589,8 @@ export type AgentSummaryGenerateBody = {
   title: string;
   body?: string;
   codeSnippet?: string;
-  responses?: Array<{ authorName: string; body: string }>;
+  /** `helpful`: the reply that the author chose, quoted as the solution. */
+  responses?: Array<{ authorName: string; body: string; helpful?: boolean }>;
 };
 
 export type AgentSummaryGenerateResponse = {
