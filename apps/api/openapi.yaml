@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.52.0
+  version: 0.53.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -3973,6 +3973,63 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           description: "`user_not_found`, or `connection_not_found`: not connected, and no request of the viewer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /users/{id}/connections:
+    get:
+      operationId: listUserConnections
+      tags: [connections]
+      summary: The crew of a member, for someone in it
+      description: >
+        24 per page, newest first. Only when that member's
+        `connectionsVisibility` is `connections`. The people who keep theirs
+        private are left out, and nothing says so. The viewer is left out too,
+        and anyone with a block between them. The viewer's own crew is on
+        `GET /me/connections`. Spec: Docs/product/connections.md (slice 4).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionsResponse"
+        "400":
+          description: "`self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`: not in that crew, or it is private"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
           content:
             application/json:
               schema:
@@ -8206,6 +8263,8 @@ components:
           description: Notifications push des missions (tranche 6)
         contactPolicy:
           $ref: "#/components/schemas/ContactPolicy"
+        connectionsVisibility:
+          $ref: "#/components/schemas/ConnectionsVisibility"
         certificationTags:
           type: array
           items:
@@ -8296,6 +8355,8 @@ components:
           description: Notifications push des missions (tranche 6)
         contactPolicy:
           $ref: "#/components/schemas/ContactPolicy"
+        connectionsVisibility:
+          $ref: "#/components/schemas/ConnectionsVisibility"
         certificationTags:
           type: array
           items:
@@ -8318,6 +8379,33 @@ components:
         Who can contact the member first. People the member has dealt with always
         can. `shared_context`: a project, a mission or a help request in common.
         Private: not in the public profile
+
+    ConnectionsVisibility:
+      type: string
+      enum: [only_me, connections]
+      description: >
+        Who sees the member's crew. `connections`: the members of that crew, who
+        only see the people who show theirs too. Private: not in the public
+        profile
+
+    UserConnectionsResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectionMember"
+        pagination:
+          type: object
+          required: [page, limit, hasMore]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            hasMore:
+              type: boolean
 
     UpdateUserMeBody:
       type: object
@@ -8345,6 +8433,8 @@ components:
           description: Notifications push des missions (tranche 6)
         contactPolicy:
           $ref: "#/components/schemas/ContactPolicy"
+        connectionsVisibility:
+          $ref: "#/components/schemas/ConnectionsVisibility"
         subjectIds:
           type: array
           items:

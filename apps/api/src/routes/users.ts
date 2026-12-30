@@ -76,6 +76,9 @@ export function registerUserRoutes(
       if (data.contactPolicy !== undefined) {
         patch.contactPolicy = data.contactPolicy;
       }
+      if (data.connectionsVisibility !== undefined) {
+        patch.connectionsVisibility = data.connectionsVisibility;
+      }
       if (data.certificationTags !== undefined) {
         patch.certificationTags = data.certificationTags.map((t) =>
           t.trim().toLowerCase(),

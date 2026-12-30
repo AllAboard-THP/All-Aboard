@@ -2,7 +2,7 @@
  * Connections between members (Docs/product/connections.md, slice 3): the state
  * of a pair, the lists and the counts. Expiry is computed on read: no job.
  */
-import { and, count, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import type {
   ConnectionMember,
   IncomingConnectionRequest,
@@ -51,6 +51,11 @@ const acceptedBy = (viewerId: string) =>
     eq(memberConnections.status, "accepted"),
     sql`${viewerId}::uuid IN (${memberConnections.requesterId}, ${memberConnections.recipientId})`,
   );
+
+/** The person at the other end of a connection of this member. */
+const otherEnd = (memberId: string) =>
+  sql`CASE WHEN ${memberConnections.requesterId} = ${memberId}
+    THEN ${memberConnections.recipientId} ELSE ${memberConnections.requesterId} END`;
 
 export type PairState =
   | { state: "connected" }
@@ -222,11 +227,7 @@ export async function loadCrew(
   const rows = await db
     .select({ connection: memberConnections, member: memberColumns })
     .from(memberConnections)
-    .innerJoin(
-      users,
-      sql`${users.id} = CASE WHEN ${memberConnections.requesterId} = ${viewerId}
-        THEN ${memberConnections.recipientId} ELSE ${memberConnections.requesterId} END`,
-    )
+    .innerJoin(users, eq(users.id, otherEnd(viewerId)))
     .where(acceptedBy(viewerId))
     .orderBy(desc(memberConnections.respondedAt), memberConnections.id)
     .limit(limit)
@@ -240,6 +241,50 @@ export async function loadCrew(
       : {}),
     })),
   );
+}
+
+/** Whether the viewer may see this member's crew: they are in it, and it is shown. */
+export async function canSeeCrew(
+  db: Reader,
+  viewerId: string,
+  owner: Pick<typeof users.$inferSelect, "id" | "connectionsVisibility">,
+): Promise<boolean> {
+  if (owner.connectionsVisibility !== "connections") return false;
+  return (await findConnection(db, viewerId, owner.id))?.status === "accepted";
+}
+
+/**
+ * What the viewer sees of someone else's crew, newest first. A link shows only
+ * if both ends show theirs. The viewer is left out, and so is anyone with a
+ * block between them.
+ */
+export async function loadVisibleCrew(
+  db: Reader,
+  viewerId: string,
+  ownerId: string,
+  page: number,
+): Promise<ListPage<ConnectionMember>> {
+  const { limit, offset } = window(page);
+  const rows = await db
+    .select({ member: memberColumns })
+    .from(memberConnections)
+    .innerJoin(users, eq(users.id, otherEnd(ownerId)))
+    .where(
+      and(
+        acceptedBy(ownerId),
+        eq(users.connectionsVisibility, "connections"),
+        ne(users.id, viewerId),
+        sql`NOT EXISTS (
+          SELECT 1 FROM user_blocks b
+          WHERE (b.blocker_id = ${viewerId} AND b.blocked_id = ${users.id})
+             OR (b.blocker_id = ${users.id} AND b.blocked_id = ${viewerId})
+        )`,
+      ),
+    )
+    .orderBy(desc(memberConnections.respondedAt), memberConnections.id)
+    .limit(limit)
+    .offset(offset);
+  return toPage(rows.map(({ member }) => toMember(member)));
 }
 
 /** Who asked the viewer, newest first. The context is added by the caller. */
