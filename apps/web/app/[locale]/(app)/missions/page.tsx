@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { MissionsListContent } from "@/components/features/missions-list-content";
 import { redirect } from "@/i18n/navigation";
 import { getLocale } from "next-intl/server";
-import { fetchAuthMe, fetchMissions, fetchSkills } from "@/lib/api-server";
+import { fetchAuthMe, fetchMissionAlerts, fetchMissions, fetchSkills } from "@/lib/api-server";
 import { fetchSidebarBadgeCounts } from "@/lib/fetch-sidebar-badges";
 import {
   buildMissionsQuery,
@@ -24,11 +24,12 @@ export default async function MissionsPage({ searchParams }: Props) {
     redirect({ href: "/login?returnTo=%2Fmissions", locale });
   }
 
-  const [result, me, skills, badges] = await Promise.all([
+  const [result, me, skills, badges, alerts] = await Promise.all([
     fetchMissions(token!, buildMissionsQuery(params)),
     fetchAuthMe(token!),
     fetchSkills(),
     fetchSidebarBadgeCounts(token!),
+    fetchMissionAlerts(token!),
   ]);
 
   return (
@@ -37,7 +38,9 @@ export default async function MissionsPage({ searchParams }: Props) {
       error={result.ok ? null : result.error}
       params={params}
       skills={skills.ok ? skills.data.items : []}
-      waiting={badges.missionCount}
+      waiting={badges.missionCount - badges.missionAlertCount}
+      alerts={alerts.ok ? alerts.data.items.map((skill) => skill.id) : null}
+      newCount={badges.missionAlertCount}
       canPost={me.ok && me.data.role === "mentor"}
     />
   );

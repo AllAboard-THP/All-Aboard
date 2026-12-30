@@ -147,8 +147,10 @@ export type SidebarBadgeCounts = {
   dashboardCount: number;
   /** Invitations to contribute to a project. */
   projectCount: number;
-  /** Applications, deliverables and answers waiting on missions (missions.md, slice 5). */
+  /** Applications, deliverables and answers waiting on missions, and alerts (missions.md, slices 5 and 8). */
   missionCount: number;
+  /** The part of `missionCount` that is new missions, not on the board. */
+  missionAlertCount: number;
   /** Connection requests to answer, and acceptances not seen yet (connections.md, slice 3). */
   crewCount: number;
 };
@@ -162,6 +164,7 @@ export function sidebarBadgesFromFixture(
     dashboardCount: fixture.badgeCounts?.dashboard ?? 0,
     projectCount: 0,
     missionCount: 0,
+    missionAlertCount: 0,
     crewCount: 0,
   };
 }

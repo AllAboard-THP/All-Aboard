@@ -10,6 +10,7 @@ import { Button } from "@allaboard/ui/components/button";
 import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
+import { MissionAlertOffer } from "@/components/features/mission-alerts";
 import { OwnProofs } from "@/components/features/mission-proofs";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
@@ -23,6 +24,8 @@ type Props = {
   mission: Mission;
   viewerId: string;
   signedIn?: boolean;
+  /** Skills the viewer has an alert for. Null: nothing to offer. */
+  alerts?: string[] | null;
 };
 
 function useErrorText(error: unknown): string | null {
@@ -35,7 +38,7 @@ function useErrorText(error: unknown): string | null {
 }
 
 /** Apply, see one's application status, or (for the author) jump to the board. */
-export function MissionApplyPanel({ mission, viewerId, signedIn = true }: Props) {
+export function MissionApplyPanel({ mission, viewerId, signedIn = true, alerts = null }: Props) {
   const t = useTranslations("missions");
   const router = useRouter();
   const [message, setMessage] = useState("");
@@ -111,9 +114,17 @@ export function MissionApplyPanel({ mission, viewerId, signedIn = true }: Props)
 
   if (!mission.applicationsOpen) {
     return (
-      <p className="m-0 text-sm text-muted-foreground" data-testid="mission-closed">
-        {closedReason}
-      </p>
+      <div className="flex flex-col gap-4">
+        <p className="m-0 text-sm text-muted-foreground" data-testid="mission-closed">
+          {closedReason}
+        </p>
+        {alerts ?
+          <MissionAlertOffer
+            skills={mission.skills.filter((skill) => skill.active)}
+            initial={alerts}
+          />
+        : null}
+      </div>
     );
   }
 

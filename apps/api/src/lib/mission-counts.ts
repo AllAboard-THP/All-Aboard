@@ -1,9 +1,9 @@
 /** What waits for someone on missions (Docs/product/missions.md, slices 5 and 7). */
-import { and, count, eq, gt, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNotNull, isNull, ne, or, type SQL } from "drizzle-orm";
 import type { Mission, MissionApplication } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import { experienceCertifications, missionApplications, missions } from "../db/schema.js";
-import { liveMission } from "./mission-state.js";
+import { liveMission, placeFree } from "./mission-state.js";
 
 type Reader = Pick<AppDatabase, "select">;
 type Writer = Pick<AppDatabase, "update">;
@@ -47,7 +47,6 @@ export async function countMissionApplicationsToAnswer(
   db: Reader,
   authorId: string,
 ): Promise<number> {
-  const taken = sql`(select count(*) from ${missionApplications} as other where other.mission_id = ${missions.id} and other.status = 'accepted')`;
   const [row] = await db
     .select({ value: count() })
     .from(missionApplications)
@@ -58,7 +57,7 @@ export async function countMissionApplicationsToAnswer(
         eq(missionApplications.status, "pending"),
         liveMission(),
         isNull(missions.hiddenAt),
-        sql`${taken} < ${missions.places}`,
+        placeFree(),
       ),
     );
   return row?.value ?? 0;

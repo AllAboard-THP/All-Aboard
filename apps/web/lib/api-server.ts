@@ -30,6 +30,7 @@ import type {
   MentorFeedItem,
   MentorFeedResponse,
   Mission,
+  MissionAlertsResponse,
   MissionResponse,
   Project,
   MyProjectApplicationsResponse,
@@ -63,6 +64,7 @@ import type {
   ResourceVotesResponse,
   UserCertificationsResponse,
   UserConnectionResponse,
+  UserConnectionsResponse,
   UserContactResponse,
   UserResourceScoreResponse,
   UserExperiencesResponse,
@@ -295,6 +297,9 @@ export function parseAuthMeResponse(data: unknown): AuthMeResponse {
     o.contactPolicy === "nobody"
   ) {
     result.contactPolicy = o.contactPolicy;
+  }
+  if (o.connectionsVisibility === "only_me" || o.connectionsVisibility === "connections") {
+    result.connectionsVisibility = o.connectionsVisibility;
   }
   if (
     Array.isArray(o.certificationTags) &&
@@ -1317,6 +1322,7 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
     missionApplications: count("missionApplications"),
     missionDeliverables: count("missionDeliverables"),
     missionAnswers: count("missionAnswers"),
+    missionAlerts: count("missionAlerts"),
     messageRequests: count("messageRequests"),
     connectionRequests: count("connectionRequests"),
     connectionAnswers: count("connectionAnswers"),
@@ -1857,6 +1863,17 @@ export async function fetchMission(
   return mapData(result, (data) => ({ item: withMissionDefaults(data.item) }));
 }
 
+/** Skills the member has an alert for (`GET /me/mission-alerts`). */
+export function fetchMissionAlerts(
+  accessToken: string,
+): Promise<FetchJsonResult<MissionAlertsResponse>> {
+  return fetchTypedJson<MissionAlertsResponse>(
+    `${getApiBaseUrl()}/me/mission-alerts`,
+    bearer(accessToken),
+    "Mission alerts",
+  );
+}
+
 /** Dashboard board of a mission author (`GET /me/missions`). */
 export function fetchMyMissions(
   accessToken: string,
@@ -1953,6 +1970,19 @@ export function fetchUserConnection(
     `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/connection`,
     bearer(accessToken),
     "Connection",
+  );
+}
+
+/** The crew of a member, for someone in it (`GET /users/:id/connections`, slice 4). */
+export function fetchUserCrew(
+  userId: string,
+  accessToken: string,
+  page: number,
+): Promise<FetchJsonResult<UserConnectionsResponse>> {
+  return fetchTypedJson<UserConnectionsResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/connections?page=${page}`,
+    bearer(accessToken),
+    "Crew",
   );
 }
 

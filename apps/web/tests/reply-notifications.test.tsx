@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PushToggle } from "@/components/features/push-toggle";
 import { ReplyNotifications } from "@/components/features/reply-notifications";
 import { renderWithI18n } from "./i18n-test-utils";
 
@@ -38,6 +39,19 @@ afterEach(() => {
 const shown = () => screen.findByTestId("reply-notifications");
 /** Long enough for the checks of the browser to end. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+describe("PushToggle", () => {
+  it("tells the page around it whether notifications are on (mission alerts)", async () => {
+    const states: string[] = [];
+    const onStateChange = (state: string) => states.push(state);
+    renderWithI18n(<PushToggle onStateChange={onStateChange} />);
+    fireEvent.click(await screen.findByTestId("push-toggle"));
+    await waitFor(() => expect(states).toEqual(["hidden", "off", "busy", "on"]));
+    push.disablePush.mockResolvedValue(undefined);
+    fireEvent.click(screen.getByTestId("push-toggle"));
+    await waitFor(() => expect(states.slice(4)).toEqual(["busy", "off"]));
+  });
+});
 
 describe("ReplyNotifications", () => {
   it("turns them on from the request, then says so", async () => {

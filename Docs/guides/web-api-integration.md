@@ -205,12 +205,16 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 | `GET /me/missions` | Signed in | Dashboard board: each mission with its applications (withdrawn ones left out, except a participant who left: `status: "withdrawn"` with `leftAt`). On `open` and `in_progress` missions, each application has `proofs` (`MissionProofs`): peer +1s, project vouches and validated missions for each wanted skill, never added together, no score. Missions where something waits for the author come first |
 | `GET /me/mission-applications` | Signed in | Dashboard: the viewer's applications, with `unseen: true` on an answer, a validation or the end of a mission they have not read |
 | `POST /me/mission-applications/seen` | Signed in | Marks these answers as read. **204** |
+| `GET /me/mission-alerts` | Signed in | Skills the viewer wants to hear about, theirs only: `{ items: Skill[] }` |
+| `PUT` / `DELETE /me/mission-alerts/:skillId` | Signed in | On, off. **204**, also the second time; **404** `skill_not_found` |
+| `POST /me/mission-alerts/seen` | Signed in | The list was opened: nothing is new any more. **204** |
+| `GET /missions/alert-reach?skillIds=a,b` | Mentor | `{ members? }`: members with an alert on one of these skills, each one once, left out below 5. **400** `invalid_query` over 10 ids; **403** `mentor_only` |
 | `GET /users/:id/experiences` | Public | Profile "Experience" card, with `proof` once published. A hidden mission has only `kind` and `hidden: true` |
 | `PUT`, `DELETE /admin/missions/:id/hidden` | Admin | Hide a mission, show it again. **204**; **404** `mission_not_found` |
 
 Application messages are only returned to the mission's author and to the applicant.
 
-`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet) and `missionAnswers` (answers, validations and ended missions not read by the applicant). The sidebar shows their sum on "Missions".
+`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet) `missionAnswers` (answers, validations and ended missions not read by the applicant) and `missionAlerts` (new missions that match an alert, still open to the viewer; the same ones have `isNew: true` on `GET /missions`). The sidebar shows their sum on "Missions".
 
 ### Projects (slices 1–4)
 
@@ -340,7 +344,7 @@ The blocked person also reads `contactBlocker: blocked`. Tell them that they can
 
 ### Connections
 
-Product: [connections.md](../product/connections.md) (slice 3). OpenAPI 0.52.0. In the app, a member's connections are their « équipage » (crew).
+Product: [connections.md](../product/connections.md) (slices 3 and 4). OpenAPI 0.53.0. In the app, a member's connections are their « équipage » (crew).
 
 One row per pair in `member_connections`. The rules are in `apps/api/src/lib/connections.ts`, what an acceptance opens in `apps/api/src/services/connections.ts`.
 
@@ -352,7 +356,10 @@ One row per pair in `member_connections`. The rules are in `apps/api/src/lib/con
 | `POST /users/:id/connection` | Signed in | `{ note? }`, 200 characters at most. **201** sent, **200** connected (crossed requests). **400** `self_connection`, `note_required` (20 characters, when `noteRequired`); **403** `blocked`, `contact_not_allowed`; **409** `already_connected`, `already_requested`, `request_too_soon`; **422** `content_rejected`; **429** `rate_limited` (20 in 24 hours) |
 | `PATCH /users/:id/connection` | Recipient | `{ status: "accepted" \| "ignored" }`. **409** `request_not_pending` |
 | `DELETE /users/:id/connection` | Requester, or either once connected | **204**. **404** `connection_not_found` |
+| `GET /users/:id/connections?page=` | In that crew | The crew of a member who shows it, 24 per page with `pagination.hasMore`. **403** `forbidden` otherwise. Hide the list when it is empty |
 | `POST /users/:id/connection/reports` | Recipient | `{ reason, details?, block? }`. **409** `request_not_pending`, `already_reported`. Handled in `GET /admin/chat-reports` with `source: connection_request` and `connectionRequest` in place of `message` |
+
+`PATCH /users/me` takes `connectionsVisibility`: `only_me` (at first) or `connections`, read back on `GET /auth/me` only. A link shows to someone else only if both ends chose `connections`. Never say that people are missing from the list, and never show a number of connections.
 
 A request that was ignored, reported or never opened reads the same for its author. Never show them more than "waiting", then "no answer" after 30 days.
 
@@ -383,7 +390,9 @@ Missions use the same subscriptions ([missions.md](../product/missions.md#slice-
 
 Help requests use them too ([help-requests.md](../product/help-requests.md)). The API pushes to the author of a request when a reply becomes visible: posted, approved by an admin, or edited out of moderation. Not when: push is off, it is their own reply, the request is deleted or under moderation, they turned `notifyOnComment` off (`PATCH /users/me`, on at first), a block holds, or the same person got them a push for that request less than 15 minutes ago. The payload is `HelpRequestPushPayload`: `{ type: "help_request", helpRequestId, requestTitle, event: "reply", actorName?, url }`, never the text of the reply.
 
-The service worker already has texts for three events that **the API does not send yet**: `published` (with `skills`, the labels that match an alert), `invited` and `joined`. They come with slices 8 and 11 of missions. Browsers keep their version of the worker for a while, so a new event goes in `MissionPushEvent` and `public/sw.js` first, and the API sends it only once that is deployed. An event the worker does not know reads "There is news about this mission" and opens the address in the payload.
+When a mission is published, the API pushes `published` to the members with an alert on one of its skills, with `skills`, the labels that match, and the address of the mission. Three of these at most per member in 24 hours.
+
+The service worker already has texts for two events that **the API does not send yet**: `invited` and `joined`. They come with slice 11 of missions. Browsers keep their version of the worker for a while, so a new event goes in `MissionPushEvent` and `public/sw.js` first, and the API sends it only once that is deployed. An event the worker does not know reads "There is news about this mission" and opens the address in the payload.
 
 Web: `public/sw.js` shows the notification (French or English from the browser language, one per conversation, click opens or focuses the thread), `app/manifest.ts` lets iPhone users add the site to the home screen (push works there only), and a bell in the inbox header turns notifications on or off for this browser.
 

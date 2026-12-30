@@ -12,6 +12,7 @@ import {
 } from "@allaboard/ui/components/rows";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
+import { NewMissionLabel } from "@/components/features/new-missions";
 import { Link } from "@/i18n/navigation";
 import { excerpt } from "@/lib/excerpt";
 import { shownApplicationStatus } from "@/lib/mission-application-status";
@@ -47,6 +48,8 @@ export async function MissionCard({ mission }: { mission: Mission }) {
       }
       head={
         <RowMeta className="mb-1">
+          {/* Always rendered: it keeps its label when the server stops sending `isNew`. */}
+          <NewMissionLabel missionId={mission.id} />
           <b>{t(`kind.${mission.kind}`)}</b>
           {mission.skills.length > 0 ?
             <span>{mission.skills.map((skill) => skill.label).join(", ")}</span>

@@ -877,7 +877,7 @@
     "pushNotifications": "Browser notifications",
     "notifyOnMessage": "Private messages",
     "notifyOnComment": "Replies to my help requests",
-    "notifyOnMission": "Missions: applications, answers, deliverables and validations",
+    "notifyOnMission": "Missions: applications, answers, deliverables, validations and alerts",
     "pushNotificationsHint": "Turn them on in each browser first, with the bell in your messages or in “My missions”, or from one of your help requests.",
     "privacy": {
       "title": "Privacy",
@@ -887,8 +887,12 @@
       "shared_contextHint": "A project, a mission or a help request",
       "nobody": "Nobody",
       "hint": "People you have already answered, or work with, can always write to you. Requests you already received stay in your messages.",
-      "save": "Save this choice",
-      "saved": "Choice saved.",
+      "crewLegend": "Who sees my crew",
+      "only_me": "Only me",
+      "connections": "My crew",
+      "crewHint": "If you show it, the members of your crew see the list on your profile. You may also appear in the crew of people who show theirs. Those who keep theirs to themselves appear nowhere.",
+      "save": "Save my choices",
+      "saved": "Choices saved.",
       "blocksTitle": "Blocked members",
       "blocksDescription": "Neither of you can write to the other. Unblocking someone does not restore a connection, an invitation or an application.",
       "blocksEmpty": "You have not blocked anyone. To block a member, open the menu on their profile or in your conversation.",
@@ -1149,6 +1153,15 @@
       "ignored": "You ignored the request from {name}. They do not know.",
       "connected": "In your crew since {date}.",
       "tooSoon": "You already sent a request to {name}. You cannot send another one for now."
+    },
+    "card": {
+      "title": "Crew",
+      "description": "Visible to the members of this crew."
+    },
+    "helper": {
+      "addAria": "Add to my crew: {name}",
+      "outgoing": "Crew request sent",
+      "connected": "In your crew"
     },
     "dialog": {
       "title": "Add {name} to your crew",
@@ -1424,6 +1437,19 @@
       "repoInvalid": "The address must be a GitHub repository: https://github.com/owner/repo.",
       "placesInvalid": "The number of places must be between 1 and 500.",
       "datesInvalid": "The end date must come after the start date."
+    },
+    "alerts": {
+      "turnOn": "Alert me about {skill} missions",
+      "on": "{skill} alerts are on.",
+      "turnOff": "Turn off",
+      "turnOffAria": "Turn off {skill} alerts",
+      "inApp": "New missions will show under “Missions”.",
+      "bell": "Turn on the bell to get a notification too.",
+      "push": "You will get a notification, three a day at most.",
+      "cardTitle": "Mission alerts",
+      "cardDescription": "Pick the skills you care about: you will know when a mission asks for them. This choice stays private.",
+      "reach": "{count, plural, one {# member gets} other {# members get}} alerts for these skills.",
+      "new": "New"
     },
     "board": {
       "title": "My missions",

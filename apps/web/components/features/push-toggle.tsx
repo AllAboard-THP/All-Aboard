@@ -1,10 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useEffect } from "react";
 
 import { Button } from "@allaboard/ui/components/button";
 
-import { usePush } from "@/lib/use-push";
+import { usePush, type PushState } from "@/lib/use-push";
 
 export function BellIcon({ off }: { off?: boolean }) {
   return (
@@ -26,9 +27,13 @@ export function BellIcon({ off }: { off?: boolean }) {
 }
 
 /** Turns the notifications of messages (#241 lot 3), replies and missions on or off for this browser. */
-export function PushToggle() {
+export function PushToggle({ onStateChange }: { onStateChange?: (state: PushState) => void }) {
   const t = useTranslations("messages");
   const { state, hint, toggle } = usePush();
+
+  useEffect(() => {
+    onStateChange?.(state);
+  }, [state, onStateChange]);
 
   if (state === "hidden") return null;
 
