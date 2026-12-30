@@ -244,6 +244,8 @@ export type MeBadgesResponse = {
   missionAnswers: number;
   /** New missions that match an alert of the viewer, since they last opened the list (slice 8). */
   missionAlerts: number;
+  /** Missions the viewer is invited to, and can still join (slice 11). */
+  missionInvitations: number;
 };
 
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
@@ -1923,6 +1925,11 @@ export type Mission = {
   isNew?: true;
   /** On `GET /missions/:id`. */
   authorRecord?: MissionAuthorRecord;
+  /** On `GET /missions/:id`: the author invites the viewer, who did not answer yet. */
+  viewerInvitation?: {
+    /** False while every place is taken. */
+    canJoin: boolean;
+  };
 };
 
 /** `GET /me/mission-alerts`: skills the viewer has an alert for (missions.md, slice 8). */
@@ -2038,6 +2045,8 @@ export type MissionApplication = {
   unseen?: true;
   /** An accepted participant withdrew. The author's board keeps the line. */
   leftAt?: string;
+  /** They accepted an invitation (slice 11). `message` is empty. */
+  joinedByInvitation?: true;
 };
 
 export type CreateMissionApplicationBody = {
@@ -2066,6 +2075,44 @@ export type ValidateMissionApplicationBody = {
 export type MyMissionsResponse = {
   items: { mission: Mission; applications: MissionApplication[] }[];
   answers: MissionAnswerTimes;
+};
+
+/** Why nobody can join a mission by invitation any more (missions.md, slice 11). */
+export type MissionInvitationBlocker =
+  | "mission_hidden"
+  | "mission_closed"
+  | "mission_ended"
+  | "mission_full";
+
+/** For the author and admins. A cancelled one is not listed. */
+export type MissionInvitation = {
+  person: MissionPerson;
+  status: "pending" | "accepted" | "declined";
+  invitedAt: string;
+  answeredAt?: string;
+};
+
+/** Someone who took part in another mission of the author: the latest one. */
+export type MissionInvitationCandidate = {
+  person: MissionPerson;
+  mission: { id: string; title: string };
+  validated: boolean;
+};
+
+/** `GET /missions/:id/invitations`. */
+export type MissionInvitationsResponse = {
+  items: MissionInvitation[];
+  /** For the author, while someone can join. Latest participation first. */
+  candidates: MissionInvitationCandidate[];
+  blocker?: MissionInvitationBlocker;
+};
+
+export type CreateMissionInvitationBody = { userId: string };
+export type AnswerMissionInvitationBody = { status: "accepted" | "declined" };
+
+/** `GET /me/mission-invitations`: the ones the viewer can still accept. */
+export type MyMissionInvitationsResponse = {
+  items: { mission: Mission; invitedAt: string }[];
 };
 
 /** `POST /missions/:id/applications/decline-pending`. */

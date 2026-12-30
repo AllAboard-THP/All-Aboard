@@ -21,6 +21,7 @@ import {
 import { endConnectionBetween } from "../lib/connections.js";
 import { directKeyFor } from "../lib/direct-key.js";
 import { getMediaStorage } from "../lib/media-storage/index.js";
+import { cancelMissionInvitationsBetween } from "../lib/mission-invitations.js";
 import { withdrawMissionApplicationsBetween } from "../lib/missions-query.js";
 import { withdrawApplicationsBetween } from "../lib/project-spots.js";
 import { cancelInvitationsBetween } from "../lib/project-team.js";
@@ -145,6 +146,7 @@ export async function blockUser(
     await withdrawApplicationsBetween(tx, blockerId, blockedId);
     // Missions too. A participant already accepted stays.
     await withdrawMissionApplicationsBetween(tx, blockerId, blockedId);
+    await cancelMissionInvitationsBetween(tx, blockerId, blockedId);
     // A message request waiting for the blocker is set aside with the ignored ones.
     await tx
       .update(conversationParticipants)

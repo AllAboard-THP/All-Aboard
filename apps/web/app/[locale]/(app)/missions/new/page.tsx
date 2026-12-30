@@ -3,20 +3,38 @@ import { getLocale } from "next-intl/server";
 
 import { MissionFormPage } from "@/components/features/mission-form-page";
 import { redirect } from "@/i18n/navigation";
-import { fetchAuthMe, fetchSkills } from "@/lib/api-server";
+import { fetchAuthMe, fetchMission, fetchSkills } from "@/lib/api-server";
 
 export const dynamic = "force-dynamic";
 
-/** Mentors only: anyone else goes back to the list. */
-export default async function NewMissionPage() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+/**
+ * Mentors only: anyone else goes back to the list. `?from=<id>` fills the form
+ * with one of their own missions (missions.md, slice 11).
+ */
+export default async function NewMissionPage({ searchParams }: Props) {
+  const { from } = await searchParams;
   const locale = await getLocale();
   const token = (await cookies()).get("access_token")?.value;
   if (!token) {
     redirect({ href: "/login?returnTo=%2Fmissions%2Fnew", locale });
   }
-  const [me, skills] = await Promise.all([fetchAuthMe(token!), fetchSkills()]);
+  const [me, skills, source] = await Promise.all([
+    fetchAuthMe(token!),
+    fetchSkills(),
+    typeof from === "string" ? fetchMission(from, token!) : null,
+  ]);
   if (!me.ok || me.data.role !== "mentor") {
     redirect({ href: "/missions", locale });
   }
-  return <MissionFormPage skills={skills.ok ? skills.data.items : []} />;
+  const mission = source?.ok ? source.data.item : null;
+  // Someone else's, or hidden by moderation: an empty form.
+  const own = mission && me.ok && mission.author.id === me.data.userId && !mission.hidden;
+  return (
+    <MissionFormPage
+      skills={skills.ok ? skills.data.items : []}
+      copyOf={own ? mission : undefined}
+    />
+  );
 }

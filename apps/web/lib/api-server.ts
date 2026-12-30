@@ -31,6 +31,7 @@ import type {
   MentorFeedResponse,
   Mission,
   MissionAlertsResponse,
+  MissionInvitationsResponse,
   MissionResponse,
   Project,
   MyProjectApplicationsResponse,
@@ -42,6 +43,7 @@ import type {
   ProjectsResponse,
   MissionsResponse,
   MyMissionApplicationsResponse,
+  MyMissionInvitationsResponse,
   MyMissionsResponse,
   MessagesListResponse,
   MeBadgesResponse,
@@ -1324,6 +1326,7 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
     missionDeliverables: count("missionDeliverables"),
     missionAnswers: count("missionAnswers"),
     missionAlerts: count("missionAlerts"),
+    missionInvitations: count("missionInvitations"),
     messageRequests: count("messageRequests"),
     connectionRequests: count("connectionRequests"),
     connectionAnswers: count("connectionAnswers"),
@@ -1872,6 +1875,29 @@ export function fetchMissionAlerts(
     `${getApiBaseUrl()}/me/mission-alerts`,
     bearer(accessToken),
     "Mission alerts",
+  );
+}
+
+/** For the author: invitations of their mission, and people they can invite. */
+export function fetchMissionInvitations(
+  id: string,
+  accessToken: string,
+): Promise<FetchJsonResult<MissionInvitationsResponse>> {
+  return fetchTypedJson<MissionInvitationsResponse>(
+    `${getApiBaseUrl()}/missions/${encodeURIComponent(id)}/invitations`,
+    bearer(accessToken),
+    "Mission invitations",
+  );
+}
+
+/** Invitations the viewer can still accept (`GET /me/mission-invitations`). */
+export function fetchMyMissionInvitations(
+  accessToken: string,
+): Promise<FetchJsonResult<MyMissionInvitationsResponse>> {
+  return fetchTypedJson<MyMissionInvitationsResponse>(
+    `${getApiBaseUrl()}/me/mission-invitations`,
+    bearer(accessToken),
+    "My mission invitations",
   );
 }
 

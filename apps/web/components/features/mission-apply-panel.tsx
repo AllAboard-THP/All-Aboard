@@ -11,6 +11,7 @@ import { Label } from "@allaboard/ui/components/label";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
 import { MissionAlertOffer } from "@/components/features/mission-alerts";
+import { MissionInvitationAnswer } from "@/components/features/mission-invitation-answer";
 import { OwnProofs } from "@/components/features/mission-proofs";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
@@ -71,6 +72,21 @@ export function MissionApplyPanel({ mission, viewerId, signedIn = true, alerts =
             <Link href={`/missions/${mission.id}/edit`}>{t("editCta")}</Link>
           </Button>
         : null}
+      </div>
+    );
+  }
+
+  // Already chosen: no form, and it replaces an answer to an older application.
+  if (mission.viewerInvitation) {
+    const { canJoin } = mission.viewerInvitation;
+    return (
+      <div className="flex flex-col gap-3" data-testid="mission-invitation">
+        <p className="m-0 max-w-[36rem] text-copy">
+          {t(canJoin ? "invitations.invited" : "invitations.invitedFull", {
+            author: mission.author.displayName,
+          })}
+        </p>
+        <MissionInvitationAnswer missionId={mission.id} canJoin={canJoin} />
       </div>
     );
   }

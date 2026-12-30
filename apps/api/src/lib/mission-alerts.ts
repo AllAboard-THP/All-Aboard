@@ -4,6 +4,7 @@ import type { Skill } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import {
   missionApplications,
+  missionInvitations,
   missions,
   missionSkillAlerts,
   missionSkills,
@@ -81,6 +82,19 @@ export async function newMissionsFor(db: Reader, memberId: string): Promise<Set<
               and(
                 eq(missionApplications.missionId, missions.id),
                 eq(missionApplications.applicantId, memberId),
+              ),
+            ),
+        ),
+        // Invited: that is what they are told about.
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(missionInvitations)
+            .where(
+              and(
+                eq(missionInvitations.missionId, missions.id),
+                eq(missionInvitations.userId, memberId),
+                ne(missionInvitations.status, "cancelled"),
               ),
             ),
         ),

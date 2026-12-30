@@ -5,6 +5,9 @@ import { GET as missionsGet, POST as missionsPost } from "@/app/api/missions/rou
 import { DELETE as missionDelete, PATCH as missionPatch } from "@/app/api/missions/[id]/route";
 import { POST as applyPost } from "@/app/api/missions/[id]/applications/route";
 import { POST as declinePending } from "@/app/api/missions/[id]/applications/decline-pending/route";
+import { POST as invite } from "@/app/api/missions/[id]/invitations/route";
+import { DELETE as uninvite } from "@/app/api/missions/[id]/invitations/[userId]/route";
+import { PATCH as answerInvitation } from "@/app/api/missions/[id]/invitations/mine/route";
 import { DELETE as withdrawMine } from "@/app/api/missions/[id]/applications/mine/route";
 import { POST as decisionPost } from "@/app/api/missions/[id]/applications/[applicationId]/decision/route";
 import { POST as validatePost } from "@/app/api/missions/[id]/applications/[applicationId]/validate/route";
@@ -68,6 +71,22 @@ describe("BFF missions (#193)", () => {
       "DELETE http://api.test:4000/me/mission-alerts/s1",
       "POST http://api.test:4000/me/mission-alerts/seen",
       expect.stringMatching(/^GET http:\/\/api\.test:4000\/missions\/alert-reach\?skillIds=s1(,|%2C)s2$/),
+    ]);
+  });
+
+  it("relays the invitations (slice 11)", async () => {
+    fetchMock.mockImplementation(async () => new Response(null, { status: 204 }));
+    const request = (method: string, body?: string) =>
+      new Request("http://localhost/x", { method, body });
+    await invite(request("POST", '{"userId":"u1"}'), params({ id: "m1" }));
+    await uninvite(request("DELETE"), params({ id: "m1", userId: "u1" }));
+    await answerInvitation(request("PATCH", '{"status":"accepted"}'), params({ id: "m1" }));
+    expect(
+      fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url} ${init.body ?? ""}`.trim()),
+    ).toEqual([
+      'POST http://api.test:4000/missions/m1/invitations {"userId":"u1"}',
+      "DELETE http://api.test:4000/missions/m1/invitations/u1",
+      'PATCH http://api.test:4000/missions/m1/invitations/mine {"status":"accepted"}',
     ]);
   });
 

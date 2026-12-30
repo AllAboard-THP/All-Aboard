@@ -25,7 +25,8 @@ const answeredEnough = (answered: number, received: number) => answered * 5 >= r
 /**
  * Applications of the last 12 months that were answered, or left without an
  * answer. Not those of a cancelled or hidden mission, nor those withdrawn before
- * an answer. Completing a mission is not an answer.
+ * an answer, nor people who joined by invitation: there was nothing to answer.
+ * Completing a mission is not an answer.
  */
 export async function loadAnswerTimes(db: Reader, authorId: string): Promise<MissionAnswerTimes> {
   const wait = sql`extract(epoch from ${missionApplications.firstAnsweredAt} - ${missionApplications.appliedAt})`;
@@ -43,6 +44,7 @@ export async function loadAnswerTimes(db: Reader, authorId: string): Promise<Mis
         eq(missions.authorId, authorId),
         ne(missions.status, "cancelled"),
         isNull(missions.hiddenAt),
+        eq(missionApplications.joinedByInvitation, false),
         gt(missionApplications.appliedAt, sql`now() - interval '12 months'`),
         or(
           isNotNull(missionApplications.firstAnsweredAt),

@@ -129,6 +129,10 @@
     "missionCityRequired": "Indique la ville où se passe la mission.",
     "missionDeadlineAfterEnd": "La date limite de candidature ne peut pas dépasser la fin de la mission.",
     "missionDeadlinePassed": "La date limite pour candidater est passée.",
+    "missionInvitationDeclined": "Cette personne a décliné l’invitation à cette mission.",
+    "missionInvitationPending": "Une invitation à cette mission t’attend : réponds-y plutôt que de candidater.",
+    "missionNotPastParticipant": "Tu peux inviter seulement les personnes qui ont participé à une de tes missions.",
+    "missionPersonAlreadyApplied": "Cette personne participe déjà, ou a déjà candidaté : réponds plutôt à sa candidature.",
     "missionClosed": "Cette mission est close.",
     "missionFull": "Toutes les places sont prises.",
     "missionHasCertifications": "Cette mission a des validations : annule-la plutôt que de la supprimer.",
@@ -1432,6 +1436,7 @@
     "form": {
       "newTitle": "Publier une mission",
       "editTitle": "Modifier la mission",
+      "copyIntro": "Copie de « {title} ». Relis-la avant de publier : les dates sont à remplir de nouveau.",
       "intro": "Seule l’adresse de la mission est publiée sur Intuition. Le titre et la description restent dans All-Aboard et sont modérés.",
       "kind": "Type de mission",
       "title": "Titre",
@@ -1488,6 +1493,28 @@
       "completed": "{count, plural, one {# mission terminée} other {# missions terminées}}",
       "people": "{count, plural, one {# personne validée} other {# personnes validées}}",
       "answers": "Répond en général sous {count, plural, one {# jour} other {# jours}}"
+    },
+    "invitations": {
+      "title": "Inviter des personnes avec qui tu as travaillé",
+      "description": "En acceptant, elles rejoignent la mission tout de suite, sans candidater.",
+      "full": "Toutes les places sont prises. Augmente leur nombre pour que quelqu’un d’autre puisse rejoindre.",
+      "tookPart": "A participé à « {title} »",
+      "validated": "Validé",
+      "invite": "Inviter",
+      "inviteAria": "Inviter {name}",
+      "writeTo": "Écrire à {name}",
+      "others": "{count, plural, one {Voir # autre personne} other {Voir # autres personnes}}",
+      "sentOn": "Envoyée le {date}",
+      "cancel": "Annuler l’invitation",
+      "status": {
+        "pending": "Invitation en attente",
+        "accepted": "A rejoint la mission",
+        "declined": "A décliné"
+      },
+      "invited": "{author} t’invite à cette mission. En acceptant, tu en fais partie tout de suite, sans candidater.",
+      "invitedFull": "{author} t’invite à cette mission, mais toutes les places sont prises pour l’instant.",
+      "join": "Rejoindre la mission",
+      "decline": "Non merci"
     },
     "board": {
       "title": "Mes missions",
@@ -1564,6 +1591,9 @@
         "missing": "Sur 12 mois, {answered, plural, =0 {aucun candidat} one {# candidat} other {# candidats}} sur {received} {answered, plural, =0 {n’a} one {a} other {ont}} eu une réponse. Réponds à {count, plural, one {# autre} other {# autres}} pour que ton délai de réponse puisse s’afficher sur tes missions.",
         "slow": "Ton délai de réponse habituel est de {count} jours. Il s’affichera sur tes missions s’il passe à 14 jours ou moins."
       },
+      "copy": "Copier cette mission",
+      "joinedByInvitation": "A rejoint sur invitation.",
+      "invitationsTitle": "Invitations",
       "deadlineNote": "Les candidatures sont closes. Choisis tes participants, puis démarre la mission.",
       "endedNote": "La date de fin est passée. Valide le travail rendu, puis marque la mission comme terminée."
     },

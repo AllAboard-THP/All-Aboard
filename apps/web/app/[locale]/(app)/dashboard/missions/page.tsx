@@ -6,6 +6,7 @@ import { redirect } from "@/i18n/navigation";
 import {
   fetchAuthMe,
   fetchMyMissionApplications,
+  fetchMyMissionInvitations,
   fetchMyMissions,
 } from "@/lib/api-server";
 
@@ -18,16 +19,18 @@ export default async function DashboardMissionsPage() {
     const locale = await getLocale();
     redirect({ href: "/login?returnTo=%2Fdashboard%2Fmissions", locale });
   }
-  const [me, authored, applications] = await Promise.all([
+  const [me, authored, applications, invitations] = await Promise.all([
     fetchAuthMe(token!),
     fetchMyMissions(token!),
     fetchMyMissionApplications(token!),
+    fetchMyMissionInvitations(token!),
   ]);
   return (
     <MissionBoard
       authored={authored.ok ? authored.data.items : null}
       answers={authored.ok ? authored.data.answers : undefined}
       applications={applications.ok ? applications.data.items : null}
+      invitations={invitations.ok ? invitations.data.items : []}
       canPost={me.ok && me.data.role === "mentor"}
     />
   );

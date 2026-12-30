@@ -55,6 +55,7 @@ import {
   waitsForAuthor,
 } from "../lib/mission-counts.js";
 import { newMissionsFor } from "../lib/mission-alerts.js";
+import { hasPendingInvitation, missionJoinBlocker } from "../lib/mission-invitations.js";
 import { loadMissionProofs } from "../lib/mission-proofs.js";
 import { loadAnswerTimes, loadAuthorRecord } from "../lib/mission-record.js";
 import {
@@ -363,6 +364,14 @@ export function registerMissionRoutes(
         author: { ...found.author, ...(headline ? { headline } : {}) },
         authorRecord,
       };
+      // Slice 11: only the invited person reads it.
+      if (viewer && (await hasPendingInvitation(db, found.id, viewer.id))) {
+        const blocker = await missionJoinBlocker(db, mission!);
+        // Over: the page says so, there is nothing left to answer.
+        if (!blocker || blocker === "mission_full") {
+          return { item: { ...item, viewerInvitation: { canJoin: !blocker } } };
+        }
+      }
       // Slice 4: before applying, a member reads what the author will see.
       const applied = item.viewerApplication && item.viewerApplication.status !== "withdrawn";
       if (viewer && viewer.id !== item.author.id && item.applicationsOpen && !applied) {
@@ -627,6 +636,10 @@ export function registerMissionRoutes(
       if (mission.authorId === viewer.id) {
         return reply.code(400).send({ error: "own_mission" });
       }
+      // Slice 11: they are already chosen, the page offers to join.
+      if (await hasPendingInvitation(db!, mission.id, viewer.id)) {
+        return reply.code(409).send({ error: "invitation_pending" });
+      }
       if (mission.status !== "open" || mission.hiddenAt) {
         return reply.code(409).send({ error: "mission_not_open" });
       }
@@ -677,6 +690,7 @@ export function registerMissionRoutes(
                 // The clock of the database, like the answer it is compared to.
                 appliedAt: sql`now()`,
                 firstAnsweredAt: null,
+                joinedByInvitation: false,
                 updatedAt: new Date(),
               })
               .where(eq(missionApplications.id, existing.id));

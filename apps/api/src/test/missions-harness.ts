@@ -23,7 +23,8 @@ type Body = Record<string, unknown>;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export async function openMissionWorld() {
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  // The app has its own pool of 10, and many files run at once: Postgres takes 100 in all.
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
   const db = drizzle(pool);
   await ensureMigrated(process.env.DATABASE_URL!);
   const app = await buildApp();
@@ -121,6 +122,28 @@ export async function openMissionWorld() {
     return applicationId;
   }
 
+  /**
+   * Sends a request while another action holds the mission and is not finished:
+   * the two always cross, which chance alone rarely does.
+   */
+  async function during<T>(id: string, sql: string, value: string, request: () => PromiseLike<T>) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT id FROM missions WHERE id = $1 FOR UPDATE", [id]);
+      await client.query(sql, [value]);
+      const answer = Promise.resolve(request());
+      // Long enough for the request to reach the mission and wait for it.
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      await client.query("COMMIT");
+      return await answer;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
   async function close() {
     // Validations hold their mission and application: they go first.
     const ours = await db
@@ -141,6 +164,7 @@ export async function openMissionWorld() {
 
   return {
     db,
+    during,
     pool,
     run,
     user,

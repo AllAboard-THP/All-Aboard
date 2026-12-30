@@ -1207,6 +1207,35 @@ export const missionSkills = pgTable(
   ],
 );
 
+export const missionInvitationStatusEnum = pgEnum("mission_invitation_status", [
+  "pending",
+  "accepted",
+  "declined",
+  "cancelled",
+]);
+
+/** The author invites someone who took part in another of their missions (missions.md, slice 11). */
+export const missionInvitations = pgTable(
+  "mission_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    missionId: uuid("mission_id")
+      .notNull()
+      .references(() => missions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: missionInvitationStatusEnum("status").notNull().default("pending"),
+    /** Start of the author's daily limit. */
+    invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("mission_invitations_mission_user_unique").on(table.missionId, table.userId),
+    index("mission_invitations_user_status_idx").on(table.userId, table.status),
+  ],
+);
+
 /** Members who want to hear about new missions with a skill (missions.md, slice 8). */
 export const missionSkillAlerts = pgTable(
   "mission_skill_alerts",
@@ -1251,6 +1280,8 @@ export const missionApplications = pgTable(
       .defaultNow(),
     /** The first answer to that application. `decided_at` moves with each change of mind. */
     firstAnsweredAt: timestamp("first_answered_at", { withTimezone: true }),
+    /** They accepted an invitation (slice 11): no message, and nothing to answer. */
+    joinedByInvitation: boolean("joined_by_invitation").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

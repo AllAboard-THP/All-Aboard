@@ -129,6 +129,10 @@
     "missionCityRequired": "Say in which city the mission takes place.",
     "missionDeadlineAfterEnd": "The application deadline cannot be later than the end of the mission.",
     "missionDeadlinePassed": "The deadline to apply has passed.",
+    "missionInvitationDeclined": "This person declined the invitation to this mission.",
+    "missionInvitationPending": "An invitation to this mission is waiting for you: answer it instead of applying.",
+    "missionNotPastParticipant": "You can only invite people who took part in one of your missions.",
+    "missionPersonAlreadyApplied": "This person already takes part, or has applied: answer their application instead.",
     "missionClosed": "This mission is closed.",
     "missionFull": "All places are taken.",
     "missionHasCertifications": "This mission has validations: cancel it instead of deleting it.",
@@ -1432,6 +1436,7 @@
     "form": {
       "newTitle": "Post a mission",
       "editTitle": "Edit the mission",
+      "copyIntro": "Copy of “{title}”. Read it again before posting: the dates have to be filled in again.",
       "intro": "Only the mission’s address is published on Intuition. The title and description stay in All-Aboard and are moderated.",
       "kind": "Mission type",
       "title": "Title",
@@ -1488,6 +1493,28 @@
       "completed": "{count, plural, one {# mission completed} other {# missions completed}}",
       "people": "{count, plural, one {# person validated} other {# people validated}}",
       "answers": "Usually answers within {count, plural, one {# day} other {# days}}"
+    },
+    "invitations": {
+      "title": "Invite people you have worked with",
+      "description": "If they accept, they join the mission at once, without applying.",
+      "full": "Every place is taken. Raise their number so that someone else can join.",
+      "tookPart": "Took part in “{title}”",
+      "validated": "Validated",
+      "invite": "Invite",
+      "inviteAria": "Invite {name}",
+      "writeTo": "Write to {name}",
+      "others": "{count, plural, one {See # other person} other {See # other people}}",
+      "sentOn": "Sent on {date}",
+      "cancel": "Cancel the invitation",
+      "status": {
+        "pending": "Invitation pending",
+        "accepted": "Joined the mission",
+        "declined": "Declined"
+      },
+      "invited": "{author} invites you to this mission. If you accept, you are part of it at once, without applying.",
+      "invitedFull": "{author} invites you to this mission, but every place is taken for now.",
+      "join": "Join the mission",
+      "decline": "No thanks"
     },
     "board": {
       "title": "My missions",
@@ -1564,6 +1591,9 @@
         "missing": "Over 12 months, {answered} of {received} applicants got an answer. Answer {count, plural, one {# more} other {# more}} so that your answer time can show on your missions.",
         "slow": "Your usual answer time is {count} days. It will show on your missions if it goes down to 14 days or less."
       },
+      "copy": "Copy this mission",
+      "joinedByInvitation": "Joined by invitation.",
+      "invitationsTitle": "Invitations",
       "deadlineNote": "Applications are closed. Choose your participants, then start the mission.",
       "endedNote": "The end date has passed. Validate the work, then mark the mission as completed."
     },
