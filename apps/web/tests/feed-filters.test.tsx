@@ -132,4 +132,30 @@ describe("FeedFilters", () => {
     renderWithI18n(<FeedFilters subjects={subjects} params={{ page: 1, limit: 15, type: "projects" }} />);
     expect(states()).toBeNull();
   });
+
+  it("offers \"for you\" to a member, as a list that nothing narrows", async () => {
+    renderWithI18n(<FeedFilters subjects={subjects} params={{ page: 1, limit: 15, subject: "rails", q: "n+1" }} signedIn />);
+    const link = within(states()!).getByRole("link", { name: "Pour vous" });
+    expect(link.getAttribute("href")).toBe("/feed?state=for_you");
+    cleanup();
+
+    renderWithI18n(<FeedFilters subjects={subjects} params={{ page: 2, limit: 15, state: "for_you" }} signedIn />);
+    const links = within(states()!).getAllByRole("link");
+    expect(links.map((one) => [one.textContent, one.getAttribute("href"), one.getAttribute("aria-current")])).toEqual([
+      ["Toutes", "/feed?type=requests", null],
+      ["Pour vous", "/feed?state=for_you", "page"],
+      ["Ouvertes", "/feed?state=open", null],
+      ["Sans réponse", "/feed?state=unanswered", null],
+      ["Urgentes", "/feed?state=urgent", null],
+      ["Résolues", "/feed?state=resolved", null],
+    ]);
+    // A subject or a search leaves it.
+    await userEvent.click(screen.getByRole("button", { name: "Filtrer par matière : Toutes les matières" }));
+    expect(screen.getAllByRole("menuitem")[1]!.getAttribute("href")).toBe("/feed?subject=react");
+    cleanup();
+    renderWithI18n(<FeedFilters subjects={subjects} params={{ page: 1, limit: 15, state: "for_you" }} signedIn />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "hook" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rechercher" }));
+    expect(push.mock.calls[0]![0]).toBe("/feed?type=requests&q=hook");
+  });
 });

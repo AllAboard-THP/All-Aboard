@@ -4,13 +4,19 @@ export const FEED_DEFAULT_LIMIT = 15;
 
 export const FEED_STATES = ["open", "unanswered", "urgent", "resolved"] as const satisfies readonly FeedState[];
 
+/**
+ * `for_you` is not a filter of the API: these requests come from
+ * `GET /me/help-suggestions`, for a member who is signed in.
+ */
+export type FeedFilterState = FeedState | "for_you";
+
 export type FeedPageParams = {
   /** Requests or projects alone (projects.md, slice 18). Absent: both. */
   type?: "requests" | "projects";
   subject?: string;
   tag?: string;
   /** State of the requests (help-requests.md). */
-  state?: FeedState;
+  state?: FeedFilterState;
   q?: string;
   page: number;
   limit: number;
@@ -46,13 +52,14 @@ export function parseFeedPageSearchParams(
   const subject = pick("subject")?.toLowerCase();
   const tag = pick("tag")?.toLowerCase();
   const type = pick("type");
-  const state = FEED_STATES.find((one) => one === pick("state")?.toLowerCase());
+  const state = (["for_you", ...FEED_STATES] as const).find(
+    (one) => one === pick("state")?.toLowerCase(),
+  );
   return {
     ...(!listsRequestsOnly({ subject, tag, state }) && (type === "requests" || type === "projects") ? { type } : {}),
-    subject,
-    tag,
+    // The suggestions are a list of their own: nothing narrows them.
+    ...(state === "for_you" ? {} : { subject, tag, q: pick("q") }),
     ...(state ? { state } : {}),
-    q: pick("q"),
     page,
     limit,
   };

@@ -75,6 +75,20 @@ export type FeedType = "all" | "requests" | "projects";
  */
 export type FeedState = "open" | "unanswered" | "urgent" | "resolved";
 
+/** A request the member can help with, and why: their skills and subjects it matches. */
+export type HelpSuggestion = {
+  request: HelpRequest;
+  topics: string[];
+};
+
+/** `GET /me/help-suggestions`: open requests that match what the app knows about the member. */
+export type HelpSuggestionsResponse = {
+  items: HelpSuggestion[];
+  pagination: { page: number; limit: number; total: number };
+  /** Every skill and subject looked at. Empty: nothing is known about the member yet. */
+  topics: string[];
+};
+
 /** The line of a project in the feed (projects.md, slice 18): its latest news. */
 export type FeedProject = {
   project: Pick<

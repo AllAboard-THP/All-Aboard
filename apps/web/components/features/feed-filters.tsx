@@ -20,12 +20,17 @@ import {
 type Props = {
   subjects: Subject[];
   params: FeedPageParams;
+  /** "For you" needs to know who is reading. */
+  signedIn?: boolean;
 };
 
-export function FeedFilters({ subjects, params }: Props) {
+export function FeedFilters({ subjects, params: shown, signedIn = false }: Props) {
   const t = useTranslations("feed");
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  // Any other filter leaves the suggestions, a list of their own.
+  const forYou = shown.state === "for_you";
+  const params: FeedPageParams = forYou ? { ...shown, state: undefined, type: "requests" } : shown;
   const [search, setSearch] = useState(params.q ?? "");
 
   useEffect(() => {
@@ -51,14 +56,14 @@ export function FeedFilters({ subjects, params }: Props) {
   function clearFilters() {
     setSearch("");
     navigate({
-      type: params.type,
+      type: forYou ? undefined : params.type,
       page: 1,
       limit: params.limit,
     });
   }
 
   const requestsOnly = listsRequestsOnly(params);
-  const hasActiveFilters = requestsOnly || Boolean(params.q);
+  const hasActiveFilters = requestsOnly || forYou || Boolean(params.q);
   // A subject and a tag belong to requests: "All" would list the same, and
   // "Projects" lets go of them.
   const current = requestsOnly ? "requests" : (params.type ?? "all");
@@ -86,6 +91,14 @@ export function FeedFilters({ subjects, params }: Props) {
         type: params.state && !(params.subject || params.tag) ? "requests" : params.type,
       }),
     },
+    ...(signedIn || forYou ?
+      [
+        {
+          key: "for_you" as const,
+          href: feedHref({ page: 1, limit: params.limit, state: "for_you" }),
+        },
+      ]
+    : []),
     ...FEED_STATES.map((state) => ({
       key: state,
       href: feedHref({ ...params, page: 1, type: undefined, state }),
@@ -158,7 +171,7 @@ export function FeedFilters({ subjects, params }: Props) {
             <Button key={key} size="sm" variant="choiceText" asChild>
               <Link
                 href={href}
-                aria-current={key === (params.state ?? "all") ? "page" : undefined}
+                aria-current={key === (shown.state ?? "all") ? "page" : undefined}
                 data-testid={`feed-state-${key}`}
               >
                 {t(`state.${key}`)}

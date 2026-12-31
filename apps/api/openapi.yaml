@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.59.0
+  version: 0.60.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -1960,6 +1960,51 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Demande absente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/help-suggestions:
+    get:
+      operationId: getMyHelpSuggestions
+      tags: [me]
+      summary: Demandes ouvertes proches des compétences du membre
+      description: >
+        Calculé à chaque lecture depuis ce que l'app sait déjà : +1 reçus, compétences de ses projets,
+        compétences suivies pour les missions, matières de mentor. D'abord les demandes sans réponse,
+        puis les urgentes, puis les plus récentes.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 15
+      responses:
+        "200":
+          description: Suggestions paginées
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpSuggestionsResponse"
+        "401":
+          description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Base de données indisponible
           content:
             application/json:
               schema:
@@ -7819,6 +7864,39 @@ components:
           type: boolean
           const: true
           description: L'auteur de la demande dit que cette réponse l'a aidé. Une seule par demande.
+
+    HelpSuggestionsResponse:
+      type: object
+      required: [items, pagination, topics]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [request, topics]
+            properties:
+              request:
+                $ref: "#/components/schemas/HelpRequest"
+              topics:
+                type: array
+                items:
+                  type: string
+                description: Compétences et matières du membre auxquelles la demande correspond
+        pagination:
+          type: object
+          required: [page, limit, total]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+        topics:
+          type: array
+          items:
+            type: string
+          description: Tout ce qui a été regardé. Vide quand rien n'est encore connu du membre
 
     FeedResponse:
       type: object

@@ -173,6 +173,11 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **200**: toggle — `ToggleLikeResponse` / `ToggleBookmarkResponse` (`liked`/`bookmarked`, counters).
 - See [phase2](../tasks/api-rails-parity-phase2/README.md).
 
+### `GET /me/help-suggestions`
+
+- **Auth:** JWT. `page`, `limit` (15 by default, 50 at most).
+- **200**: `HelpSuggestionsResponse` — `{ items: { request, topics }[], pagination, topics }`. Open requests that match the skills and subjects known about the member; `items[].topics` says why, `topics` lists everything looked at, empty when nothing is known. Rules: [help-requests.md](../product/help-requests.md#you-can-help-here). No table: computed on each read.
+
 ### `GET /me/help-requests` · `GET /me/bookmarks`
 
 - **Auth:** JWT (`sub` = user email).

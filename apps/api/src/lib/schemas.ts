@@ -227,6 +227,15 @@ export function parsePublicUserQuery(
   };
 }
 
+/** 15 per page, 50 at most: a member reads a few, not a catalogue. */
+export function parseHelpSuggestionsQuery(query: Record<string, unknown>) {
+  const number = (value: unknown, fallback: number) =>
+    Math.max(1, Number.parseInt(String(value ?? fallback), 10) || fallback);
+  const page = number(query.page, 1);
+  const limit = Math.min(50, number(query.limit, 15));
+  return { page, limit, offset: (page - 1) * limit };
+}
+
 export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams {
   const page = Math.max(1, Number.parseInt(String(query.page ?? "1"), 10) || 1);
   const limit = Math.min(
