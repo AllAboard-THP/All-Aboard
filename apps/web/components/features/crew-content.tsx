@@ -4,6 +4,7 @@ import type {
   MemberConnection,
   MyConnectionsResponse,
   OutgoingConnectionRequest,
+  Skill,
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -36,13 +37,16 @@ type Props = {
   crew: MyConnectionsResponse<"accepted">;
   sent: MyConnectionsResponse<"outgoing">;
   pages: CrewPages;
+  /** To search for a member by skill. */
+  skills: Skill[];
 };
 
 const asMember = ({ id, displayName }: ConnectionMember) => ({ id, name: displayName });
 
 /** `/crew`: requests to answer, the crew, then the requests sent (connections.md, slice 3). */
-export async function CrewContent({ received, crew, sent, pages }: Props) {
+export async function CrewContent({ received, crew, sent, pages, skills }: Props) {
   const t = await getTranslations("crew");
+  const tMembers = await getTranslations("members");
   const locale = (await getLocale()) as AppLocale;
   const date = (iso: string) => formatDate(iso, locale);
   const contexts = await Promise.all(
@@ -139,7 +143,7 @@ export async function CrewContent({ received, crew, sent, pages }: Props) {
       <CrewLive unseen={crew.items.some((item) => item.unseen)} />
       <div className="grid gap-5">
         <PageHeader title={t("title")} titleTestId="crew-title" description={t("description")} />
-        <MemberSearchForm />
+        <MemberSearchForm skills={skills} placeholder={tMembers("placeholder")} />
       </div>
 
       {showReceived ?

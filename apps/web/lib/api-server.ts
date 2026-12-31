@@ -78,6 +78,7 @@ import type {
   UserRole,
 } from "@allaboard/types";
 
+import { buildMemberSearchQuery, type MemberSearchParams } from "@/lib/member-search";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import {
   buildFeedQueryString,
@@ -2053,13 +2054,13 @@ export function fetchMyConnections<S extends MyConnectionsState>(
   );
 }
 
-/** Members by name (`GET /users?q=`, member-search.md): 429 after 30 searches in a minute. */
+/** Members by name or skill (`GET /users`, member-search.md): 429 after 30 searches in a minute. */
 export function fetchMemberSearch(
   accessToken: string,
-  query: string,
+  params: MemberSearchParams,
 ): Promise<FetchJsonResult<MemberSearchResponse>> {
   return fetchTypedJson<MemberSearchResponse>(
-    `${getApiBaseUrl()}/users?${new URLSearchParams({ q: query })}`,
+    `${getApiBaseUrl()}/users${buildMemberSearchQuery(params)}`,
     bearer(accessToken),
     "Member search",
   );

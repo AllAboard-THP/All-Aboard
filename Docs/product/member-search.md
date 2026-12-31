@@ -1,6 +1,6 @@
 # Member search: finding someone by name or by skill
 
-**Status:** product decisions, 2026-12-30. **Slice 1 built**: the search by name, the setting and the question to existing members. Slice 2 is not built. The alternatives that were set aside are in [Settled questions](#settled-questions).  
+**Status:** product decisions, 2026-12-30. **Both slices built**: the search by name, the setting and the question to existing members, then the search by skill. The alternatives that were set aside are in [Settled questions](#settled-questions).  
 **Builds on:** [connections.md](connections.md) (crew, shared context, contact setting, blocks), [certifications.md](certifications.md) (skills and +1), [projects.md](projects.md) (teams and invitations).
 
 This is lot 2 of the links between members. Lot 1 let two members connect; this one lets them find each other first.
@@ -55,12 +55,13 @@ Decision 5 follows decision 8 of [connections.md](connections.md#decisions-2026-
 A third setting joins the "Privacy" panel of `/profile`:
 
 > **Appear in the member search** (« Apparaître dans la recherche de membres »)  
-> Members can then find you by name. Your crew always finds you. Even without this option, your profile stays visible from its link and from your questions, answers and projects.
+> Members can then find you by name, or by a skill others vouched for. Your crew always finds you. Even without this option, your profile stays visible from its link and from your questions, answers and projects.
 
 The last sentence matters: the setting closes the search, not the profile. A member who believes they are invisible would be misled.
 
 - **New accounts** appear once their owner accepts the terms. The sign-up form and the one that follows a Google sign-in say so, above the button, with where to change it. **The form tells the API that it said so** (`searchable: true`). An account created any other way is asked like an existing one, for example during the hours between the release of the API and that of the site.
-- **Existing accounts** are asked once, by a banner on the pages of the app: "Members can now find each other by name. Do you want to appear in the results?", with "Yes" and "No" in the same style, since this is a consent and not a call to action. **Until they answer, they do not appear.** An account nobody uses any more therefore stays out of the results. The banner waits outside `/messages`, where a conversation takes the height of the screen. Saving another choice on `/profile` is not an answer. See [Settled questions](#settled-questions).
+- **Existing accounts** are asked once, by a banner on the pages of the app: "Members can now find each other by name, or by a skill others vouched for. Do you want to appear in the results?", with "Yes" and "No" in the same style, since this is a consent and not a call to action. **Until they answer, they do not appear.** An account nobody uses any more therefore stays out of the results. The banner waits outside `/messages`, where a conversation takes the height of the screen. Saving another choice on `/profile` is not an answer. See [Settled questions](#settled-questions).
+- **Slice 2 asks again those who had said yes.** The first texts only spoke of the name. Being found by someone who knows one's name is not the same as being listed to strangers for a skill, so the migration of slice 2 takes these answers back, and the banner returns with the full text. A "No" stays.
 - **Turning it off takes effect at once.** Nothing is cached.
 - **A member's own crew still finds them**, whatever the setting. Their names are on `/crew` already, and a missing result would look like someone left.
 - The setting is private: neither the profile nor the API says that a member is hidden.
@@ -94,14 +95,14 @@ Within each group, by name. The order needs the shared context of every match, n
 
 ---
 
-## Searching by skill (slice 2)
+## Searching by skill
 
-- A list of the skills of the app, next to the name field. Either one is enough, and both can be combined.
-- A member matches when their profile **already shows evidence** for that skill: a +1 not withdrawn, given to them or through a project, or a validated mission that asked for it. A skill that someone only claims in their headline does not count.
-- The evidence is not counted in the results. The profile shows it, with who vouched.
-- Same three groups as by name. Within each group, **the order changes every day**, and stays the same from one page to the next. Alphabetical order would always show the same people first, and the most recent +1 first would reward collecting them.
+- A menu with the skills of the app, next to the name field, on `/members` and `/crew`. Either one is enough, and both can be combined: the name then gives the order.
+- A member matches when their profile **already shows evidence** for that skill: a +1 not withdrawn, given to them or through a project, or a validated mission that asked for it. A skill that someone only claims in their headline does not count, nor does a mission hidden by an admin, since nobody can check what it was about. The rules of the project +1s are those of the profile (`loadVouchers`).
+- The evidence is not counted in the results. The page says what "vouched for" means, and that each profile has the details.
+- Same three groups as by name. Within each group, **the order changes every day**, and stays the same from one page to the next. Alphabetical order would always show the same people first, and the most recent +1 first would reward collecting them. The page says that this is not a ranking.
 - 24 per page, with "Next" and no total: here there is no last name to add to narrow the list. The 200 matches read are also the limit of the list.
-- When nobody matches: "Nobody has been vouched for in *Figma* yet, among the members who appear here.", with a link to ask for help on that subject.
+- When nobody matches: "No member has been vouched for in *Figma* among those who appear here.", with a link to ask all members for help.
 
 ---
 
@@ -109,7 +110,7 @@ Within each group, by name. The order needs the shared context of every match, n
 
 | Risk | Answer |
 | --- | --- |
-| Copying the list of members | A session is required, nothing shows before typing, 24 names per search, **30 searches a minute and 200 a day** per member. This slows a copy down; it does not make it impossible |
+| Copying the list of members | A session is required, nothing shows before typing, 24 names per search, **30 searches a minute and 200 a day** per member, each page of a skill included. This slows a copy down; it does not make it impossible |
 | Listing the students of a school or a city | Headline, bio and school level are not searched. A member can still read them on a profile |
 | Finding someone who wants to stay hidden | The setting, and one text for every empty result |
 | Looking for someone who blocked you | Absent, with that same text. Their public profile stays readable by its link, as today |
@@ -122,7 +123,7 @@ Members are never told that someone searched for them, and searches are not stor
 
 ## Data model
 
-One migration on `users`: `0060_member_search`.
+Migration `0060_member_search` adds two columns to `users`. Migration `0061_member_search_by_skill` only takes back the "yes" given to the first text. It comes with the new texts, so in the pull request of the site.
 
 | Column | Notes |
 | --- | --- |
@@ -146,12 +147,12 @@ All routes need a session.
 
 | Route | Notes |
 | --- | --- |
-| `GET /users?q=&skill=&page=` | `{ items, pagination: { page, limit, hasMore } }`. An item is `{ member: { id, displayName, avatarUrl?, headline? }, connection, context? }`. `connection` is `none`, `outgoing`, `incoming` or `connected`; an ignored request still reads `outgoing` for its author, and `none` for the person who ignored it. **400** `search_too_short`, `skill_unknown`; **429** `rate_limited`. The viewer is never in the results |
+| `GET /users?q=&skill=&page=` | `{ items, pagination: { page, limit, hasMore } }`. An item is `{ member: { id, displayName, avatarUrl?, headline? }, connection, context? }`. `connection` is `none`, `outgoing`, `incoming` or `connected`; an ignored request still reads `outgoing` for its author, and `none` for the person who ignored it. **400** `search_too_short`, `invalid_query`; **404** `skill_not_found`; **429** `rate_limited`. The viewer is never in the results |
 | `PATCH /users/me` | Gains `searchable` (boolean) |
 | `POST /auth/register`, `POST /auth/passkey/register/options`, `POST /legal/accept` | Take `searchable: true` from a form that says that members can find each other by name. `POST /legal/accept` never replaces an answer already given |
 | `GET /auth/me` | Gains `searchable` (boolean or null), for the setting and the banner. It is not in `GET /users/:id` |
 
-- `skill` and `page` come with slice 2. `page` is refused without `skill`.
+- `skill` is the slug of an active skill. A page after the first is refused without `skill`.
 - The limits use the in-memory counter that repository checks already use (`createRollingLimit`).
 - The shared context of the matches comes from the existing `loadSharedContexts`, in one call for all the matches read.
 - Deploying the API before the web is safe: nobody appears until they read the sentence or answered the question.
@@ -162,7 +163,7 @@ All routes need a session.
 
 | Route | Content |
 | --- | --- |
-| `/members?q=` (new) | The field, then the results. `noindex`. Without a session: "Sign in to find a member", like `/crew` |
+| `/members?q=&skill=&page=` (new) | The field and the skill menu, then the results. `noindex`. Without a session: "Sign in to find a member", like `/crew` |
 | `/crew` | The same field under the title. When the crew is empty, the page now offers it first: today it only says to help someone or ask a question |
 | `/projects/[id]/team` | "Find a member" next to the people the owner can invite. It leads to the profile, where "Invite to a project" already is |
 | `/profile` | The setting, in the "Privacy" panel |
@@ -181,7 +182,7 @@ One branch and one pull request per step, API before web.
 | Slice | Content | Effort |
 | --- | --- | --- |
 | 1: By name (**built**) | `searchable`, the question to existing members, the sentence at sign-up, `GET /users?q=`, `/members`, the field on `/crew`, the link on the team page, privacy policy | M |
-| 2: By skill | The skill list, its evidence, pages of results | S |
+| 2: By skill (**built**) | The skill list, its evidence, pages of results | S |
 
 Slice 1 is useful alone. With it, update [connections.md](connections.md), [projects.md](projects.md), which says that there is no member search, and the [API guide](../guides/web-api-integration.md).
 

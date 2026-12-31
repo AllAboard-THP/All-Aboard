@@ -435,6 +435,13 @@
       "when": 1752422400000,
       "tag": "0060_member_search",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1752508800000,
+      "tag": "0061_member_search_by_skill",
+      "breakpoints": true
     }
   ]
 }

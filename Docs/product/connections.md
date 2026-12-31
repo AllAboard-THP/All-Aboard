@@ -276,7 +276,7 @@ All routes need a session. `:id` is the other member.
 | `/profile` | A "Privacy" panel with the settings, then the blocked members |
 
 - "Crew" is a new entry in the "Community" group of the sidebar, next to "Messages". Its count adds the requests received and the acceptances not seen yet.
-- The [member search](member-search.md) opens from a field under the title of `/crew`. Empty `/crew`: "Your crew starts with a good answer. Search for someone by name. Or help a member, ask a question, then add that person from their profile.", with links to the feed and to "New request".
+- The [member search](member-search.md) opens from a field under the title of `/crew`. Empty `/crew`: "Your crew starts with a good answer. Search for someone by name or by skill. Or help a member, ask a question, then add that person from their profile.", with links to the feed and to "New request".
 - Everything exists in French and English. States are written out, never shown by colour alone.
 
 ---
@@ -327,7 +327,7 @@ Decided on 2026-12-29, with the alternative that was set aside.
 
 ## Out of scope
 
-- **Next lot**: member search, in [member-search.md](member-search.md) (by name: built).
+- **Lot 2**: member search, in [member-search.md](member-search.md) (built).
 - **Later lots**: notification centre and push for requests; suggestions and connections in common; invitation link or QR code; "ask my crew first" on a help request; learning pairs; inviting one's crew to a mission or a project; whole cohorts connected on arrival.
 - One-way follow, for mentors or projects.
 - Group conversations, as in [messaging-essentials.md](messaging-essentials.md).

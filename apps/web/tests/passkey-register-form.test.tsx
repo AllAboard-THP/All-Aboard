@@ -89,8 +89,8 @@ describe("PasskeyRegisterForm", () => {
       target: { value: "Alice Test" },
     });
     fireEvent.click(screen.getByTestId("register-accept-cgu"));
-    // The form says it, so the account can be found by name (member-search.md).
-    expect(screen.getByText(/pourront vous trouver par votre nom/)).toBeTruthy();
+    // The form says it, so the account can be found (member-search.md).
+    expect(screen.getByText(/vous trouver par votre nom, ou par une compétence/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Créer ma passkey" }));
 
     await waitFor(() => {
