@@ -155,6 +155,10 @@ export async function loadMissions(
       description: mission.description,
       ...(mission.githubRepoUrl ? { githubRepoUrl: mission.githubRepoUrl } : {}),
       ...(mission.compensation ? { compensation: mission.compensation } : {}),
+      ...(mission.workMode ? { workMode: mission.workMode } : {}),
+      ...(mission.city ? { city: mission.city } : {}),
+      ...(mission.workload ? { workload: mission.workload } : {}),
+      ...(mission.applyBy ? { applyBy: mission.applyBy.toISOString() } : {}),
       places: mission.places,
       acceptedCount: c.accepted,
       ...(mission.authorId === options.viewerId ? { applicationCount: c.total } : {}),
@@ -253,6 +257,8 @@ export async function loadApplications(
       : {}),
     createdAt: application.createdAt.toISOString(),
     ...(validation ? { validation: rowToValidation(validation) } : {}),
+    ...(application.leftAt ? { leftAt: application.leftAt.toISOString() } : {}),
+    ...(application.joinedByInvitation ? { joinedByInvitation: true as const } : {}),
   }));
 }
 

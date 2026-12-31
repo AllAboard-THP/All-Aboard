@@ -16,13 +16,18 @@ const NOTHING = {
   missionApplications: 0,
   missionDeliverables: 0,
   missionAnswers: 0,
+  missionAlerts: 0,
+  missionInvitations: 0,
+  messageRequests: 0,
+  connectionRequests: 0,
+  connectionAnswers: 0,
 };
 
 describe("sidebarBadgesFromCounts", () => {
   it("shows no dashboard badge when nothing is pending", () => {
     expect(
       sidebarBadgesFromCounts({ unreadMessages: 0, answeredHelpRequests: 0, ...NOTHING }),
-    ).toEqual({ messageCount: 0, feedCount: 0, dashboardCount: 0, projectCount: 0, missionCount: 0 });
+    ).toEqual({ messageCount: 0, feedCount: 0, dashboardCount: 0, projectCount: 0, missionCount: 0, missionAlertCount: 0, crewCount: 0 });
   });
 
   it("counts answered requests up to 2 and unread messages as 1, max 3", () => {
@@ -36,20 +41,27 @@ describe("sidebarBadgesFromCounts", () => {
         missionApplications: 2,
         missionDeliverables: 1,
         missionAnswers: 1,
+        missionAlerts: 3,
+        missionInvitations: 2,
+        messageRequests: 5,
+        connectionRequests: 2,
+        connectionAnswers: 1,
       }),
     ).toEqual({
       messageCount: 7,
       feedCount: 0,
       dashboardCount: 2,
       projectCount: 6,
-      missionCount: 4,
+      missionCount: 9,
+      missionAlertCount: 3,
+      crewCount: 3,
     });
     expect(
       sidebarBadgesFromCounts({ unreadMessages: 4, answeredHelpRequests: 12, ...NOTHING }),
-    ).toEqual({ messageCount: 4, feedCount: 0, dashboardCount: 3, projectCount: 0, missionCount: 0 });
+    ).toEqual({ messageCount: 4, feedCount: 0, dashboardCount: 3, projectCount: 0, missionCount: 0, missionAlertCount: 0, crewCount: 0 });
     expect(
       sidebarBadgesFromCounts({ unreadMessages: 0, answeredHelpRequests: 5, ...NOTHING }),
-    ).toEqual({ messageCount: 0, feedCount: 0, dashboardCount: 2, projectCount: 0, missionCount: 0 });
+    ).toEqual({ messageCount: 0, feedCount: 0, dashboardCount: 2, projectCount: 0, missionCount: 0, missionAlertCount: 0, crewCount: 0 });
   });
 });
 
@@ -77,6 +89,8 @@ describe("fetchSidebarBadgeCounts", () => {
       dashboardCount: 2,
       projectCount: 1,
       missionCount: 0,
+      missionAlertCount: 0,
+      crewCount: 0,
     });
     expect(fetchMeBadges).toHaveBeenCalledWith("token");
   });
@@ -93,6 +107,8 @@ describe("fetchSidebarBadgeCounts", () => {
       dashboardCount: 0,
       projectCount: 0,
       missionCount: 0,
+      missionAlertCount: 0,
+      crewCount: 0,
     });
   });
 });

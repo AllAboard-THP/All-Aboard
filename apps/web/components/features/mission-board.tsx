@@ -2,8 +2,10 @@
 
 import type {
   Mission,
+  MissionAnswerTimes,
   MissionApplication,
   MyMissionApplicationsResponse,
+  MyMissionInvitationsResponse,
   MyMissionsResponse,
 } from "@allaboard/types";
 import { useMutation } from "@tanstack/react-query";
@@ -29,16 +31,21 @@ import { Textarea } from "@allaboard/ui/components/textarea";
 import { typesetTitle } from "@allaboard/ui/lib/typeset";
 
 import { MissionAnswersSeen } from "@/components/features/mission-answers-seen";
+import { MissionEndDialog, type MissionEnding } from "@/components/features/mission-end-dialog";
+import { MissionInvitationAnswer } from "@/components/features/mission-invitation-answer";
 import { ApplicantProofs, countsMissions } from "@/components/features/mission-proofs";
 import { PushToggle } from "@/components/features/push-toggle";
+import { StartConversationButton } from "@/components/features/start-conversation-button";
 import { Link, useRouter } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { formatShortDateTime } from "@/lib/format-datetime";
+import { formatDate, formatShortDateTime } from "@/lib/format-datetime";
 import { certificationProofUrl } from "@/lib/intuition-proof";
 import { shownApplicationStatus } from "@/lib/mission-application-status";
+import { missionPlace } from "@/lib/mission-place";
 import { ApiRequestError, mapApiError } from "@/lib/map-api-error";
 import {
   decideApplication,
+  declinePendingApplications,
   deleteMission,
   updateApplication,
   updateMission,
@@ -66,6 +73,7 @@ function useAction<TArgs extends unknown[]>(fn: (...args: TArgs) => Promise<unkn
     run: (...args: TArgs) => mutation.mutate(args),
     pending: mutation.isPending,
     error,
+    reset: mutation.reset,
   };
 }
 
@@ -194,7 +202,8 @@ function ApplicantRow({
                 </>
               }
             >
-              <div className="flex flex-wrap items-center gap-2">
+              {/* One gap for all: the quiet ones must not shift when they wrap. */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {application.status === "pending" && !closed ?
                   <Button
                     size="sm"
@@ -221,6 +230,7 @@ function ApplicantRow({
                   <Button
                     size="sm"
                     variant="quiet"
+                    className="not-first:ml-0"
                     disabled={pending}
                     onClick={() => decide.run("rejected")}
                   >
@@ -241,12 +251,19 @@ function ApplicantRow({
                   <Button
                     size="sm"
                     variant="quiet"
+                    className="not-first:ml-0"
                     disabled={pending}
                     onClick={() => unvalidate.run()}
                   >
                     {t("withdrawValidation")}
                   </Button>
                 : null}
+                <StartConversationButton
+                  recipientId={application.applicant.id}
+                  recipientName={application.applicant.displayName}
+                  label={t("writeTo", { name: application.applicant.displayName })}
+                  quiet
+                />
               </div>
             </RowFooter>
 
@@ -294,10 +311,22 @@ function ApplicantRow({
           </>
         }
       >
+        {application.leftAt ?
+          <RowText data-testid="mission-applicant-left">
+            {t("left", {
+              name: application.applicant.displayName,
+              date: formatDate(application.leftAt, locale),
+            })}
+          </RowText>
+        : null}
         {application.proofs ?
           <ApplicantProofs proofs={application.proofs} folded={application.status !== "pending"} />
         : null}
-        <RowText className="mt-1 whitespace-pre-line">{application.message}</RowText>
+        {application.joinedByInvitation ?
+          <RowText className="mt-1 text-muted-foreground" data-testid="mission-joined">
+            {t("joinedByInvitation")}
+          </RowText>
+        : <RowText className="mt-1 whitespace-pre-line">{application.message}</RowText>}
         {application.validation?.comment ?
           <RowText className="mt-1">{t("commentQuote", { comment: application.validation.comment })}</RowText>
         : null}
@@ -309,20 +338,44 @@ function ApplicantRow({
 function AuthoredMissionCard({
   mission,
   applications,
+  canPost,
 }: {
   mission: Mission;
   applications: MissionApplication[];
+  /** Without the right to post, there is nothing to copy it into. */
+  canPost: boolean;
 }) {
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const setStatus = useAction((status: "open" | "in_progress" | "completed" | "cancelled") =>
+  const [ending, setEnding] = useState<MissionEnding>("cancel");
+  const [asking, setAsking] = useState(false);
+  const setStatus = useAction((status: "open" | "in_progress") =>
     updateMission(mission.id, { status }),
   );
-  const remove = useAction(() => deleteMission(mission.id));
+  const end = useAction(async (how: MissionEnding, declineWaiting: boolean) => {
+    // First: once the mission is over, they would only read that it is closed.
+    if (how === "decline" || declineWaiting) await declinePendingApplications(mission.id);
+    if (how === "delete") await deleteMission(mission.id);
+    else if (how !== "decline") {
+      await updateMission(mission.id, { status: how === "cancel" ? "cancelled" : "completed" });
+    }
+    setAsking(false);
+  });
+  function ask(how: MissionEnding) {
+    end.reset();
+    setEnding(how);
+    setAsking(true);
+  }
   const closed = mission.status === "completed" || mission.status === "cancelled";
-  const hasValidation = applications.some((a) => a.validation);
-  const error = setStatus.error ?? remove.error;
+  /** Someone's work would vanish with it: the mission can only be cancelled. */
+  const hasParticipant = applications.some((a) => a.status === "accepted" || a.validation);
+  const copyHref = `/missions/new?from=${mission.id}`;
+  const waiting = applications.filter((a) => a.status === "pending").length;
+  /** Someone was chosen, or nobody will be: the others can be told at once. */
+  const canDeclineOthers =
+    waiting > 1 &&
+    !mission.hidden &&
+    (mission.status === "completed" || (!closed && mission.acceptedCount > 0));
 
   return (
     <Panel
@@ -354,7 +407,15 @@ function AuthoredMissionCard({
         </RowMeta>
       }
       actions={
-        closed ? undefined : (
+        closed ?
+          canPost && !mission.hidden ?
+            <Button size="sm" variant="outline" asChild>
+              <Link href={copyHref} data-testid="mission-copy">
+                {t("copy")}
+              </Link>
+            </Button>
+          : undefined
+        : (
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" asChild>
               <Link href={`/missions/${mission.id}/edit`}>{tMissions("editCta")}</Link>
@@ -374,7 +435,8 @@ function AuthoredMissionCard({
               size="sm"
               variant="outline"
               disabled={setStatus.pending}
-              onClick={() => setStatus.run("completed")}
+              data-testid="mission-complete"
+              onClick={() => ask("complete")}
             >
               {t("complete")}
             </Button>
@@ -386,6 +448,8 @@ function AuthoredMissionCard({
         <PanelNote>{tMissions("moderation.hiddenNote")}</PanelNote>
       : mission.applicationsClosedReason === "ended" ?
         <PanelNote data-testid="mission-ended-note">{t("endedNote")}</PanelNote>
+      : mission.applicationsClosedReason === "deadline" ?
+        <PanelNote data-testid="mission-deadline-note">{t("deadlineNote")}</PanelNote>
       : null}
       {applications.length === 0 ?
         <PanelNote>{t("noApplicants")}</PanelNote>
@@ -399,55 +463,73 @@ function AuthoredMissionCard({
         <PanelNote className="text-meta">{tMissions("proofs.missionsNote")}</PanelNote>
       : null}
 
-      {!closed ?
-        <div className="inset-rule flex flex-wrap items-center gap-2 px-(--gutter) py-3">
-          {confirmDelete ?
-            <>
-              <span className="text-sm text-copy">{t("deleteConfirm")}</span>
-              <Button
-                size="sm"
-                variant="destructive"
-                disabled={remove.pending}
-                onClick={() => remove.run()}
-              >
-                {t("deleteYes")}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setConfirmDelete(false)}>
-                {t("cancel")}
-              </Button>
-            </>
-          : <>
-              {mission.status === "in_progress" ?
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  disabled={setStatus.pending}
-                  data-testid="mission-reopen"
-                  onClick={() => setStatus.run("open")}
-                >
-                  {t("reopen")}
-                </Button>
-              : null}
-              <Button
-                size="sm"
-                variant="quiet"
-                disabled={setStatus.pending}
-                onClick={() => setStatus.run("cancelled")}
-              >
-                {t("cancelMission")}
-              </Button>
-              {!hasValidation ?
-                <Button size="sm" variant="quietDanger" onClick={() => setConfirmDelete(true)}>
-                  {t("delete")}
-                </Button>
-              : null}
-            </>
-          }
+      {canDeclineOthers ?
+        <div className="inset-rule px-(--gutter) py-3">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-auto min-h-9 max-w-full py-2 text-left leading-snug whitespace-normal"
+            data-testid="mission-decline-others"
+            onClick={() => ask("decline")}
+          >
+            {t("declineOthers", { count: waiting })}
+          </Button>
         </div>
       : null}
-      {error ?
+      {!closed ?
+        <div className="inset-rule flex flex-wrap items-center gap-2 px-(--gutter) py-3">
+          {canPost && !mission.hidden ?
+            <Button size="sm" variant="quiet" asChild>
+              <Link href={copyHref} data-testid="mission-copy">
+                {t("copy")}
+              </Link>
+            </Button>
+          : null}
+          {mission.status === "in_progress" ?
+            <Button
+              size="sm"
+              variant="quiet"
+              disabled={setStatus.pending}
+              data-testid="mission-reopen"
+              onClick={() => setStatus.run("open")}
+            >
+              {t("reopen")}
+            </Button>
+          : null}
+          <Button
+            size="sm"
+            variant="quiet"
+            disabled={setStatus.pending}
+            data-testid="mission-cancel"
+            onClick={() => ask("cancel")}
+          >
+            {t("cancelMission")}
+          </Button>
+          {!hasParticipant ?
+            <Button
+              size="sm"
+              variant="quietDanger"
+              data-testid="mission-delete"
+              onClick={() => ask("delete")}
+            >
+              {t("delete")}
+            </Button>
+          : null}
+        </div>
+      : null}
+      <MissionEndDialog
+        ending={ending}
+        open={asking}
+        mission={mission}
+        applications={applications}
+        pending={end.pending}
+        error={end.error}
+        onClose={() => setAsking(false)}
+        onConfirm={(how, declineWaiting) => end.run(how, declineWaiting)}
+      />
+      {setStatus.error ?
         <div className="px-(--gutter) pb-5">
-          <ErrorLine message={error} />
+          <ErrorLine message={setStatus.error} />
         </div>
       : null}
     </Panel>
@@ -472,7 +554,19 @@ function MyApplicationRow({
   const canWithdraw =
     !application.validation &&
     (application.status === "pending" || application.status === "accepted");
-  const canDeliver = application.status === "accepted" && !application.validation;
+  const accepted = application.status === "accepted";
+  const canDeliver = accepted && !application.validation;
+  /** The badge alone would still read "Accepted". */
+  const endedNote =
+    application.validation || (!accepted && application.status !== "pending") ? null
+    : mission.status === "cancelled" ?
+      !accepted ? t("cancelledNote")
+      : t(application.deliverableUrl ? "cancelledDelivered" : "cancelledParticipant", {
+          author: mission.author.displayName,
+        })
+    : mission.status === "completed" && accepted ?
+      t("completedParticipant", { author: mission.author.displayName })
+    : null;
 
   return (
     <Row
@@ -502,10 +596,20 @@ function MyApplicationRow({
               size="sm"
               variant="quiet"
               disabled={withdraw.pending}
-              onClick={() => withdraw.run()}
+              onClick={() => {
+                if (!accepted || window.confirm(tMissions("leaveConfirm"))) withdraw.run();
+              }}
             >
-              {tMissions("withdrawApplication")}
+              {accepted ? tMissions("leaveMission") : tMissions("withdrawApplication")}
             </Button>
+          : null}
+          {accepted ?
+            <StartConversationButton
+              recipientId={mission.author.id}
+              recipientName={mission.author.displayName}
+              label={t("writeTo", { name: mission.author.displayName })}
+              quiet
+            />
           : null}
         </RowFooter>
       }
@@ -513,6 +617,7 @@ function MyApplicationRow({
       {application.validation?.comment ?
         <RowText>{t("commentQuote", { comment: application.validation.comment })}</RowText>
       : null}
+      {endedNote ? <RowText data-testid="my-application-ended">{endedNote}</RowText> : null}
       {canDeliver ?
         <form
           className="mt-3.5 flex max-w-[38rem] flex-wrap items-center gap-2"
@@ -539,9 +644,28 @@ function MyApplicationRow({
   );
 }
 
+/** For the author alone: whether applicants read their answer time, and what is missing. */
+function AnswerTimesNote({ answers }: { answers: MissionAnswerTimes }) {
+  const t = useTranslations("missions.board.answers");
+  const { received, answered, days = 0, shown, toAnswer } = answers;
+  if (received === 0) return null;
+  return (
+    <p className="m-0 max-w-[38rem] text-sm text-copy" data-testid="mission-answer-times">
+      {shown ? t("shown", { count: days })
+      : received < 5 ? t("few", { count: received })
+      : toAnswer ? t("missing", { answered, received, count: toAnswer })
+      : t("slow", { count: days })}
+    </p>
+  );
+}
+
 type Props = {
   authored: MyMissionsResponse["items"] | null;
+  /** Absent for a moment when the API is older than the site. */
+  answers?: MissionAnswerTimes;
   applications: MyMissionApplicationsResponse["items"] | null;
+  /** The ones the viewer can still accept (slice 11). */
+  invitations?: MyMissionInvitationsResponse["items"];
   canPost: boolean;
 };
 
@@ -559,7 +683,13 @@ function useSteadyOrder(entries: Props["authored"]): Props["authored"] {
   return [...entries].sort((a, b) => place(a) - place(b));
 }
 
-export function MissionBoard({ authored: latest, applications, canPost }: Props) {
+export function MissionBoard({
+  authored: latest,
+  answers,
+  applications,
+  invitations = [],
+  canPost,
+}: Props) {
   const authored = useSteadyOrder(latest);
   const t = useTranslations("missions.board");
   const tMissions = useTranslations("missions");
@@ -591,9 +721,43 @@ export function MissionBoard({ authored: latest, applications, canPost }: Props)
         }
       />
 
+      {invitations.length > 0 ?
+        <Panel title={t("invitationsTitle")} data-testid="mission-invitations">
+          <Rows bare>
+            {invitations.map(({ mission }) => {
+              const place = missionPlace(tMissions, mission);
+              return (
+                <li key={mission.id}>
+                  <Row
+                    data-testid="mission-invitation-row"
+                    node={<Node />}
+                    head={
+                      <RowTitle as="h3">
+                        <Link href={`/missions/${mission.id}`}>{typesetTitle(mission.title)}</Link>
+                      </RowTitle>
+                    }
+                    footer={
+                      <div className="flex flex-col gap-3">
+                        <RowMeta className="facts gap-x-0">
+                          <span>{tMissions(`kind.${mission.kind}`)}</span>
+                          <span>{t("by", { author: mission.author.displayName })}</span>
+                          {place ? <span>{place}</span> : null}
+                        </RowMeta>
+                        <MissionInvitationAnswer missionId={mission.id} />
+                      </div>
+                    }
+                  />
+                </li>
+              );
+            })}
+          </Rows>
+        </Panel>
+      : null}
+
       {canPost || (authored && authored.length > 0) ?
         <section aria-labelledby="board-authored" className="flex flex-col gap-4">
           <SectionHeader id="board-authored" title={t("authoredTitle")} />
+          {answers ? <AnswerTimesNote answers={answers} /> : null}
           {authored === null ?
             <ErrorLine message={t("loadError")} />
           : authored.length === 0 ?
@@ -603,6 +767,7 @@ export function MissionBoard({ authored: latest, applications, canPost }: Props)
                 key={entry.mission.id}
                 mission={entry.mission}
                 applications={entry.applications}
+                canPost={canPost}
               />
             ))
           }

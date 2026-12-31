@@ -5,13 +5,15 @@ import {
 } from "@/lib/api-server";
 import { getAccessToken, missingTokenResponse, relayAuthenticatedFetch } from "@/lib/bff-relay";
 
-export async function GET() {
+export async function GET(request: Request) {
   const token = await getAccessToken();
   if (!token) {
     return missingTokenResponse();
   }
 
-  const url = `${getApiBaseUrl()}/conversations`;
+  // `requests=ignored`: the message requests the viewer set aside.
+  const ignored = new URL(request.url).searchParams.get("requests") === "ignored";
+  const url = `${getApiBaseUrl()}/conversations${ignored ? "?requests=ignored" : ""}`;
   try {
     const res = await fetch(url, {
       headers: { authorization: `Bearer ${token}` },

@@ -55,6 +55,7 @@ function useStudentDashboardLabels(): StudentDashboardLabels {
       missions: t("sidebar.missions"),
       projects: t("sidebar.projects"),
       messages: t("sidebar.messages"),
+      crew: t("sidebar.crew"),
       mentor: t("sidebar.mentor"),
       profile: t("sidebar.profile"),
       adminOverview: t("sidebar.adminOverview"),

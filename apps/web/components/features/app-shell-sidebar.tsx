@@ -48,6 +48,7 @@ function useSidebarLabelMap(): AppSidebarLabelMap {
       missions: t("missions"),
       projects: t("projects"),
       messages: t("messages"),
+      crew: t("crew"),
       mentor: t("mentor"),
       profile: t("profile"),
       admin: t("adminOverview"),
@@ -126,6 +127,7 @@ export function AppShellSidebarContent({
   dashboardCount = 0,
   projectCount = 0,
   missionCount = 0,
+  crewCount = 0,
   showMentorDot = false,
   isMentor = false,
   isAdmin = false,
@@ -137,6 +139,7 @@ export function AppShellSidebarContent({
   dashboardCount?: number;
   projectCount?: number;
   missionCount?: number;
+  crewCount?: number;
   showMentorDot?: boolean;
   isMentor?: boolean;
   isAdmin?: boolean;
@@ -171,8 +174,9 @@ export function AppShellSidebarContent({
     if (messageCount > 0) next.messages = messageCount;
     if (projectCount > 0) next.projects = projectCount;
     if (missionCount > 0) next.missions = missionCount;
+    if (crewCount > 0) next.crew = crewCount;
     return next;
-  }, [dashboardCount, feedCount, messageCount, missionCount, projectCount]);
+  }, [crewCount, dashboardCount, feedCount, messageCount, missionCount, projectCount]);
 
   const contextPanelLabels = useMemo(
     () => buildSidebarContextPanelLabels(resolved.activeId, contextSource),

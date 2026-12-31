@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.48.0
+  version: 0.61.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -54,6 +54,8 @@ tags:
     description: Ressources pédagogiques (workflow modération)
   - name: subject-requests
     description: Demandes de nouvelles matières
+  - name: connections
+    description: Connections between members (their crew)
   - name: conversations
     description: Messagerie directe (inbox, messages, lecture)
   - name: admin
@@ -89,7 +91,7 @@ paths:
             type: string
             enum: [all, requests, projects]
             default: requests
-          description: "Ce que liste le fil. Avec `subject` ou `tag`, toujours les demandes seules"
+          description: "Ce que liste le fil. Avec `subject`, `tag` ou `state`, toujours les demandes seules"
         - name: subject
           in: query
           schema:
@@ -100,11 +102,19 @@ paths:
           schema:
             type: string
           description: Filtre tag (normalisé lowercase)
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum: [open, unanswered, urgent, resolved]
+          description: >
+            État des demandes. `unanswered` et `urgent` ne gardent que les demandes ouvertes.
+            Avec `state`, toujours les demandes seules. Une autre valeur est ignorée.
         - name: q
           in: query
           schema:
             type: string
-          description: Recherche titre/corps (ILIKE). Pour les projets, titre et résumé
+          description: Recherche titre, corps et tags. Pour les projets, titre et résumé
         - name: page
           in: query
           schema:
@@ -778,6 +788,77 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /users:
+    get:
+      operationId: searchMembers
+      tags: [users]
+      summary: Find a member by name, by skill, or both
+      description: >
+        By name: each word starts a word of the name, in any order. Accents,
+        capitals, hyphens and apostrophes do not count. 24 results and no
+        second page. By skill: the members whose profile already shows
+        evidence for it, that is a +1, a +1 on a project, or a validated
+        mission that asked for it. Pages of 24, 200 members at most. The
+        viewer's crew comes first, then the people they share something with,
+        then the others: by name when there is one, otherwise in an order that
+        changes every day. Never by number of +1s. Only the members who agreed
+        to appear (`searchable`), and the viewer's crew. A hidden, blocked or
+        unknown name gives the same empty answer.
+        Spec: Docs/product/member-search.md.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          description: >
+            Two letters or digits at least; 100 characters are read. Required
+            without `skill`
+          schema:
+            type: string
+        - name: skill
+          in: query
+          description: Slug of an active skill (`GET /skills`)
+          schema:
+            type: string
+        - name: page
+          in: query
+          description: Only with `skill`
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: The members found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSearchResponse"
+        "400":
+          description: >
+            `search_too_short`: no skill and no name, or a name of one letter.
+            `invalid_query`: a wrong page, or a page without a skill
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`skill_not_found`, or `user_not_found`: the account of the session is gone"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`: 30 searches a minute, 200 in 24 hours"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /users/{id}:
     get:
       operationId: getUserById
@@ -1284,6 +1365,18 @@ paths:
       summary: Accepter les CGU (timestamp)
       security:
         - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                searchable:
+                  type: boolean
+                  description: >
+                    `true` when the form said that members can find them by
+                    name or skill. An answer already given stays.
       responses:
         "200":
           description: CGU acceptées
@@ -1291,6 +1384,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AcceptLegalResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Non authentifié
           content:
@@ -1577,6 +1676,94 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /help-requests/{id}/helpful-response:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: putHelpfulResponse
+      tags: [help-requests]
+      summary: Dire quelle réponse a aidé (auteur de la demande)
+      description: >
+        Une seule réponse par demande ; en choisir une autre la remplace. Passe la
+        demande à `resolved`. Refaire le même choix ne change rien.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [responseId]
+              properties:
+                responseId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Demande résolue, réponse retenue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateHelpRequestResponse"
+        "400":
+          description: "`invalid_body`, ou `own_response` (sa propre réponse)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Non auteur de la demande, admins compris
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`not_found` (demande absente ou supprimée), `response_not_found` (absente, d'une autre demande ou en modération)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteHelpfulResponse
+      tags: [help-requests]
+      summary: Ne plus retenir de réponse (auteur de la demande)
+      description: La demande reste résolue. `PATCH` avec `status=open` la rouvre et retire aussi la réponse retenue.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Plus de réponse retenue
+        "401":
+          description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Non auteur de la demande, admins compris
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Demande absente ou supprimée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /help-requests/{id}/responses:
     post:
       operationId: createHelpRequestResponse
@@ -1797,6 +1984,51 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /me/help-suggestions:
+    get:
+      operationId: getMyHelpSuggestions
+      tags: [me]
+      summary: Demandes ouvertes proches des compétences du membre
+      description: >
+        Calculé à chaque lecture depuis ce que l'app sait déjà : +1 reçus, compétences de ses projets,
+        compétences suivies pour les missions, matières de mentor. D'abord les demandes sans réponse,
+        puis les urgentes, puis les plus récentes.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 15
+      responses:
+        "200":
+          description: Suggestions paginées
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpSuggestionsResponse"
+        "401":
+          description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Base de données indisponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /me/help-requests:
     get:
       operationId: getMyHelpRequests
@@ -1824,8 +2056,9 @@ paths:
       tags: [me]
       summary: Compteurs de la barre latérale (JWT)
       description: >-
-        Messages non lus, demandes d'aide ayant reçu une réponse et invitations
-        à contribuer, calculés par des requêtes COUNT, sans charger les listes.
+        Messages non lus, demandes de message en attente, demandes d'aide ayant
+        reçu une réponse et invitations à contribuer, calculés par des requêtes
+        COUNT, sans charger les listes.
       security:
         - bearerAuth: []
       responses:
@@ -2382,8 +2615,19 @@ paths:
       operationId: listConversations
       tags: [conversations]
       summary: Boîte de réception (conversations récentes)
+      description: >
+        Accepted conversations, and the message requests that wait for the
+        viewer (`requestState: pending`). Requests they ignored are only listed
+        with `requests=ignored`. Spec: Docs/product/connections.md.
       security:
         - bearerAuth: []
+      parameters:
+        - name: requests
+          in: query
+          description: "`ignored`: only the message requests the viewer set aside"
+          schema:
+            type: string
+            enum: [ignored]
       responses:
         "200":
           description: Liste inbox
@@ -2447,7 +2691,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: "`blocked` (#241): no new conversation while a block holds (an existing one is still returned)"
+          description: >
+            `blocked` (#241): no new conversation while a block holds.
+            `contact_not_allowed`: the recipient's `contactPolicy` refuses a first
+            message from the viewer. An existing conversation is still returned
           content:
             application/json:
               schema:
@@ -2732,7 +2979,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/CreateMessageResponse"
         "400":
-          description: "Corps invalide, ou `invalid_reply_to` (#241) : le message cité n'est pas dans cette conversation"
+          description: >
+            Corps invalide, ou `invalid_reply_to` (#241) : le message cité n'est
+            pas dans cette conversation. For a message request: `request_text_only`
+            (attachment), `request_too_long` (more than 500 characters)
           content:
             application/json:
               schema:
@@ -2750,13 +3000,102 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
-          description: "`forbidden` (non participant) ou `blocked` (#241) : un blocage existe entre les participants"
+          description: >
+            `forbidden` (non participant) ou `blocked` (#241) : un blocage existe
+            entre les participants. `request_pending`: the viewer's message request
+            waits for an answer, one message is allowed. `contact_not_allowed`: the
+            recipient's `contactPolicy` refuses a first message from the viewer
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: "`conversation_not_found`: the id is not a UUID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`: 10 message requests in 24 hours"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Base indisponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /conversations/{id}/request:
+    patch:
+      operationId: updateConversationRequest
+      tags: [conversations]
+      summary: Accept a message request, or set it aside
+      description: >
+        For its recipient. Accepting moves the conversation to the inbox and
+        pushes `conversation.request_accepted` on the conversation WebSocket.
+        Ignoring tells the sender nothing; an ignored request can still be
+        accepted. Replying accepts too. Spec: Docs/product/connections.md.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [accepted, ignored]
+      responses:
+        "200":
+          description: The new state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [requestState]
+                properties:
+                  requestState:
+                    $ref: "#/components/schemas/ConversationRequestState"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: JWT absent ou invalide
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`forbidden`: not a participant. `blocked`: accepting while a block holds"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`conversation_not_found`: the id is not a UUID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`request_not_pending`: nothing to accept or to ignore"
           content:
             application/json:
               schema:
@@ -3563,6 +3902,477 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /me/blocks:
+    get:
+      operationId: listMyBlocks
+      tags: [conversations]
+      summary: Members the viewer blocked, newest first
+      description: "Spec: Docs/product/connections.md (slice 2)."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Blocked members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyBlocksResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`: the account of the token no longer exists"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/connections:
+    get:
+      operationId: listMyConnections
+      tags: [connections]
+      summary: The viewer's crew, or the connection requests they received or sent
+      description: >
+        24 per page. `accepted`: newest first. `incoming`: requests to answer,
+        those with something in common first. `outgoing`: requests sent, without
+        an answer for up to 60 days. Spec: Docs/product/connections.md (slice 3).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum: [accepted, incoming, outgoing]
+            default: accepted
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyConnectionsResponse"
+        "400":
+          description: "`invalid_state`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /me/connections/seen:
+    post:
+      operationId: markConnectionAnswersSeen
+      tags: [connections]
+      summary: The viewer saw who accepted their requests
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Taken off `connectionAnswers` in `GET /me/badges`
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /users/{id}/connection:
+    get:
+      operationId: getUserConnection
+      tags: [connections]
+      summary: Where the viewer and a member stand
+      description: >
+        A request of the viewer reads `outgoing` whether it is unopened or
+        ignored. Nothing tells its author which.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: State of the pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionResponse"
+        "400":
+          description: "`self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: requestConnection
+      tags: [connections]
+      summary: Ask a member to connect
+      description: >
+        When that member had already asked the viewer, even if the viewer ignored
+        it, both are connected at once (**200**).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConnectionBody"
+      responses:
+        "200":
+          description: "Crossed requests: connected"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionResponse"
+        "201":
+          description: Request sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionResponse"
+        "400":
+          description: "`invalid_body`, `self_connection`, or `note_required`: nothing in common and a note under 20 characters"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "`blocked`, or `contact_not_allowed` (the setting of that member)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`already_connected`, `already_requested`, or `request_too_soon`: less than 30 days after the last request, or two in a row without an acceptance"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "`content_rejected`: moderation of the note"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`: 20 requests in 24 hours"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      operationId: answerConnectionRequest
+      tags: [connections]
+      summary: Accept or ignore the request of a member
+      description: >
+        For its recipient. Accepting also accepts a message request between the
+        two, and turns the note into the first message. An ignored request can
+        still be accepted until it expires, 30 days after it was sent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateConnectionBody"
+      responses:
+        "200":
+          description: New state of the pair
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionResponse"
+        "400":
+          description: "`invalid_body` or `self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`request_not_pending`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    delete:
+      operationId: endConnection
+      tags: [connections]
+      summary: Take a request back, or remove a connection
+      description: Removing a connection takes effect for both. The other member is not told.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Done
+        "400":
+          description: "`self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`, or `connection_not_found`: not connected, and no request of the viewer"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /users/{id}/connections:
+    get:
+      operationId: listUserConnections
+      tags: [connections]
+      summary: The crew of a member, for someone in it
+      description: >
+        24 per page, newest first. Only when that member's
+        `connectionsVisibility` is `connections`. The people who keep theirs
+        private are left out, and nothing says so. The viewer is left out too,
+        and anyone with a block between them. The viewer's own crew is on
+        `GET /me/connections`. Spec: Docs/product/connections.md (slice 4).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserConnectionsResponse"
+        "400":
+          description: "`self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`: not in that crew, or it is private"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /users/{id}/connection/reports:
+    post:
+      operationId: reportConnectionRequest
+      tags: [connections]
+      summary: Report the connection request of a member
+      description: >
+        For its recipient, while it can be answered. Handled with the chat
+        reports. The report keeps the note as it was. `block: true` also blocks
+        its author.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The other member
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConnectionReportBody"
+      responses:
+        "201":
+          description: Report recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateChatReportResponse"
+        "400":
+          description: "`invalid_body` or `self_connection`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`request_not_pending`, or `already_reported` (an open report by the viewer)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /users/{id}/contact:
+    get:
+      operationId: getUserContact
+      tags: [conversations]
+      summary: What the viewer can do from a member's profile
+      description: >
+        Whether they can write to this member, and where to report them. Nothing
+        here tells that the member opened a conversation without writing, or
+        what they did with a request of the viewer. Spec:
+        Docs/product/connections.md (slice 2).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Contact state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserContactResponse"
+        "400":
+          description: "`cannot_message_self`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`user_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /users/{id}/block:
     post:
       operationId: blockUser
@@ -3650,7 +4460,9 @@ paths:
         `conversation.read` (a participant's read marker, for "Seen") and
         `conversation.typing`. The client may send `{"type":"typing"}`: it is
         relayed to the other participant at most every 3 s, never stored, and
-        dropped while a block holds; other frames are ignored.
+        dropped while a block holds or a message request waits; other frames are
+        ignored. Since 0.49.0: `conversation.request_accepted`
+        (`{ type, conversationId }`), when the recipient accepts a request.
         Clients ignore unknown `type` values.
         Fermeture : `4401` non authentifié, `4403` non participant, `4503` base indisponible.
         Since 0.30.0: `1011` `internal_error` on an unexpected error, with the details in the server log only.
@@ -3743,6 +4555,7 @@ paths:
         reported message for both participants, as its author would, and
         pushes `message.deleted`. Closing the report releases its media
         evidence: the cleanup job removes it once no message references it.
+        For a connection request, `deleteMessage` erases its note.
       security:
         - bearerAuth: []
       parameters:
@@ -4463,6 +5276,12 @@ paths:
           description: Slug ou id d'une compétence du catalogue
           schema:
             type: string
+        - name: where
+          in: query
+          description: Fully remote missions only. Hybrid ones are left out (slice 9)
+          schema:
+            type: string
+            enum: [remote]
       responses:
         "200":
           description: Missions, plus récentes d'abord
@@ -4527,6 +5346,46 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /missions/alert-reach:
+    get:
+      operationId: getMissionAlertReach
+      tags: [missions]
+      summary: How many members a mission with these skills would reach (mentors)
+      parameters:
+        - name: skillIds
+          in: query
+          description: Up to 10 ids, separated by commas
+          schema:
+            type: string
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Members with an alert on one of the skills, each one once, without the viewer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: integer
+                    minimum: 5
+                    description: Left out below 5
+        "400":
+          description: "`invalid_query`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`mentor_only`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /missions/{id}:
     parameters:
       - $ref: "#/components/parameters/MissionId"
@@ -4557,6 +5416,8 @@ paths:
         Refusé si la mission est `completed` ou `cancelled` (`mission_closed`).
         `places` ne peut pas descendre sous le nombre de candidats acceptés (`places_below_accepted`).
         `skillIds` remplace la liste des compétences.
+        Passer à `completed` ou `cancelled` est définitif, et prévient (push et compteur) les candidatures
+        en attente et les participants sans validation.
       security:
         - bearerAuth: []
       requestBody:
@@ -4599,8 +5460,10 @@ paths:
     delete:
       operationId: deleteMission
       tags: [missions]
-      summary: Supprimer une mission (auteur, sans aucune validation)
-      description: Une mission qui a au moins une certification d'expérience ne peut qu'être annulée (ADR 0010 §6).
+      summary: Supprimer une mission (auteur, sans participant ni validation)
+      description: |
+        Une mission qui a au moins une certification d'expérience (ADR 0010 §6), ou un participant accepté,
+        ne peut qu'être annulée.
       security:
         - bearerAuth: []
       responses:
@@ -4617,7 +5480,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_has_certifications`"
+          description: "`mission_has_certifications` ou `mission_has_participants`"
           content:
             application/json:
               schema:
@@ -4665,7 +5528,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: "`mission_not_open`, `mission_full`, `mission_ended` ou `already_applied`"
+          description: "`mission_not_open`, `mission_full`, `mission_ended`, `mission_deadline_passed`, `already_applied` ou `invitation_pending`"
           content:
             application/json:
               schema:
@@ -4684,6 +5547,9 @@ paths:
       operationId: withdrawMissionApplication
       tags: [missions]
       summary: Retirer sa candidature
+      description: |
+        Un participant déjà accepté quitte la mission : sa place se libère, l'auteur est prévenu si la mission
+        est encore en cours, et la candidature reste sur son board avec `leftAt`.
       security:
         - bearerAuth: []
       responses:
@@ -4699,6 +5565,183 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /missions/{id}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+    get:
+      operationId: listMissionInvitations
+      tags: [missions]
+      summary: Invitations of a mission, and people the author can invite (author, admin, slice 11)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Private. `candidates` is empty for an admin, and when nobody can join
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MissionInvitationsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      operationId: inviteToMission
+      tags: [missions]
+      summary: Invite someone who took part in another mission of the author
+      description: No text, so nothing to moderate. 20 per author in 24 hours. The person gets a push.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId:
+                  type: string
+                  format: uuid
+      responses:
+        "204":
+          description: Invited
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`, `blocked`, `not_a_past_participant`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`person_already_applied`, `already_invited`, `mission_invitation_declined`, `mission_full`, `mission_ended`, `mission_closed`, `mission_hidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /missions/{id}/invitations/mine:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+    patch:
+      operationId: answerMissionInvitation
+      tags: [missions]
+      summary: The invited person joins, or says no
+      description: Accepting makes them a participant at once, without an application. Saying no is for good on this mission.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [accepted, declined]
+      responses:
+        "204":
+          description: Answered
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`invitation_not_pending`, `mission_full`, `mission_ended`, `mission_closed`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /missions/{id}/invitations/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: cancelMissionInvitation
+      tags: [missions]
+      summary: Take a pending invitation back (author)
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Cancelled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "`invitation_not_pending`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /missions/{id}/applications/decline-pending:
+    parameters:
+      - $ref: "#/components/parameters/MissionId"
+    post:
+      operationId: declinePendingMissionApplications
+      tags: [missions]
+      summary: Tell everyone who still waits that they were not selected (author, slice 10)
+      description: The same answer as one by one, with the same push. Each one can still be accepted afterwards.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Applications answered. 0 when nobody waited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [declined]
+                properties:
+                  declined:
+                    type: integer
+                    minimum: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "`forbidden` — not the author"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /missions/{id}/applications/{applicationId}:
     parameters:
@@ -4909,7 +5952,7 @@ paths:
     get:
       operationId: listMyMissions
       tags: [missions]
-      summary: Board du dashboard — mes missions et leurs candidatures (hors retirées)
+      summary: Board du dashboard — mes missions et leurs candidatures (hors retirées, sauf participants partis)
       security:
         - bearerAuth: []
       responses:
@@ -4919,6 +5962,113 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MyMissionsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/mission-alerts:
+    get:
+      operationId: listMyMissionAlerts
+      tags: [missions]
+      summary: Skills the viewer has an alert for (slice 8)
+      description: Private. No route says who has an alert.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active skills, by label
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/mission-alerts/{skillId}:
+    parameters:
+      - name: skillId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: turnMissionAlertOn
+      tags: [missions]
+      summary: Alert the viewer about new missions with this skill
+      description: |
+        Doing it twice changes nothing. When a mission with the skill is published, the viewer gets a push,
+        three of them at most in 24 hours, and `missionAlerts` counts it.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: On
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`skill_not_found` — unknown or retired"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: turnMissionAlertOff
+      tags: [missions]
+      summary: Stop alerting the viewer about this skill
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Off
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`skill_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /me/mission-alerts/seen:
+    post:
+      operationId: markMissionAlertsSeen
+      tags: [missions]
+      summary: The viewer opened the list of missions
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Nothing is new any more
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /me/mission-invitations:
+    get:
+      operationId: listMyMissionInvitations
+      tags: [missions]
+      summary: Invitations the viewer can still accept (slice 11)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Latest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [mission, invitedAt]
+                      properties:
+                        mission:
+                          $ref: "#/components/schemas/Mission"
+                        invitedAt:
+                          type: string
+                          format: date-time
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -4951,6 +6101,36 @@ paths:
           description: Réponses lues
         "401":
           $ref: "#/components/responses/Unauthorized"
+
+  /users/{id}/missions:
+    get:
+      operationId: listUserMissions
+      tags: [missions]
+      summary: Missions a member posted, and what they have done (public, slice 10)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The record, and the 5 latest missions without the cancelled and hidden ones
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [record, items]
+                properties:
+                  record:
+                    $ref: "#/components/schemas/MissionAuthorRecord"
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Mission"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /users/{id}/experiences:
     get:
@@ -6699,6 +7879,43 @@ components:
           description: |
             True si modération requise (regex/denylist + second avis Claude via agent).
             Masque l'entrée du fil public tant qu'un admin n'a pas approuvé.
+        helpful:
+          type: boolean
+          const: true
+          description: L'auteur de la demande dit que cette réponse l'a aidé. Une seule par demande.
+
+    HelpSuggestionsResponse:
+      type: object
+      required: [items, pagination, topics]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [request, topics]
+            properties:
+              request:
+                $ref: "#/components/schemas/HelpRequest"
+              topics:
+                type: array
+                items:
+                  type: string
+                description: Compétences et matières du membre auxquelles la demande correspond
+        pagination:
+          type: object
+          required: [page, limit, total]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+        topics:
+          type: array
+          items:
+            type: string
+          description: Tout ce qui a été regardé. Vide quand rien n'est encore connu du membre
 
     FeedResponse:
       type: object
@@ -7212,10 +8429,28 @@ components:
         - missionApplications
         - missionDeliverables
         - missionAnswers
+        - missionAlerts
+        - missionInvitations
+        - messageRequests
+        - connectionRequests
+        - connectionAnswers
       properties:
         unreadMessages:
           type: integer
           minimum: 0
+          description: In the inbox. Message requests are not counted
+        messageRequests:
+          type: integer
+          minimum: 0
+          description: Message requests the viewer has neither accepted nor ignored
+        connectionRequests:
+          type: integer
+          minimum: 0
+          description: Connection requests the viewer has neither accepted nor ignored
+        connectionAnswers:
+          type: integer
+          minimum: 0
+          description: Requests of the viewer accepted since they last called `POST /me/connections/seen`
         answeredHelpRequests:
           type: integer
           minimum: 0
@@ -7242,7 +8477,15 @@ components:
         missionAnswers:
           type: integer
           minimum: 0
-          description: Answers and validations on the viewer's applications to missions, not seen yet
+          description: Answers, validations and ended missions on the viewer's applications, not seen yet
+        missionInvitations:
+          type: integer
+          minimum: 0
+          description: Missions the viewer is invited to, and can still join
+        missionAlerts:
+          type: integer
+          minimum: 0
+          description: New missions that match an alert of the viewer, since `POST /me/mission-alerts/seen`
 
     LoginBody:
       type: object
@@ -7294,6 +8537,11 @@ components:
         acceptCgu:
           type: boolean
           const: true
+        searchable:
+          type: boolean
+          description: >
+            `true` when the form said that members can find them. Left
+            out: the app asks later, and they are not found until they answer
 
     PasskeyRegisterOptionsResponse:
       type: object
@@ -7650,11 +8898,21 @@ components:
           format: date-time
         notifyOnComment:
           type: boolean
+          description: Notifications push de l'entraide (réponses à ses demandes, réponses qui ont aidé)
         notifyOnMessage:
           type: boolean
         notifyOnMission:
           type: boolean
           description: Notifications push des missions (tranche 6)
+        contactPolicy:
+          $ref: "#/components/schemas/ContactPolicy"
+        connectionsVisibility:
+          $ref: "#/components/schemas/ConnectionsVisibility"
+        searchable:
+          type: [boolean, "null"]
+          description: >
+            Whether other members find them by name or skill. Null: not asked
+            yet, and not found
         certificationTags:
           type: array
           items:
@@ -7687,6 +8945,11 @@ components:
         acceptCgu:
           type: boolean
           const: true
+        searchable:
+          type: boolean
+          description: >
+            `true` when the form said that members can find them. Left
+            out: the app asks later, and they are not found until they answer
 
     RegisterResponse:
       type: object
@@ -7738,11 +9001,21 @@ components:
           format: date-time
         notifyOnComment:
           type: boolean
+          description: Notifications push de l'entraide (réponses à ses demandes, réponses qui ont aidé)
         notifyOnMessage:
           type: boolean
         notifyOnMission:
           type: boolean
           description: Notifications push des missions (tranche 6)
+        contactPolicy:
+          $ref: "#/components/schemas/ContactPolicy"
+        connectionsVisibility:
+          $ref: "#/components/schemas/ConnectionsVisibility"
+        searchable:
+          type: [boolean, "null"]
+          description: >
+            Whether other members find them by name or skill. Null: not asked
+            yet, and not found
         certificationTags:
           type: array
           items:
@@ -7757,6 +9030,78 @@ components:
         updatedAt:
           type: string
           format: date-time
+
+    ContactPolicy:
+      type: string
+      enum: [everyone, shared_context, nobody]
+      description: >
+        Who can contact the member first. People the member has dealt with always
+        can. `shared_context`: a project, a mission or a help request in common.
+        Private: not in the public profile
+
+    ConnectionsVisibility:
+      type: string
+      enum: [only_me, connections]
+      description: >
+        Who sees the member's crew. `connections`: the members of that crew, who
+        only see the people who show theirs too. Private: not in the public
+        profile
+
+    MemberSearchResult:
+      type: object
+      required: [member, connection]
+      properties:
+        member:
+          $ref: "#/components/schemas/ConnectionMember"
+        connection:
+          type: string
+          enum: [none, outgoing, incoming, connected]
+          description: >
+            `outgoing`: the viewer asked, even when the request was ignored. A
+            request the viewer ignored reads `none`
+        context:
+          $ref: "#/components/schemas/SharedContext"
+
+    MemberSearchResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberSearchResult"
+        pagination:
+          type: object
+          required: [page, limit, hasMore]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            hasMore:
+              type: boolean
+              description: >
+                More members match. Without a skill there is no next page: ask
+                for a more precise name
+
+    UserConnectionsResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ConnectionMember"
+        pagination:
+          type: object
+          required: [page, limit, hasMore]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            hasMore:
+              type: boolean
 
     UpdateUserMeBody:
       type: object
@@ -7777,11 +9122,19 @@ components:
           nullable: true
         notifyOnComment:
           type: boolean
+          description: Notifications push de l'entraide (réponses à ses demandes, réponses qui ont aidé)
         notifyOnMessage:
           type: boolean
         notifyOnMission:
           type: boolean
           description: Notifications push des missions (tranche 6)
+        contactPolicy:
+          $ref: "#/components/schemas/ContactPolicy"
+        connectionsVisibility:
+          $ref: "#/components/schemas/ConnectionsVisibility"
+        searchable:
+          type: boolean
+          description: Whether other members find them by name or skill
         subjectIds:
           type: array
           items:
@@ -7972,6 +9325,33 @@ components:
           items:
             $ref: "#/components/schemas/ChatMessageReaction"
 
+    ConversationRequestState:
+      type: string
+      enum: [accepted, pending, ignored]
+      description: >
+        The viewer's answer to a conversation someone else started. The sender
+        always reads `accepted`, and never learns that a request was read or ignored
+
+    SharedContext:
+      type: object
+      description: >
+        The most telling thing two members share, computed on read: on a message
+        request for its recipient, on a connection for both
+      required: [kind, id, title]
+      properties:
+        kind:
+          type: string
+          enum: [project, mission, help]
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        answeredBy:
+          type: string
+          enum: [me, them]
+          description: "`help` only: who answered the other's help request"
+
     ConversationInboxItem:
       type: object
       required: [id, updatedAt, otherParticipant, unreadCount]
@@ -7996,7 +9376,18 @@ components:
           description: "#241. The viewer blocked the other participant"
         canSend:
           type: boolean
-          description: "#241. False while a block holds in either direction"
+          description: "#241. False while a block holds in either direction, or while the viewer's request waits (see `sendBlocker`)"
+        requestState:
+          $ref: "#/components/schemas/ConversationRequestState"
+        context:
+          $ref: "#/components/schemas/SharedContext"
+        sendBlocker:
+          type: string
+          enum: [blocked, request_pending]
+          description: Why `canSend` is false. The other member's contact setting is only read by `GET /conversations/{id}/messages`
+        nextMessageIsRequest:
+          type: boolean
+          description: "The viewer's next message waits as a request: text only, 500 characters at most"
 
     ConversationsListResponse:
       type: object
@@ -8060,7 +9451,18 @@ components:
           description: "#241. The viewer blocked the other participant"
         canSend:
           type: boolean
-          description: "#241. False while a block holds in either direction"
+          description: "#241. False while a block holds in either direction, or while the viewer's request waits (see `sendBlocker`)"
+        requestState:
+          $ref: "#/components/schemas/ConversationRequestState"
+        context:
+          $ref: "#/components/schemas/SharedContext"
+        sendBlocker:
+          type: string
+          enum: [blocked, request_pending, contact_not_allowed]
+          description: Why `canSend` is false
+        nextMessageIsRequest:
+          type: boolean
+          description: "The viewer's next message waits as a request: text only, 500 characters at most"
         peerLastReadAt:
           type: string
           format: date-time
@@ -8551,6 +9953,185 @@ components:
         blocked:
           type: boolean
 
+    ConnectionMember:
+      type: object
+      required: [id, displayName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+        headline:
+          type: string
+
+    MemberConnection:
+      type: object
+      required: [member, since]
+      properties:
+        member:
+          $ref: "#/components/schemas/ConnectionMember"
+        since:
+          type: string
+          format: date-time
+        unseen:
+          type: boolean
+          enum: [true]
+          description: They accepted the viewer's request, who has not seen it yet
+
+    IncomingConnectionRequest:
+      type: object
+      required: [member, requestedAt]
+      properties:
+        member:
+          $ref: "#/components/schemas/ConnectionMember"
+        requestedAt:
+          type: string
+          format: date-time
+        note:
+          type: string
+        context:
+          $ref: "#/components/schemas/SharedContext"
+
+    OutgoingConnectionRequest:
+      type: object
+      required: [member, requestedAt, state]
+      properties:
+        member:
+          $ref: "#/components/schemas/ConnectionMember"
+        requestedAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum: [waiting, expired]
+          description: "`waiting` also covers an ignored request"
+
+    MyConnectionsResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/MemberConnection"
+              - $ref: "#/components/schemas/IncomingConnectionRequest"
+              - $ref: "#/components/schemas/OutgoingConnectionRequest"
+          description: By `state`, in that order
+        pagination:
+          type: object
+          required: [page, limit, hasMore]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            hasMore:
+              type: boolean
+
+    UserConnectionResponse:
+      type: object
+      required: [state, canRequest, noteRequired]
+      properties:
+        state:
+          type: string
+          enum: [none, outgoing, incoming, connected]
+        canRequest:
+          type: boolean
+        requestBlocker:
+          type: string
+          enum: [blocked, contact_not_allowed, request_too_soon]
+          description: Why `canRequest` is false while `state` is `none`
+        noteRequired:
+          type: boolean
+          description: "Nothing in common: 20 characters at least"
+        context:
+          $ref: "#/components/schemas/SharedContext"
+        at:
+          type: string
+          format: date-time
+          description: When the request was sent, or since when they are connected
+        note:
+          type: string
+          description: "`incoming` only"
+        ignored:
+          type: boolean
+          enum: [true]
+          description: "`incoming` only: the viewer ignored it, and can still accept"
+
+    CreateConnectionBody:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: string
+          maxLength: 200
+
+    UpdateConnectionBody:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [accepted, ignored]
+
+    CreateConnectionReportBody:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: "#/components/schemas/ChatReportReason"
+        details:
+          type: string
+          maxLength: 1000
+        block:
+          type: boolean
+
+    BlockedMember:
+      type: object
+      required: [id, displayName, blockedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
+        blockedAt:
+          type: string
+          format: date-time
+
+    MyBlocksResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BlockedMember"
+
+    UserContactResponse:
+      type: object
+      required: [blockedByMe]
+      properties:
+        blockedByMe:
+          type: boolean
+          description: The viewer blocked this member
+        contactBlocker:
+          type: string
+          enum: [blocked, contact_not_allowed]
+          description: Why the viewer cannot write to this member. Missing when they can
+        reportConversationId:
+          type: string
+          format: uuid
+          description: "Where to report this member (`POST /conversations/{id}/reports`): a conversation they wrote in"
+
     UserBlockResponse:
       type: object
       required: [blocked]
@@ -8572,7 +10153,7 @@ components:
 
     AdminChatReport:
       type: object
-      required: [id, reason, status, createdAt, reporter, reportedUser, conversationId]
+      required: [id, reason, status, createdAt, reporter, reportedUser, source]
       properties:
         id:
           type: string
@@ -8595,9 +10176,26 @@ components:
           $ref: "#/components/schemas/AdminChatReportUser"
         reportedUser:
           $ref: "#/components/schemas/AdminChatReportUser"
+        source:
+          type: string
+          enum: [message, connection_request]
         conversationId:
           type: string
           format: uuid
+          description: Missing for a connection request
+        connectionRequest:
+          type: object
+          description: The reported connection request, as it was
+          required: [sentAt, erasedSince]
+          properties:
+            note:
+              type: string
+            sentAt:
+              type: string
+              format: date-time
+            erasedSince:
+              type: boolean
+              description: "The note is no longer in the request: answered, taken back, or erased by an admin"
         message:
           type: object
           description: The reported message as it was when reported. Absent when a person is reported
@@ -9544,6 +11142,99 @@ components:
       type: string
       enum: [personal_project, freelance, hackathon]
 
+    MissionInvitationsResponse:
+      type: object
+      required: [items, candidates]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [person, status, invitedAt]
+            properties:
+              person:
+                $ref: "#/components/schemas/MissionPerson"
+              status:
+                type: string
+                enum: [pending, accepted, declined]
+              invitedAt:
+                type: string
+                format: date-time
+              answeredAt:
+                type: string
+                format: date-time
+        candidates:
+          type: array
+          maxItems: 50
+          description: Accepted in another mission of the author, latest first
+          items:
+            type: object
+            required: [person, mission, validated]
+            properties:
+              person:
+                $ref: "#/components/schemas/MissionPerson"
+              mission:
+                type: object
+                required: [id, title]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+              validated:
+                type: boolean
+        blocker:
+          type: string
+          enum: [mission_hidden, mission_closed, mission_ended, mission_full]
+          description: Why nobody can join any more
+
+    MissionAuthorRecord:
+      type: object
+      description: Public facts, never a score (slice 10). Missions hidden by moderation do not count.
+      required: [completedMissions, validatedPeople]
+      properties:
+        completedMissions:
+          type: integer
+          minimum: 0
+          description: Completed, with at least one person validated
+        validatedPeople:
+          type: integer
+          minimum: 0
+          description: Distinct people, never named
+        answerDays:
+          type: integer
+          minimum: 1
+          maximum: 14
+          description: Median days to the first answer. Left out, without a reason, when it is not shown
+
+    MissionAnswerTimes:
+      type: object
+      description: Why the answer time shows or not. For the author alone.
+      required: [received, answered, shown]
+      properties:
+        received:
+          type: integer
+          minimum: 0
+          description: Applications of the last 12 months, answered or left without an answer for 14 days
+        answered:
+          type: integer
+          minimum: 0
+        days:
+          type: integer
+          minimum: 1
+        shown:
+          type: boolean
+        toAnswer:
+          type: integer
+          minimum: 1
+          description: Answers missing to reach 4 out of 5
+
+    MissionWorkMode:
+      type: string
+      enum: [remote, on_site, hybrid]
+      description: Where the work happens (slice 9)
+
     MissionStatus:
       type: string
       enum: [open, in_progress, completed, cancelled]
@@ -9563,6 +11254,9 @@ components:
           type: string
         avatarUrl:
           type: string
+        headline:
+          type: string
+          description: For the author, on `GET /missions/{id}` only
 
     Mission:
       type: object
@@ -9588,6 +11282,18 @@ components:
           minimum: 1
         acceptedCount:
           type: integer
+        workMode:
+          $ref: "#/components/schemas/MissionWorkMode"
+        city:
+          type: string
+          description: With `on_site` and `hybrid`
+        workload:
+          type: string
+          description: Time needed, free text
+        applyBy:
+          type: string
+          format: date-time
+          description: Last day to apply, included
         applicationCount:
           type: integer
           description: Candidatures non retirées. Pour l'auteur de la mission seulement.
@@ -9601,10 +11307,10 @@ components:
           $ref: "#/components/schemas/MissionStatus"
         applicationsOpen:
           type: boolean
-          description: Calculé à la lecture (statut, places, date de fin, modération)
+          description: Calculé à la lecture (statut, places, date de fin, date limite, modération)
         applicationsClosedReason:
           type: string
-          enum: [started, closed, full, ended]
+          enum: [started, closed, full, ended, deadline]
           description: Absent quand `applicationsOpen` est vrai
         hidden:
           type: boolean
@@ -9632,6 +11338,22 @@ components:
               format: uuid
             status:
               $ref: "#/components/schemas/MissionApplicationStatus"
+        viewerInvitation:
+          type: object
+          required: [canJoin]
+          description: On `GET /missions/{id}`, for the invited person only
+          properties:
+            canJoin:
+              type: boolean
+              description: False while every place is taken
+        authorRecord:
+          description: On `GET /missions/{id}`
+          allOf:
+            - $ref: "#/components/schemas/MissionAuthorRecord"
+        isNew:
+          type: boolean
+          enum: [true]
+          description: On `GET /missions` — matches an alert, and the viewer has not opened the list since
         viewerProofs:
           description: Sur `GET /missions/{id}`, pour un membre qui peut candidater — ce que l'auteur verra
           allOf:
@@ -9763,6 +11485,19 @@ components:
         endsAt:
           type: [string, "null"]
           format: date-time
+        workMode:
+          $ref: "#/components/schemas/MissionWorkMode"
+        city:
+          type: [string, "null"]
+          maxLength: 100
+          description: Required with `on_site` and `hybrid` (**400** `city_required`), erased with `remote`
+        workload:
+          type: [string, "null"]
+          maxLength: 100
+        applyBy:
+          type: [string, "null"]
+          format: date-time
+          description: Not later than `endsAt` (**400** `deadline_after_end`)
         skillIds:
           type: array
           maxItems: 10
@@ -9799,6 +11534,19 @@ components:
         endsAt:
           type: [string, "null"]
           format: date-time
+        workMode:
+          $ref: "#/components/schemas/MissionWorkMode"
+        city:
+          type: [string, "null"]
+          maxLength: 100
+          description: Required with `on_site` and `hybrid` (**400** `city_required`), erased with `remote`
+        workload:
+          type: [string, "null"]
+          maxLength: 100
+        applyBy:
+          type: [string, "null"]
+          format: date-time
+          description: Not later than `endsAt` (**400** `deadline_after_end`)
         skillIds:
           type: array
           maxItems: 10
@@ -9874,7 +11622,15 @@ components:
         unseen:
           type: boolean
           enum: [true]
-          description: Sur `GET /me/mission-applications` — une réponse ou une validation pas encore lue
+          description: Sur `GET /me/mission-applications` — une réponse, une validation ou la fin de la mission, pas encore lue
+        leftAt:
+          type: string
+          format: date-time
+          description: Un participant accepté a quitté la mission (`status` vaut `withdrawn`)
+        joinedByInvitation:
+          type: boolean
+          enum: [true]
+          description: They accepted an invitation. `message` is empty
         proofs:
           description: Sur `GET /me/missions` seulement, tant que la mission est `open` ou `in_progress`
           allOf:
@@ -9921,8 +11677,10 @@ components:
 
     MyMissionsResponse:
       type: object
-      required: [items]
+      required: [items, answers]
       properties:
+        answers:
+          $ref: "#/components/schemas/MissionAnswerTimes"
         items:
           type: array
           items:

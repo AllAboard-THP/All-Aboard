@@ -5,6 +5,8 @@
 import type {
   CreateMissionApplicationBody,
   CreateMissionBody,
+  DeclinePendingResponse,
+  MissionAlertReachResponse,
   MissionApplicationDecisionBody,
   MissionApplicationResponse,
   MissionResponse,
@@ -72,6 +74,81 @@ export async function markMissionAnswersSeen(): Promise<void> {
   if (!res.ok) {
     throwFromApiResponse(res.status, await res.text());
   }
+}
+
+/** Tell everyone who still waits that they were not selected. */
+export function declinePendingApplications(missionId: string): Promise<DeclinePendingResponse> {
+  return sendJson(`${missionPath(missionId)}/applications/decline-pending`, "POST", {});
+}
+
+async function sendInvitation(url: string, method: string, body?: unknown): Promise<void> {
+  const res = await fetch(url, {
+    method,
+    credentials: "include",
+    ...(body ?
+      { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
+    : {}),
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
+}
+
+/** Invite someone who took part in another mission of the author (missions.md, slice 11). */
+export function inviteToMission(missionId: string, userId: string): Promise<void> {
+  return sendInvitation(`${missionPath(missionId)}/invitations`, "POST", { userId });
+}
+
+export function cancelMissionInvitation(missionId: string, userId: string): Promise<void> {
+  return sendInvitation(
+    `${missionPath(missionId)}/invitations/${encodeURIComponent(userId)}`,
+    "DELETE",
+  );
+}
+
+/** The invited person joins, or says no. */
+export function answerMissionInvitation(
+  missionId: string,
+  status: "accepted" | "declined",
+): Promise<void> {
+  return sendInvitation(`${missionPath(missionId)}/invitations/mine`, "PATCH", { status });
+}
+
+/** Alert the member about new missions with this skill, or stop. */
+export async function setMissionAlert(skillId: string, on: boolean): Promise<void> {
+  const res = await fetch(`/api/me/mission-alerts/${encodeURIComponent(skillId)}`, {
+    method: on ? "PUT" : "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
+}
+
+/** The member opened the list of missions. */
+export async function markMissionAlertsSeen(): Promise<void> {
+  const res = await fetch("/api/me/mission-alerts/seen", {
+    method: "POST",
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throwFromApiResponse(res.status, await res.text());
+  }
+}
+
+/** Mentor: how many members a mission with these skills would reach. */
+export async function fetchMissionAlertReach(
+  skillIds: string[],
+): Promise<MissionAlertReachResponse> {
+  const query = skillIds.map(encodeURIComponent).join(",");
+  const res = await fetch(`/api/missions/alert-reach?skillIds=${query}`, {
+    credentials: "include",
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    throwFromApiResponse(res.status, text);
+  }
+  return JSON.parse(text) as MissionAlertReachResponse;
 }
 
 /** Admin: hide a mission, or show it again. */

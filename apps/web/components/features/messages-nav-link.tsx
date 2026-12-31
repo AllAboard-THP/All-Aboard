@@ -25,10 +25,11 @@ export function MessagesNavLink() {
     fetch("/api/conversations", { cache: "no-store", credentials: "include" })
       .then((res) => (res.ok ? res.json() : null))
       .then(
-        (data: { items?: Array<{ unreadCount?: number }> } | null) => {
+        (data: { items?: Array<{ unreadCount?: number; requestState?: string }> } | null) => {
           if (cancelled || !data?.items) return;
           const total = data.items.reduce(
-            (sum, item) => sum + (item.unreadCount ?? 0),
+            // Message requests have their own count, in the inbox.
+            (sum, item) => sum + (item.requestState === "pending" ? 0 : (item.unreadCount ?? 0)),
             0,
           );
           setUnreadCount(total);

@@ -1,7 +1,7 @@
 "use client";
 
 import { EllipsisVertical } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { Button } from "../components/button";
 import { Checkbox } from "../components/checkbox";
@@ -55,6 +55,8 @@ export type ChatSafetyLabels = {
   reportMessageTitle: string;
   reportPersonTitle: string;
   reportDescription: string;
+  /** For a person, when no message goes with the report. */
+  reportPersonDescription: string;
   reasonLegend: string;
   reasons: Record<ChatReportReasonView, string>;
   detailsLabel: string;
@@ -82,6 +84,8 @@ export const chatSafetyLabelsFr: ChatSafetyLabels = {
   reportMessageTitle: "Signaler ce message",
   reportPersonTitle: "Signaler cette personne",
   reportDescription: "L’équipe d’All-Aboard verra le message signalé et votre motif.",
+  reportPersonDescription:
+    "L’équipe d’All-Aboard verra votre motif et vos précisions, pas votre conversation.",
   reasonLegend: "Motif",
   reasons: {
     spam: "Spam ou publicité",
@@ -98,14 +102,22 @@ export const chatSafetyLabelsFr: ChatSafetyLabels = {
   blockedByOther: "Vous ne pouvez pas répondre à cette conversation.",
 };
 
-function MenuTrigger({ label, testId }: { label: string; testId: string }) {
+function MenuTrigger({
+  label,
+  testId,
+  prominent = false,
+}: {
+  label: string;
+  testId: string;
+  prominent?: boolean;
+}) {
   return (
     <DropdownMenuTrigger asChild>
       <Button
         type="button"
-        variant="ghost"
+        variant={prominent ? "outline" : "ghost"}
         size="icon"
-        className="size-7 text-muted-foreground"
+        className={prominent ? "max-sm:grow-0!" : "size-7 text-muted-foreground"}
         aria-label={label}
         data-testid={testId}
       >
@@ -210,27 +222,41 @@ export function ChatMessageMenu({
   );
 }
 
-/** Conversation header menu: report the other person, block or unblock. */
+/** Conversation header or profile menu: report the other person, block or unblock. */
 export function ChatConversationMenu({
   labels,
   blockedByMe,
   onReport,
   onBlock,
   onUnblock,
+  prominent = false,
+  children,
 }: {
   labels: ChatSafetyLabels;
   blockedByMe: boolean;
-  onReport: () => void;
+  /** Left out when there is nothing to report. */
+  onReport?: () => void;
   onBlock: () => void;
   onUnblock: () => void;
+  /** Beside full-size buttons, on a profile. */
+  prominent?: boolean;
+  /** More `DropdownMenuItem`s, before Report and Block. */
+  children?: ReactNode;
 }) {
   return (
     <DropdownMenu>
-      <MenuTrigger label={labels.conversationActions} testId="chat-conversation-menu" />
+      <MenuTrigger
+        label={labels.conversationActions}
+        testId="chat-conversation-menu"
+        prominent={prominent}
+      />
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onReport} data-testid="chat-report-person">
-          {labels.reportPerson}
-        </DropdownMenuItem>
+        {children}
+        {onReport ? (
+          <DropdownMenuItem onSelect={onReport} data-testid="chat-report-person">
+            {labels.reportPerson}
+          </DropdownMenuItem>
+        ) : null}
         {blockedByMe ? (
           <DropdownMenuItem onSelect={onUnblock} data-testid="chat-unblock">
             {labels.unblock}
@@ -352,7 +378,9 @@ export function ChatReportDialog({
             <DialogTitle>
               {target === "message" ? labels.reportMessageTitle : labels.reportPersonTitle}
             </DialogTitle>
-            <DialogDescription>{labels.reportDescription}</DialogDescription>
+            <DialogDescription>
+              {target === "message" ? labels.reportDescription : labels.reportPersonDescription}
+            </DialogDescription>
           </DialogHeader>
 
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">

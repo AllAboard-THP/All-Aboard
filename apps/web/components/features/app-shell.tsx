@@ -9,6 +9,7 @@ import { AppShellLayout } from "@/components/features/app-shell-layout";
 import { AppShellUserMenu } from "@/components/features/app-shell-user-menu";
 import { CguGate } from "@/components/features/cgu-gate";
 import { LocaleSwitcher } from "@/components/features/locale-switcher";
+import { SearchableQuestion } from "@/components/features/searchable-question";
 import { fetchAuthMe } from "@/lib/api-server";
 import { fetchSidebarBadgeCounts } from "@/lib/fetch-sidebar-badges";
 import { NO_BADGES } from "@/lib/sidebar-badges";
@@ -22,6 +23,7 @@ export async function AppShell({ children }: AppShellProps) {
   const cookieStore = await cookies();
   const token = cookieStore.get("access_token")?.value;
   let requiresCguAcceptance = false;
+  let asksSearchable = false;
   let currentUser: Pick<AuthMeResponse, "userId" | "role"> & {
     displayName: string;
     avatarUrl?: string;
@@ -41,6 +43,8 @@ export async function AppShell({ children }: AppShellProps) {
       if (!meResult.data.cguAcceptedAt) {
         requiresCguAcceptance = true;
       }
+      // Null, not missing: an older API says nothing. The terms come first.
+      asksSearchable = !requiresCguAcceptance && meResult.data.searchable === null;
       currentUser = {
         userId: meResult.data.userId,
         displayName:
@@ -86,6 +90,7 @@ export async function AppShell({ children }: AppShellProps) {
         isMentor={isMentor}
         isAdmin={isAdmin}
       >
+        {asksSearchable ? <SearchableQuestion /> : null}
         {children}
       </AppShellLayout>
       {requiresCguAcceptance ? <CguGate /> : null}

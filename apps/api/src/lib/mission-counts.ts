@@ -1,14 +1,14 @@
-/** What waits for someone on missions (Docs/product/missions.md, slice 5). */
-import { and, count, eq, gt, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+/** What waits for someone on missions (Docs/product/missions.md, slices 5 and 7). */
+import { and, count, eq, gt, inArray, isNotNull, isNull, ne, or, type SQL } from "drizzle-orm";
 import type { Mission, MissionApplication } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import { experienceCertifications, missionApplications, missions } from "../db/schema.js";
-import { liveMission } from "./mission-state.js";
+import { liveMission, placeFree } from "./mission-state.js";
 
 type Reader = Pick<AppDatabase, "select">;
 type Writer = Pick<AppDatabase, "update">;
 
-const activeValidation = and(
+export const activeValidation = and(
   eq(experienceCertifications.applicationId, missionApplications.id),
   isNull(experienceCertifications.revokedAt),
 );
@@ -23,8 +23,21 @@ const unseenAnswer = or(
   later(experienceCertifications.createdAt),
 )!;
 
+/**
+ * Who learns that a mission was completed or cancelled: the applications still
+ * waiting, and the participants without a validation. The query must join
+ * {@link activeValidation}.
+ */
+export const concernedByClosing = and(
+  inArray(missionApplications.status, ["pending", "accepted"]),
+  isNull(experienceCertifications.id),
+)!;
+
 function later(
-  date: typeof missionApplications.decidedAt | typeof experienceCertifications.createdAt,
+  date:
+    | typeof missionApplications.decidedAt
+    | typeof experienceCertifications.createdAt
+    | typeof missions.closedAt,
 ): SQL {
   return or(isNull(missionApplications.seenAt), gt(date, missionApplications.seenAt))!;
 }
@@ -34,7 +47,6 @@ export async function countMissionApplicationsToAnswer(
   db: Reader,
   authorId: string,
 ): Promise<number> {
-  const taken = sql`(select count(*) from ${missionApplications} as other where other.mission_id = ${missions.id} and other.status = 'accepted')`;
   const [row] = await db
     .select({ value: count() })
     .from(missionApplications)
@@ -45,7 +57,7 @@ export async function countMissionApplicationsToAnswer(
         eq(missionApplications.status, "pending"),
         liveMission(),
         isNull(missions.hiddenAt),
-        sql`${taken} < ${missions.places}`,
+        placeFree(),
       ),
     );
   return row?.value ?? 0;
@@ -71,7 +83,7 @@ export async function countMissionDeliverables(db: Reader, authorId: string): Pr
   return row?.value ?? 0;
 }
 
-/** Applications of the viewer with an answer they have not read, by id. */
+/** Applications of the viewer with an answer, or an ending, they have not read, by id. */
 export async function unseenMissionAnswers(db: Reader, applicantId: string): Promise<Set<string>> {
   const rows = await db
     .select({ id: missionApplications.id })
@@ -81,9 +93,11 @@ export async function unseenMissionAnswers(db: Reader, applicantId: string): Pro
     .where(
       and(
         eq(missionApplications.applicantId, applicantId),
-        inArray(missionApplications.status, ["accepted", "rejected"]),
         isNull(missions.hiddenAt),
-        unseenAnswer,
+        or(
+          and(inArray(missionApplications.status, ["accepted", "rejected"]), unseenAnswer),
+          and(concernedByClosing, isNotNull(missions.closedAt), later(missions.closedAt)),
+        ),
       ),
     );
   return new Set(rows.map((row) => row.id));
@@ -96,7 +110,8 @@ export async function markMissionAnswersSeen(db: Writer, applicantId: string): P
     .where(
       and(
         eq(missionApplications.applicantId, applicantId),
-        inArray(missionApplications.status, ["accepted", "rejected"]),
+        // Pending ones too: their mission may be over.
+        ne(missionApplications.status, "withdrawn"),
       ),
     );
 }

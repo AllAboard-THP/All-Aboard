@@ -1,14 +1,31 @@
+import type { FeedState } from "@allaboard/types";
+
 export const FEED_DEFAULT_LIMIT = 15;
+
+export const FEED_STATES = ["open", "unanswered", "urgent", "resolved"] as const satisfies readonly FeedState[];
+
+/**
+ * `for_you` is not a filter of the API: these requests come from
+ * `GET /me/help-suggestions`, for a member who is signed in.
+ */
+export type FeedFilterState = FeedState | "for_you";
 
 export type FeedPageParams = {
   /** Requests or projects alone (projects.md, slice 18). Absent: both. */
   type?: "requests" | "projects";
   subject?: string;
   tag?: string;
+  /** State of the requests (help-requests.md). */
+  state?: FeedFilterState;
   q?: string;
   page: number;
   limit: number;
 };
+
+/** A subject, a tag and a state belong to requests: the projects leave the list. */
+export function listsRequestsOnly(params: Pick<FeedPageParams, "subject" | "tag" | "state">): boolean {
+  return Boolean(params.subject || params.tag || params.state);
+}
 
 export function parseFeedPageSearchParams(
   searchParams: Record<string, string | string[] | undefined>,
@@ -35,12 +52,14 @@ export function parseFeedPageSearchParams(
   const subject = pick("subject")?.toLowerCase();
   const tag = pick("tag")?.toLowerCase();
   const type = pick("type");
+  const state = (["for_you", ...FEED_STATES] as const).find(
+    (one) => one === pick("state")?.toLowerCase(),
+  );
   return {
-    // A subject and a tag belong to requests: there is nothing left to choose.
-    ...(!subject && !tag && (type === "requests" || type === "projects") ? { type } : {}),
-    subject,
-    tag,
-    q: pick("q"),
+    ...(!listsRequestsOnly({ subject, tag, state }) && (type === "requests" || type === "projects") ? { type } : {}),
+    // The suggestions are a list of their own: nothing narrows them.
+    ...(state === "for_you" ? {} : { subject, tag, q: pick("q") }),
+    ...(state ? { state } : {}),
     page,
     limit,
   };
@@ -58,9 +77,10 @@ export function buildFeedQueryString(
   const searchParams = new URLSearchParams();
   // The API lists requests alone unless asked: `all` is said to it, not in the address.
   if (params.type) searchParams.set("type", params.type);
-  else if (options?.withProjects && !params.subject && !params.tag) searchParams.set("type", "all");
+  else if (options?.withProjects && !listsRequestsOnly(params)) searchParams.set("type", "all");
   if (params.subject) searchParams.set("subject", params.subject);
   if (params.tag) searchParams.set("tag", params.tag);
+  if (params.state) searchParams.set("state", params.state);
   if (params.q) searchParams.set("q", params.q);
   if (params.page > 1) searchParams.set("page", String(params.page));
   if (options?.withLimit || params.limit !== FEED_DEFAULT_LIMIT) {

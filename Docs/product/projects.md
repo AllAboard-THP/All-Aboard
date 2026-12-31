@@ -340,7 +340,7 @@ The other rules below were settled while writing this spec, and can be changed w
 
 **Inviting**
 
-- The owner invites from the project's team page, among the people they have a conversation with, or from a member's profile ("Invite to a project"). There is no member search in the app, and this work does not add one.
+- The owner invites from the project's team page, among the people they have a conversation with, or from a member's profile ("Invite to a project"). Since 2026-12-30, the page also links to the [member search](member-search.md), to reach that profile.
 - **5 co-contributors at most** per project. Pending invitations hold a seat, so accepting never fails because the team is full.
 - **10 invitations per owner** in a rolling 24 hours, all projects together.
 - An invitation has no text, so there is nothing to moderate. It expires after **30 days**, computed on read, which frees the seat.
@@ -1058,7 +1058,7 @@ The other rules below were settled while writing this spec, and can be changed w
 
 **The filter**
 
-- "All" (default), "Requests", "Projects", above the list: `/feed`, `/feed?type=requests`, `/feed?type=projects`. It combines with the search and the pages.
+- "All" (default), "Requests", "Projects", above the list: `/feed`, `/feed?type=requests`, `/feed?type=projects`. It combines with the search and the pages. A second row filters requests by state ([help-requests.md](help-requests.md#finding-a-request-to-answer)).
 - **Subject and tag** belong to requests. Choosing one shows requests only, and "Projects" clears them. With one of them on, "All" is not offered.
 - **Search** also looks at the title and the summary of projects.
 - Empty state for "Projects": "No project yet", with a link to add one. After a search: "Nothing matches this search". The page count says "publications" when both are listed, instead of "requests".

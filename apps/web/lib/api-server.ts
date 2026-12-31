@@ -15,6 +15,7 @@ import type {
   ChatMessageAttachment,
   ConversationInboxItem,
   ConversationParticipantSummary,
+  ConversationRequestFields,
   ConversationsListResponse,
   ConversationSummary,
   CreateConversationResponse,
@@ -24,11 +25,15 @@ import type {
   FeedResponse,
   HelpRequest,
   HelpRequestDetailResponse,
+  HelpSuggestionsResponse,
   MarkConversationReadResponse,
+  MemberSearchResponse,
   MentorDashboardResponse,
   MentorFeedItem,
   MentorFeedResponse,
   Mission,
+  MissionAlertsResponse,
+  MissionInvitationsResponse,
   MissionResponse,
   Project,
   MyProjectApplicationsResponse,
@@ -40,9 +45,13 @@ import type {
   ProjectsResponse,
   MissionsResponse,
   MyMissionApplicationsResponse,
+  MyMissionInvitationsResponse,
   MyMissionsResponse,
   MessagesListResponse,
   MeBadgesResponse,
+  MyBlocksResponse,
+  MyConnectionsResponse,
+  MyConnectionsState,
   MyHelpRequestsResponse,
   PublicUserResponse,
   Resource,
@@ -50,6 +59,7 @@ import type {
   ResourcesListResponse,
   Response,
   SkillsResponse,
+  SharedContext,
   Subject,
   SubjectRequestStatus,
   SubjectSummary,
@@ -57,13 +67,18 @@ import type {
   SubjectDetailResponse,
   ResourceVotesResponse,
   UserCertificationsResponse,
+  UserConnectionResponse,
+  UserConnectionsResponse,
+  UserContactResponse,
   UserResourceScoreResponse,
   UserExperiencesResponse,
+  UserMissionsResponse,
   UserProjectSkillVouchesResponse,
   UserProjectsResponse,
   UserRole,
 } from "@allaboard/types";
 
+import { buildMemberSearchQuery, type MemberSearchParams } from "@/lib/member-search";
 import { CACHE_TAGS } from "@/lib/cache-tags";
 import {
   buildFeedQueryString,
@@ -281,6 +296,20 @@ export function parseAuthMeResponse(data: unknown): AuthMeResponse {
   }
   if (typeof o.notifyOnMission === "boolean") {
     result.notifyOnMission = o.notifyOnMission;
+  }
+  if (
+    o.contactPolicy === "everyone" ||
+    o.contactPolicy === "shared_context" ||
+    o.contactPolicy === "nobody"
+  ) {
+    result.contactPolicy = o.contactPolicy;
+  }
+  if (o.connectionsVisibility === "only_me" || o.connectionsVisibility === "connections") {
+    result.connectionsVisibility = o.connectionsVisibility;
+  }
+  // Null means "never asked", which an older API does not say.
+  if (typeof o.searchable === "boolean" || o.searchable === null) {
+    result.searchable = o.searchable;
   }
   if (
     Array.isArray(o.certificationTags) &&
@@ -750,6 +779,36 @@ export function parseCreateConversationResponse(
   return { item: o.item };
 }
 
+function parseSharedContext(value: unknown): SharedContext | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { kind, id, title, answeredBy } = value as Record<string, unknown>;
+  if (typeof id !== "string" || typeof title !== "string") return null;
+  if (kind === "project" || kind === "mission") return { kind, id, title };
+  if (kind === "help" && (answeredBy === "me" || answeredBy === "them")) {
+    return { kind, id, title, answeredBy };
+  }
+  return null;
+}
+
+/** Message request fields (connections.md, slice 1). Missing on an older API. */
+function parseRequestFields(o: Record<string, unknown>): ConversationRequestFields {
+  const context = parseSharedContext(o.context);
+  return {
+    ...(o.requestState === "accepted" || o.requestState === "pending" || o.requestState === "ignored" ?
+      { requestState: o.requestState }
+    : {}),
+    ...((
+      o.sendBlocker === "blocked" ||
+      o.sendBlocker === "request_pending" ||
+      o.sendBlocker === "contact_not_allowed"
+    ) ?
+      { sendBlocker: o.sendBlocker }
+    : {}),
+    ...(o.nextMessageIsRequest === true ? { nextMessageIsRequest: true } : {}),
+    ...(context ? { context } : {}),
+  };
+}
+
 export function parseMessagesListResponse(data: unknown): MessagesListResponse {
   if (typeof data !== "object" || data === null) {
     throw new Error("Invalid messages list: expected object");
@@ -778,6 +837,7 @@ export function parseMessagesListResponse(data: unknown): MessagesListResponse {
     // #241: block state toward the other participant.
     ...(typeof o.blockedByMe === "boolean" ? { blockedByMe: o.blockedByMe } : {}),
     ...(typeof o.canSend === "boolean" ? { canSend: o.canSend } : {}),
+    ...parseRequestFields(o),
     // #241 lot 2: "Seen".
     ...(typeof o.peerLastReadAt === "string" ? { peerLastReadAt: o.peerLastReadAt } : {}),
     // #241 lot 3: older or newer messages outside this window.
@@ -1272,6 +1332,11 @@ function parseMeBadgesResponse(json: unknown): MeBadgesResponse {
     missionApplications: count("missionApplications"),
     missionDeliverables: count("missionDeliverables"),
     missionAnswers: count("missionAnswers"),
+    missionAlerts: count("missionAlerts"),
+    missionInvitations: count("missionInvitations"),
+    messageRequests: count("messageRequests"),
+    connectionRequests: count("connectionRequests"),
+    connectionAnswers: count("connectionAnswers"),
   };
 }
 
@@ -1544,11 +1609,16 @@ function isAdminChatReport(value: unknown): value is AdminChatReport {
     typeof o.reason !== "string" ||
     typeof o.status !== "string" ||
     typeof o.createdAt !== "string" ||
-    typeof o.conversationId !== "string" ||
+    // A connection request has no conversation.
+    (o.conversationId !== undefined && typeof o.conversationId !== "string") ||
     !isAdminChatReportUser(o.reporter) ||
     !isAdminChatReportUser(o.reportedUser)
   ) {
     return false;
+  }
+  if (o.connectionRequest !== undefined) {
+    const request = o.connectionRequest as Record<string, unknown> | null;
+    if (typeof request?.sentAt !== "string" || typeof request.erasedSince !== "boolean") return false;
   }
   if (o.message !== undefined) {
     if (typeof o.message !== "object" || o.message === null) return false;
@@ -1699,6 +1769,18 @@ async function fetchTypedJson<T>(
   }
 }
 
+/** Open requests that match the member (`GET /me/help-suggestions`). */
+export function fetchHelpSuggestions(
+  accessToken: string,
+  { page, limit }: { page: number; limit: number },
+): Promise<FetchJsonResult<HelpSuggestionsResponse>> {
+  return fetchTypedJson<HelpSuggestionsResponse>(
+    `${getApiBaseUrl()}/me/help-suggestions?page=${page}&limit=${limit}`,
+    bearer(accessToken),
+    "Help suggestions",
+  );
+}
+
 /** Active skill catalogue (`GET /skills`). */
 export function fetchSkills(): Promise<FetchJsonResult<SkillsResponse>> {
   return fetchTypedJson<SkillsResponse>(
@@ -1804,6 +1886,40 @@ export async function fetchMission(
   return mapData(result, (data) => ({ item: withMissionDefaults(data.item) }));
 }
 
+/** Skills the member has an alert for (`GET /me/mission-alerts`). */
+export function fetchMissionAlerts(
+  accessToken: string,
+): Promise<FetchJsonResult<MissionAlertsResponse>> {
+  return fetchTypedJson<MissionAlertsResponse>(
+    `${getApiBaseUrl()}/me/mission-alerts`,
+    bearer(accessToken),
+    "Mission alerts",
+  );
+}
+
+/** For the author: invitations of their mission, and people they can invite. */
+export function fetchMissionInvitations(
+  id: string,
+  accessToken: string,
+): Promise<FetchJsonResult<MissionInvitationsResponse>> {
+  return fetchTypedJson<MissionInvitationsResponse>(
+    `${getApiBaseUrl()}/missions/${encodeURIComponent(id)}/invitations`,
+    bearer(accessToken),
+    "Mission invitations",
+  );
+}
+
+/** Invitations the viewer can still accept (`GET /me/mission-invitations`). */
+export function fetchMyMissionInvitations(
+  accessToken: string,
+): Promise<FetchJsonResult<MyMissionInvitationsResponse>> {
+  return fetchTypedJson<MyMissionInvitationsResponse>(
+    `${getApiBaseUrl()}/me/mission-invitations`,
+    bearer(accessToken),
+    "My mission invitations",
+  );
+}
+
 /** Dashboard board of a mission author (`GET /me/missions`). */
 export function fetchMyMissions(
   accessToken: string,
@@ -1822,6 +1938,15 @@ export function fetchMyMissionApplications(
     `${getApiBaseUrl()}/me/mission-applications`,
     bearer(accessToken),
     "My mission applications",
+  );
+}
+
+/** Missions a member posted, and what they have done (`GET /users/:id/missions`, public). */
+export function fetchUserMissions(userId: string): Promise<FetchJsonResult<UserMissionsResponse>> {
+  return fetchTypedJson<UserMissionsResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/missions`,
+    { cache: "no-store" },
+    "User missions",
   );
 }
 
@@ -1877,6 +2002,77 @@ export async function canSuggestProject(accessToken: string): Promise<boolean> {
     "Project suggestions",
   );
   return result.ok && result.data.available === true;
+}
+
+/** Write, report or unblock from a profile (`GET /users/:id/contact`, connections.md slice 2). */
+export function fetchUserContact(
+  userId: string,
+  accessToken: string,
+): Promise<FetchJsonResult<UserContactResponse>> {
+  return fetchTypedJson<UserContactResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/contact`,
+    bearer(accessToken),
+    "Contact",
+  );
+}
+
+/** Where the viewer and a member stand (`GET /users/:id/connection`, connections.md slice 3). */
+export function fetchUserConnection(
+  userId: string,
+  accessToken: string,
+): Promise<FetchJsonResult<UserConnectionResponse>> {
+  return fetchTypedJson<UserConnectionResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/connection`,
+    bearer(accessToken),
+    "Connection",
+  );
+}
+
+/** The crew of a member, for someone in it (`GET /users/:id/connections`, slice 4). */
+export function fetchUserCrew(
+  userId: string,
+  accessToken: string,
+  page: number,
+): Promise<FetchJsonResult<UserConnectionsResponse>> {
+  return fetchTypedJson<UserConnectionsResponse>(
+    `${getApiBaseUrl()}/users/${encodeURIComponent(userId)}/connections?page=${page}`,
+    bearer(accessToken),
+    "Crew",
+  );
+}
+
+/** The viewer's crew, or their requests (`GET /me/connections`, connections.md slice 3). */
+export function fetchMyConnections<S extends MyConnectionsState>(
+  accessToken: string,
+  state: S,
+  page: number,
+): Promise<FetchJsonResult<MyConnectionsResponse<S>>> {
+  return fetchTypedJson<MyConnectionsResponse<S>>(
+    `${getApiBaseUrl()}/me/connections?state=${state}&page=${page}`,
+    bearer(accessToken),
+    "Connections",
+  );
+}
+
+/** Members by name or skill (`GET /users`, member-search.md): 429 after 30 searches in a minute. */
+export function fetchMemberSearch(
+  accessToken: string,
+  params: MemberSearchParams,
+): Promise<FetchJsonResult<MemberSearchResponse>> {
+  return fetchTypedJson<MemberSearchResponse>(
+    `${getApiBaseUrl()}/users${buildMemberSearchQuery(params)}`,
+    bearer(accessToken),
+    "Member search",
+  );
+}
+
+/** Members the viewer blocked (`GET /me/blocks`, connections.md slice 2). */
+export function fetchMyBlocks(accessToken: string): Promise<FetchJsonResult<MyBlocksResponse>> {
+  return fetchTypedJson<MyBlocksResponse>(
+    `${getApiBaseUrl()}/me/blocks`,
+    bearer(accessToken),
+    "Blocked members",
+  );
 }
 
 /** Team page (`GET /projects/:id/contributors`, slice 9): owner or admin, 403 otherwise. */

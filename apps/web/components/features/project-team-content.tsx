@@ -61,7 +61,13 @@ export async function ProjectTeamContent({
     team.items.filter((item) => item.status !== "expired").map((item) => item.person.id),
   );
   const candidates = conversations
-    .filter((item) => item.canSend !== false && !listed.has(item.otherParticipant.id))
+    .filter(
+      (item) =>
+        // Someone whose message request still waits is not a contact yet.
+        item.canSend !== false &&
+        item.requestState !== "pending" &&
+        !listed.has(item.otherParticipant.id),
+    )
     .map((item) => ({
       id: item.otherParticipant.id,
       name: item.otherParticipant.displayName,

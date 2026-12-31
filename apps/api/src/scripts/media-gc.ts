@@ -1,5 +1,6 @@
 /**
- * #241: removes chat media objects that no message references.
+ * #241: removes chat media objects that no message references, and the notes of
+ * connection requests that expired without an answer (connections.md, slice 3).
  *
  *   pnpm --filter api media:gc --dry-run      # local, lists what it would delete
  *   node dist/scripts/media-gc.js [--dry-run] # in the API container
@@ -12,6 +13,7 @@ import { isNotNull } from "drizzle-orm";
 
 import { createDb, createPool } from "../db/client.js";
 import { messages } from "../db/schema.js";
+import { eraseExpiredNotes } from "../lib/connections.js";
 import {
   getMediaStorage,
   getMessageMediaStorageDir,
@@ -26,7 +28,7 @@ import {
 import { createS3Client } from "../lib/media-storage/s3-provider.js";
 import { loadOpenReportMediaKeys } from "../services/chat-safety.js";
 
-async function loadReferencedKeys(): Promise<Set<string>> {
+async function readDatabase(dryRun: boolean): Promise<{ keys: Set<string>; notes: number }> {
   const pool = createPool();
   if (!pool) {
     throw new Error(
@@ -42,7 +44,7 @@ async function loadReferencedKeys(): Promise<Set<string>> {
     const keys = new Set(rows.map((r) => r.key!).filter(Boolean));
     // #241: media of a reported message stays while the report is open.
     for (const key of await loadOpenReportMediaKeys(db)) keys.add(key);
-    return keys;
+    return { keys, notes: await eraseExpiredNotes(db, { dryRun }) };
   } finally {
     await pool.end();
   }
@@ -51,7 +53,7 @@ async function loadReferencedKeys(): Promise<Set<string>> {
 async function main(): Promise<void> {
   const dryRun = process.argv.includes("--dry-run");
   const mode = getMessageMediaStorageMode();
-  const referencedKeys = await loadReferencedKeys();
+  const { keys: referencedKeys, notes } = await readDatabase(dryRun);
 
   let objects;
   let where: string;
@@ -81,6 +83,7 @@ async function main(): Promise<void> {
         // Keep the output short on large buckets.
         orphans: result.orphans.slice(0, 50),
         orphanCount: result.orphans.length,
+        expiredConnectionNotes: notes,
       },
       null,
       2,

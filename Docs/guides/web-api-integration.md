@@ -99,9 +99,9 @@ Type source of truth: [packages/types/src/index.ts](../packages/types/src/index.
 
 ### `GET /feed`
 
-- **Query** (all optional): `type` (`requests` by default, `all` or `projects`), `subject` (subject slug), `tag`, `q` (ILIKE title/body; title/summary for projects), `page`, `limit` (max 100), `include=widgets` → `widgets.unanswered` (`open` requests with no response).
+- **Query** (all optional): `type` (`requests` by default, `all` or `projects`), `subject` (subject slug), `tag`, `state` (`open`, `unanswered`, `urgent`, `resolved`; the first three are open requests, another value is ignored), `q` (title, body and tags; title/summary for projects), `page`, `limit` (max 100), `include=widgets` → `widgets.unanswered` (`open` requests with no response).
 - **200**: `FeedResponse` — `{ "items": HelpRequest[], "pagination": { page, limit, total }, "widgets"?: { "unanswered": HelpRequest[] } }`.
-- **Projects** ([slice 18](../product/projects.md#slice-18--projects-in-the-feed-built)): with `type=all` or `projects`, the answer gains `projects`: `{ project: { id, title, skills, voteCount, lookingForHelp, openSpots }, news: { kind, text, date, person } }[]`, one line per project for its latest news (`created`, `spot` or `update`). A page is cut from requests and projects sorted together: the site puts them back in order with `createdAt` and `news.date` (`lib/feed-entries.ts`). `total` counts both. `subject` and `tag` give requests only, without `projects`. The `/feed` page asks for `type=all`; its address only says `requests` or `projects`.
+- **Projects** ([slice 18](../product/projects.md#slice-18--projects-in-the-feed-built)): with `type=all` or `projects`, the answer gains `projects`: `{ project: { id, title, skills, voteCount, lookingForHelp, openSpots }, news: { kind, text, date, person } }[]`, one line per project for its latest news (`created`, `spot` or `update`). A page is cut from requests and projects sorted together: the site puts them back in order with `createdAt` and `news.date` (`lib/feed-entries.ts`). `total` counts both. `subject`, `tag` and `state` give requests only, without `projects`. The `/feed` page asks for `type=all`; its address only says `requests` or `projects`.
 - **HelpRequest** (base + optional Phase 1 fields): `id`, `title`, `authorId`, `createdAt`; `tags?`; `body?`, `codeSnippet?`, `codeLanguage?`, `urgent?`, `status?`, `mentorHelpRequested?`, `subjectId?`, `subject?`, `educationLevel?`, `likesCount?`, `responsesCount?`, `bookmarksCount?`, `updatedAt?`; `project?` `{ id, title }` (project the request is for, also on `GET /help-requests/:id`; absent once deleted).
 - **Author rights:** a member owns a request, response, like or bookmark only when the row holds their account id. Never compare an email or the part before `@`: sign-up does not verify the address. Migration `0049` gave the rows written before 15 June 2026 to their account. A row without a known account stays readable, and only an admin can edit or delete the request.
 - **503**: `{ "error": "database_unavailable" }`
@@ -160,11 +160,23 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **POST help-mentor** (JWT): **200** — `mentorHelpRequested=true`.
 - **403** / **404**: invalid author or missing resource.
 
+### `PUT` / `DELETE /help-requests/:id/helpful-response`
+
+- **Auth:** JWT of the author of the request, nobody else ([help-requests.md](../product/help-requests.md#the-reply-that-helped)).
+- **PUT** `{ responseId }`: **200** `UpdateHelpRequestResponse`. One reply per request: another choice replaces it. The request becomes `resolved`. **400** `own_response`; **404** `not_found`, `response_not_found` (unknown, on another request, or under moderation).
+- **DELETE**: **204**. The request stays resolved. `PATCH` with `status: "open"` also takes the mark off.
+- `GET /help-requests/:id` marks the reply with `helpful: true`. The certification filter of mentors never hides it, nor the replies of the mentor who asks.
+
 ### `POST /help-requests/:id/likes` · `POST /help-requests/:id/bookmarks`
 
 - **Auth:** JWT.
 - **200**: toggle — `ToggleLikeResponse` / `ToggleBookmarkResponse` (`liked`/`bookmarked`, counters).
 - See [phase2](../tasks/api-rails-parity-phase2/README.md).
+
+### `GET /me/help-suggestions`
+
+- **Auth:** JWT. `page`, `limit` (15 by default, 50 at most).
+- **200**: `HelpSuggestionsResponse` — `{ items: { request, topics }[], pagination, topics }`. Open requests that match the skills and subjects known about the member; `items[].topics` says why, `topics` lists everything looked at, empty when nothing is known. Rules: [help-requests.md](../product/help-requests.md#you-can-help-here). No table: computed on each read.
 
 ### `GET /me/help-requests` · `GET /me/bookmarks`
 
@@ -191,26 +203,37 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 
 | Route | Who | Notes |
 | --- | --- | --- |
-| `GET /missions?kind=&status=&skill=` | Signed in | Default status `open` + `in_progress`, without those past their last day; `status=completed` includes them; `status=all` hides only `cancelled`; `skill` = slug or id. Hidden missions are never listed |
-| `GET /missions/:id` | Public | With a session, `viewerApplication`, and `viewerProofs` for a member who can apply (what the author will see); an invalid token is ignored. `applicationCount` for the author only, here and in the lists. Includes `applicationsOpen` and `applicationsClosedReason?` (`started`, `closed`, `full`, `ended`). Hidden: **404**, except for its author and admins, who read `hidden: true` |
-| `POST /missions` | Mentor | **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
-| `PATCH /missions/:id` | Author | **409** `mission_closed`, `places_below_accepted`; `status` closes or cancels |
-| `DELETE /missions/:id` | Author | **409** `mission_has_certifications` once a validation exists |
-| `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `mission_full`, `mission_ended`, `already_applied`; **403** `blocked`; a withdrawn application can be sent again |
-| `DELETE /missions/:id/applications/mine` | Applicant | **409** `already_validated` |
+| `GET /missions?kind=&status=&skill=&where=` | Signed in | Default status `open` + `in_progress`, without those past their last day; `status=completed` includes them; `status=all` hides only `cancelled`; `skill` = slug or id; `where=remote` keeps fully remote ones. Hidden missions are never listed |
+| `GET /missions/:id` | Public | With a session, `viewerApplication`, and `viewerProofs` for a member who can apply (what the author will see); an invalid token is ignored. `applicationCount` for the author only, here and in the lists. Includes `applicationsOpen` and `applicationsClosedReason?` (`started`, `closed`, `full`, `ended`, `deadline`), and `workMode?`, `city?`, `workload?`, `applyBy?`, absent on older missions. Hidden: **404**, except for its author and admins, who read `hidden: true` |
+| `POST /missions` | Mentor | **400** `city_required` (`workMode` `on_site` or `hybrid` without `city`), `deadline_after_end` (`applyBy` after `endsAt`), also on `PATCH`; **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
+| `PATCH /missions/:id` | Author | **409** `mission_closed`, `places_below_accepted`; `status` closes or cancels, for good, and tells the pending applicants and the participants without a validation |
+| `DELETE /missions/:id` | Author | **409** `mission_has_certifications` once a validation exists, `mission_has_participants` while someone is accepted: cancel it instead |
+| `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `mission_full`, `mission_ended`, `mission_deadline_passed`, `already_applied`, `invitation_pending` (they are invited: join instead); **403** `blocked`; a withdrawn application can be sent again |
+| `DELETE /missions/:id/applications/mine` | Applicant | **409** `already_validated`. When they were accepted, the author is told and keeps the application on their board, with `leftAt` |
 | `POST /missions/:id/applications/:applicationId/decision` | Author | `{ decision: "accepted" \| "rejected" }`; **409** `mission_full`, `mission_hidden` |
 | `PATCH /missions/:id/applications/:applicationId` | Accepted applicant | `{ deliverableUrl: string \| null }` (https) |
 | `POST /missions/:id/applications/:applicationId/validate` | Author | Optional `comment` (280); **409** `application_not_accepted`, `mission_cancelled` (cancelled without deliverable), `mission_hidden`, `already_validated`; writes `experience.attested` |
 | `DELETE /missions/:id/applications/:applicationId/validation` | Author | Postgres only; stays on-chain once published |
-| `GET /me/missions` | Signed in | Dashboard board: each mission with its applications (not withdrawn). On `open` and `in_progress` missions, each application has `proofs` (`MissionProofs`): peer +1s, project vouches and validated missions for each wanted skill, never added together, no score. Missions where something waits for the author come first |
-| `GET /me/mission-applications` | Signed in | Dashboard: the viewer's applications, with `unseen: true` on an answer or a validation they have not read |
+| `GET /me/missions` | Signed in | Dashboard board: each mission with its applications (withdrawn ones left out, except a participant who left: `status: "withdrawn"` with `leftAt`). On `open` and `in_progress` missions, each application has `proofs` (`MissionProofs`): peer +1s, project vouches and validated missions for each wanted skill, never added together, no score. `answers` tells the author, and nobody else, why their answer time shows or not: `{ received, answered, days?, shown, toAnswer? }`. Missions where something waits for the author come first |
+| `GET /me/mission-applications` | Signed in | Dashboard: the viewer's applications, with `unseen: true` on an answer, a validation or the end of a mission they have not read |
 | `POST /me/mission-applications/seen` | Signed in | Marks these answers as read. **204** |
+| `POST /missions/:id/applications/decline-pending` | Author | Every application still pending becomes `rejected`, with the usual push. `{ declined: number }`, 0 the second time |
+| `GET /missions/:id/invitations` | Author, admin | `{ items, candidates, blocker? }`. `candidates` (author only): people accepted in another mission of the author, latest first, 50 at most, with that mission and `validated`. `blocker`: `mission_hidden`, `mission_closed`, `mission_ended`, `mission_full` |
+| `POST /missions/:id/invitations` | Author | `{ userId }`. **204**; **403** `blocked`, `not_a_past_participant`; **409** `person_already_applied`, `already_invited`, `mission_invitation_declined`, or a `blocker`; **429** after 20 in 24 hours |
+| `DELETE /missions/:id/invitations/:userId` | Author | Takes a pending one back. **204**; **409** `invitation_not_pending` |
+| `PATCH /missions/:id/invitations/mine` | Invited person | `{ status: "accepted" \| "declined" }`. Accepting makes them a participant at once. **204**; **409** `invitation_not_pending`, or a `blocker` |
+| `GET /me/mission-invitations` | Signed in | The ones the viewer can still accept: `{ items: { mission, invitedAt }[] }` |
+| `GET /users/:id/missions` | Public | Profile "Missions posted" card: `{ record, items }`, the 5 latest without the cancelled and hidden ones. `record` (`MissionAuthorRecord`, also `authorRecord` on `GET /missions/:id`): `completedMissions`, `validatedPeople`, and `answerDays?`, left out without a reason when it is not shown |
+| `GET /me/mission-alerts` | Signed in | Skills the viewer wants to hear about, theirs only: `{ items: Skill[] }` |
+| `PUT` / `DELETE /me/mission-alerts/:skillId` | Signed in | On, off. **204**, also the second time; **404** `skill_not_found` |
+| `POST /me/mission-alerts/seen` | Signed in | The list was opened: nothing is new any more. **204** |
+| `GET /missions/alert-reach?skillIds=a,b` | Mentor | `{ members? }`: members with an alert on one of these skills, each one once, left out below 5. **400** `invalid_query` over 10 ids; **403** `mentor_only` |
 | `GET /users/:id/experiences` | Public | Profile "Experience" card, with `proof` once published. A hidden mission has only `kind` and `hidden: true` |
 | `PUT`, `DELETE /admin/missions/:id/hidden` | Admin | Hide a mission, show it again. **204**; **404** `mission_not_found` |
 
 Application messages are only returned to the mission's author and to the applicant.
 
-`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet) and `missionAnswers` (not read by the applicant). The sidebar shows their sum on "Missions".
+`GET /me/badges` counts `missionApplications` (the author can still accept them), `missionDeliverables` (not validated yet), `missionAnswers` (answers, validations and ended missions not read by the applicant) `missionInvitations` (missions the viewer is invited to and can still join) and `missionAlerts` (new missions that match an alert, still open to the viewer; the same ones have `isNew: true` on `GET /missions`). The sidebar shows their sum on "Missions".
 
 ### Projects (slices 1–4)
 
@@ -297,19 +320,90 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 | --- | --- | --- |
 | `POST /conversations/:id/reports` | Participant | `{ messageId?, reason, details?, block? }`, `reason` in `spam`, `harassment`, `inappropriate`, `other`. No `messageId`: the other person is reported. **400** `cannot_report_own_message`; **409** `message_deleted`, `already_reported` |
 | `POST /users/:id/block`, `DELETE /users/:id/block` | Any user | `{ blocked }`. Idempotent. Only the blocker lifts a block |
+| `GET /me/blocks` | Signed in | `{ items: [{ id, displayName, avatarUrl?, blockedAt }] }`, the members the viewer blocked, newest first |
 | `GET /admin/chat-reports?status=open\|resolved\|dismissed\|all` | Admin | Reporter, reported user, reason, details, the message as reported (`deletedSince` when its author deleted it; media link while open) |
 | `PATCH /admin/chat-reports/:id` | Admin | `{ status, deleteMessage? }`; `deleteMessage` only with `resolved`, deletes the message for both and pushes `message.deleted` |
 
 While a block holds in either direction, sending a message, an annotation or a reply answers **403** `blocked`, and `POST /conversations` refuses to start a new conversation (an existing one is still returned). `GET /conversations` items and `GET …/messages` carry `blockedByMe` and `canSend`: show "You cannot reply to this conversation" when `canSend` is false, and the unblock action when `blockedByMe` is true.
+
+### Message requests
+
+Product: [connections.md](../product/connections.md) (slice 1). OpenAPI 0.49.0.
+
+A first message to someone who has not dealt with the sender waits as a **request**. The rule ("the recipient acted first") is in `apps/api/src/services/message-requests.ts`.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `PATCH /conversations/:id/request` | Recipient | `{ status: "accepted" \| "ignored" }`. Returns `{ requestState }`. **403** `blocked` (accepting while a block holds); **409** `request_not_pending`. An ignored request can still be accepted |
+| `GET /conversations` | Participant | Accepted conversations and waiting requests; `?requests=ignored` for the ones set aside. A conversation without a message left is not a request |
+| `POST /conversations/:id/messages` | Sender | As a request: one text message until there is an answer (**403** `request_pending`), **400** `request_text_only`, `request_too_long` (500 characters), **429** `rate_limited` (10 requests in 24 hours). A recipient who writes accepts |
+
+`GET /conversations` items and `GET …/messages` carry:
+
+- `requestState`, the viewer's own answer: `accepted`, `pending` or `ignored`. The sender always reads `accepted`.
+- `context`, for the recipient: what the two share (`project`, `mission` or `help`).
+- `sendBlocker`, when `canSend` is false: `blocked`, `request_pending`, or `contact_not_allowed` ([contact setting](#contact-setting)).
+- `nextMessageIsRequest`: hide the attachments and limit the text.
+
+Until both have accepted, `peerLastReadAt`, `conversation.read` and `conversation.typing` are not sent, edits and reactions answer **403** `request_pending`, and nothing is pushed. The sender reads the same thing whether the request is unopened, read or ignored. The conversation socket pushes `{ type: "conversation.request_accepted", conversationId }` once it is accepted. `GET /me/badges` has `messageRequests`, and `unreadMessages` leaves requests out.
+
+### Contact setting
+
+Product: [connections.md](../product/connections.md) (slice 2). OpenAPI 0.50.0.
+
+`PATCH /users/me` takes `contactPolicy`: `everyone` (at first), `shared_context` or `nobody`. `GET /auth/me` returns it; the public profile does not. It decides who can send a **first message**: the people the member has dealt with always can, and a request already received stays.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /users/:id/contact` | Signed in | `{ blockedByMe, contactBlocker?, reportConversationId? }`, for the actions of a profile. `contactBlocker`: `blocked` or `contact_not_allowed`. `reportConversationId`: a conversation where this member wrote, to use with `POST /conversations/:id/reports`. **400** `cannot_message_self` |
+| `POST /conversations` | Signed in | **403** `contact_not_allowed` when there is no conversation yet |
+| `GET` / `POST /conversations/:id/messages` | Participant | An empty conversation reads `canSend: false`, `sendBlocker: contact_not_allowed`, and sending answers **403** with the same code. The list (`GET /conversations`) does not carry this blocker |
+
+The blocked person also reads `contactBlocker: blocked`. Tell them that they cannot write, not that they were blocked.
+
+### Connections
+
+Product: [connections.md](../product/connections.md) (slices 3 and 4). OpenAPI 0.53.0. In the app, a member's connections are their « équipage » (crew).
+
+One row per pair in `member_connections`. The rules are in `apps/api/src/lib/connections.ts`, what an acceptance opens in `apps/api/src/services/connections.ts`.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /me/connections?state=accepted\|incoming\|outgoing&page=` | Signed in | 24 per page, `pagination.hasMore`. `incoming`: something in common first, with `context` and `note`. `outgoing`: `waiting` or `expired` |
+| `POST /me/connections/seen` | Signed in | **204**. Takes the acceptances off `connectionAnswers` |
+| `GET /users/:id/connection` | Signed in | `{ state, canRequest, requestBlocker?, noteRequired, context?, at?, note?, ignored? }`, for the profile |
+| `POST /users/:id/connection` | Signed in | `{ note? }`, 200 characters at most. **201** sent, **200** connected (crossed requests). **400** `self_connection`, `note_required` (20 characters, when `noteRequired`); **403** `blocked`, `contact_not_allowed`; **409** `already_connected`, `already_requested`, `request_too_soon`; **422** `content_rejected`; **429** `rate_limited` (20 in 24 hours) |
+| `PATCH /users/:id/connection` | Recipient | `{ status: "accepted" \| "ignored" }`. **409** `request_not_pending` |
+| `DELETE /users/:id/connection` | Requester, or either once connected | **204**. **404** `connection_not_found` |
+| `GET /users/:id/connections?page=` | In that crew | The crew of a member who shows it, 24 per page with `pagination.hasMore`. **403** `forbidden` otherwise. Hide the list when it is empty |
+| `POST /users/:id/connection/reports` | Recipient | `{ reason, details?, block? }`. **409** `request_not_pending`, `already_reported`. Handled in `GET /admin/chat-reports` with `source: connection_request` and `connectionRequest` in place of `message` |
+
+`PATCH /users/me` takes `connectionsVisibility`: `only_me` (at first) or `connections`, read back on `GET /auth/me` only. A link shows to someone else only if both ends chose `connections`. Never say that people are missing from the list, and never show a number of connections.
+
+A request that was ignored, reported or never opened reads the same for its author. Never show them more than "waiting", then "no answer" after 30 days.
+
+Connected members write to each other's inbox directly. Accepting also accepts a message request between the two, and the note becomes the first message. A block removes the connection or cancels the request. `GET /me/badges` has `connectionRequests` and `connectionAnswers`, and `inbox.changed` goes out without a `conversationId` when only a connection changed.
+
+### Member search
+
+Product: [member-search.md](../product/member-search.md). OpenAPI 0.61.0. The rules are in `apps/api/src/services/member-search.ts`.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /users?q=&skill=&page=` | Signed in | `{ items: [{ member, connection, context? }], pagination }`. A name, a skill (its slug), or both. By name, 24 at most and no second page: `hasMore` asks for a more precise name. With a skill, pages of 24. Already in order: crew, then something in common, then the others. **400** `search_too_short` (two letters), `invalid_query` (a page without a skill); **404** `skill_not_found`; **429** `rate_limited` (30 a minute, 200 in 24 hours, each page counts) |
+
+`PATCH /users/me` takes `searchable` (boolean), read back on `GET /auth/me` only. **Null means that the member was never asked**: they are not found, and the app asks them with a banner. `POST /auth/register`, `POST /auth/passkey/register/options` and `POST /legal/accept` take `searchable: true` from a form that says that members can find each other by name, or by a skill others vouched for; a form that does not say it leaves the field out.
+
+A hidden, blocked or unknown name gives the same empty answer: show the same text for all three. The search reads the name only, never the e-mail address behind a member without a name.
 
 ### Live chat channels (#241)
 
 | Socket | Token | Events |
 | --- | --- | --- |
 | `GET /conversations/:id/ws?token=` | `GET /conversations/:id/ws-token` | Everything in an open thread. Also marks the user as present, which skips web push |
-| `GET /me/ws?token=` | `GET /me/ws-token` | `{ type: "inbox.changed", conversationId }` when a message is sent, edited or deleted (both participants) or read (the reader): refetch `GET /conversations` (inbox) and `GET /me/badges` (navbar). One socket per tab, open on every signed-in page with the sidebar. Does not count as present |
+| `GET /me/ws?token=` | `GET /me/ws-token` | `{ type: "inbox.changed", conversationId? }` when a message is sent, edited or deleted (both participants) or read (the reader), or when a [connection](#connections) changes: refetch `GET /conversations` (inbox) and `GET /me/badges` (navbar). One socket per tab, open on every signed-in page with the sidebar. Does not count as present |
 
-Both tokens last 60 seconds and are only checked on connection. The BFF token routes add `apiBaseUrl` (`PUBLIC_API_URL`). The API pings every 30 seconds so proxies keep idle sockets; each time a socket opens, the first one included, the browser refetches once, because nothing reports what changed between the server render (or the lost connection) and the opening. A list that joins an inbox socket already open does the same. In an open conversation this adds the missed messages and updates the ones on screen: text, deletion, quotes, reactions and "Seen" (latest page only, not the block state). The hub is in memory: one API instance per environment.
+Both tokens last 60 seconds and are only checked on connection. The BFF token routes add `apiBaseUrl` (`PUBLIC_API_URL`). The API pings every 30 seconds so proxies keep idle sockets; each time a socket opens, the first one included, the browser refetches once, because nothing reports what changed between the server render (or the lost connection) and the opening. A list that joins an inbox socket already open does the same. In an open conversation this adds the missed messages and updates the ones on screen: text, deletion, quotes, reactions and "Seen" (latest page only, not the block state), and whether a message request was accepted. The hub is in memory: one API instance per environment.
 
 ### Web push (#241 lot 3)
 
@@ -321,9 +415,17 @@ Product: [messaging-essentials.md](../product/messaging-essentials.md) (section 
 | `POST /me/push-subscriptions` | `PushSubscription.toJSON()` (`{ endpoint, expirationTime, keys: { p256dh, auth } }`; `expirationTime` is accepted and ignored). One row per endpoint, moved to the latest account that subscribes from that browser. **400** `push_endpoint_not_allowed` unless the endpoint is `https` on a known push service (FCM, Mozilla, Windows, Apple), so the API never posts to arbitrary URLs; **503** `push_disabled` |
 | `DELETE /me/push-subscriptions` | `{ endpoint }`, the viewer's own only. **204** |
 
-When a message, an annotation or a reply is created, the API pushes to the other participant's browsers unless: push is off, a block holds, they have that conversation open (a live socket on this API instance), or they got a push for that conversation less than 2 minutes ago. The payload is `{ type: "chat", conversationId, senderName, activity, messageKind, url }`, **never the text**. Subscriptions answered 404 or 410 by the push service are deleted.
+When a message, an annotation or a reply is created, the API pushes to the other participant's browsers unless: push is off, they turned `notifyOnMessage` off (`PATCH /users/me`, on at first), a block holds, the message waits as a request, they have that conversation open (a live socket on this API instance), or they got a push for that conversation less than 2 minutes ago. The payload is `{ type: "chat", conversationId, senderName, activity, messageKind, url }`, **never the text**. Subscriptions answered 404 or 410 by the push service are deleted.
 
-Missions use the same subscriptions ([missions.md](../product/missions.md#slice-6--push-notifications-built)). The API pushes when someone applies (to the author), an application is accepted or not selected (to the applicant, same payload for both), a deliverable link is added or changed (to the author) and work is validated (to the applicant), unless: push is off, the recipient turned `notifyOnMission` off (`PATCH /users/me`, on at first), the mission is hidden, a block holds, or they got a push for the same mission and event less than 15 minutes ago. The payload is `MissionPushPayload`: `{ type: "mission", missionId, missionTitle, event, actorName?, url }`, never a message, a comment or the answer.
+Missions use the same subscriptions ([missions.md](../product/missions.md#slice-6--push-notifications-built)). The API pushes when someone applies (to the author), an application is accepted or not selected (to the applicant, same payload for both), a deliverable link is added or changed (to the author), work is validated (to the applicant), a mission is cancelled or completed (to the pending applicants and the participants without a validation) and a participant leaves a running mission (to the author), unless: push is off, the recipient turned `notifyOnMission` off (`PATCH /users/me`, on at first), the mission is hidden, a block holds, or they got a push for the same mission and event less than 15 minutes ago. The payload is `MissionPushPayload`: `{ type: "mission", missionId, missionTitle, event, actorName?, skills?, url }`, never a message, a comment or the answer.
+
+Help requests use them too ([help-requests.md](../product/help-requests.md)). The API pushes to the author of a request when a reply becomes visible: posted, approved by an admin, or edited out of moderation. Not when: push is off, it is their own reply, the request is deleted or under moderation, they turned `notifyOnComment` off (`PATCH /users/me`, on at first), a block holds, or the same person got them a push for that request less than 15 minutes ago. When the author says that a reply helped, whoever wrote it gets `helpful`, under the same rules. The payload is `HelpRequestPushPayload`: `{ type: "help_request", helpRequestId, requestTitle, event: "reply" | "helpful", actorName?, url }`, never the text of the reply.
+
+When a mission is published, the API pushes `published` to the members with an alert on one of its skills, with `skills`, the labels that match, and the address of the mission. Three of these at most per member in 24 hours.
+
+Inviting someone pushes `invited` to them, with the name of the author and the address of the mission. When they accept, the author gets `joined`. Saying no sends nothing.
+
+**Adding an event.** Browsers keep their version of the worker for a while, so a new event goes in `MissionPushEvent` and `public/sw.js` first, and the API sends it only once that is deployed. An event the worker does not know reads "There is news about this mission" and opens the address in the payload.
 
 Web: `public/sw.js` shows the notification (French or English from the browser language, one per conversation, click opens or focuses the thread), `app/manifest.ts` lets iPhone users add the site to the home screen (push works there only), and a bell in the inbox header turns notifications on or off for this browser.
 

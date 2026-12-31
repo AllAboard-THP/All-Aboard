@@ -11,19 +11,26 @@ import { SearchField } from "@allaboard/ui/components/search-field";
 import { FilterMenu } from "@/components/features/filter-menu";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
+  FEED_STATES,
   feedHref,
+  listsRequestsOnly,
   type FeedPageParams,
 } from "@/lib/feed-search-params";
 
 type Props = {
   subjects: Subject[];
   params: FeedPageParams;
+  /** "For you" needs to know who is reading. */
+  signedIn?: boolean;
 };
 
-export function FeedFilters({ subjects, params }: Props) {
+export function FeedFilters({ subjects, params: shown, signedIn = false }: Props) {
   const t = useTranslations("feed");
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  // Any other filter leaves the suggestions, a list of their own.
+  const forYou = shown.state === "for_you";
+  const params: FeedPageParams = forYou ? { ...shown, state: undefined, type: "requests" } : shown;
   const [search, setSearch] = useState(params.q ?? "");
 
   useEffect(() => {
@@ -49,19 +56,19 @@ export function FeedFilters({ subjects, params }: Props) {
   function clearFilters() {
     setSearch("");
     navigate({
-      type: params.type,
+      type: forYou ? undefined : params.type,
       page: 1,
       limit: params.limit,
     });
   }
 
-  const hasActiveFilters = Boolean(params.subject || params.tag || params.q);
+  const requestsOnly = listsRequestsOnly(params);
+  const hasActiveFilters = requestsOnly || forYou || Boolean(params.q);
   // A subject and a tag belong to requests: "All" would list the same, and
   // "Projects" lets go of them.
-  const requestsOnly = Boolean(params.subject || params.tag);
   const current = requestsOnly ? "requests" : (params.type ?? "all");
   const types = (["all", "requests", "projects"] as const).filter(
-    (type) => type !== "all" || !requestsOnly,
+    (type) => type !== "all" || !(params.subject || params.tag),
   );
   const typeHref = (type: (typeof types)[number]) =>
     type === "requests" && requestsOnly ? feedHref({ ...params, page: 1 })
@@ -70,8 +77,33 @@ export function FeedFilters({ subjects, params }: Props) {
         page: 1,
         subject: undefined,
         tag: undefined,
+        state: undefined,
         type: type === "all" ? undefined : type,
       });
+  // Leaving a state stays among the requests.
+  const states = [
+    {
+      key: "all" as const,
+      href: feedHref({
+        ...params,
+        page: 1,
+        state: undefined,
+        type: params.state && !(params.subject || params.tag) ? "requests" : params.type,
+      }),
+    },
+    ...(signedIn || forYou ?
+      [
+        {
+          key: "for_you" as const,
+          href: feedHref({ page: 1, limit: params.limit, state: "for_you" }),
+        },
+      ]
+    : []),
+    ...FEED_STATES.map((state) => ({
+      key: state,
+      href: feedHref({ ...params, page: 1, type: undefined, state }),
+    })),
+  ];
   const subjectOptions = [
     {
       key: "all",
@@ -132,6 +164,22 @@ export function FeedFilters({ subjects, params }: Props) {
           </Button>
         ))}
       </ChoiceRow>
+
+      {current === "projects" ? null : (
+        <ChoiceRow as="nav" aria-label={t("stateAria")} className="gap-x-5">
+          {states.map(({ key, href }) => (
+            <Button key={key} size="sm" variant="choiceText" asChild>
+              <Link
+                href={href}
+                aria-current={key === (shown.state ?? "all") ? "page" : undefined}
+                data-testid={`feed-state-${key}`}
+              >
+                {t(`state.${key}`)}
+              </Link>
+            </Button>
+          ))}
+        </ChoiceRow>
+      )}
 
       {params.tag ? (
         <p className="m-0 text-sm text-muted-foreground">

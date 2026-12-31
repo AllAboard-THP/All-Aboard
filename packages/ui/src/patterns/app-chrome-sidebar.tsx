@@ -40,6 +40,7 @@ function buildLabelMap(labels: StudentDashboardLabels): AppSidebarLabelMap {
     missions: s.missions,
     projects: s.projects,
     messages: s.messages,
+    crew: s.crew,
     mentor: s.mentor,
     profile: s.profile,
     admin: s.adminOverview,

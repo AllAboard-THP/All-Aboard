@@ -118,4 +118,18 @@ describe("feedHref", () => {
       ),
     ).toBe("/subjects/javascript?subject=javascript&page=3");
   });
+
+  it("reads a state, which belongs to requests", () => {
+    const params = parseFeedPageSearchParams({ state: "Unanswered", type: "projects" });
+    expect(params).toEqual({ state: "unanswered", page: 1, limit: FEED_DEFAULT_LIMIT });
+    expect(buildFeedQueryString(params, { withProjects: true })).toBe("?state=unanswered");
+    expect(parseFeedPageSearchParams({ state: "closed", type: "projects" })).toMatchObject({ type: "projects" });
+    expect(parseFeedPageSearchParams({ state: ["open"] })).not.toHaveProperty("state");
+  });
+
+  it("keeps nothing beside the suggestions", () => {
+    expect(
+      parseFeedPageSearchParams({ state: "for_you", subject: "rails", tag: "x", q: "y", type: "projects", page: "2" }),
+    ).toEqual({ state: "for_you", page: 2, limit: FEED_DEFAULT_LIMIT });
+  });
 });

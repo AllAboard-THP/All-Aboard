@@ -1,9 +1,10 @@
 import { z } from "zod";
-import type { FeedType } from "@allaboard/types";
+import type { FeedState, FeedType } from "@allaboard/types";
 import {
   AVATAR_MAX_BASE64_LENGTH,
   AVATAR_MIME_TYPES,
 } from "../services/avatar-upload-rules.js";
+import { CONNECTION_NOTE_MAX } from "./connections.js";
 
 export const createHelpRequestBodySchema = z.object({
   title: z.string().min(1).max(500),
@@ -39,6 +40,8 @@ export const createResponseBodySchema = z.object({
   codeLanguage: z.string().max(64).optional(),
 });
 
+export const setHelpfulResponseBodySchema = z.object({ responseId: z.string().uuid() });
+
 export const updateResponseBodySchema = z
   .object({
     body: z.string().min(1).max(10_000).optional(),
@@ -57,9 +60,13 @@ export type FeedQueryParams = {
   offset: number;
   subjectSlug?: string;
   tag?: string;
+  /** Belongs to requests, as a subject and a tag. */
+  state?: FeedState;
   q?: string;
   includeWidgets: boolean;
 };
+
+const FEED_STATES: readonly FeedState[] = ["open", "unanswered", "urgent", "resolved"];
 
 export const updateUserMeBodySchema = z
   .object({
@@ -71,6 +78,9 @@ export const updateUserMeBodySchema = z
     notifyOnComment: z.boolean().optional(),
     notifyOnMessage: z.boolean().optional(),
     notifyOnMission: z.boolean().optional(),
+    contactPolicy: z.enum(["everyone", "shared_context", "nobody"]).optional(),
+    connectionsVisibility: z.enum(["only_me", "connections"]).optional(),
+    searchable: z.boolean().optional(),
     subjectIds: z.array(z.string().uuid()).max(32).optional(),
     certificationTags: z.array(z.string().max(64)).max(32).optional(),
   })
@@ -138,6 +148,11 @@ export const createConversationBodySchema = z.object({
   recipientId: z.string().uuid(),
   helpRequestId: z.string().uuid().optional(),
 });
+
+/** connections.md, slice 1: the recipient's answer to a message request. */
+export const updateConversationRequestBodySchema = z
+  .object({ status: z.enum(["accepted", "ignored"]) })
+  .strict();
 
 export const createMessageBodySchema = z.object({
   body: z.string().min(1).max(10_000),
@@ -212,6 +227,15 @@ export function parsePublicUserQuery(
   };
 }
 
+/** 15 per page, 50 at most: a member reads a few, not a catalogue. */
+export function parseHelpSuggestionsQuery(query: Record<string, unknown>) {
+  const number = (value: unknown, fallback: number) =>
+    Math.max(1, Number.parseInt(String(value ?? fallback), 10) || fallback);
+  const page = number(query.page, 1);
+  const limit = Math.min(50, number(query.limit, 15));
+  return { page, limit, offset: (page - 1) * limit };
+}
+
 export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams {
   const page = Math.max(1, Number.parseInt(String(query.page ?? "1"), 10) || 1);
   const limit = Math.min(
@@ -223,7 +247,8 @@ export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams 
     typeof value === "string" && value.trim() ? value.trim() : undefined;
   const subjectSlug = text(query.subject)?.toLowerCase();
   const tag = text(query.tag)?.toLowerCase();
-  const mixed = !subjectSlug && !tag && (query.type === "all" || query.type === "projects");
+  const state = FEED_STATES.find((one) => one === text(query.state)?.toLowerCase());
+  const mixed = !subjectSlug && !tag && !state && (query.type === "all" || query.type === "projects");
   const includeWidgets =
     includeRaw === "widgets" || includeRaw.split(",").includes("widgets");
 
@@ -234,6 +259,7 @@ export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams 
     type: mixed ? (query.type as FeedType) : "requests",
     subjectSlug,
     tag,
+    ...(state ? { state } : {}),
     q: text(query.q),
     includeWidgets,
   };
@@ -279,6 +305,8 @@ export const updateSkillBodySchema = z.object({
 export const MISSION_TITLE_MAX = 160;
 export const MISSION_DESCRIPTION_MAX = 10_000;
 export const MISSION_COMPENSATION_MAX = 200;
+/** A city, or the time needed (slice 9). */
+export const MISSION_DETAIL_MAX = 100;
 export const MISSION_APPLICATION_MESSAGE_MAX = 2_000;
 export const MISSION_PLACES_MAX = 500;
 
@@ -314,6 +342,10 @@ const missionFields = {
   places: z.number().int().min(1).max(MISSION_PLACES_MAX).optional(),
   startsAt: optionalDate,
   endsAt: optionalDate,
+  workMode: z.enum(["remote", "on_site", "hybrid"]).optional(),
+  city: optionalText(MISSION_DETAIL_MAX),
+  workload: optionalText(MISSION_DETAIL_MAX),
+  applyBy: optionalDate,
   skillIds: z.array(z.string().uuid()).max(10).optional(),
 };
 
@@ -338,6 +370,12 @@ export const updateMissionBodySchema = z
 
 export const createMissionApplicationBodySchema = z.object({
   message: z.string().trim().min(1).max(MISSION_APPLICATION_MESSAGE_MAX),
+});
+
+export const createMissionInvitationBodySchema = z.object({ userId: z.string().uuid() });
+
+export const answerMissionInvitationBodySchema = z.object({
+  status: z.enum(["accepted", "declined"]),
 });
 
 export const missionApplicationDecisionBodySchema = z.object({
@@ -435,6 +473,23 @@ export const updateProjectSpotBodySchema = z.union([
 /** `PUT /projects/:id/spots/:spotId/application` */
 export const applyToProjectSpotBodySchema = z
   .object({ message: z.string().trim().min(10).max(500) })
+  .strict();
+
+/** `POST /users/:id/connection`. An empty note is no note. */
+export const createConnectionBodySchema = z
+  .object({
+    note: z
+      .string()
+      .trim()
+      .max(CONNECTION_NOTE_MAX)
+      .optional()
+      .transform((note) => note || undefined),
+  })
+  .strict();
+
+/** `PATCH /users/:id/connection` */
+export const updateConnectionBodySchema = z
+  .object({ status: z.enum(["accepted", "ignored"]) })
   .strict();
 
 /** `PATCH /projects/:id/applications/:applicationId` */

@@ -4,8 +4,22 @@
  * published on Intuition through the `experience.attested` outbox event.
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { and, count, eq, gt, inArray, isNull, ne, not, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type {
+  DeclinePendingResponse,
   MissionApplicationResponse,
   MissionResponse,
   MissionsResponse,
@@ -13,6 +27,7 @@ import type {
   MyMissionApplicationsResponse,
   MyMissionsResponse,
   UserExperiencesResponse,
+  UserMissionsResponse,
 } from "@allaboard/types";
 import type { EvaluateModerationFn } from "../agent/moderation.js";
 import { isUuid } from "../auth/passkey/config.js";
@@ -25,6 +40,7 @@ import {
   missionSkills,
   outboxEvents,
   skills,
+  users,
 } from "../db/schema.js";
 import {
   getJwtUser,
@@ -32,12 +48,23 @@ import {
   type AuthenticatedUser,
 } from "../lib/auth-helpers.js";
 import {
+  activeValidation as withActiveValidation,
+  concernedByClosing,
   markMissionAnswersSeen,
   unseenMissionAnswers,
   waitsForAuthor,
 } from "../lib/mission-counts.js";
+import { newMissionsFor } from "../lib/mission-alerts.js";
+import { hasPendingInvitation, missionJoinBlocker } from "../lib/mission-invitations.js";
 import { loadMissionProofs } from "../lib/mission-proofs.js";
-import { endedMission, liveMission, missionHasEnded } from "../lib/mission-state.js";
+import { loadAnswerTimes, loadAuthorRecord } from "../lib/mission-record.js";
+import {
+  deadlineHasPassed,
+  endedMission,
+  isLaterDay,
+  liveMission,
+  missionHasEnded,
+} from "../lib/mission-state.js";
 import {
   loadApplications,
   loadMission,
@@ -56,7 +83,11 @@ import {
   validateMissionApplicationBodySchema,
 } from "../lib/schemas.js";
 import { canSendWith, loadBlockState } from "../services/chat-safety.js";
-import { notifyMission } from "../services/mission-push.js";
+import {
+  announceMission,
+  notifyMission,
+  notifyMissionMembers,
+} from "../services/mission-push.js";
 import {
   contentShouldBeFlagged,
   moderationContentFromFields,
@@ -70,6 +101,9 @@ export const MISSIONS_PER_DAY = 10;
 
 /** Validations one author can give in a rolling 24 hours (ADR 0010, risks). */
 export const VALIDATIONS_PER_DAY = 50;
+
+/** Missions shown on the profile of their author (slice 10). */
+const PROFILE_MISSIONS = 5;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -128,7 +162,7 @@ async function findApplication(
 }
 
 async function activeValidation(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   applicationId: string,
 ): Promise<ExperienceCertificationRow | null> {
   const [row] = await db
@@ -157,6 +191,18 @@ async function acceptedCount(db: AppDatabase, missionId: string): Promise<number
   return row?.value ?? 0;
 }
 
+/** Members to tell when a mission is completed or cancelled (slice 7). */
+async function membersToTellOfClosing(
+  db: AppDatabase,
+  missionId: string,
+): Promise<{ recipientId: string }[]> {
+  return db
+    .select({ recipientId: missionApplications.applicantId })
+    .from(missionApplications)
+    .leftJoin(experienceCertifications, withActiveValidation)
+    .where(and(eq(missionApplications.missionId, missionId), concernedByClosing));
+}
+
 /** Unknown or inactive skill ids are refused rather than silently dropped. */
 async function checkSkillIds(db: AppDatabase, ids: string[]): Promise<boolean> {
   const unique = [...new Set(ids)];
@@ -178,6 +224,37 @@ function emptyToNull(value: string | null | undefined): string | null | undefine
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
 }
+
+/** The first answer keeps its date when the author changes their mind (slice 10). */
+const firstAnswer = () => sql`coalesce(${missionApplications.firstAnsweredAt}, now())`;
+
+type PracticalDetails = Pick<MissionRow, "workMode" | "city" | "workload" | "applyBy">;
+
+/**
+ * Practical details once `body` is applied to `current` (slice 9), or why not.
+ * A city only makes sense with a place to go to.
+ */
+function practicalDetails(
+  body: {
+    workMode?: PracticalDetails["workMode"];
+    city?: string | null;
+    workload?: string | null;
+    applyBy?: string | null;
+  },
+  current: PracticalDetails,
+  endsAt: Date | null,
+): { values: PracticalDetails } | { refusal: "city_required" | "deadline_after_end" } {
+  const workMode = body.workMode ?? current.workMode;
+  const onPlace = workMode === "on_site" || workMode === "hybrid";
+  const city = onPlace ? (emptyToNull(body.city) ?? (body.city === undefined ? current.city : null)) : null;
+  if (onPlace && !city) return { refusal: "city_required" };
+  const applyBy = body.applyBy === undefined ? current.applyBy : (toDate(body.applyBy) ?? null);
+  if (applyBy && endsAt && isLaterDay(applyBy, endsAt)) return { refusal: "deadline_after_end" };
+  const workload = body.workload === undefined ? current.workload : (emptyToNull(body.workload) ?? null);
+  return { values: { workMode, city, workload, applyBy } };
+}
+
+const NO_DETAILS: PracticalDetails = { workMode: null, city: null, workload: null, applyBy: null };
 
 export function registerMissionRoutes(
   app: FastifyInstance,
@@ -233,6 +310,8 @@ export function registerMissionRoutes(
       } else {
         conditions.push(liveMission(), not(endedMission()));
       }
+      // Slice 9. Hybrid work needs a place to go to: it is not remote.
+      if (query.where === "remote") conditions.push(eq(missions.workMode, "remote"));
       if (typeof query.skill === "string" && query.skill.trim()) {
         const skill = query.skill.trim();
         const [skillRow] = await db!
@@ -248,11 +327,13 @@ export function registerMissionRoutes(
         conditions.push(inArray(missions.id, withSkill));
       }
 
-      const items = await loadMissions(db!, {
-        where: and(...conditions),
-        viewerId: viewer.id,
-      });
-      return { items };
+      const [items, fresh] = await Promise.all([
+        loadMissions(db!, { where: and(...conditions), viewerId: viewer.id }),
+        newMissionsFor(db!, viewer.id),
+      ]);
+      return {
+        items: items.map((item) => (fresh.has(item.id) ? { ...item, isNew: true as const } : item)),
+      };
     },
   );
 
@@ -267,10 +348,29 @@ export function registerMissionRoutes(
       const viewer = (await verifySession(request, db)) ? await resolveViewer(db, request) : null;
       const { id } = request.params as { id: string };
       const mission = await findMission(db, id);
-      const item =
+      const found =
         mission && canSee(mission, viewer) ? await loadMission(db, id, viewer?.id) : null;
-      if (!item) {
+      if (!found) {
         return reply.code(404).send({ error: "mission_not_found" });
+      }
+      // Slice 10: who posts it, for visitors too.
+      const [authorRecord, [person]] = await Promise.all([
+        loadAuthorRecord(db, found.author.id),
+        db.select({ headline: users.headline }).from(users).where(eq(users.id, found.author.id)),
+      ]);
+      const headline = person?.headline?.trim();
+      const item = {
+        ...found,
+        author: { ...found.author, ...(headline ? { headline } : {}) },
+        authorRecord,
+      };
+      // Slice 11: only the invited person reads it.
+      if (viewer && (await hasPendingInvitation(db, found.id, viewer.id))) {
+        const blocker = await missionJoinBlocker(db, mission!);
+        // Over: the page says so, there is nothing left to answer.
+        if (!blocker || blocker === "mission_full") {
+          return { item: { ...item, viewerInvitation: { canJoin: !blocker } } };
+        }
       }
       // Slice 4: before applying, a member reads what the author will see.
       const applied = item.viewerApplication && item.viewerApplication.status !== "withdrawn";
@@ -298,6 +398,10 @@ export function registerMissionRoutes(
         return reply.code(400).send({ error: "invalid_body" });
       }
       const body = parsed.data;
+      const details = practicalDetails(body, NO_DETAILS, toDate(body.endsAt) ?? null);
+      if ("refusal" in details) {
+        return reply.code(400).send({ error: details.refusal });
+      }
       const skillIds = [...new Set(body.skillIds ?? [])];
       if (!(await checkSkillIds(db!, skillIds))) {
         return reply.code(404).send({ error: "skill_not_found" });
@@ -316,7 +420,15 @@ export function registerMissionRoutes(
         return reply.code(429).send({ error: "rate_limited" });
       }
 
-      if (await flagged([body.title, body.description, body.compensation])) {
+      if (
+        await flagged([
+          body.title,
+          body.description,
+          body.compensation,
+          body.city,
+          body.workload,
+        ])
+      ) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
@@ -333,6 +445,7 @@ export function registerMissionRoutes(
             places: body.places ?? 1,
             startsAt: toDate(body.startsAt) ?? null,
             endsAt: toDate(body.endsAt) ?? null,
+            ...details.values,
           })
           .returning({ id: missions.id });
         if (skillIds.length > 0) {
@@ -343,6 +456,12 @@ export function registerMissionRoutes(
         return row!.id;
       });
 
+      // Slice 8: after the reply. Never throws.
+      void announceMission(
+        db!,
+        { id: missionId, title: body.title, hiddenAt: null, authorId: viewer.id },
+        skillIds,
+      );
       void reply.code(201);
       return { item: (await loadMission(db!, missionId, viewer.id))! };
     },
@@ -376,6 +495,10 @@ export function registerMissionRoutes(
       if (startsAt && endsAt && endsAt < startsAt) {
         return reply.code(400).send({ error: "invalid_body" });
       }
+      const details = practicalDetails(body, mission, endsAt ?? null);
+      if ("refusal" in details) {
+        return reply.code(400).send({ error: details.refusal });
+      }
       if (body.places !== undefined && body.places < (await acceptedCount(db!, mission.id))) {
         return reply.code(409).send({ error: "places_below_accepted" });
       }
@@ -383,12 +506,22 @@ export function registerMissionRoutes(
       if (skillIds && !(await checkSkillIds(db!, skillIds))) {
         return reply.code(404).send({ error: "skill_not_found" });
       }
-      if (await flagged([body.title, body.description, body.compensation])) {
+      if (
+        await flagged([
+          body.title,
+          body.description,
+          body.compensation,
+          body.city,
+          body.workload,
+        ])
+      ) {
         return reply.code(422).send({ error: "content_rejected" });
       }
 
-      await db!.transaction(async (tx) => {
-        await tx
+      const closing =
+        body.status === "completed" || body.status === "cancelled" ? body.status : null;
+      const saved = await db!.transaction(async (tx) => {
+        const [row] = await tx
           .update(missions)
           .set({
             ...(body.kind ? { kind: body.kind } : {}),
@@ -403,10 +536,15 @@ export function registerMissionRoutes(
             ...(body.places !== undefined ? { places: body.places } : {}),
             ...(body.startsAt !== undefined ? { startsAt: startsAt ?? null } : {}),
             ...(body.endsAt !== undefined ? { endsAt: endsAt ?? null } : {}),
+            ...details.values,
             ...(body.status ? { status: body.status } : {}),
+            ...(closing ? { closedAt: new Date() } : {}),
             updatedAt: new Date(),
           })
-          .where(eq(missions.id, mission.id));
+          // Closed in the meantime: nobody reopens it, and people are told once.
+          .where(and(eq(missions.id, mission.id), liveMission()))
+          .returning({ id: missions.id });
+        if (!row) return false;
         if (skillIds) {
           await tx.delete(missionSkills).where(eq(missionSkills.missionId, mission.id));
           if (skillIds.length > 0) {
@@ -415,8 +553,20 @@ export function registerMissionRoutes(
               .values(skillIds.map((skillId) => ({ missionId: mission.id, skillId })));
           }
         }
+        return true;
       });
+      if (!saved) {
+        return reply.code(409).send({ error: "mission_closed" });
+      }
 
+      if (closing) {
+        const members = await membersToTellOfClosing(db!, mission.id);
+        void notifyMissionMembers(db!, members, {
+          event: closing === "cancelled" ? "cancelled" : "closed",
+          mission: { ...mission, title: body.title ?? mission.title },
+          actor: { id: viewer.id, name: "" },
+        });
+      }
       return { item: (await loadMission(db!, mission.id, viewer.id))! };
     },
   );
@@ -435,16 +585,38 @@ export function registerMissionRoutes(
       if (mission.authorId !== viewer.id) {
         return reply.code(403).send({ error: "forbidden" });
       }
-      // ADR 0010 §6: once validated, a mission can only be cancelled.
-      const [validated] = await db!
-        .select({ id: experienceCertifications.id })
-        .from(experienceCertifications)
-        .where(eq(experienceCertifications.missionId, mission.id))
-        .limit(1);
-      if (validated) {
-        return reply.code(409).send({ error: "mission_has_certifications" });
+      const refusal = await db!.transaction(async (tx) => {
+        // The lock that accepting takes: nobody is accepted while it disappears.
+        await tx
+          .select({ id: missions.id })
+          .from(missions)
+          .where(eq(missions.id, mission.id))
+          .for("update");
+        // ADR 0010 §6: once validated, a mission can only be cancelled.
+        const [validated] = await tx
+          .select({ id: experienceCertifications.id })
+          .from(experienceCertifications)
+          .where(eq(experienceCertifications.missionId, mission.id))
+          .limit(1);
+        if (validated) return "mission_has_certifications";
+        // Slice 7: their work would vanish without a word. Cancelling tells them.
+        const [participant] = await tx
+          .select({ id: missionApplications.id })
+          .from(missionApplications)
+          .where(
+            and(
+              eq(missionApplications.missionId, mission.id),
+              eq(missionApplications.status, "accepted"),
+            ),
+          )
+          .limit(1);
+        if (participant) return "mission_has_participants";
+        await tx.delete(missions).where(eq(missions.id, mission.id));
+        return null;
+      });
+      if (refusal) {
+        return reply.code(409).send({ error: refusal });
       }
-      await db!.delete(missions).where(eq(missions.id, mission.id));
       void reply.code(204);
       return;
     },
@@ -464,11 +636,18 @@ export function registerMissionRoutes(
       if (mission.authorId === viewer.id) {
         return reply.code(400).send({ error: "own_mission" });
       }
+      // Slice 11: they are already chosen, the page offers to join.
+      if (await hasPendingInvitation(db!, mission.id, viewer.id)) {
+        return reply.code(409).send({ error: "invitation_pending" });
+      }
       if (mission.status !== "open" || mission.hiddenAt) {
         return reply.code(409).send({ error: "mission_not_open" });
       }
       if (missionHasEnded(mission.endsAt)) {
         return reply.code(409).send({ error: "mission_ended" });
+      }
+      if (deadlineHasPassed(mission.applyBy)) {
+        return reply.code(409).send({ error: "mission_deadline_passed" });
       }
       if ((await acceptedCount(db!, mission.id)) >= mission.places) {
         return reply.code(409).send({ error: "mission_full" });
@@ -507,6 +686,11 @@ export function registerMissionRoutes(
                 status: "pending",
                 message: parsed.data.message,
                 decidedAt: null,
+                leftAt: null,
+                // The clock of the database, like the answer it is compared to.
+                appliedAt: sql`now()`,
+                firstAnsweredAt: null,
+                joinedByInvitation: false,
                 updatedAt: new Date(),
               })
               .where(eq(missionApplications.id, existing.id));
@@ -553,27 +737,52 @@ export function registerMissionRoutes(
       if (!isUuid(id)) {
         return reply.code(404).send({ error: "application_not_found" });
       }
-      const [application] = await db!
-        .select()
-        .from(missionApplications)
-        .where(
-          and(
-            eq(missionApplications.missionId, id),
-            eq(missionApplications.applicantId, viewer.id),
-            ne(missionApplications.status, "withdrawn"),
-          ),
-        )
-        .limit(1);
-      if (!application) {
-        return reply.code(404).send({ error: "application_not_found" });
+      const result = await db!.transaction(async (tx) => {
+        // Locked: an answer given at the same moment is either seen, or refused.
+        const [application] = await tx
+          .select()
+          .from(missionApplications)
+          .where(
+            and(
+              eq(missionApplications.missionId, id),
+              eq(missionApplications.applicantId, viewer.id),
+              ne(missionApplications.status, "withdrawn"),
+            ),
+          )
+          .limit(1)
+          .for("update");
+        if (!application) return { refusal: { code: 404, error: "application_not_found" } };
+        if (await activeValidation(tx, application.id)) {
+          return { refusal: { code: 409, error: "already_validated" } };
+        }
+        const leaving = application.status === "accepted";
+        await tx
+          .update(missionApplications)
+          .set({
+            status: "withdrawn",
+            ...(leaving ? { leftAt: new Date() } : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(missionApplications.id, application.id));
+        return { applicationId: application.id, leaving };
+      });
+      if (result.refusal) {
+        return reply.code(result.refusal.code).send({ error: result.refusal.error });
       }
-      if (await activeValidation(db!, application.id)) {
-        return reply.code(409).send({ error: "already_validated" });
+      const mission = result.leaving ? await findMission(db!, id) : null;
+      // Slice 7: a place is free, which matters only while the mission runs.
+      if (mission && !CLOSED_STATUSES.includes(mission.status)) {
+        const [item] = await loadApplications(
+          db!,
+          eq(missionApplications.id, result.applicationId),
+        );
+        void notifyMission(db!, {
+          event: "left",
+          mission,
+          recipientId: mission.authorId,
+          actor: { id: viewer.id, name: item!.applicant.displayName },
+        });
       }
-      await db!
-        .update(missionApplications)
-        .set({ status: "withdrawn", updatedAt: new Date() })
-        .where(eq(missionApplications.id, application.id));
       void reply.code(204);
       return;
     },
@@ -619,12 +828,16 @@ export function registerMissionRoutes(
             }
             if (mission.hiddenAt) throw new ConflictError("mission_hidden");
             if (application.status !== "accepted") {
-              // Lock the mission row so two accepts cannot both take the last place.
-              await tx
-                .select({ id: missions.id })
+              // Lock the mission row so two accepts cannot both take the last place,
+              // and nobody joins a mission that is being closed or deleted.
+              const [locked] = await tx
+                .select({ status: missions.status, places: missions.places })
                 .from(missions)
                 .where(eq(missions.id, mission.id))
                 .for("update");
+              if (!locked || CLOSED_STATUSES.includes(locked.status)) {
+                throw new ConflictError("mission_closed");
+              }
               const [accepted] = await tx
                 .select({ value: count() })
                 .from(missionApplications)
@@ -634,7 +847,7 @@ export function registerMissionRoutes(
                     eq(missionApplications.status, "accepted"),
                   ),
                 );
-              if ((accepted?.value ?? 0) >= mission.places) {
+              if ((accepted?.value ?? 0) >= locked.places) {
                 throw new ConflictError("mission_full");
               }
             }
@@ -652,10 +865,22 @@ export function registerMissionRoutes(
             if (validation) throw new ConflictError("already_validated");
           }
           if (!changed) return;
-          await tx
+          const [answered] = await tx
             .update(missionApplications)
-            .set({ status: decision, decidedAt: new Date(), updatedAt: new Date() })
-            .where(eq(missionApplications.id, application.id));
+            .set({
+              status: decision,
+              decidedAt: new Date(),
+              firstAnsweredAt: firstAnswer(),
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(missionApplications.id, application.id),
+                ne(missionApplications.status, "withdrawn"),
+              ),
+            )
+            .returning({ id: missionApplications.id });
+          if (!answered) throw new ConflictError("application_withdrawn");
         });
       } catch (error) {
         if (error instanceof ConflictError) {
@@ -674,6 +899,46 @@ export function registerMissionRoutes(
       }
       const [item] = await loadApplications(db!, eq(missionApplications.id, application.id));
       return { item: item! };
+    },
+  );
+
+  /** Tells everyone who still waits that they were not selected (slice 10). Can be changed after. */
+  app.post(
+    "/missions/:id/applications/decline-pending",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<DeclinePendingResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      const { id } = request.params as { id: string };
+      const mission = await findMission(db!, id);
+      if (!mission) {
+        return reply.code(404).send({ error: "mission_not_found" });
+      }
+      if (mission.authorId !== viewer.id) {
+        return reply.code(403).send({ error: "forbidden" });
+      }
+      const declined = await db!
+        .update(missionApplications)
+        .set({
+          status: "rejected",
+          decidedAt: new Date(),
+          firstAnsweredAt: firstAnswer(),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(missionApplications.missionId, mission.id),
+            eq(missionApplications.status, "pending"),
+          ),
+        )
+        .returning({ recipientId: missionApplications.applicantId });
+      // The same push as one answer at a time: it does not say no.
+      void notifyMissionMembers(db!, declined, {
+        event: "answer",
+        mission,
+        actor: { id: viewer.id, name: "" },
+      });
+      return { declined: declined.length };
     },
   );
 
@@ -954,7 +1219,11 @@ export function registerMissionRoutes(
                   missionApplications.missionId,
                   items.map((m) => m.id),
                 ),
-                ne(missionApplications.status, "withdrawn"),
+                // Slice 7: a participant who left does not vanish from the board.
+                or(
+                  ne(missionApplications.status, "withdrawn"),
+                  isNotNull(missionApplications.leftAt),
+                ),
               )!,
             )
           : [];
@@ -964,7 +1233,9 @@ export function registerMissionRoutes(
           .filter((mission) => mission.status === "open" || mission.status === "in_progress")
           .map((mission) => [mission.id, mission]),
       );
-      const judged = applications.filter((a) => live.has(a.missionId));
+      const judged = applications.filter(
+        (a) => live.has(a.missionId) && a.status !== "withdrawn",
+      );
       const proofs = await loadMissionProofs(
         db!,
         judged.map((a) => ({
@@ -986,7 +1257,10 @@ export function registerMissionRoutes(
       // Slice 5: what waits for the author first, then by date.
       const waiting = board.filter((one) => waitsForAuthor(one.mission, one.applications));
       const rest = board.filter((one) => !waiting.includes(one));
-      return { items: [...waiting, ...rest] };
+      return {
+        items: [...waiting, ...rest],
+        answers: await loadAnswerTimes(db!, viewer.id),
+      };
     },
   );
 
@@ -1041,6 +1315,30 @@ export function registerMissionRoutes(
       return reply.code(204).send();
     },
   );
+
+  /** Profile "Missions posted" card (slice 10). Public: anyone can check the facts. */
+  app.get("/users/:id/missions", async (request, reply): Promise<UserMissionsResponse | void> => {
+    if (!db) {
+      return reply.code(503).send({ error: "database_unavailable" });
+    }
+    const { id } = request.params as { id: string };
+    const user = isUuid(id) ? await loadUserById(db, id) : null;
+    if (!user) {
+      return reply.code(404).send({ error: "user_not_found" });
+    }
+    const [record, items] = await Promise.all([
+      loadAuthorRecord(db, user.id),
+      loadMissions(db, {
+        where: and(
+          eq(missions.authorId, user.id),
+          isNull(missions.hiddenAt),
+          ne(missions.status, "cancelled"),
+        ),
+        limit: PROFILE_MISSIONS,
+      }),
+    ]);
+    return { record, items };
+  });
 
   /** Profile "Experience" card. Public, like the skill +1s. */
   app.get(

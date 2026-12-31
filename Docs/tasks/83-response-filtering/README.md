@@ -10,7 +10,7 @@ Column `users.certification_tags` (`text[]`, default `{}`). Dev seed: Alice (`al
 
 On `GET /help-requests/:id?filterByCertifications=true` (**mentor** JWT only):
 
-- Keep a response if the author is the **requester** (`help_requests.author_id`), or
+- Keep a response if the author is the **requester** (`help_requests.author_id`) or the mentor who reads, if it is [the one that helped](../../product/help-requests.md#the-reply-that-helped), or
 - If the author shares at least one certification tag with `help_requests.tags` (case-insensitive comparison).
 
 Replies under moderation are left out first, as without the filter: they are neither returned nor counted.

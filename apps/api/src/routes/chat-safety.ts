@@ -3,8 +3,10 @@ import type {
   AdminChatReportsResponse,
   ChatReportStatus,
   CreateChatReportResponse,
+  MyBlocksResponse,
   UpdateAdminChatReportResponse,
   UserBlockResponse,
+  UserContactResponse,
 } from "@allaboard/types";
 
 import { isUuid } from "../auth/passkey/config.js";
@@ -14,10 +16,12 @@ import { broadcastChatEvent, broadcastInboxChanged } from "../services/chat-broa
 import {
   blockUser,
   createChatReportBodySchema,
+  eraseReportedNote,
   findChatReport,
   findOpenReportOnMessage,
   insertChatReport,
   loadAdminChatReports,
+  loadBlockedMembers,
   setChatReportStatus,
   unblockUser,
   updateChatReportBodySchema,
@@ -26,6 +30,7 @@ import {
   deleteMessage,
   isConversationParticipant,
   loadOtherParticipant,
+  loadUserContact,
   removeMessageMedia,
 } from "../services/conversations.js";
 import { findMessageInConversation } from "../services/message-annotations.js";
@@ -154,6 +159,36 @@ export function registerChatSafetyRoutes(app: FastifyInstance, db: AppDatabase |
     },
   );
 
+  /** connections.md, slice 2: the people the viewer blocked. */
+  app.get(
+    "/me/blocks",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<MyBlocksResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      return { items: await loadBlockedMembers(db!, viewer.id) };
+    },
+  );
+
+  /** connections.md, slice 2: write, report or unblock, from a member's profile. */
+  app.get(
+    "/users/:id/contact",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<UserContactResponse | void> => {
+      const viewer = await viewerOrReply(request, reply);
+      if (!viewer) return;
+      const { id } = request.params as { id: string };
+      const other = isUuid(id) ? await loadUserById(db!, id) : null;
+      if (!other) {
+        return reply.code(404).send({ error: "user_not_found" });
+      }
+      if (other.id === viewer.id) {
+        return reply.code(400).send({ error: "cannot_message_self" });
+      }
+      return loadUserContact(db!, viewer.id, other);
+    },
+  );
+
   app.get(
     "/admin/chat-reports",
     { preHandler: [app.authenticate] },
@@ -189,26 +224,23 @@ export function registerChatSafetyRoutes(app: FastifyInstance, db: AppDatabase |
       // Close the report first, so the media it kept as evidence can go too.
       await setChatReportStatus(db!, report.id, parsed.data.status, admin.id);
 
-      if (parsed.data.deleteMessage && report.messageId) {
-        const message = await findMessageInConversation(
-          db!,
-          report.conversationId,
-          report.messageId,
-        );
+      if (parsed.data.deleteMessage && report.source === "connection_request") {
+        await eraseReportedNote(db!, report);
+      }
+      const { conversationId } = report;
+      if (parsed.data.deleteMessage && report.messageId && conversationId) {
+        const message = await findMessageInConversation(db!, conversationId, report.messageId);
         if (message && !message.deletedAt) {
           try {
             const result = await deleteMessage(db!, message);
             await removeMessageMedia(db!, result.attachmentKey, request.log);
-            broadcastChatEvent(report.conversationId, {
+            broadcastChatEvent(conversationId, {
               type: "message.deleted",
-              conversationId: report.conversationId,
+              conversationId,
               messageId: message.id,
               deletedAt: result.message.deletedAt!,
             });
-            broadcastInboxChanged(
-              [report.reporterId, report.reportedUserId],
-              report.conversationId,
-            );
+            broadcastInboxChanged([report.reporterId, report.reportedUserId], conversationId);
           } catch (error) {
             if (!(error instanceof Error && error.message === "message_already_deleted")) {
               throw error;

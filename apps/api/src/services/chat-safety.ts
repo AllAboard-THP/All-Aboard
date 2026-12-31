@@ -1,15 +1,27 @@
 import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type {
   AdminChatReport,
   AdminChatReportUser,
+  BlockedMember,
   ChatReportStatus,
   MessageKind,
 } from "@allaboard/types";
 
 import type { AppDatabase } from "../db/client.js";
-import { chatReports, messages, userBlocks, users } from "../db/schema.js";
+import {
+  chatReports,
+  conversationParticipants,
+  memberConnections,
+  messages,
+  userBlocks,
+  users,
+} from "../db/schema.js";
+import { endConnectionBetween } from "../lib/connections.js";
+import { directKeyFor } from "../lib/direct-key.js";
 import { getMediaStorage } from "../lib/media-storage/index.js";
+import { cancelMissionInvitationsBetween } from "../lib/mission-invitations.js";
 import { withdrawMissionApplicationsBetween } from "../lib/missions-query.js";
 import { withdrawApplicationsBetween } from "../lib/project-spots.js";
 import { cancelInvitationsBetween } from "../lib/project-team.js";
@@ -41,6 +53,11 @@ export const createChatReportBodySchema = z
   })
   .strict();
 
+/** `POST /users/:id/connection/reports`: the same, without a message. */
+export const createConnectionReportBodySchema = createChatReportBodySchema.omit({
+  messageId: true,
+});
+
 export const updateChatReportBodySchema = z
   .object({
     status: z.enum(["open", "resolved", "dismissed"]),
@@ -59,7 +76,7 @@ export type BlockState = {
 };
 
 export async function loadBlockState(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "select">,
   viewerId: string,
   otherId: string,
 ): Promise<BlockState> {
@@ -116,7 +133,10 @@ export async function blockUser(
   blockerId: string,
   blockedId: string,
 ): Promise<void> {
+  const theirs = alias(conversationParticipants, "theirs");
   await db.transaction(async (tx) => {
+    // First: it waits for a connection request between the two being decided.
+    await endConnectionBetween(tx, blockerId, blockedId);
     await tx
       .insert(userBlocks)
       .values({ blockerId, blockedId })
@@ -126,6 +146,24 @@ export async function blockUser(
     await withdrawApplicationsBetween(tx, blockerId, blockedId);
     // Missions too. A participant already accepted stays.
     await withdrawMissionApplicationsBetween(tx, blockerId, blockedId);
+    await cancelMissionInvitationsBetween(tx, blockerId, blockedId);
+    // A message request waiting for the blocker is set aside with the ignored ones.
+    await tx
+      .update(conversationParticipants)
+      .set({ requestState: "ignored", updatedAt: new Date() })
+      .where(
+        and(
+          eq(conversationParticipants.userId, blockerId),
+          eq(conversationParticipants.requestState, "pending"),
+          inArray(
+            conversationParticipants.conversationId,
+            tx
+              .select({ id: theirs.conversationId })
+              .from(theirs)
+              .where(eq(theirs.userId, blockedId)),
+          ),
+        ),
+      );
   });
 }
 
@@ -139,6 +177,31 @@ export async function unblockUser(
     .where(and(eq(userBlocks.blockerId, blockerId), eq(userBlocks.blockedId, blockedId)));
 }
 
+/** Everyone the viewer blocked, newest first. */
+export async function loadBlockedMembers(
+  db: AppDatabase,
+  viewerId: string,
+): Promise<BlockedMember[]> {
+  const rows = await db
+    .select({
+      id: users.id,
+      fullName: users.fullName,
+      email: users.email,
+      avatarUrl: users.avatarUrl,
+      blockedAt: userBlocks.createdAt,
+    })
+    .from(userBlocks)
+    .innerJoin(users, eq(users.id, userBlocks.blockedId))
+    .where(eq(userBlocks.blockerId, viewerId))
+    .orderBy(desc(userBlocks.createdAt), users.id);
+  return rows.map((row) => ({
+    id: row.id,
+    displayName: displayNameFromUser(row),
+    ...(row.avatarUrl ? { avatarUrl: row.avatarUrl } : {}),
+    blockedAt: row.blockedAt.toISOString(),
+  }));
+}
+
 type MessageRow = typeof messages.$inferSelect;
 
 export async function insertChatReport(
@@ -146,25 +209,28 @@ export async function insertChatReport(
   input: {
     reporterId: string;
     reportedUserId: string;
-    conversationId: string;
-    message: MessageRow | null;
+    /** What is reported: a message or the person, in a conversation, or a connection request. */
+    conversationId?: string;
+    message?: MessageRow | null;
+    connectionRequest?: { note: string | null; requestedAt: Date };
     reason: z.infer<typeof chatReportReasonSchema>;
     details?: string;
   },
 ) {
-  const { message } = input;
+  const { message, connectionRequest } = input;
   const [row] = await db
     .insert(chatReports)
     .values({
       reporterId: input.reporterId,
       reportedUserId: input.reportedUserId,
-      conversationId: input.conversationId,
+      source: connectionRequest ? "connection_request" : "message",
+      conversationId: input.conversationId ?? null,
       messageId: message?.id ?? null,
       snapshotKind: message?.messageKind ?? null,
-      snapshotBody: message?.body ?? null,
+      snapshotBody: message?.body ?? connectionRequest?.note ?? null,
       snapshotAttachmentKey: message?.attachmentKey ?? null,
       snapshotAttachmentMime: message?.attachmentMime ?? null,
-      snapshotCreatedAt: message?.createdAt ?? null,
+      snapshotCreatedAt: message?.createdAt ?? connectionRequest?.requestedAt ?? null,
       reason: input.reason,
       details: input.details ?? null,
     })
@@ -190,6 +256,45 @@ export async function findOpenReportOnMessage(
     )
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** An open report by this reporter on a connection request of this member. */
+export async function findOpenReportOnConnection(
+  db: AppDatabase,
+  reporterId: string,
+  reportedUserId: string,
+) {
+  const rows = await db
+    .select({ id: chatReports.id })
+    .from(chatReports)
+    .where(
+      and(
+        eq(chatReports.source, "connection_request"),
+        eq(chatReports.reporterId, reporterId),
+        eq(chatReports.reportedUserId, reportedUserId),
+        eq(chatReports.status, "open"),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** The request a report is about, while its note is still there. */
+const reportedRequest = (report: Pick<ReportRow, "reporterId" | "reportedUserId" | "snapshotCreatedAt">) =>
+  and(
+    eq(memberConnections.pairKey, directKeyFor(report.reporterId, report.reportedUserId)),
+    eq(memberConnections.requesterId, report.reportedUserId),
+    eq(memberConnections.requestedAt, report.snapshotCreatedAt!),
+    isNotNull(memberConnections.note),
+  );
+
+/** An admin deletes the note of a reported request. The request itself stays. */
+export async function eraseReportedNote(db: AppDatabase, report: ReportRow): Promise<void> {
+  if (!report.snapshotCreatedAt) return;
+  await db
+    .update(memberConnections)
+    .set({ note: null, updatedAt: new Date() })
+    .where(reportedRequest(report));
 }
 
 /**
@@ -225,6 +330,8 @@ async function toAdminReport(
   row: ReportRow,
   usersById: Map<string, UserRow>,
   liveMessageIds: Set<string>,
+  /** Reports on a connection request whose note is still there. */
+  liveNoteReportIds: Set<string>,
 ): Promise<AdminChatReport> {
   const reporter = usersById.get(row.reporterId)!;
   const reported = usersById.get(row.reportedUserId)!;
@@ -236,7 +343,17 @@ async function toAdminReport(
     createdAt: row.createdAt.toISOString(),
     reporter: toAdminUser(reporter),
     reportedUser: toAdminUser(reported),
-    conversationId: row.conversationId,
+    source: row.source,
+    ...(row.conversationId ? { conversationId: row.conversationId } : {}),
+    ...(row.source === "connection_request" && row.snapshotCreatedAt ?
+      {
+        connectionRequest: {
+          ...(row.snapshotBody ? { note: row.snapshotBody } : {}),
+          sentAt: row.snapshotCreatedAt.toISOString(),
+          erasedSince: !liveNoteReportIds.has(row.id),
+        },
+      }
+    : {}),
     ...(row.details ? { details: row.details } : {}),
     ...(row.handledAt ? { handledAt: row.handledAt.toISOString() } : {}),
     ...(handler ? { handledBy: toAdminUser(handler) } : {}),
@@ -298,7 +415,27 @@ export async function loadAdminChatReports(
     : [];
   const liveMessageIds = new Set(live.filter((m) => !m.deletedAt).map((m) => m.id));
 
-  return Promise.all(rows.map((row) => toAdminReport(row, usersById, liveMessageIds)));
+  const liveNotes =
+    rows.some((row) => row.source === "connection_request") ?
+      await db
+        .select({ id: chatReports.id })
+        .from(chatReports)
+        .innerJoin(
+          memberConnections,
+          and(
+            eq(memberConnections.requesterId, chatReports.reportedUserId),
+            eq(memberConnections.recipientId, chatReports.reporterId),
+            eq(memberConnections.requestedAt, chatReports.snapshotCreatedAt),
+            isNotNull(memberConnections.note),
+          ),
+        )
+        .where(inArray(chatReports.id, rows.map((row) => row.id)))
+    : [];
+  const liveNoteReportIds = new Set(liveNotes.map((row) => row.id));
+
+  return Promise.all(
+    rows.map((row) => toAdminReport(row, usersById, liveMessageIds, liveNoteReportIds)),
+  );
 }
 
 export async function findChatReport(db: AppDatabase, id: string) {

@@ -127,7 +127,9 @@ export async function searchConversations(
   const result = await db.execute(sql`
     WITH query AS (SELECT websearch_to_tsquery('french', ${folded}) AS tsq),
     mine AS (
-      SELECT conversation_id FROM conversation_participants WHERE user_id = ${viewerId}
+      -- Requests the viewer has not accepted are left out.
+      SELECT conversation_id FROM conversation_participants
+      WHERE user_id = ${viewerId} AND request_state = 'accepted'
     )
     SELECT * FROM (
       SELECT 'message' AS source, m.conversation_id, m.id AS message_id,

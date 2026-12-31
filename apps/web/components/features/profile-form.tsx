@@ -56,6 +56,8 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
   );
   /** Undefined for a moment when the API is older than the site: no option then. */
   const [notifyOnMission, setNotifyOnMission] = useState(initialProfile.notifyOnMission);
+  const [notifyOnMessage, setNotifyOnMessage] = useState(initialProfile.notifyOnMessage ?? true);
+  const [notifyOnComment, setNotifyOnComment] = useState(initialProfile.notifyOnComment ?? true);
   const [subjectIds, setSubjectIds] = useState<string[]>(
     initialProfile.competenceSubjects?.map((s) => s.id) ?? [],
   );
@@ -99,7 +101,9 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
       headline: headline.trim() || null,
       bio: bio.trim() || null,
       educationLevel: educationLevel.trim() || null,
-      ...(notifyOnMission === undefined ? {} : { notifyOnMission }),
+      ...(notifyOnMission === undefined ?
+        {}
+      : { notifyOnMission, notifyOnMessage, notifyOnComment }),
       ...(isMentor ? { subjectIds } : {}),
     });
   }
@@ -190,14 +194,30 @@ export function ProfileForm({ initialProfile, subjects, locale }: Props) {
             <legend className="mb-3 p-0 text-sm font-[600]">{t("pushNotifications")}</legend>
             <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
               <NativeCheck
+                checked={notifyOnMessage}
+                aria-describedby="push-notifications-hint"
+                onChange={(e) => setNotifyOnMessage(e.target.checked)}
+              />
+              <span>{t("notifyOnMessage")}</span>
+            </label>
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
+              <NativeCheck
+                checked={notifyOnComment}
+                aria-describedby="push-notifications-hint"
+                onChange={(e) => setNotifyOnComment(e.target.checked)}
+              />
+              <span>{t("notifyOnComment")}</span>
+            </label>
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
+              <NativeCheck
                 checked={notifyOnMission}
-                aria-describedby="notify-on-mission-hint"
+                aria-describedby="push-notifications-hint"
                 onChange={(e) => setNotifyOnMission(e.target.checked)}
               />
               <span>{t("notifyOnMission")}</span>
             </label>
-            <p id="notify-on-mission-hint" className="m-0 text-sm text-muted-foreground">
-              {t("notifyOnMissionHint")}
+            <p id="push-notifications-hint" className="m-0 text-sm text-muted-foreground">
+              {t("pushNotificationsHint")}
             </p>
           </fieldset>
         )}

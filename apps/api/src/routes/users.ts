@@ -1,15 +1,17 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type {
+  MemberSearchResponse,
   PublicUserResponse,
   UpdateUserMeResponse,
 } from "@allaboard/types";
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
-import { githubAccounts, helpRequests, responses, subjects, users } from "../db/schema.js";
+import { githubAccounts, helpRequests, responses, skills, subjects, users } from "../db/schema.js";
 import { getJwtUser } from "../lib/auth-helpers.js";
 import { getGithubConfig } from "../lib/github-api.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
+import { createRollingLimit } from "../lib/rolling-limit.js";
 import {
   parsePublicUserQuery,
   updateUserMeBodySchema,
@@ -18,6 +20,12 @@ import {
   rowToUserProfile,
   rowToUserPublicProfile,
 } from "../lib/user-mappers.js";
+import {
+  MEMBER_SEARCHES_PER_DAY,
+  MEMBER_SEARCHES_PER_MINUTE,
+  parseMemberSearchQuery,
+  searchMembers,
+} from "../services/member-search.js";
 import {
   countUserPosts,
   countUserResponses,
@@ -31,6 +39,9 @@ export function registerUserRoutes(
   app: FastifyInstance,
   db: AppDatabase | null,
 ) {
+  const minuteAllowed = createRollingLimit(MEMBER_SEARCHES_PER_MINUTE, 60 * 1000);
+  const dayAllowed = createRollingLimit(MEMBER_SEARCHES_PER_DAY, 24 * 60 * 60 * 1000);
+
   app.patch(
     "/users/me",
     { preHandler: [app.authenticate] },
@@ -73,6 +84,13 @@ export function registerUserRoutes(
       if (data.notifyOnMission !== undefined) {
         patch.notifyOnMission = data.notifyOnMission;
       }
+      if (data.contactPolicy !== undefined) {
+        patch.contactPolicy = data.contactPolicy;
+      }
+      if (data.connectionsVisibility !== undefined) {
+        patch.connectionsVisibility = data.connectionsVisibility;
+      }
+      if (data.searchable !== undefined) patch.searchable = data.searchable;
       if (data.certificationTags !== undefined) {
         patch.certificationTags = data.certificationTags.map((t) =>
           t.trim().toLowerCase(),
@@ -91,6 +109,38 @@ export function registerUserRoutes(
       }
       const competenceSubjects = await loadCompetenceSubjects(db, updated.id);
       return { item: rowToUserProfile(updated, competenceSubjects) };
+    },
+  );
+
+  /** Members by name, by skill, or both (member-search.md). Never a list to browse. */
+  app.get(
+    "/users",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<MemberSearchResponse | void> => {
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const viewer = await loadUserFromJwtSub(db, getJwtUser(request).sub);
+      if (!viewer) {
+        return reply.code(404).send({ error: "user_not_found" });
+      }
+      const query = parseMemberSearchQuery(request.query as Record<string, unknown>);
+      if (typeof query === "string") return reply.code(400).send({ error: query });
+      const { words, skill: slug, page } = query;
+      const [skill] =
+        slug ?
+          await db
+            .select({ id: skills.id })
+            .from(skills)
+            .where(and(eq(skills.slug, slug), eq(skills.active, true)))
+        : [];
+      if (slug && !skill) {
+        return reply.code(404).send({ error: "skill_not_found" });
+      }
+      if (!minuteAllowed(viewer.id) || !dayAllowed(viewer.id)) {
+        return reply.code(429).send({ error: "rate_limited" });
+      }
+      return searchMembers(db, viewer.id, { words, skillId: skill?.id, page });
     },
   );
 

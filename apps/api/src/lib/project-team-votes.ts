@@ -127,11 +127,12 @@ export async function setContributorSkills(
  */
 export async function loadVouchers(
   db: DistinctReader,
-  userIds: string[],
+  /** Null: every member. Then name the skills. */
+  userIds: string[] | null,
   /** Only these skills. */
   skillIds?: string[],
 ): Promise<{ userId: string; skillId: string; voterId: string }[]> {
-  if (userIds.length === 0 || skillIds?.length === 0) return [];
+  if (userIds?.length === 0 || skillIds?.length === 0) return [];
   const live = and(
     isNull(projects.deletedAt),
     isNull(projectVotes.revokedAt),
@@ -152,7 +153,7 @@ export async function loadVouchers(
       .innerJoin(projectVotes, eq(projectVotes.projectId, projects.id))
       .innerJoin(projectVoteSkills, eq(projectVoteSkills.voteId, projectVotes.id))
       .innerJoin(projectSkills, skillStillOnProject)
-      .where(and(inArray(projects.ownerId, userIds), live)),
+      .where(and(userIds ? inArray(projects.ownerId, userIds) : undefined, live)),
     db
       .selectDistinct({
         userId: projectContributors.userId,
@@ -180,7 +181,7 @@ export async function loadVouchers(
       )
       .where(
         and(
-          inArray(projectContributors.userId, userIds),
+          userIds ? inArray(projectContributors.userId, userIds) : undefined,
           eq(projectContributors.status, "accepted"),
           live,
         ),

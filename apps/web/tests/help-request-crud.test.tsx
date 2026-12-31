@@ -23,6 +23,10 @@ vi.mock("@/lib/help-request-client", () => ({
   suggestHelpRequestTags: vi.fn(),
 }));
 
+vi.mock("@/components/features/reply-notifications", () => ({
+  ReplyNotifications: ({ wanted }: { wanted: boolean }) => <p>reply notifications: {String(wanted)}</p>,
+}));
+
 const mockPush = vi.fn();
 
 vi.mock("@/i18n/navigation", () => ({
@@ -245,6 +249,20 @@ describe("HelpRequestOwnerActions", () => {
     });
   });
 
+  it("offers notifications of replies only while the request is open", async () => {
+    const { rerender } = renderWithQuery(
+      <HelpRequestOwnerActions requestId={requestId} authorId={authorId} />,
+    );
+    expect(await screen.findByText("reply notifications: true")).toBeTruthy();
+    rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <HelpRequestOwnerActions requestId={requestId} authorId={authorId} status="resolved" />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("help-request-resolved-badge");
+    expect(screen.queryByText(/reply notifications/)).toBeNull();
+  });
+
   it("renders nothing for non-author", async () => {
     mockAuthMe("other-user");
     renderWithQuery(
@@ -316,6 +334,134 @@ describe("HelpRequestDetailClient response CRUD", () => {
     await waitFor(() => {
       expect(deleteResponse).toHaveBeenCalledWith(requestId, "resp-1");
     });
+  });
+});
+
+describe("HelpRequestDetailClient code in a reply", () => {
+  beforeEach(() => {
+    updateResponse.mockReset();
+    updateResponse.mockResolvedValue({ item: initialDetail.responses[0] });
+    mockAuthMe(authorId);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  const withCode = {
+    ...initialDetail,
+    responses: [
+      {
+        ...initialDetail.responses[0]!,
+        codeSnippet: "  load();\n  render();",
+        codeLanguage: "javascript",
+      },
+    ],
+  };
+
+  function posted() {
+    return vi
+      .mocked(fetch)
+      .mock.calls.filter(([, init]) => init?.method === "POST")
+      .map(([, init]) => JSON.parse(String(init?.body)) as Record<string, unknown>);
+  }
+
+  async function openForm() {
+    renderWithQuery(
+      <HelpRequestDetailClient requestId={requestId} initialDetail={initialDetail} />,
+    );
+    const form = await screen.findByTestId("response-form");
+    fireEvent.change(document.getElementById("response-body")!, {
+      target: { value: "Try this" },
+    });
+    return form;
+  }
+
+  async function editCode() {
+    renderWithQuery(
+      <HelpRequestDetailClient requestId={requestId} initialDetail={withCode} />,
+    );
+    fireEvent.click(await screen.findByTestId("response-edit-button"));
+  }
+
+  it("sends a plain reply without code fields", async () => {
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Publier la réponse" }));
+    await waitFor(() => expect(posted()).toEqual([{ body: "Try this" }]));
+  });
+
+  it("sends the code with its first indentation, then closes the fields", async () => {
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter du code" }));
+    const code = document.getElementById("response-body-code") as HTMLTextAreaElement;
+    // The button is gone: the keyboard goes on in the field.
+    expect(document.activeElement).toBe(code);
+    fireEvent.change(code, { target: { value: "\n  load();\n  render();\n\n" } });
+    fireEvent.change(document.getElementById("response-body-language")!, {
+      target: { value: "javascript" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Publier la réponse" }));
+    await waitFor(() =>
+      expect(posted()).toEqual([
+        {
+          body: "Try this",
+          codeSnippet: "  load();\n  render();",
+          codeLanguage: "javascript",
+        },
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByTestId("response-code-fields")).toBeNull());
+  });
+
+  it("drops the code that was taken off before sending", async () => {
+    await openForm();
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter du code" }));
+    fireEvent.change(document.getElementById("response-body-code")!, {
+      target: { value: "load();" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Retirer le code" }));
+    expect(document.activeElement?.textContent).toBe("Ajouter du code");
+    fireEvent.click(screen.getByRole("button", { name: "Publier la réponse" }));
+    await waitFor(() => expect(posted()).toEqual([{ body: "Try this" }]));
+  });
+
+  it("leaves the code alone when only the text is edited", async () => {
+    await editCode();
+    fireEvent.change(screen.getByTestId("response-edit-textarea"), {
+      target: { value: "Clearer" },
+    });
+    fireEvent.click(screen.getByTestId("response-save-button"));
+    await waitFor(() =>
+      expect(updateResponse).toHaveBeenCalledWith(requestId, "resp-1", { body: "Clearer" }),
+    );
+  });
+
+  it("changes the code of a reply", async () => {
+    await editCode();
+    const code = document.getElementById("response-edit-resp-1-code") as HTMLTextAreaElement;
+    expect(code.value).toBe("  load();\n  render();");
+    fireEvent.change(code, { target: { value: "load();" } });
+    fireEvent.click(screen.getByTestId("response-save-button"));
+    await waitFor(() =>
+      expect(updateResponse).toHaveBeenCalledWith(requestId, "resp-1", {
+        body: "First reply",
+        codeSnippet: "load();",
+        codeLanguage: "javascript",
+      }),
+    );
+  });
+
+  it("takes the code off a reply", async () => {
+    await editCode();
+    fireEvent.click(screen.getByRole("button", { name: "Retirer le code" }));
+    fireEvent.click(screen.getByTestId("response-save-button"));
+    await waitFor(() =>
+      expect(updateResponse).toHaveBeenCalledWith(requestId, "resp-1", {
+        body: "First reply",
+        codeSnippet: null,
+      }),
+    );
   });
 });
 

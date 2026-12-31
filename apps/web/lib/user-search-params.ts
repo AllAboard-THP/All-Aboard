@@ -6,6 +6,8 @@ export type PublicUserPageParams = {
   tab: PublicUserTab;
   page: number;
   limit: number;
+  /** Page of the "Crew" card, from 2 on (connections.md, slice 4). */
+  crew?: number;
 };
 
 export function parsePublicUserSearchParams(
@@ -32,7 +34,9 @@ export function parsePublicUserSearchParams(
       )
     : PUBLIC_USER_DEFAULT_LIMIT;
 
-  return { tab, page, limit };
+  const crew = Number.parseInt(pick("crew") ?? "", 10);
+
+  return { tab, page, limit, ...(crew > 1 ? { crew } : {}) };
 }
 
 export function buildPublicUserQueryString(params: PublicUserPageParams): string {
@@ -50,5 +54,8 @@ export function publicUserHref(
   userId: string,
   params: PublicUserPageParams,
 ): string {
-  return `/users/${encodeURIComponent(userId)}${buildPublicUserQueryString(params)}`;
+  const query = buildPublicUserQueryString(params);
+  // Only for the page: the API has its own route for the crew.
+  const crew = params.crew && params.crew > 1 ? `${query ? "&" : "?"}crew=${params.crew}` : "";
+  return `/users/${encodeURIComponent(userId)}${query}${crew}`;
 }

@@ -38,6 +38,8 @@ export function PasskeyRegisterForm({ returnTo = "/", onCguClick }: Props) {
         fullName: fullName.trim(),
         ...(email.trim() ? { email: email.trim() } : {}),
         acceptCgu: true,
+        // Said above the button.
+        searchable: true,
       }),
     onSuccess: async () => {
       router.push(returnTo);
@@ -111,6 +113,9 @@ export function PasskeyRegisterForm({ returnTo = "/", onCguClick }: Props) {
             : t("acceptCgu")}
         </span>
       </label>
+      <p className="m-0 text-sm leading-relaxed text-muted-foreground" data-testid="register-search-notice">
+        {t("searchNotice")}
+      </p>
       {errorMessage ? (
         <p className="m-0 text-sm text-destructive" role="alert">
           {errorMessage}

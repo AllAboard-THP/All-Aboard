@@ -4,6 +4,10 @@ import type {
   Project,
   PublicUserResponse,
   Response,
+  UserConnectionResponse,
+  UserConnectionsResponse,
+  UserContactResponse,
+  UserMissionsResponse,
   UserResourceScoreResponse,
 } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -15,6 +19,8 @@ import { PanelNote } from "@allaboard/ui/components/panel";
 import { Row, RowFooter, RowText, Rows } from "@allaboard/ui/components/rows";
 import { typeset } from "@allaboard/ui/lib/typeset";
 
+import { MemberContactNotice, MemberMenu } from "@/components/features/member-contact";
+import { MemberConnection } from "@/components/features/member-connection";
 import { PostCard } from "@/components/features/post-card";
 import { ProfileAvatar } from "@/components/features/profile-avatar";
 import { ProjectInviteDialog } from "@/components/features/project-invite-dialog";
@@ -23,7 +29,9 @@ import {
   UserCertificationsCard,
   type UserCertificationsData,
 } from "@/components/features/user-certifications-card";
+import { UserCrewCard } from "@/components/features/user-crew-card";
 import { UserExperiencesCard } from "@/components/features/user-experiences-card";
+import { UserMissionsCard } from "@/components/features/user-missions-card";
 import { UserProjectsCard } from "@/components/features/user-projects-card";
 import { UserProfilePagination } from "@/components/features/user-profile-pagination";
 import { UserResourceScoreCard } from "@/components/features/user-resource-score-card";
@@ -47,12 +55,20 @@ type Props = {
   certifications?: UserCertificationsData | null;
   /** Mission experiences; the card is hidden when they could not be loaded. */
   experiences?: ExperienceCertification[] | null;
+  /** Missions they posted (missions.md, slice 10); hidden when unavailable or empty. */
+  missions?: UserMissionsResponse | null;
   /** Member projects; the card is hidden when they could not be loaded. */
   projects?: Project[] | null;
   /** Votes on their published resources; hidden when unavailable or empty. */
   resourceScore?: UserResourceScoreResponse | null;
   /** The viewer's own projects this member can be invited to (projects.md, slice 9). */
   inviteProjects?: { id: string; title: string }[];
+  /** Write, report, block (connections.md, slice 2). Null when it could not be loaded. */
+  contact?: UserContactResponse | null;
+  /** In each other's crew, or a request between them (slice 3). Null when it could not be loaded. */
+  connection?: UserConnectionResponse | null;
+  /** Their crew, when the viewer is in it and may see it (slice 4). */
+  crew?: UserConnectionsResponse | null;
 };
 
 function ResponseListItem({
@@ -90,9 +106,13 @@ export async function UserPublicContent({
   viewerId,
   certifications,
   experiences,
+  missions = null,
   projects,
   resourceScore,
   inviteProjects,
+  contact,
+  connection,
+  crew,
 }: Props) {
   const t = await getTranslations("profile.public");
   const tFeed = await getTranslations("feed");
@@ -104,7 +124,9 @@ export async function UserPublicContent({
 
   const posts = data.tab === "posts" ? (data.items as HelpRequest[]) : [];
   const responses = data.tab === "responses" ? (data.items as Response[]) : [];
-  const canMessage = viewerId && viewerId !== userId;
+  const isSomeoneElse = Boolean(viewerId) && viewerId !== userId;
+  const member = { id: userId, name: profile.displayName };
+  const canWrite = !contact?.contactBlocker;
 
   return (
     <Page>
@@ -146,22 +168,34 @@ export async function UserPublicContent({
           </>
         }
         actions={
-          canMessage ?
+          isSomeoneElse ?
             <>
-              {inviteProjects && inviteProjects.length > 0 ?
-                <ProjectInviteDialog
-                  member={{ id: userId, name: profile.displayName }}
-                  projects={inviteProjects}
+              {/* A block refuses invitations too. */}
+              {inviteProjects?.length && contact?.contactBlocker !== "blocked" ?
+                <ProjectInviteDialog member={member} projects={inviteProjects} canWrite={canWrite} />
+              : null}
+              {canWrite ?
+                <StartConversationButton recipientId={member.id} recipientName={member.name} />
+              : null}
+              {contact ?
+                <MemberMenu
+                  prominent
+                  member={member}
+                  blockedByMe={contact.blockedByMe}
+                  reportConversationId={contact.reportConversationId}
+                  hasRequest={connection?.state === "incoming"}
+                  connected={connection?.state === "connected"}
                 />
               : null}
-              <StartConversationButton
-                recipientId={userId}
-                recipientName={profile.displayName}
-              />
             </>
           : undefined
         }
-      />
+      >
+        {isSomeoneElse && contact ? <MemberContactNotice member={member} contact={contact} /> : null}
+        {isSomeoneElse && connection ?
+          <MemberConnection member={member} connection={connection} />
+        : null}
+      </PageHeader>
 
       {profile.bio ? (
         <section aria-label={t("aboutTitle")}>
@@ -190,6 +224,8 @@ export async function UserPublicContent({
         />
       : null}
 
+      {missions ? <UserMissionsCard {...missions} /> : null}
+
       {projects ?
         <UserProjectsCard
           userId={userId}
@@ -197,6 +233,8 @@ export async function UserPublicContent({
           isOwnProfile={Boolean(viewerId) && viewerId === userId}
         />
       : null}
+
+      {crew ? <UserCrewCard userId={userId} crew={crew} params={params} /> : null}
 
       <Card className="gap-0 pb-0">
         <div className="flex flex-wrap gap-2 px-(--gutter) pb-5">

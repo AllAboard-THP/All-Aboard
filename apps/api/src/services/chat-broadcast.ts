@@ -100,9 +100,12 @@ export function unsubscribeFromInbox(userId: string, socket: WebSocket): void {
   if (sockets.size === 0) inboxSocketsByUser.delete(userId);
 }
 
-/** Tells these users' open inboxes to refetch. */
-export function broadcastInboxChanged(userIds: string[], conversationId: string): void {
-  const event: InboxChangedSocketEvent = { type: "inbox.changed", conversationId };
+/** Tells these users' open inboxes and sidebar counts to refetch. */
+export function broadcastInboxChanged(userIds: string[], conversationId?: string): void {
+  const event: InboxChangedSocketEvent = {
+    type: "inbox.changed",
+    ...(conversationId ? { conversationId } : {}),
+  };
   const payload = JSON.stringify(event);
   for (const userId of userIds) {
     for (const socket of inboxSocketsByUser.get(userId) ?? []) {

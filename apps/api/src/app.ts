@@ -44,6 +44,8 @@ import {
   type MemberSigningDepsFactory,
 } from "./routes/member-accounts.js";
 import { getMemberAccountsStatus } from "./intuition/member-accounts/index.js";
+import { registerMissionAlertRoutes } from "./routes/mission-alerts.js";
+import { registerMissionInvitationRoutes } from "./routes/mission-invitations.js";
 import { registerMissionRoutes } from "./routes/missions.js";
 import { registerProjectRoutes } from "./routes/projects.js";
 import { registerGoogleOAuthRoutes } from "./auth/oauth/google-routes.js";
@@ -57,8 +59,10 @@ import { registerProjectTeamRoutes } from "./routes/project-team.js";
 import type { GithubFetch } from "./lib/github-readme.js";
 import { registerFeedRoutes } from "./routes/feed.js";
 import { registerHelpRequestRoutes } from "./routes/help-requests.js";
+import { registerHelpfulResponseRoutes } from "./routes/helpful-response.js";
 import { registerLegalRoutes } from "./routes/legal.js";
 import { registerMeRoutes } from "./routes/me.js";
+import { registerConnectionRoutes } from "./routes/connections.js";
 import { registerConversationRoutes } from "./routes/conversations.js";
 import { registerConversationWsRoutes } from "./routes/conversations-ws.js";
 import { registerMessageAnnotationRoutes } from "./routes/message-annotations.js";
@@ -188,6 +192,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerFeedRoutes(app, db);
   registerSubjectRoutes(app, db);
   registerHelpRequestRoutes(app, db, evaluateRouting, evaluateModeration);
+  registerHelpfulResponseRoutes(app, db);
   registerSuggestTagsRoutes(app, db, suggestTags);
   registerSocialRoutes(app, db);
   registerMeRoutes(app, db);
@@ -199,6 +204,8 @@ export async function buildApp(options?: BuildAppOptions) {
   registerResourceVoteRoutes(app, db, evaluateModeration);
   registerMemberAccountRoutes(app, db, options?.memberSigning);
   registerMissionRoutes(app, db, evaluateModeration);
+  registerMissionAlertRoutes(app, db);
+  registerMissionInvitationRoutes(app, db);
   registerProjectRoutes(app, db, evaluateModeration, {
     githubFetch: options?.githubFetch,
   });
@@ -235,6 +242,7 @@ export async function buildApp(options?: BuildAppOptions) {
   registerSubjectRequestRoutes(app, db);
   registerMentorRoutes(app, db);
   registerConversationRoutes(app, db);
+  registerConnectionRoutes(app, db, evaluateModeration);
   registerMessageAnnotationRoutes(app, db);
   registerChatSafetyRoutes(app, db);
   registerPushRoutes(app, db);

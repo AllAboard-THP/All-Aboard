@@ -1,4 +1,4 @@
-import type { Mission } from "@allaboard/types";
+import type { Mission, MissionInvitationsResponse } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { Badge } from "@allaboard/ui/components/badge";
@@ -9,20 +9,35 @@ import { typeset, typesetTitle } from "@allaboard/ui/lib/typeset";
 import { CopyLinkButton } from "@/components/features/copy-link-button";
 import { MissionApplyPanel } from "@/components/features/mission-apply-panel";
 import { MissionHideButton } from "@/components/features/mission-hide-button";
+import { MissionInvitePanel } from "@/components/features/mission-invite-panel";
+import { MissionAuthorCard } from "@/components/features/mission-record";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { formatDate } from "@/lib/format-datetime";
+import { missionPlace } from "@/lib/mission-place";
 
 type Props = {
   mission: Mission;
   viewerId: string;
   viewerIsAdmin: boolean;
   signedIn: boolean;
+  /** Skills the viewer has an alert for, once this mission takes no application. */
+  alerts: string[] | null;
+  /** For the author: who was invited, and who can be. */
+  invitations: MissionInvitationsResponse | null;
 };
 
-export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin, signedIn }: Props) {
+export async function MissionDetailContent({
+  mission,
+  viewerId,
+  viewerIsAdmin,
+  signedIn,
+  alerts,
+  invitations,
+}: Props) {
   const t = await getTranslations("missions");
   const locale = (await getLocale()) as AppLocale;
+  const place = missionPlace(t, mission);
 
   return (
     <Page>
@@ -72,6 +87,20 @@ export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin, s
           </p>
 
           <dl className="m-0 flex flex-wrap gap-x-12 gap-y-4 border-t border-border pt-5 max-sm:flex-col">
+            {place ?
+              <div>
+                <dt className="text-label text-muted-foreground">{t("whereLabel")}</dt>
+                <dd className="mt-0.5 mb-0 ml-0 text-foreground" data-testid="mission-place">
+                  {place}
+                </dd>
+              </div>
+            : null}
+            {mission.workload ?
+              <div>
+                <dt className="text-label text-muted-foreground">{t("workloadLabel")}</dt>
+                <dd className="mt-0.5 mb-0 ml-0 text-foreground">{mission.workload}</dd>
+              </div>
+            : null}
             <div>
               <dt className="text-label text-muted-foreground">{t("placesLabel")}</dt>
               <dd className="mt-0.5 mb-0 ml-0 text-foreground">
@@ -102,6 +131,14 @@ export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin, s
                 </dd>
               </div>
             : null}
+            {mission.applyBy ?
+              <div>
+                <dt className="text-label text-muted-foreground">{t("applyByLabel")}</dt>
+                <dd className="mt-0.5 mb-0 ml-0 text-foreground" data-testid="mission-apply-by">
+                  {formatDate(mission.applyBy, locale)}
+                </dd>
+              </div>
+            : null}
             {mission.githubRepoUrl ?
               <div>
                 <dt className="text-label text-muted-foreground">{t("repoLabel")}</dt>
@@ -123,6 +160,11 @@ export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin, s
         </CardContent>
       </Card>
 
+      {/* Missing for a moment when the API is older than the site. */}
+      {mission.authorRecord ?
+        <MissionAuthorCard author={mission.author} record={mission.authorRecord} />
+      : null}
+
       {mission.author.id === viewerId ?
         // Hidden: the link opens for nobody else.
         mission.hidden ? null : (
@@ -135,10 +177,16 @@ export async function MissionDetailContent({ mission, viewerId, viewerIsAdmin, s
         )
       : <Card>
           <CardContent>
-            <MissionApplyPanel mission={mission} viewerId={viewerId} signedIn={signedIn} />
+            <MissionApplyPanel
+              mission={mission}
+              viewerId={viewerId}
+              signedIn={signedIn}
+              alerts={alerts}
+            />
           </CardContent>
         </Card>
       }
+      {invitations ? <MissionInvitePanel missionId={mission.id} data={invitations} /> : null}
       {viewerIsAdmin ?
         <MissionHideButton missionId={mission.id} hidden={mission.hidden === true} />
       : null}

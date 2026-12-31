@@ -12,7 +12,13 @@ import { Page } from "@allaboard/ui/components/page-header";
 import { ProfileContent } from "@/components/features/profile-content";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { fetchAuthMe, fetchSubjects } from "@/lib/api-server";
+import {
+  fetchAuthMe,
+  fetchMissionAlerts,
+  fetchMyBlocks,
+  fetchSkills,
+  fetchSubjects,
+} from "@/lib/api-server";
 
 export const dynamic = "force-dynamic";
 
@@ -42,9 +48,12 @@ export default async function ProfilePage() {
     );
   }
 
-  const [meResult, subjectsResult] = await Promise.all([
+  const [meResult, subjectsResult, blocksResult, skillsResult, alertsResult] = await Promise.all([
     fetchAuthMe(token),
     fetchSubjects(),
+    fetchMyBlocks(token),
+    fetchSkills(),
+    fetchMissionAlerts(token),
   ]);
 
   if (!meResult.ok) {
@@ -68,6 +77,9 @@ export default async function ProfilePage() {
       profile={meResult.data}
       subjects={subjectsResult.ok ? subjectsResult.data.items : []}
       locale={locale}
+      blockedMembers={blocksResult.ok ? blocksResult.data.items : null}
+      skills={skillsResult.ok ? skillsResult.data.items : []}
+      missionAlerts={alertsResult.ok ? alertsResult.data.items.map((skill) => skill.id) : null}
     />
   );
 }

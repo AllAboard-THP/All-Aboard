@@ -16,7 +16,7 @@ import {
   subjects,
   users,
 } from "./schema.js";
-import { directKeyFor } from "../services/conversations.js";
+import { directKeyFor } from "../lib/direct-key.js";
 import { seedDemoMissions } from "./seed-demo-missions.js";
 import {
   demoBookmarks,
@@ -247,6 +247,12 @@ export async function seedDemoContent(db: AppDatabase): Promise<void> {
         createdAt,
       });
       responseCount += 1;
+    }
+    if (spec.helpful) {
+      await db
+        .update(helpRequests)
+        .set({ helpfulResponseId: spec.id })
+        .where(and(eq(helpRequests.id, spec.helpRequestId), eq(helpRequests.status, "resolved")));
     }
   }
 

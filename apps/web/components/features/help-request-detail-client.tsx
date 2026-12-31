@@ -3,33 +3,44 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AuthMeResponse,
+  CreateResponseBody,
   CreateResponseResponse,
   HelpRequestDetailResponse,
   Response,
+  UpdateResponseBody,
 } from "@allaboard/types";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@allaboard/ui/components/alert";
+import { Badge } from "@allaboard/ui/components/badge";
 import { Button } from "@allaboard/ui/components/button";
 import { Card, CardContent } from "@allaboard/ui/components/card";
 import { EmptyState } from "@allaboard/ui/components/empty-state";
-import { Label } from "@allaboard/ui/components/label";
 import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { SectionHeader } from "@allaboard/ui/components/page-header";
 import { Node } from "@allaboard/ui/components/rows";
 import { MemberText } from "@allaboard/ui/patterns/member-text";
 import { PostCardCodeBlock } from "@allaboard/ui/patterns/post-card";
-import { Textarea } from "@allaboard/ui/components/textarea";
 import {
   authorDisplayLabel,
   AuthorName,
+  readableAuthor,
   resolveAuthorProfileHref,
 } from "@/components/features/author-profile-link";
+import { HelperRecognition, HelpfulReplyButton } from "@/components/features/helpful-reply";
+import { HelperConnection } from "@/components/features/helper-connection";
+import {
+  createResponseBody,
+  EMPTY_RESPONSE_DRAFT,
+  ResponseFields,
+  responseToDraft,
+  updateResponseBody,
+} from "@/components/features/response-fields";
 import { CERTIFICATIONS_ANCHOR } from "@/lib/certifications-anchor";
 import { formatDateTime } from "@/lib/format-datetime";
 import { Link } from "@/i18n/navigation";
@@ -72,8 +83,8 @@ async function fetchDetail(
 }
 
 async function createResponse(input: {
-  body: string;
   requestId: string;
+  body: CreateResponseBody;
 }): Promise<CreateResponseResponse> {
   const createRes = await fetch(
     `/api/help-requests/${encodeURIComponent(input.requestId)}/responses`,
@@ -81,7 +92,7 @@ async function createResponse(input: {
       method: "POST",
       headers: { "content-type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({ body: input.body }),
+      body: JSON.stringify(input.body),
     },
   );
   const createText = await createRes.text();
@@ -91,10 +102,11 @@ async function createResponse(input: {
   return JSON.parse(createText) as CreateResponseResponse;
 }
 
-/** Who replied and when. */
-function ResponseHeader({ response }: { response: Response }) {
+/** Who replied and when, and whether it helped the author of the request. */
+function ResponseHeader({ response, askerName }: { response: Response; askerName: string }) {
   const locale = useLocale() as AppLocale;
-  return (
+  const t = useTranslations("helpRequest");
+  const facts = (
     <p className="facts m-0 text-meta text-muted-foreground">
       <span data-testid="response-author">
         <AuthorName item={response} className="link-quiet text-sm font-[600]" />
@@ -105,6 +117,13 @@ function ResponseHeader({ response }: { response: Response }) {
         </time>
       ) : null}
     </p>
+  );
+  if (!response.helpful) return facts;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      {facts}
+      <Badge data-testid="response-helpful">{t("helpedAuthor", { name: askerName })}</Badge>
+    </div>
   );
 }
 
@@ -132,12 +151,25 @@ function ResponseItem({
   requestId,
   currentUserId,
   viewerAskedRequest,
+  resolved,
+  askerName,
+  tags,
+  anyHelpful,
+  onChosen,
 }: {
   response: Response;
   requestId: string;
   currentUserId: string | undefined;
+  /** Who wrote the request. */
+  askerName: string;
+  tags: string[];
+  /** The author already chose a reply, this one or another. */
+  anyHelpful: boolean;
+  onChosen: (responseId: string) => void;
   /** The viewer wrote the request, so they can give repliers a +1 (ADR 0009 §4). */
   viewerAskedRequest: boolean;
+  /** The help worked: the moment to stay in touch (connections.md, slice 4). */
+  resolved: boolean;
 }) {
   const queryClient = useQueryClient();
   const t = useTranslations("helpRequest");
@@ -145,14 +177,14 @@ function ResponseItem({
   const tCommon = useTranslations("common");
   const tCertifications = useTranslations("profile.public.certifications");
   const [editing, setEditing] = useState(false);
-  const [editBody, setEditBody] = useState(response.body);
+  const [draft, setDraft] = useState(() => responseToDraft(response));
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const isAuthor = Boolean(currentUserId) && currentUserId === response.authorId;
 
   const updateMutation = useMutation({
-    mutationFn: (body: string) =>
-      updateResponse(requestId, response.id, { body }),
+    mutationFn: (body: UpdateResponseBody) =>
+      updateResponse(requestId, response.id, body),
     onSuccess: async () => {
       setEditing(false);
       await queryClient.invalidateQueries({ queryKey: ["help-request", requestId] });
@@ -186,22 +218,49 @@ function ResponseItem({
 
   if (!isAuthor) {
     return (
-      <Card>
+      <Card className={response.helpful ? "surface-card--arrival" : undefined}>
         <CardContent className="grid grid-cols-1 gap-3">
-          <ResponseHeader response={response} />
+          <ResponseHeader response={response} askerName={askerName} />
           <ResponseContent response={response} />
-          {viewerAskedRequest && response.authorProfileId ? (
-            <Button variant="outline" size="sm" className="justify-self-start" asChild>
-              <Link
-                href={`${resolveAuthorProfileHref(
-                  response.authorId,
-                  response.authorProfileId,
-                )}#${CERTIFICATIONS_ANCHOR}`}
-                data-testid="response-give-certification"
-              >
-                {tCertifications("give", { name: authorDisplayLabel(response) })}
-              </Link>
-            </Button>
+          {viewerAskedRequest ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <HelpfulReplyButton
+                requestId={requestId}
+                response={response}
+                chosen={anyHelpful}
+                onChosen={() => onChosen(response.id)}
+              />
+              {/* A long name goes on a second line on a phone. */}
+              {response.authorProfileId && !response.helpful ? (
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  className="max-w-full shrink text-left leading-snug whitespace-normal not-first:ml-0"
+                  asChild
+                >
+                  <Link
+                    href={`${resolveAuthorProfileHref(
+                      response.authorId,
+                      response.authorProfileId,
+                    )}#${CERTIFICATIONS_ANCHOR}`}
+                    data-testid="response-give-certification"
+                  >
+                    {tCertifications("give", { name: authorDisplayLabel(response) })}
+                  </Link>
+                </Button>
+              ) : null}
+              {resolved && response.authorProfileId ? (
+                <HelperConnection
+                  member={{ id: response.authorProfileId, name: authorDisplayLabel(response) }}
+                />
+              ) : null}
+            </div>
+          ) : null}
+          {viewerAskedRequest && response.helpful && response.authorProfileId ? (
+            <HelperRecognition
+              member={{ id: response.authorProfileId, name: authorDisplayLabel(response) }}
+              tags={tags}
+            />
           ) : null}
         </CardContent>
       </Card>
@@ -209,26 +268,25 @@ function ResponseItem({
   }
 
   return (
-    <Card data-testid="response-item-owned">
+    <Card
+      className={response.helpful ? "surface-card--arrival" : undefined}
+      data-testid="response-item-owned"
+    >
       <CardContent className="grid grid-cols-1 gap-3">
         {editing ? (
           <>
-            <Label htmlFor={`response-edit-${response.id}`}>
-              {t("replyBody")}
-            </Label>
-            <Textarea
+            <ResponseFields
               id={`response-edit-${response.id}`}
-              value={editBody}
-              onChange={(e) => setEditBody(e.target.value)}
-              rows={4}
-              data-testid="response-edit-textarea"
+              draft={draft}
+              onChange={setDraft}
+              bodyTestId="response-edit-textarea"
             />
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 size="sm"
-                disabled={updateMutation.isPending || !editBody.trim()}
-                onClick={() => updateMutation.mutate(editBody)}
+                disabled={updateMutation.isPending || !draft.body.trim()}
+                onClick={() => updateMutation.mutate(updateResponseBody(response, draft))}
                 data-testid="response-save-button"
               >
                 {updateMutation.isPending ? tCommon("sending") : t("responseSave")}
@@ -238,10 +296,7 @@ function ResponseItem({
                 variant="outline"
                 size="sm"
                 disabled={updateMutation.isPending}
-                onClick={() => {
-                  setEditing(false);
-                  setEditBody(response.body);
-                }}
+                onClick={() => setEditing(false)}
               >
                 {t("editCancel")}
               </Button>
@@ -249,7 +304,7 @@ function ResponseItem({
           </>
         ) : (
           <>
-            <ResponseHeader response={response} />
+            <ResponseHeader response={response} askerName={askerName} />
             <ResponseContent response={response} />
             <div className="flex flex-wrap gap-2">
               <Button
@@ -257,7 +312,10 @@ function ResponseItem({
                 variant="outline"
                 size="sm"
                 disabled={deleteMutation.isPending}
-                onClick={() => setEditing(true)}
+                onClick={() => {
+                  setDraft(responseToDraft(response));
+                  setEditing(true);
+                }}
                 data-testid="response-edit-button"
               >
                 {t("responseEdit")}
@@ -321,7 +379,7 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
   const tErrors = useTranslations("errors");
   const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
-  const [body, setBody] = useState("");
+  const [draft, setDraft] = useState(EMPTY_RESPONSE_DRAFT);
   const [filterByCertifications, setFilterByCertifications] = useState(false);
 
   const authQuery = useQuery({
@@ -353,13 +411,26 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
   const mutation = useMutation({
     mutationFn: createResponse,
     onSuccess: async () => {
-      setBody("");
+      setDraft(EMPTY_RESPONSE_DRAFT);
       await queryClient.invalidateQueries({ queryKey: ["help-request", requestId] });
     },
   });
 
   const detail = q.data ?? initialDetail;
-  const responses = detail.responses ?? [];
+  // The reply that helped goes first, the others keep their order.
+  const all = detail.responses ?? [];
+  const responses = [...all.filter((r) => r.helpful), ...all.filter((r) => !r.helpful)];
+  const helpfulId = all.find((r) => r.helpful)?.id;
+
+  // The reply just chosen moves to the top: the reader goes with it.
+  const justChosen = useRef<string | null>(null);
+  useEffect(() => {
+    if (!helpfulId || justChosen.current !== helpfulId) return;
+    justChosen.current = null;
+    const item = document.getElementById(`reply-${helpfulId}`);
+    item?.focus({ preventScroll: true });
+    item?.scrollIntoView?.({ block: "nearest" });
+  }, [helpfulId]);
   const hiddenCount =
     detail.certificationFilter &&
     detail.certificationFilter.totalCount > detail.certificationFilter.visibleCount
@@ -369,7 +440,7 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
 
   function submit() {
     if (!isAuthenticated) return;
-    mutation.mutate({ body, requestId });
+    mutation.mutate({ requestId, body: createResponseBody(draft) });
   }
 
   const errorMessage =
@@ -431,13 +502,26 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
             data-testid="responses-list"
           >
             {responses.map((r) => (
-              <li key={r.id} data-testid="response-item">
-                <Node />
+              <li
+                key={r.id}
+                id={`reply-${r.id}`}
+                tabIndex={-1}
+                className="scroll-mt-28 outline-none"
+                data-testid="response-item"
+              >
+                <Node on={Boolean(r.helpful)} />
                 <ResponseItem
                   response={r}
                   requestId={requestId}
                   currentUserId={authQuery.data?.userId}
                   viewerAskedRequest={viewerAskedRequest}
+                  resolved={detail.item.status === "resolved"}
+                  askerName={readableAuthor(detail.item) ?? t("helpedAuthorUnknown")}
+                  tags={detail.item.tags ?? []}
+                  anyHelpful={Boolean(helpfulId)}
+                  onChosen={(id) => {
+                    justChosen.current = id;
+                  }}
                 />
               </li>
             ))}
@@ -466,23 +550,15 @@ export function HelpRequestDetailClient({ requestId, initialDetail }: Props) {
           </Alert>
         ) : (
           <Card data-testid="response-form">
-            <CardContent className="grid gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="response-body">{t("replyBody")}</Label>
-                <Textarea
-                  id="response-body"
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  rows={4}
-                />
-              </div>
+            <CardContent className="grid grid-cols-1 gap-4">
+              <ResponseFields id="response-body" draft={draft} onChange={setDraft} />
               {errorMessage ? (
                 <p className="m-0 text-sm text-destructive">{errorMessage}</p>
               ) : null}
               <Button
                 type="button"
                 className="justify-self-start"
-                disabled={mutation.isPending || !body.trim()}
+                disabled={mutation.isPending || !draft.body.trim()}
                 onClick={() => submit()}
               >
                 {mutation.isPending ? tCommon("sending") : t("replySubmit")}

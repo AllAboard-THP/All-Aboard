@@ -4,7 +4,12 @@ import vm from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cookies } from "next/headers";
 
-import type { MissionPushPayload } from "@allaboard/types";
+import type {
+  HelpRequestPushEvent,
+  HelpRequestPushPayload,
+  MissionPushEvent,
+  MissionPushPayload,
+} from "@allaboard/types";
 import { GET as configGet } from "@/app/api/push/config/route";
 import { DELETE as unsubscribe, POST as subscribe } from "@/app/api/me/push-subscriptions/route";
 import manifest from "@/app/manifest";
@@ -84,9 +89,109 @@ describe("web push on the web (#241 lot 3)", () => {
     });
     expect(said("deliverable").body).toBe("Alice added a deliverable");
     expect(said("validated").body).toBe("Your work was validated");
-    // Unknown event, or an address outside missions: the usual fallback.
-    for (const odd of [{ event: "toString" }, { url: "/missionsevil" }, { url: "https://evil.example" }]) {
-      expect(en.build({ ...payload, ...odd }).options).toMatchObject({ data: { url: "/messages" } });
+    // An address outside missions: the usual fallback.
+    for (const url of ["/missionsevil", "https://evil.example"]) {
+      expect(en.build({ ...payload, url }).options).toMatchObject({ data: { url: "/messages" } });
+    }
+  });
+
+  it("has a text for every mission event, before the API sends it", () => {
+    // Typed by event: a new one does not compile until its texts are written here.
+    const texts: Record<MissionPushEvent, [fr: string, en: string]> = {
+      application: ["Alice a candidaté", "Alice applied"],
+      answer: ["Il y a une réponse à votre candidature", "There is an answer to your application"],
+      deliverable: ["Alice a déposé un livrable", "Alice added a deliverable"],
+      validated: ["Votre travail a été validé", "Your work was validated"],
+      cancelled: ["La mission a été annulée", "The mission was cancelled"],
+      closed: ["La mission est terminée", "The mission is over"],
+      left: ["Alice a quitté la mission", "Alice left the mission"],
+      published: ["Nouvelle mission\u00a0: React, Docker", "New mission: React, Docker"],
+      invited: ["Alice vous invite à cette mission", "Alice invites you to this mission"],
+      joined: ["Alice a accepté votre invitation", "Alice accepted your invitation"],
+    };
+    const fr = loadServiceWorker("fr-FR");
+    const en = loadServiceWorker("en-US");
+    for (const event of Object.keys(texts) as MissionPushEvent[]) {
+      const payload: MissionPushPayload = {
+        type: "mission",
+        missionId: "m1",
+        missionTitle: "Booking form",
+        event,
+        actorName: "Alice",
+        skills: ["React", "Docker"],
+        url: "/missions/m1",
+      };
+      expect(fr.build(payload)).toMatchObject({
+        title: "Booking form",
+        options: { body: texts[event][0], tag: `mission-m1-${event}`, data: { url: "/missions/m1" } },
+      });
+      expect(en.build(payload).options).toMatchObject({
+        body: texts[event][1],
+        data: { url: "/en/missions/m1" },
+      });
+    }
+  });
+
+  it("opens the mission for an event it does not know, and survives missing details", () => {
+    const payload = { type: "mission", missionId: "m1", missionTitle: "Booking form", url: "/missions/m1" };
+    const fr = loadServiceWorker("fr");
+    const en = loadServiceWorker("en");
+    for (const event of ["added_later", "toString", undefined, 3]) {
+      expect(en.build({ ...payload, event })).toMatchObject({
+        title: "Booking form",
+        options: {
+          body: "There is news about this mission",
+          tag: "mission-m1-news",
+          data: { url: "/en/missions/m1" },
+        },
+      });
+    }
+    expect(fr.build({ ...payload, event: "added_later" }).options.body).toBe("Il y a du nouveau sur cette mission");
+    // No name, no skills, or something else in their place.
+    expect(fr.build({ ...payload, event: "invited" }).options.body).toBe("Quelqu’un vous invite à cette mission");
+    expect(en.build({ ...payload, event: "left", actorName: 3 }).options.body).toBe("Someone left the mission");
+    for (const skills of [undefined, [], "React", [3, "", null]]) {
+      expect(en.build({ ...payload, event: "published", skills }).options.body).toBe("New mission");
+    }
+  });
+
+  it("shows a reply to a help request, and opens the request", () => {
+    // Typed by event: a new one does not compile until its texts are written here.
+    const texts: Record<HelpRequestPushEvent, [fr: string, en: string]> = {
+      reply: ["Alice a répondu à votre demande", "Alice replied to your request"],
+      helpful: ["Votre réponse a aidé Alice", "Your reply helped Alice"],
+    };
+    const fr = loadServiceWorker("fr-FR");
+    const en = loadServiceWorker("en-US");
+    const payload: HelpRequestPushPayload = {
+      type: "help_request",
+      helpRequestId: "r1",
+      requestTitle: "useEffect en boucle",
+      event: "reply",
+      actorName: "Alice",
+      url: "/requests/r1",
+    };
+    for (const event of Object.keys(texts) as HelpRequestPushEvent[]) {
+      expect(fr.build({ ...payload, event })).toMatchObject({
+        title: "useEffect en boucle",
+        options: { body: texts[event][0], tag: `help-request-r1-${event}`, data: { url: "/requests/r1" } },
+      });
+      expect(en.build({ ...payload, event }).options).toMatchObject({
+        body: texts[event][1],
+        data: { url: "/en/requests/r1" },
+      });
+    }
+    // An event added later, or no name: the request still opens, with a neutral text.
+    expect(fr.build({ ...payload, event: "added_later" }).options).toMatchObject({
+      body: "Il y a du nouveau sur cette demande",
+      tag: "help-request-r1-news",
+      data: { url: "/requests/r1" },
+    });
+    expect(en.build({ ...payload, actorName: undefined }).options.body).toBe("Someone replied to your request");
+    expect(fr.build({ ...payload, event: "helpful", actorName: undefined }).options.body).toBe("Votre réponse a aidé");
+    // An address outside requests: the usual fallback.
+    for (const url of ["/requests/", "/requestsevil/r1", "https://evil.example"]) {
+      expect(en.build({ ...payload, url }).options).toMatchObject({ data: { url: "/messages" } });
     }
   });
 

@@ -32,7 +32,14 @@ const mission: Mission = {
   updatedAt: "2026-11-24T00:00:00.000Z",
 };
 
-function renderPanel(props: { mission?: Mission; viewerId?: string; signedIn?: boolean } = {}) {
+function renderPanel(
+  props: {
+    mission?: Mission;
+    viewerId?: string;
+    signedIn?: boolean;
+    alerts?: string[] | null;
+  } = {},
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -42,6 +49,7 @@ function renderPanel(props: { mission?: Mission; viewerId?: string; signedIn?: b
         mission={props.mission ?? mission}
         viewerId={props.viewerId ?? "dev-1"}
         signedIn={props.signedIn}
+        alerts={props.alerts}
       />
     </QueryClientProvider>,
   );
@@ -118,6 +126,14 @@ describe("MissionApplyPanel", () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     renderPanel({ mission: { ...mission, viewerApplication: { id: "a1", status: "accepted" } } });
     expect(screen.getByText("Ta candidature : Acceptée")).toBeTruthy();
+    // Accepted: leaving is asked twice (missions.md, slice 7).
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    expect(screen.getByTestId("mission-withdraw-application").textContent).toBe("Quitter la mission");
+    fireEvent.click(screen.getByTestId("mission-withdraw-application"));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
     fireEvent.click(screen.getByTestId("mission-withdraw-application"));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(fetchMock).toHaveBeenCalledWith(
@@ -140,9 +156,32 @@ describe("MissionApplyPanel", () => {
     expect(
       closed({ applicationsClosedReason: "ended", endsAt: "2027-01-10T00:00:00.000Z" }),
     ).toBe("Cette mission s’est terminée le 10 janv. 2027.");
+    expect(
+      closed({ applicationsClosedReason: "deadline", applyBy: "2027-01-10T00:00:00.000Z" }),
+    ).toBe("Les candidatures étaient ouvertes jusqu’au 10 janv. 2027.");
     expect(closed({ status: "completed", applicationsClosedReason: "closed" })).toBe(
       "Cette mission n’accepte plus de candidatures.",
     );
+  });
+
+  it("offers an alert for each skill of a mission that is closed to the viewer", () => {
+    const skill = (id: string, label: string, active = true) => ({ id, slug: id, label, active });
+    const full: Mission = {
+      ...mission,
+      applicationsOpen: false,
+      applicationsClosedReason: "full",
+      skills: [skill("s1", "React"), skill("s2", "Docker"), skill("s3", "Retired", false)],
+    };
+    renderPanel({ mission: full, alerts: ["s2"] });
+    expect(screen.getAllByTestId("mission-alert-on").map((button) => button.textContent)).toEqual([
+      "M’alerter des missions React",
+    ]);
+    expect(screen.getByRole("status").textContent).toBe("Alertes Docker activées.");
+    cleanup();
+    // A visitor, or a list that could not be read.
+    renderPanel({ mission: full, signedIn: false });
+    expect(screen.getByTestId("mission-closed")).toBeTruthy();
+    expect(screen.queryByTestId("mission-alert-offer")).toBeNull();
   });
 
   it("does not leave an application waiting on a mission that is over", () => {

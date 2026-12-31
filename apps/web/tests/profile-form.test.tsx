@@ -90,13 +90,15 @@ describe("ProfileForm", () => {
     expect(body.headline).toBe("Next.js fan");
     // The photo is saved on its own: an old address here would undo a new one.
     expect(body).not.toHaveProperty("avatarUrl");
-    // No email is sent yet: the form neither shows nor overwrites these settings.
+    // The app sends no email.
     expect(screen.queryByText("Notifications par e-mail")).toBeNull();
+    // An API older than the site does not know these options: neither shown nor sent.
     expect(body).not.toHaveProperty("notifyOnComment");
-    expect(body).not.toHaveProperty("notifyOnMessage");
-    // An API older than the site does not know this option: neither shown nor sent.
+    expect(screen.queryByLabelText(/^Demandes d’aide/)).toBeNull();
     expect(body).not.toHaveProperty("notifyOnMission");
+    expect(body).not.toHaveProperty("notifyOnMessage");
     expect(screen.queryByLabelText(/^Missions/)).toBeNull();
+    expect(screen.queryByLabelText("Messages privés")).toBeNull();
   });
 
   it("turns mission notifications off", async () => {
@@ -108,5 +110,33 @@ describe("ProfileForm", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toMatchObject({ notifyOnMission: false });
+  });
+
+  it("turns reply notifications off", async () => {
+    renderProfileForm({ notifyOnMission: true });
+    const option = screen.getByLabelText<HTMLInputElement>(/^Demandes d’aide/);
+    expect(option.checked).toBe(true);
+    fireEvent.click(option);
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      notifyOnMission: true,
+      notifyOnComment: false,
+    });
+  });
+
+  it("turns private message notifications back on", async () => {
+    renderProfileForm({ notifyOnMission: true, notifyOnMessage: false });
+    const option = screen.getByLabelText<HTMLInputElement>("Messages privés");
+    expect(option.checked).toBe(false);
+    fireEvent.click(option);
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      notifyOnMission: true,
+      notifyOnMessage: true,
+    });
   });
 });

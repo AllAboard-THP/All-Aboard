@@ -24,6 +24,16 @@ describe("missions search params", () => {
     );
   });
 
+  it("keeps the remote filter, and no other place", () => {
+    const params = parseMissionsSearchParams({ where: "remote", skill: "react", status: "completed" });
+    expect(params).toEqual({ where: "remote", skill: "react", status: "completed" });
+    expect(missionsHref(params)).toBe("/missions?status=completed&skill=react&where=remote");
+    expect(missionsHref({ ...params, where: undefined })).toBe(
+      "/missions?status=completed&skill=react",
+    );
+    expect(parseMissionsSearchParams({ where: "lyon" })).toEqual({});
+  });
+
   it("keeps the skill with the other filters", () => {
     const params = parseMissionsSearchParams({ skill: " react ", kind: "freelance" });
     expect(params).toEqual({ skill: "react", kind: "freelance" });

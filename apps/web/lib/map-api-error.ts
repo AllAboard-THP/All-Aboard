@@ -59,10 +59,18 @@ export type ApiErrorMessageKey =
   | "applicationWithdrawn"
   | "mentorOnly"
   | "missionCancelled"
+  | "missionCityRequired"
+  | "missionInvitationDeclined"
+  | "missionInvitationPending"
+  | "missionNotPastParticipant"
+  | "missionPersonAlreadyApplied"
   | "missionClosed"
+  | "missionDeadlineAfterEnd"
+  | "missionDeadlinePassed"
   | "missionEnded"
   | "missionFull"
   | "missionHasCertifications"
+  | "missionHasParticipants"
   | "missionHidden"
   | "missionNotFound"
   | "missionNotOpen"
@@ -71,6 +79,16 @@ export type ApiErrorMessageKey =
   | "blocked"
   | "alreadyReported"
   | "messageDeleted"
+  | "requestPending"
+  | "contactNotAllowed"
+  | "noteRequired"
+  | "alreadyConnected"
+  | "alreadyRequested"
+  | "requestTooSoon"
+  | "connectionNotFound"
+  | "requestTextOnly"
+  | "requestTooLong"
+  | "requestNotPending"
   | "imageTooSmall"
   | "coverChanged"
   | "invalidImage"
@@ -106,6 +124,7 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   missing_token: "missingToken",
   forbidden: "forbidden",
   not_found: "notFound",
+  response_not_found: "notFound",
   duplicate: "duplicate",
   invalid_body: "invalidBody",
   invalid_subject: "invalidSubject",
@@ -158,6 +177,13 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   validation_not_found: "notFound",
   mission_full: "missionFull",
   mission_ended: "missionEnded",
+  mission_deadline_passed: "missionDeadlinePassed",
+  city_required: "missionCityRequired",
+  mission_invitation_declined: "missionInvitationDeclined",
+  invitation_pending: "missionInvitationPending",
+  not_a_past_participant: "missionNotPastParticipant",
+  person_already_applied: "missionPersonAlreadyApplied",
+  deadline_after_end: "missionDeadlineAfterEnd",
   mission_hidden: "missionHidden",
   mission_closed: "missionClosed",
   mission_not_open: "missionNotOpen",
@@ -169,9 +195,20 @@ const CODE_TO_KEY: Record<string, ApiErrorMessageKey> = {
   application_withdrawn: "applicationWithdrawn",
   places_below_accepted: "placesBelowAccepted",
   mission_has_certifications: "missionHasCertifications",
+  mission_has_participants: "missionHasParticipants",
   blocked: "blocked",
   already_reported: "alreadyReported",
   message_deleted: "messageDeleted",
+  request_pending: "requestPending",
+  contact_not_allowed: "contactNotAllowed",
+  note_required: "noteRequired",
+  already_connected: "alreadyConnected",
+  already_requested: "alreadyRequested",
+  request_too_soon: "requestTooSoon",
+  connection_not_found: "connectionNotFound",
+  request_text_only: "requestTextOnly",
+  request_too_long: "requestTooLong",
+  request_not_pending: "requestNotPending",
   image_too_small: "imageTooSmall",
   cover_changed: "coverChanged",
   invalid_image: "invalidImage",

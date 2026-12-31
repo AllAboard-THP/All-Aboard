@@ -102,6 +102,24 @@ describe("agent", () => {
     await app.close();
   });
 
+  it("POST /summary/generate quotes the reply that helped as the solution", async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/summary/generate",
+      payload: {
+        title: "Bug React.",
+        responses: [
+          { authorName: "Alice", body: "Utilise un callback.", helpful: true },
+          { authorName: "Bob", body: "Merci !" },
+        ],
+      },
+    });
+    const body = JSON.parse(res.payload) as { summary: string };
+    expect(body.summary).toBe("Problème : Bug React. Solution : Alice : Utilise un callback.");
+    await app.close();
+  });
+
   it("POST /routing/evaluate returns 400 for invalid body", async () => {
     const app = await buildApp();
     const res = await app.inject({

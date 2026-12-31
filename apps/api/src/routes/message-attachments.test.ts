@@ -18,6 +18,7 @@ import { users } from "../db/schema";
 import { resetMediaStorageForTests } from "../lib/media-storage/index.js";
 import { MESSAGE_ATTACHMENT_MAX_BYTES } from "../services/message-media-upload-rules.js";
 import { ensureMigrated } from "../test/ensure-migrated.js";
+import { openConversation } from "../test/open-conversation.js";
 
 const seedPassword =
   process.env.DEV_SEED_PASSWORD?.trim() ||
@@ -112,7 +113,9 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
         headers: { authorization: `Bearer ${app.jwt.sign({ sub: alice.id })}` },
         payload: { recipientId: bob.id },
       });
-      base = `/conversations/${(JSON.parse(conv.payload) as { item: { id: string } }).item.id}/messages`;
+      const conversationId = (JSON.parse(conv.payload) as { item: { id: string } }).item.id;
+      await openConversation(db, conversationId);
+      base = `/conversations/${conversationId}/messages`;
     });
 
     afterAll(async () => {

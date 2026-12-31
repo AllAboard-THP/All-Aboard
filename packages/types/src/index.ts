@@ -69,6 +69,26 @@ export type FeedWidgets = {
 /** What `GET /feed` lists. `requests` when absent; `subject` and `tag` give requests only. */
 export type FeedType = "all" | "requests" | "projects";
 
+/**
+ * `GET /feed?state=`: the requests a helper, or someone looking for a solution,
+ * wants to see (help-requests.md). `unanswered` and `urgent` are open.
+ */
+export type FeedState = "open" | "unanswered" | "urgent" | "resolved";
+
+/** A request the member can help with, and why: their skills and subjects it matches. */
+export type HelpSuggestion = {
+  request: HelpRequest;
+  topics: string[];
+};
+
+/** `GET /me/help-suggestions`: open requests that match what the app knows about the member. */
+export type HelpSuggestionsResponse = {
+  items: HelpSuggestion[];
+  pagination: { page: number; limit: number; total: number };
+  /** Every skill and subject looked at. Empty: nothing is known about the member yet. */
+  topics: string[];
+};
+
 /** The line of a project in the feed (projects.md, slice 18): its latest news. */
 export type FeedProject = {
   project: Pick<
@@ -118,6 +138,13 @@ export type Response = {
   codeSnippet?: string;
   codeLanguage?: string;
   flaggedForModeration?: boolean;
+  /** The author of the request says that this reply helped. One per request. */
+  helpful?: true;
+};
+
+/** `PUT /help-requests/:id/helpful-response`. `DELETE` takes the mark off. */
+export type SetHelpfulResponseBody = {
+  responseId: string;
 };
 
 /** Corps JSON pour `POST /help-requests` (auteur = sujet JWT, voir ADR 0001). */
@@ -220,8 +247,14 @@ export type MyHelpRequestsResponse = {
 
 /** Sidebar counters (`GET /me/badges`): counts, no list to download. */
 export type MeBadgesResponse = {
-  /** Unread messages across all of the viewer's conversations. */
+  /** Unread messages across the viewer's inbox. Message requests are not counted. */
   unreadMessages: number;
+  /** Message requests the viewer has neither accepted nor ignored (connections.md). */
+  messageRequests: number;
+  /** Connection requests the viewer has neither accepted nor ignored (connections.md, slice 3). */
+  connectionRequests: number;
+  /** Requests of the viewer accepted since they last opened their crew. */
+  connectionAnswers: number;
   /** The viewer's help requests that received at least one response. */
   answeredHelpRequests: number;
   /** Projects the viewer is invited to contribute to (projects.md, slice 9). */
@@ -236,10 +269,27 @@ export type MeBadgesResponse = {
   missionDeliverables: number;
   /** Answers and validations the viewer has not seen, on their applications to missions. */
   missionAnswers: number;
+  /** New missions that match an alert of the viewer, since they last opened the list (slice 8). */
+  missionAlerts: number;
+  /** Missions the viewer is invited to, and can still join (slice 11). */
+  missionInvitations: number;
 };
 
 /** Rôles MVP (claim JWT — ADR 0001 extension). */
 export type UserRole = "student" | "mentor" | "admin";
+
+/**
+ * Who can contact a member first (connections.md, slice 2). People the member
+ * has dealt with always can. `shared_context`: a project, a mission or a help
+ * request in common.
+ */
+export type ContactPolicy = "everyone" | "shared_context" | "nobody";
+
+/**
+ * Who sees a member's crew (connections.md, slice 4). `connections`: the members
+ * of that crew. They only see the people who chose to show theirs too.
+ */
+export type ConnectionsVisibility = "only_me" | "connections";
 
 /** Profil utilisateur (privé — `GET /auth/me`, `PATCH /users/me`). */
 export type UserProfile = {
@@ -257,6 +307,10 @@ export type UserProfile = {
   notifyOnMessage?: boolean;
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission?: boolean;
+  contactPolicy?: ContactPolicy;
+  connectionsVisibility?: ConnectionsVisibility;
+  /** Other members find them by name or skill (member-search.md). Null: not asked yet, not found. */
+  searchable?: boolean | null;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
   createdAt: string;
@@ -308,6 +362,8 @@ export type RegisterBody = {
   educationLevel?: string;
   headline?: string;
   acceptCgu: true;
+  /** `true` when the form said that members can find them by name or skill. Left out: asked later. */
+  searchable?: boolean;
 };
 
 /** Réponse `201` / `200` de `POST /auth/register`. */
@@ -322,6 +378,8 @@ export type PasskeyRegisterOptionsBody = {
   fullName: string;
   email?: string;
   acceptCgu?: true;
+  /** As in `RegisterBody`. */
+  searchable?: boolean;
 };
 
 /** Réponse `POST /auth/passkey/register/options`. */
@@ -571,6 +629,10 @@ export type AuthMeResponse = {
   notifyOnMessage?: boolean;
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission?: boolean;
+  contactPolicy?: ContactPolicy;
+  connectionsVisibility?: ConnectionsVisibility;
+  /** Other members find them by name or skill (member-search.md). Null: not asked yet, not found. */
+  searchable?: boolean | null;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
 };
@@ -586,6 +648,9 @@ export type UpdateUserMeBody = {
   notifyOnMessage?: boolean;
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission?: boolean;
+  contactPolicy?: ContactPolicy;
+  connectionsVisibility?: ConnectionsVisibility;
+  searchable?: boolean;
   subjectIds?: string[];
   certificationTags?: string[];
 };
@@ -604,6 +669,9 @@ export type UploadAvatarResponse = {
 export type DeleteAvatarResponse = {
   ok: true;
 };
+
+/** Optional body of `POST /legal/accept`: `searchable` as in `RegisterBody`. */
+export type AcceptLegalBody = { searchable?: boolean };
 
 /** Réponse `POST /legal/accept`. */
 export type AcceptLegalResponse = {
@@ -931,7 +999,38 @@ export type MessageDeletedSocketEvent = {
   deletedAt: string;
 };
 
-export type ConversationInboxItem = {
+/**
+ * What the viewer did with a conversation someone else started (connections.md,
+ * slice 1). `pending`: a message request. `ignored`: set aside, still readable.
+ */
+export type ConversationRequestState = "accepted" | "pending" | "ignored";
+
+/**
+ * Why the viewer cannot send. `request_pending`: one message, until the other
+ * person answers. `contact_not_allowed`: the other person's setting refuses a
+ * first message from them (on the thread only, not in the list).
+ */
+export type ConversationSendBlocker = "blocked" | "request_pending" | "contact_not_allowed";
+
+/** The most telling thing two members share in the app. */
+export type SharedContext =
+  | { kind: "project" | "mission"; id: string; title: string }
+  /** A help request one of them answered for the other. */
+  | { kind: "help"; id: string; title: string; answeredBy: "me" | "them" };
+
+/** Request fields of a conversation, on the inbox and on the thread. */
+export type ConversationRequestFields = {
+  /** Missing on an older API: read as `accepted`. */
+  requestState?: ConversationRequestState;
+  /** What the two share, on a pending or ignored request. */
+  context?: SharedContext;
+  /** Set when `canSend` is false. */
+  sendBlocker?: ConversationSendBlocker;
+  /** The viewer's next message waits as a request: text only, 500 characters at most. */
+  nextMessageIsRequest?: boolean;
+};
+
+export type ConversationInboxItem = ConversationRequestFields & {
   id: string;
   topic?: string;
   updatedAt: string;
@@ -940,9 +1039,14 @@ export type ConversationInboxItem = {
   unreadCount: number;
   /** #241: the viewer blocked the other participant. */
   blockedByMe?: boolean;
-  /** #241: false while a block holds in either direction. */
+  /** #241: false while a block holds in either direction, or a request waits. */
   canSend?: boolean;
 };
+
+/** `PATCH /conversations/:id/request`, by the person who received it. */
+export type UpdateConversationRequestBody = { status: "accepted" | "ignored" };
+
+export type UpdateConversationRequestResponse = { requestState: ConversationRequestState };
 
 export type ConversationSummary = {
   id: string;
@@ -964,12 +1068,12 @@ export type CreateConversationResponse = {
   item: ConversationSummary;
 };
 
-export type MessagesListResponse = {
+export type MessagesListResponse = ConversationRequestFields & {
   items: ChatMessage[];
   pagination: FeedPagination;
   /** #241: the viewer blocked the other participant. */
   blockedByMe?: boolean;
-  /** #241: false while a block holds in either direction. */
+  /** #241: false while a block holds in either direction, or a request waits. */
   canSend?: boolean;
   /** #241 lot 2: when the other participant last read the conversation ("Seen"). */
   peerLastReadAt?: string;
@@ -1031,15 +1135,57 @@ export type PushNotificationPayload = {
 };
 
 /**
- * A push about a mission (missions.md, slice 6). Accepted and not selected are
- * one event: a refusal does not show on a locked screen.
+ * What a push about a mission says (missions.md, slices 6 to 11). Accepted and
+ * not selected are one event: a refusal does not show on a locked screen.
+ * `public/sw.js` has a text for each one, and must be deployed before the API
+ * sends a new one.
  */
+export type MissionPushEvent =
+  | "application"
+  | "answer"
+  | "deliverable"
+  | "validated"
+  /** Slice 7: the mission is cancelled, or completed; a participant left. */
+  | "cancelled"
+  | "closed"
+  | "left"
+  /** Slice 8: a new mission matches an alert. */
+  | "published"
+  /** Slice 11: an invitation, and the answer that makes someone a participant. */
+  | "invited"
+  | "joined";
+
+/** A push about a mission. */
 export type MissionPushPayload = {
   type: "mission";
   missionId: string;
   missionTitle: string;
-  event: "application" | "answer" | "deliverable" | "validated";
-  /** Who applied or delivered. */
+  event: MissionPushEvent;
+  /** Who applied, delivered, left, invites or joined. */
+  actorName?: string;
+  /** `published` only: labels of the skills that match an alert. */
+  skills?: string[];
+  /** Path to open, without locale. */
+  url: string;
+};
+
+/**
+ * What a push about a help request says (help-requests.md). `public/sw.js` has a
+ * text for each one, and must be deployed before the API sends a new one.
+ */
+export type HelpRequestPushEvent =
+  /** To the author of the request: someone replied. */
+  | "reply"
+  /** To who replied: the author says that it helped. */
+  | "helpful";
+
+/** A push about a help request. Never the text of the reply. */
+export type HelpRequestPushPayload = {
+  type: "help_request";
+  helpRequestId: string;
+  requestTitle: string;
+  event: HelpRequestPushEvent;
+  /** Who replied, or whom the reply helped. */
   actorName?: string;
   /** Path to open, without locale. */
   url: string;
@@ -1068,6 +1214,138 @@ export type UserBlockResponse = {
   blocked: boolean;
 };
 
+/** Someone the viewer blocked. */
+export type BlockedMember = {
+  id: string;
+  displayName: string;
+  avatarUrl?: string;
+  blockedAt: string;
+};
+
+/** `GET /me/blocks`, newest first. */
+export type MyBlocksResponse = {
+  items: BlockedMember[];
+};
+
+/** `GET /users/:id/contact`: what the viewer can do from this member's profile. */
+export type UserContactResponse = {
+  /** The viewer blocked this member. */
+  blockedByMe: boolean;
+  /** Why the viewer cannot write to this member. Missing: they can. */
+  contactBlocker?: Exclude<ConversationSendBlocker, "request_pending">;
+  /** Where to report this member: a conversation they wrote in. */
+  reportConversationId?: string;
+};
+
+/** A member as `/crew` shows them. */
+export type ConnectionMember = {
+  id: string;
+  displayName: string;
+  avatarUrl?: string;
+  headline?: string;
+};
+
+/** Someone in the viewer's crew. */
+export type MemberConnection = {
+  member: ConnectionMember;
+  since: string;
+  /** They accepted the viewer's request, who has not opened `/crew` since. */
+  unseen?: true;
+};
+
+export type IncomingConnectionRequest = {
+  member: ConnectionMember;
+  requestedAt: string;
+  note?: string;
+  context?: SharedContext;
+};
+
+/** `waiting` also covers a request that was ignored: its author is never told. */
+export type OutgoingConnectionRequest = {
+  member: ConnectionMember;
+  requestedAt: string;
+  state: "waiting" | "expired";
+};
+
+export type MyConnectionsState = "accepted" | "incoming" | "outgoing";
+
+/** `GET /me/connections?state=&page=`, 24 per page. */
+export type MyConnectionsResponse<S extends MyConnectionsState = MyConnectionsState> = {
+  items: {
+    accepted: MemberConnection;
+    incoming: IncomingConnectionRequest;
+    outgoing: OutgoingConnectionRequest;
+  }[S][];
+  pagination: { page: number; limit: number; hasMore: boolean };
+};
+
+/**
+ * `GET /users/:id/connections?page=`: the crew of a member, for someone in it.
+ * Says nothing about the people left out, nor how many there are.
+ */
+export type UserConnectionsResponse = {
+  items: ConnectionMember[];
+  pagination: { page: number; limit: number; hasMore: boolean };
+};
+
+/** A member found by name or by skill. */
+export type MemberSearchResult = {
+  member: ConnectionMember;
+  /**
+   * `outgoing`: the viewer asked, and waits; an ignored request reads the same.
+   * A request the viewer ignored themselves reads `none`.
+   */
+  connection: "none" | "outgoing" | "incoming" | "connected";
+  /** What the two share. */
+  context?: SharedContext;
+};
+
+/**
+ * `GET /users?q=&skill=&page=`: the viewer's crew first, then the people they
+ * share something with, then the others. Without a skill there is one page, and
+ * `hasMore` asks for a more precise name.
+ */
+export type MemberSearchResponse = {
+  items: MemberSearchResult[];
+  pagination: { page: number; limit: number; hasMore: boolean };
+};
+
+/** Why the viewer cannot ask. */
+export type ConnectionRequestBlocker = "blocked" | "contact_not_allowed" | "request_too_soon";
+
+/** `GET /users/:id/connection`, and the answer of the routes that change it. */
+export type UserConnectionResponse = {
+  /** A request of the viewer reads `outgoing` even when it was ignored. */
+  state: "none" | "outgoing" | "incoming" | "connected";
+  canRequest: boolean;
+  requestBlocker?: ConnectionRequestBlocker;
+  /** Nothing in common: the viewer must say who they are. */
+  noteRequired: boolean;
+  context?: SharedContext;
+  /** `outgoing` and `incoming`: when it was sent. `connected`: since when. */
+  at?: string;
+  /** `incoming`: what the other person wrote. */
+  note?: string;
+  /** `incoming`: the viewer ignored it, and can still accept. */
+  ignored?: true;
+};
+
+/** `POST /users/:id/connection`. */
+export type CreateConnectionBody = { note?: string };
+
+/** `PATCH /users/:id/connection`, by the person who received the request. */
+export type UpdateConnectionBody = { status: "accepted" | "ignored" };
+
+/** `POST /users/:id/connection/reports`, by the person who received the request. */
+export type CreateConnectionReportBody = {
+  reason: ChatReportReason;
+  details?: string;
+  /** Also block the reported person. */
+  block?: boolean;
+};
+
+export type ChatReportSource = "message" | "connection_request";
+
 export type AdminChatReportUser = {
   id: string;
   displayName: string;
@@ -1084,7 +1362,16 @@ export type AdminChatReport = {
   handledBy?: AdminChatReportUser;
   reporter: AdminChatReportUser;
   reportedUser: AdminChatReportUser;
-  conversationId: string;
+  source: ChatReportSource;
+  /** Missing for a connection request. */
+  conversationId?: string;
+  /** The reported connection request, as it was. */
+  connectionRequest?: {
+    note?: string;
+    sentAt: string;
+    /** The note is no longer in the request: answered, taken back, or erased by an admin. */
+    erasedSince: boolean;
+  };
   /** The reported message as it was when reported. Absent when a person is reported. */
   message?: {
     id?: string;
@@ -1214,6 +1501,12 @@ export type MessageAnnotationReplySocketEvent = {
   reply: MessageAnnotationReply;
 };
 
+/** The recipient accepted the request: the sender can write again. */
+export type ConversationRequestAcceptedSocketEvent = {
+  type: "conversation.request_accepted";
+  conversationId: string;
+};
+
 export type ChatSocketEvent =
   | ChatMessage
   | MessageDeletedSocketEvent
@@ -1221,16 +1514,19 @@ export type ChatSocketEvent =
   | MessageReactionsSocketEvent
   | ConversationReadSocketEvent
   | ConversationTypingSocketEvent
+  | ConversationRequestAcceptedSocketEvent
   | MessageAnnotationSocketEvent
   | MessageAnnotationReplySocketEvent;
 
 /**
- * Sent on `GET /me/ws`: something the inbox shows changed in this conversation
- * (new, edited or deleted message, read marker). Refetch `GET /conversations`.
+ * Sent on `GET /me/ws`: something the inbox or the sidebar counts show changed
+ * (new, edited or deleted message, read marker, connection request). Refetch
+ * `GET /conversations` and `GET /me/badges`.
  */
 export type InboxChangedSocketEvent = {
   type: "inbox.changed";
-  conversationId: string;
+  /** Missing for a connection without a conversation. */
+  conversationId?: string;
 };
 
 /** Short-lived JWT for WebSocket handoff (BFF → browser → API WS). */
@@ -1349,7 +1645,8 @@ export type AgentSummaryGenerateBody = {
   title: string;
   body?: string;
   codeSnippet?: string;
-  responses?: Array<{ authorName: string; body: string }>;
+  /** `helpful`: the reply that the author chose, quoted as the solution. */
+  responses?: Array<{ authorName: string; body: string; helpful?: boolean }>;
 };
 
 export type AgentSummaryGenerateResponse = {
@@ -1608,13 +1905,45 @@ export type MissionClosedReason =
   /** Every place is taken. Opens again when one is free. */
   | "full"
   /** Its last day has passed. */
-  | "ended";
+  | "ended"
+  /** The last day to apply has passed (slice 9). */
+  | "deadline";
+
+/** Where the work of a mission happens (missions.md, slice 9). */
+export type MissionWorkMode = "remote" | "on_site" | "hybrid";
 
 /** A person as shown on missions: author, applicant, validator. */
 export type MissionPerson = {
   id: string;
   displayName: string;
   avatarUrl?: string;
+  /** For the author, on `GET /missions/:id` only. */
+  headline?: string;
+};
+
+/**
+ * What an author of missions has done (missions.md, slice 10). Public facts,
+ * never a score. Zero, or absent: nothing to show.
+ */
+export type MissionAuthorRecord = {
+  /** Completed, with at least one person validated. */
+  completedMissions: number;
+  /** Distinct people. They are never named here. */
+  validatedPeople: number;
+  /** Median days to the first answer. Absent when it is not shown, without saying why. */
+  answerDays?: number;
+};
+
+/** Why the answer time shows or not. For the author alone. */
+export type MissionAnswerTimes = {
+  /** Applications of the last 12 months, answered or left without an answer. */
+  received: number;
+  answered: number;
+  /** Median days to the first answer, shown or not. */
+  days?: number;
+  shown: boolean;
+  /** Answers missing to reach 4 out of 5. */
+  toAnswer?: number;
 };
 
 /** The viewer's own application, embedded in a mission they applied to. */
@@ -1638,7 +1967,15 @@ export type Mission = {
   startsAt?: string;
   endsAt?: string;
   status: MissionStatus;
-  /** Computed on read from the status, the places and the end date. */
+  /** Absent on missions posted before slice 9. */
+  workMode?: MissionWorkMode;
+  /** With `on_site` and `hybrid`. */
+  city?: string;
+  /** Time needed, free text. */
+  workload?: string;
+  /** Last day to apply, included. */
+  applyBy?: string;
+  /** Computed on read from the status, the places, the end date and the deadline. */
   applicationsOpen: boolean;
   applicationsClosedReason?: MissionClosedReason;
   /** Hidden by moderation. Only its author and admins can read it. */
@@ -1650,6 +1987,25 @@ export type Mission = {
   viewerApplication?: MissionViewerApplication;
   /** On `GET /missions/:id`, for a member who can apply: what the author will see. */
   viewerProofs?: MissionProofs;
+  /** On `GET /missions`: matches an alert, published since the viewer last opened the list. */
+  isNew?: true;
+  /** On `GET /missions/:id`. */
+  authorRecord?: MissionAuthorRecord;
+  /** On `GET /missions/:id`: the author invites the viewer, who did not answer yet. */
+  viewerInvitation?: {
+    /** False while every place is taken. */
+    canJoin: boolean;
+  };
+};
+
+/** `GET /me/mission-alerts`: skills the viewer has an alert for (missions.md, slice 8). */
+export type MissionAlertsResponse = {
+  items: Skill[];
+};
+
+/** `GET /missions/alert-reach`. `members` is left out below 5. */
+export type MissionAlertReachResponse = {
+  members?: number;
 };
 
 export type MissionsResponse = {
@@ -1669,6 +2025,13 @@ export type CreateMissionBody = {
   places?: number;
   startsAt?: string | null;
   endsAt?: string | null;
+  /** The form asks for it. Optional here for older clients. */
+  workMode?: MissionWorkMode;
+  /** Required with `on_site` and `hybrid`, erased with `remote`. */
+  city?: string | null;
+  workload?: string | null;
+  /** Not later than `endsAt`. */
+  applyBy?: string | null;
   skillIds?: string[];
 };
 
@@ -1741,8 +2104,15 @@ export type MissionApplication = {
   validation?: MissionValidation;
   /** On the author's board, while the mission is open or in progress. */
   proofs?: MissionProofs;
-  /** On the applicant's own list: an answer, or a validation, they have not read. */
+  /**
+   * On the applicant's own list: an answer, a validation, or the end of the
+   * mission, that they have not read.
+   */
   unseen?: true;
+  /** An accepted participant withdrew. The author's board keeps the line. */
+  leftAt?: string;
+  /** They accepted an invitation (slice 11). `message` is empty. */
+  joinedByInvitation?: true;
 };
 
 export type CreateMissionApplicationBody = {
@@ -1770,6 +2140,57 @@ export type ValidateMissionApplicationBody = {
 /** `GET /me/missions`: the dashboard board of a mission author. */
 export type MyMissionsResponse = {
   items: { mission: Mission; applications: MissionApplication[] }[];
+  answers: MissionAnswerTimes;
+};
+
+/** Why nobody can join a mission by invitation any more (missions.md, slice 11). */
+export type MissionInvitationBlocker =
+  | "mission_hidden"
+  | "mission_closed"
+  | "mission_ended"
+  | "mission_full";
+
+/** For the author and admins. A cancelled one is not listed. */
+export type MissionInvitation = {
+  person: MissionPerson;
+  status: "pending" | "accepted" | "declined";
+  invitedAt: string;
+  answeredAt?: string;
+};
+
+/** Someone who took part in another mission of the author: the latest one. */
+export type MissionInvitationCandidate = {
+  person: MissionPerson;
+  mission: { id: string; title: string };
+  validated: boolean;
+};
+
+/** `GET /missions/:id/invitations`. */
+export type MissionInvitationsResponse = {
+  items: MissionInvitation[];
+  /** For the author, while someone can join. Latest participation first. */
+  candidates: MissionInvitationCandidate[];
+  blocker?: MissionInvitationBlocker;
+};
+
+export type CreateMissionInvitationBody = { userId: string };
+export type AnswerMissionInvitationBody = { status: "accepted" | "declined" };
+
+/** `GET /me/mission-invitations`: the ones the viewer can still accept. */
+export type MyMissionInvitationsResponse = {
+  items: { mission: Mission; invitedAt: string }[];
+};
+
+/** `POST /missions/:id/applications/decline-pending`. */
+export type DeclinePendingResponse = {
+  declined: number;
+};
+
+/** `GET /users/:id/missions`: the missions a member posted, for their profile. */
+export type UserMissionsResponse = {
+  record: MissionAuthorRecord;
+  /** The 5 latest, without the cancelled and hidden ones. */
+  items: Mission[];
 };
 
 /** `GET /me/mission-applications`: the applicant's side of the dashboard. */

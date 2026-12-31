@@ -7,7 +7,7 @@ import { unionAll } from "drizzle-orm/pg-core";
 import type { FeedProject } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import { helpRequests, projects } from "../db/schema.js";
-import { buildFeedConditions } from "./feed-query.js";
+import { buildFeedConditions, contains } from "./feed-query.js";
 import { loadNewestOpenSpots, newestOpenSpotDate } from "./project-spots.js";
 import { latestUpdateDate, loadLatestUpdates } from "./project-updates.js";
 import { loadProjects } from "./projects-query.js";
@@ -16,7 +16,7 @@ import type { FeedQueryParams } from "./schemas.js";
 export type FeedEntry = { kind: "request" | "project"; id: string };
 
 function projectConditions(params: FeedQueryParams): SQL {
-  const pattern = `%${params.q}%`;
+  const pattern = contains(params.q ?? "");
   return and(
     isNull(projects.deletedAt),
     params.q ? or(ilike(projects.title, pattern), ilike(projects.summary, pattern)) : undefined,

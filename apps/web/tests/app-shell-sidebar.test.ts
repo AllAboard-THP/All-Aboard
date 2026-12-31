@@ -74,6 +74,7 @@ describe("app-shell-sidebar", () => {
       feed: "Feed",
       missions: "Missions",
       messages: "Messages",
+      crew: "Crew",
       profile: "Profile",
       mentor: "Mentor",
       admin: "Overview",

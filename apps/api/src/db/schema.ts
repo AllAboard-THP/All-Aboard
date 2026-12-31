@@ -30,6 +30,19 @@ export const helpRequestStatusEnum = pgEnum("help_request_status", [
   "resolved",
 ]);
 
+/** Who can contact a member first (connections.md, slice 2). */
+export const contactPolicyEnum = pgEnum("contact_policy", [
+  "everyone",
+  "shared_context",
+  "nobody",
+]);
+
+/** Who sees a member's crew (connections.md, slice 4). */
+export const connectionsVisibilityEnum = pgEnum("connections_visibility", [
+  "only_me",
+  "connections",
+]);
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
@@ -50,6 +63,17 @@ export const users = pgTable("users", {
   notifyOnMessage: boolean("notify_on_message").notNull().default(true),
   /** Push notifications about missions (missions.md, slice 6). */
   notifyOnMission: boolean("notify_on_mission").notNull().default(true),
+  /** When they last opened `/missions`: what is newer can be "New" (missions.md, slice 8). */
+  missionAlertsSeenAt: timestamp("mission_alerts_seen_at", { withTimezone: true }),
+  contactPolicy: contactPolicyEnum("contact_policy").notNull().default("everyone"),
+  connectionsVisibility: connectionsVisibilityEnum("connections_visibility")
+    .notNull()
+    .default("only_me"),
+  /**
+   * Whether other members find them, by name or skill (member-search.md). Null: never
+   * asked, and not found.
+   */
+  searchable: boolean("searchable"),
   /** Tags domaine / stack pour filtrage réponses mentor (MOC étape 8). */
   certificationTags: text("certification_tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -155,7 +179,15 @@ export const helpRequests = pgTable("help_requests", {
   projectId: uuid("project_id").references((): AnyPgColumn => projects.id, {
     onDelete: "set null",
   }),
+  /** The reply that the author says helped (help-requests.md). Resolved requests only. */
+  helpfulResponseId: uuid("helpful_response_id").references(
+    (): AnyPgColumn => responses.id,
+    { onDelete: "set null" },
+  ),
 }, (table) => [
+  index("help_requests_helpful_response_idx")
+    .on(table.helpfulResponseId)
+    .where(sql`${table.helpfulResponseId} IS NOT NULL`),
   index("help_requests_project_created_idx")
     .on(table.projectId, table.createdAt)
     .where(sql`${table.projectId} is not null`),
@@ -362,6 +394,13 @@ export const conversations = pgTable(
   ],
 );
 
+/** What a participant did with the conversation (connections.md, slice 1). */
+export const conversationRequestStateEnum = pgEnum("conversation_request_state", [
+  "accepted",
+  "pending",
+  "ignored",
+]);
+
 export const conversationParticipants = pgTable(
   "conversation_participants",
   {
@@ -373,6 +412,10 @@ export const conversationParticipants = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     lastReadAt: timestamp("last_read_at", { withTimezone: true }),
+    /** `pending` or `ignored`: the other person wrote first, to someone who had not dealt with them. */
+    requestState: conversationRequestStateEnum("request_state").notNull().default("accepted"),
+    /** When a message last arrived as a request. Start of the sender's daily limit. */
+    requestedAt: timestamp("requested_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -385,6 +428,9 @@ export const conversationParticipants = pgTable(
       table.conversationId,
       table.userId,
     ),
+    index("conversation_participants_pending_idx")
+      .on(table.userId)
+      .where(sql`${table.requestState} = 'pending'`),
   ],
 );
 
@@ -522,6 +568,12 @@ export const chatReportReasonEnum = pgEnum("chat_report_reason", [
   "other",
 ]);
 
+/** A message or a person in a conversation, or a connection request (connections.md, slice 3). */
+export const chatReportSourceEnum = pgEnum("chat_report_source", [
+  "message",
+  "connection_request",
+]);
+
 export const chatReportStatusEnum = pgEnum("chat_report_status", [
   "open",
   "resolved",
@@ -543,9 +595,11 @@ export const chatReports = pgTable(
     reportedUserId: uuid("reported_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    conversationId: uuid("conversation_id")
-      .notNull()
-      .references(() => conversations.id, { onDelete: "cascade" }),
+    source: chatReportSourceEnum("source").notNull().default("message"),
+    /** Null for a connection request. */
+    conversationId: uuid("conversation_id").references(() => conversations.id, {
+      onDelete: "cascade",
+    }),
     messageId: uuid("message_id").references(() => messages.id, {
       onDelete: "set null",
     }),
@@ -568,6 +622,10 @@ export const chatReports = pgTable(
   (table) => [
     index("chat_reports_status_created_idx").on(table.status, table.createdAt),
     check("chat_reports_not_self", sql`${table.reporterId} <> ${table.reportedUserId}`),
+    check(
+      "chat_reports_conversation_required",
+      sql`${table.source} <> 'message' OR ${table.conversationId} IS NOT NULL`,
+    ),
   ],
 );
 
@@ -618,6 +676,62 @@ export const pushSubscriptions = pgTable(
 );
 
 /** #241: nobody can send in a conversation between two people while a block holds. */
+export const memberConnectionStatusEnum = pgEnum("member_connection_status", [
+  "pending",
+  "ignored",
+  "accepted",
+  "cancelled",
+  "removed",
+]);
+
+/**
+ * Two members in each other's crew, or a request between them (connections.md,
+ * slice 3). One row per pair: both swap places when the other one asks.
+ */
+export const memberConnections = pgTable(
+  "member_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** `directKeyFor`, as for a direct conversation. */
+    pairKey: text("pair_key").notNull(),
+    requesterId: uuid("requester_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    recipientId: uuid("recipient_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: memberConnectionStatusEnum("status").notNull().default("pending"),
+    /** Erased once the request is accepted (it becomes a message), cancelled or expired. */
+    note: text("note"),
+    /** Requests in a row from this requester without an acceptance. */
+    unansweredCount: integer("unanswered_count").notNull().default(1),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    /** When the requester saw that they were accepted. */
+    requesterSeenAt: timestamp("requester_seen_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("member_connections_pair_unique").on(table.pairKey),
+    index("member_connections_recipient_idx").on(
+      table.recipientId,
+      table.status,
+      table.requestedAt,
+    ),
+    index("member_connections_requester_idx").on(
+      table.requesterId,
+      table.status,
+      table.requestedAt,
+    ),
+    check("member_connections_not_self", sql`${table.requesterId} <> ${table.recipientId}`),
+    check(
+      "member_connections_note_length",
+      sql`${table.note} IS NULL OR char_length(${table.note}) <= 200`,
+    ),
+  ],
+);
+
 export const userBlocks = pgTable(
   "user_blocks",
   {
@@ -1028,6 +1142,8 @@ export const missionKindEnum = pgEnum("mission_kind", [
   "hackathon",
 ]);
 
+export const missionWorkModeEnum = pgEnum("mission_work_mode", ["remote", "on_site", "hybrid"]);
+
 export const missionStatusEnum = pgEnum("mission_status", [
   "open",
   "in_progress",
@@ -1054,6 +1170,14 @@ export const missions = pgTable(
     githubRepoUrl: text("github_repo_url"),
     /** Free text, information only. No payment in the app. */
     compensation: text("compensation"),
+    /** Where the work happens (slice 9). Empty on missions posted before. */
+    workMode: missionWorkModeEnum("work_mode"),
+    /** With `on_site` and `hybrid` only. A city, not an address. */
+    city: text("city"),
+    /** Free text: "About 2 days a week for 3 weeks". */
+    workload: text("workload"),
+    /** Last day to apply, stored as its midnight in UTC, like `ends_at`. */
+    applyBy: timestamp("apply_by", { withTimezone: true }),
     places: integer("places").notNull().default(1),
     startsAt: timestamp("starts_at", { withTimezone: true }),
     endsAt: timestamp("ends_at", { withTimezone: true }),
@@ -1061,6 +1185,8 @@ export const missions = pgTable(
     /** An admin hid it (slice 2): 404 for everyone but its author and admins. */
     hiddenAt: timestamp("hidden_at", { withTimezone: true }),
     hiddenBy: uuid("hidden_by").references(() => users.id, { onDelete: "set null" }),
+    /** When it was completed or cancelled (slice 7). Empty on missions closed before. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1094,6 +1220,55 @@ export const missionSkills = pgTable(
   ],
 );
 
+export const missionInvitationStatusEnum = pgEnum("mission_invitation_status", [
+  "pending",
+  "accepted",
+  "declined",
+  "cancelled",
+]);
+
+/** The author invites someone who took part in another of their missions (missions.md, slice 11). */
+export const missionInvitations = pgTable(
+  "mission_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    missionId: uuid("mission_id")
+      .notNull()
+      .references(() => missions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: missionInvitationStatusEnum("status").notNull().default("pending"),
+    /** Start of the author's daily limit. */
+    invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("mission_invitations_mission_user_unique").on(table.missionId, table.userId),
+    index("mission_invitations_user_status_idx").on(table.userId, table.status),
+  ],
+);
+
+/** Members who want to hear about new missions with a skill (missions.md, slice 8). */
+export const missionSkillAlerts = pgTable(
+  "mission_skill_alerts",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    skillId: uuid("skill_id")
+      .notNull()
+      .references(() => skills.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.skillId] }),
+    index("mission_skill_alerts_skill_idx").on(table.skillId),
+  ],
+);
+
 export const missionApplications = pgTable(
   "mission_applications",
   {
@@ -1110,6 +1285,16 @@ export const missionApplications = pgTable(
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     /** When the applicant last read their answers (slice 5). */
     seenAt: timestamp("seen_at", { withTimezone: true }),
+    /** An accepted participant withdrew (slice 7). Empty again when they apply again. */
+    leftAt: timestamp("left_at", { withTimezone: true }),
+    /** When they applied, the last time: `created_at` keeps the first one (slice 10). */
+    appliedAt: timestamp("applied_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** The first answer to that application. `decided_at` moves with each change of mind. */
+    firstAnsweredAt: timestamp("first_answered_at", { withTimezone: true }),
+    /** They accepted an invitation (slice 11): no message, and nothing to answer. */
+    joinedByInvitation: boolean("joined_by_invitation").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

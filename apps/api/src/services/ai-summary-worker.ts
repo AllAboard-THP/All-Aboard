@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { AppDatabase } from "../db/client.js";
 import { helpRequests, outboxEvents, responses } from "../db/schema.js";
 import {
@@ -78,18 +78,9 @@ export async function processPendingSummaryEvents(
       continue;
     }
 
-    if (request.aiSummary?.trim()) {
-      await db
-        .update(outboxEvents)
-        .set({ processedAt: now() })
-        .where(eq(outboxEvents.id, event.id));
-      processed += 1;
-      continue;
-    }
-
     // Replies under moderation are hidden from members: keep them out of the summary.
     const responseRows = await db
-      .select({ authorId: responses.authorId, body: responses.body })
+      .select({ id: responses.id, authorId: responses.authorId, body: responses.body })
       .from(responses)
       .where(
         and(
@@ -113,6 +104,7 @@ export async function processPendingSummaryEvents(
           authorProfileFor(authorProfiles, row.authorId),
         ),
         body: row.body,
+        ...(row.id === request.helpfulResponseId ? { helpful: true } : {}),
       })),
     });
 
@@ -121,10 +113,17 @@ export async function processPendingSummaryEvents(
       .set({ aiSummary: summary, updatedAt: now() })
       .where(eq(helpRequests.id, helpRequestId));
 
+    // Asked again meanwhile (another reply helped, a reply was deleted): the
+    // event stays open, and the next run writes the summary once more.
     await db
       .update(outboxEvents)
       .set({ processedAt: now() })
-      .where(eq(outboxEvents.id, event.id));
+      .where(
+        and(
+          eq(outboxEvents.id, event.id),
+          sql`${outboxEvents.payload} = ${JSON.stringify(event.payload)}::jsonb`,
+        ),
+      );
 
     log("ai_summary_generated", { helpRequestId });
     processed += 1;
