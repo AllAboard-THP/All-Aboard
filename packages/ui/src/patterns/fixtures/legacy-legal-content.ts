@@ -88,7 +88,7 @@ export const legacyLegalCguFr: LegalPageContent = {
 export const legacyLegalPrivacyFr: LegalPageContent = {
   slug: "privacy",
   title: "Politique de confidentialité",
-  updatedAt: "30 décembre 2026",
+  updatedAt: "31 décembre 2026",
   sections: [
     {
       title: "1. Responsable du traitement",
@@ -104,6 +104,7 @@ export const legacyLegalPrivacyFr: LegalPageContent = {
         "Données de profil : headline, niveau d’études, bio",
         "Contenus publiés : posts, commentaires, messages",
         "Votre équipage : les membres avec qui vous êtes en lien, les demandes envoyées et reçues, et les personnes que vous avez bloquées. Vous seul voyez votre équipage, sauf si vous choisissez de le montrer aux membres qui en font partie. Le mot joint à une demande est effacé si elle est annulée ou reste 30 jours sans réponse ; si elle est acceptée, il devient un message de votre conversation. S’il est signalé, l’équipe de modération en garde une copie",
+        "Recherche de membres : si vous y apparaissez, les membres connectés vous trouvent par votre nom, et voient votre photo, votre accroche et ce que vous avez en commun. Un nouveau compte y apparaît, comme l’indique le formulaire d’inscription ; un compte plus ancien n’y apparaît que si vous l’acceptez. Votre adresse e-mail ne sert jamais à la recherche. Vous en sortez quand vous voulez depuis votre profil, et votre équipage vous trouve toujours. Aucun historique des recherches n’est gardé sur votre compte",
         "Alertes de missions, si vous en activez : les compétences choisies et la date de votre dernière visite de la liste des missions. Elles restent privées : l’auteur d’une mission voit seulement combien de membres ont une alerte sur ses compétences, et rien en dessous de 5. Vous les désactivez depuis votre profil",
         "Compte GitHub, si vous le connectez : identifiant et pseudo, pour vérifier les dépôts de vos projets. Ils sont effacés dès que vous le déconnectez depuis votre profil",
       ],
@@ -223,7 +224,7 @@ export const legacyLegalCguEn: LegalPageContent = {
 export const legacyLegalPrivacyEn: LegalPageContent = {
   slug: "privacy",
   title: "Privacy Policy",
-  updatedAt: "December 30, 2026",
+  updatedAt: "December 31, 2026",
   sections: [
     {
       title: "1. Data controller",
@@ -239,6 +240,7 @@ export const legacyLegalPrivacyEn: LegalPageContent = {
         "Profile data: headline, education level, bio",
         "Published content: posts, comments, messages",
         "Your crew: the members you are connected with, the requests sent and received, and the people you blocked. Only you see your crew, unless you choose to show it to the members in it. The note of a request is erased if the request is cancelled or stays 30 days without an answer; if it is accepted, it becomes a message in your conversation. If it is reported, the moderation team keeps a copy",
+        "Member search: if you appear in it, signed-in members find you by name, and see your photo, your headline and what you have in common. A new account appears, as the sign-up form says; an older one appears only if you agree. Your email address is never used for the search. You leave it whenever you want from your profile, and your crew always finds you. No history of searches is kept on your account",
         "Mission alerts, if you turn some on: the skills you picked and the date of your last visit to the list of missions. They stay private: the author of a mission only sees how many members have an alert on its skills, and nothing below 5. You turn them off from your profile",
         "GitHub account, if you connect it: id and user name, to verify the repositories of your projects. Deleted as soon as you disconnect it from your profile",
       ],

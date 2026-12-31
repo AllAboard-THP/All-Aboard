@@ -206,7 +206,8 @@
     "webauthnFailed": "Impossible d’utiliser la passkey sur cet appareil.",
     "googleAccountExistsTitle": "Cette adresse a déjà un compte",
     "googleAccountExists": "Connectez-vous avec votre passkey, puis connectez Google depuis votre profil.",
-    "googleAccountNotMine": "Ce compte n’est pas le vôtre ? Contactez l’équipe pour récupérer votre adresse."
+    "googleAccountNotMine": "Ce compte n’est pas le vôtre ? Contactez l’équipe pour récupérer votre adresse.",
+    "searchNotice": "Les autres membres pourront vous trouver par votre nom. Vous pourrez changer ce réglage dans votre profil."
   },
   "nav": {
     "ariaLabel": "Navigation principale",
@@ -941,6 +942,9 @@
       "only_me": "Moi uniquement",
       "connections": "Mon équipage",
       "crewHint": "Si vous le montrez, les membres de votre équipage en voient la liste sur votre profil. Vous pouvez aussi apparaître dans l’équipage des personnes qui montrent le leur. Celles qui gardent le leur pour elles n’apparaissent nulle part.",
+      "searchLegend": "Recherche de membres",
+      "searchable": "Apparaître dans la recherche de membres",
+      "searchHint": "Les membres peuvent alors vous trouver par votre nom. Votre équipage vous trouve toujours. Même sans cette option, votre profil reste visible par son lien et depuis vos questions, vos réponses et vos projets.",
       "save": "Enregistrer mes choix",
       "saved": "Choix enregistrés.",
       "blocksTitle": "Membres bloqués",
@@ -1160,7 +1164,7 @@
     "loginRequiredDescription": "<link>Connectez-vous</link> pour voir votre équipage.",
     "loadErrorTitle": "Impossible de charger votre équipage",
     "emptyTitle": "Votre équipage commence par une bonne réponse.",
-    "emptyDescription": "Aidez quelqu’un, ou posez une question. Vous pourrez ensuite ajouter cette personne depuis son profil.",
+    "emptyDescription": "Cherchez quelqu’un par son nom. Ou aidez un membre, posez une question, puis ajoutez cette personne depuis son profil.",
     "emptyFeed": "Voir l’entraide",
     "emptyAsk": "Nouvelle demande",
     "receivedTitle": "Demandes reçues",
@@ -1222,6 +1226,36 @@
       "noteRequiredHint": "Rien ne vous relie encore sur All-Aboard : dites en {min} à {max} caractères qui vous êtes.",
       "submit": "Envoyer la demande",
       "cancel": "Annuler"
+    }
+  },
+  "members": {
+    "title": "Trouver un membre",
+    "description": "Ouvrez ensuite son profil pour l’ajouter à votre équipage ou lui écrire.",
+    "back": "Mon équipage",
+    "placeholder": "Trouver un membre par son nom",
+    "fieldAria": "Nom du membre à trouver",
+    "submit": "Chercher",
+    "results": "Résultats",
+    "count": "{count, plural, one {# membre trouvé.} other {# membres trouvés.}}",
+    "more": "Plus de {count} membres correspondent. Ajoutez une lettre ou le nom de famille.",
+    "nobody": "Aucun membre ne correspond à ce nom. Vérifiez l’orthographe. Certains membres choisissent de ne pas apparaître ici.",
+    "tooShort": "Tapez au moins deux lettres.",
+    "rateLimited": "Vous avez fait beaucoup de recherches. Réessayez un peu plus tard.",
+    "failed": "La recherche n’a pas fonctionné. Réessayez dans un instant.",
+    "loginRequiredTitle": "Connexion requise",
+    "loginRequiredDescription": "<link>Connectez-vous</link> pour trouver un membre.",
+    "connection": {
+      "connected": "Dans votre équipage",
+      "outgoing": "Demande envoyée",
+      "incoming": "Souhaite rejoindre votre équipage"
+    },
+    "question": {
+      "title": "Les membres peuvent maintenant se trouver par leur nom.",
+      "description": "Voulez-vous apparaître dans les résultats ? Quelle que soit votre réponse, votre profil reste visible par son lien et depuis vos publications.",
+      "yes": "Oui, m’afficher",
+      "no": "Non",
+      "yesDone": "Les membres peuvent vous trouver par votre nom. Vous pouvez changer d’avis dans votre profil.",
+      "noDone": "Vous n’apparaissez pas dans la recherche. Vous pouvez changer d’avis dans votre profil."
     }
   },
   "admin": {
@@ -1870,6 +1904,7 @@
       "pickPlaceholder": "Choisir une personne",
       "pickHint": "La liste vient de tes conversations. Tu peux aussi inviter quelqu’un depuis son profil.",
       "noCandidate": "Personne à inviter parmi tes conversations. Écris d’abord à la personne, ou invite-la depuis son profil.",
+      "findMember": "Trouver un membre",
       "inviteCta": "Inviter",
       "sent": "Invitation envoyée à {name}",
       "sentNote": "L’invitation apparaît dans ses projets. Un message l’aide à la remarquer.",

@@ -31,6 +31,7 @@ export const passkeyRegisterOptionsBodySchema = z.object({
   fullName: z.string().min(1).max(200),
   email: z.string().email().max(256).optional(),
   acceptCgu: z.literal(true).optional(),
+  searchable: z.boolean().optional(),
 });
 
 export type PasskeyRegisterOptionsBody = z.infer<
@@ -89,6 +90,7 @@ export async function createPasskeyRegistrationOptions(
       fullName,
       email,
       acceptCgu: body.acceptCgu,
+      searchable: body.searchable,
       webauthnUserId,
     },
   });
@@ -255,6 +257,7 @@ export async function verifyPasskeyRegistration(
       role: "student",
       fullName: metadata.fullName.trim(),
       cguAcceptedAt: metadata.acceptCgu ? now : null,
+      searchable: metadata.searchable ?? null,
       updatedAt: now,
     })
     .returning({ id: users.id, role: users.role });

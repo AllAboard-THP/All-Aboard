@@ -80,6 +80,7 @@ export const updateUserMeBodySchema = z
     notifyOnMission: z.boolean().optional(),
     contactPolicy: z.enum(["everyone", "shared_context", "nobody"]).optional(),
     connectionsVisibility: z.enum(["only_me", "connections"]).optional(),
+    searchable: z.boolean().optional(),
     subjectIds: z.array(z.string().uuid()).max(32).optional(),
     certificationTags: z.array(z.string().max(64)).max(32).optional(),
   })

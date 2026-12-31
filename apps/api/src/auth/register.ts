@@ -13,6 +13,7 @@ export const registerBodySchema = z.object({
   educationLevel: z.string().max(64).optional(),
   headline: z.string().max(200).optional(),
   acceptCgu: z.literal(true),
+  searchable: z.boolean().optional(),
 });
 
 export type RegisterBody = z.infer<typeof registerBodySchema>;
@@ -54,6 +55,7 @@ export async function registerUser(
       educationLevel: body.educationLevel?.trim() || null,
       headline: body.headline?.trim() || null,
       cguAcceptedAt: now,
+      searchable: body.searchable ?? null,
       updatedAt: now,
     })
     .returning({ id: users.id, role: users.role });

@@ -384,6 +384,18 @@ A request that was ignored, reported or never opened reads the same for its auth
 
 Connected members write to each other's inbox directly. Accepting also accepts a message request between the two, and the note becomes the first message. A block removes the connection or cancels the request. `GET /me/badges` has `connectionRequests` and `connectionAnswers`, and `inbox.changed` goes out without a `conversationId` when only a connection changed.
 
+### Member search
+
+Product: [member-search.md](../product/member-search.md) (slice 1). OpenAPI 0.59.0. The rules are in `apps/api/src/services/member-search.ts`.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /users?q=` | Signed in | `{ items: [{ member, connection, context? }], pagination }`, 24 at most and no second page: `hasMore` asks for a more precise name. Already in order: crew, then something in common, then the others. **400** `search_too_short` (two letters), **429** `rate_limited` (30 a minute, 200 in 24 hours) |
+
+`PATCH /users/me` takes `searchable` (boolean), read back on `GET /auth/me` only. **Null means that the member was never asked**: they are not found, and the app asks them with a banner. `POST /auth/register`, `POST /auth/passkey/register/options` and `POST /legal/accept` take `searchable: true` from a form that says that members can find each other by name; a form that does not say it leaves the field out.
+
+A hidden, blocked or unknown name gives the same empty answer: show the same text for all three. The search reads the name only, never the e-mail address behind a member without a name.
+
 ### Live chat channels (#241)
 
 | Socket | Token | Events |

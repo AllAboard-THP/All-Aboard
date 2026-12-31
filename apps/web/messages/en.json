@@ -206,7 +206,8 @@
     "webauthnFailed": "Unable to use a passkey on this device.",
     "googleAccountExistsTitle": "This address already has an account",
     "googleAccountExists": "Sign in with your passkey, then connect Google from your profile.",
-    "googleAccountNotMine": "Not your account? Contact the team to get your address back."
+    "googleAccountNotMine": "Not your account? Contact the team to get your address back.",
+    "searchNotice": "Other members will be able to find you by name. You can change this in your profile."
   },
   "nav": {
     "ariaLabel": "Main navigation",
@@ -941,6 +942,9 @@
       "only_me": "Only me",
       "connections": "My crew",
       "crewHint": "If you show it, the members of your crew see the list on your profile. You may also appear in the crew of people who show theirs. Those who keep theirs to themselves appear nowhere.",
+      "searchLegend": "Member search",
+      "searchable": "Appear in the member search",
+      "searchHint": "Members can then find you by name. Your crew always finds you. Even without this option, your profile stays visible from its link and from your questions, answers and projects.",
       "save": "Save my choices",
       "saved": "Choices saved.",
       "blocksTitle": "Blocked members",
@@ -1160,7 +1164,7 @@
     "loginRequiredDescription": "<link>Sign in</link> to see your crew.",
     "loadErrorTitle": "Unable to load your crew",
     "emptyTitle": "Your crew starts with a good answer.",
-    "emptyDescription": "Help someone, or ask a question. You can then add that person from their profile.",
+    "emptyDescription": "Search for someone by name. Or help a member, ask a question, then add that person from their profile.",
     "emptyFeed": "Browse peer help",
     "emptyAsk": "New request",
     "receivedTitle": "Requests received",
@@ -1222,6 +1226,36 @@
       "noteRequiredHint": "Nothing links you on All-Aboard yet: say in {min} to {max} characters who you are.",
       "submit": "Send the request",
       "cancel": "Cancel"
+    }
+  },
+  "members": {
+    "title": "Find a member",
+    "description": "Then open their profile to add them to your crew or write to them.",
+    "back": "My crew",
+    "placeholder": "Find a member by name",
+    "fieldAria": "Name of the member to find",
+    "submit": "Search",
+    "results": "Results",
+    "count": "{count, plural, one {# member found.} other {# members found.}}",
+    "more": "More than {count} members match. Add a letter or the last name.",
+    "nobody": "No member matches this name. Check the spelling. Some members choose not to appear here.",
+    "tooShort": "Type at least two letters.",
+    "rateLimited": "You have made many searches. Try again a little later.",
+    "failed": "The search did not work. Try again in a moment.",
+    "loginRequiredTitle": "Sign in required",
+    "loginRequiredDescription": "<link>Sign in</link> to find a member.",
+    "connection": {
+      "connected": "In your crew",
+      "outgoing": "Request sent",
+      "incoming": "Wants to join your crew"
+    },
+    "question": {
+      "title": "Members can now find each other by name.",
+      "description": "Do you want to appear in the results? Whatever you answer, your profile stays visible from its link and from what you publish.",
+      "yes": "Yes, show me",
+      "no": "No",
+      "yesDone": "Members can find you by name. You can change this in your profile.",
+      "noDone": "You do not appear in the search. You can change this in your profile."
     }
   },
   "admin": {
@@ -1870,6 +1904,7 @@
       "pickPlaceholder": "Pick someone",
       "pickHint": "The list comes from your conversations. You can also invite someone from their profile.",
       "noCandidate": "Nobody to invite among your conversations. Write to the person first, or invite them from their profile.",
+      "findMember": "Find a member",
       "inviteCta": "Invite",
       "sent": "Invitation sent to {name}",
       "sentNote": "The invitation shows in their projects. A message helps them notice it.",

@@ -27,6 +27,7 @@ import type {
   HelpRequestDetailResponse,
   HelpSuggestionsResponse,
   MarkConversationReadResponse,
+  MemberSearchResponse,
   MentorDashboardResponse,
   MentorFeedItem,
   MentorFeedResponse,
@@ -304,6 +305,10 @@ export function parseAuthMeResponse(data: unknown): AuthMeResponse {
   }
   if (o.connectionsVisibility === "only_me" || o.connectionsVisibility === "connections") {
     result.connectionsVisibility = o.connectionsVisibility;
+  }
+  // Null means "never asked", which an older API does not say.
+  if (typeof o.searchable === "boolean" || o.searchable === null) {
+    result.searchable = o.searchable;
   }
   if (
     Array.isArray(o.certificationTags) &&
@@ -2045,6 +2050,18 @@ export function fetchMyConnections<S extends MyConnectionsState>(
     `${getApiBaseUrl()}/me/connections?state=${state}&page=${page}`,
     bearer(accessToken),
     "Connections",
+  );
+}
+
+/** Members by name (`GET /users?q=`, member-search.md): 429 after 30 searches in a minute. */
+export function fetchMemberSearch(
+  accessToken: string,
+  query: string,
+): Promise<FetchJsonResult<MemberSearchResponse>> {
+  return fetchTypedJson<MemberSearchResponse>(
+    `${getApiBaseUrl()}/users?${new URLSearchParams({ q: query })}`,
+    bearer(accessToken),
+    "Member search",
   );
 }
 

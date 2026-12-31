@@ -309,6 +309,8 @@ export type UserProfile = {
   notifyOnMission?: boolean;
   contactPolicy?: ContactPolicy;
   connectionsVisibility?: ConnectionsVisibility;
+  /** Other members find them by name (member-search.md). Null: not asked yet, not found. */
+  searchable?: boolean | null;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
   createdAt: string;
@@ -360,6 +362,8 @@ export type RegisterBody = {
   educationLevel?: string;
   headline?: string;
   acceptCgu: true;
+  /** `true` when the form said that members can find them by name. Left out: asked later. */
+  searchable?: boolean;
 };
 
 /** Réponse `201` / `200` de `POST /auth/register`. */
@@ -374,6 +378,8 @@ export type PasskeyRegisterOptionsBody = {
   fullName: string;
   email?: string;
   acceptCgu?: true;
+  /** As in `RegisterBody`. */
+  searchable?: boolean;
 };
 
 /** Réponse `POST /auth/passkey/register/options`. */
@@ -625,6 +631,8 @@ export type AuthMeResponse = {
   notifyOnMission?: boolean;
   contactPolicy?: ContactPolicy;
   connectionsVisibility?: ConnectionsVisibility;
+  /** Other members find them by name (member-search.md). Null: not asked yet, not found. */
+  searchable?: boolean | null;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
 };
@@ -642,6 +650,7 @@ export type UpdateUserMeBody = {
   notifyOnMission?: boolean;
   contactPolicy?: ContactPolicy;
   connectionsVisibility?: ConnectionsVisibility;
+  searchable?: boolean;
   subjectIds?: string[];
   certificationTags?: string[];
 };
@@ -660,6 +669,9 @@ export type UploadAvatarResponse = {
 export type DeleteAvatarResponse = {
   ok: true;
 };
+
+/** Optional body of `POST /legal/accept`: `searchable` as in `RegisterBody`. */
+export type AcceptLegalBody = { searchable?: boolean };
 
 /** Réponse `POST /legal/accept`. */
 export type AcceptLegalResponse = {
@@ -1273,6 +1285,27 @@ export type MyConnectionsResponse<S extends MyConnectionsState = MyConnectionsSt
  */
 export type UserConnectionsResponse = {
   items: ConnectionMember[];
+  pagination: { page: number; limit: number; hasMore: boolean };
+};
+
+/** A member found by name. */
+export type MemberSearchResult = {
+  member: ConnectionMember;
+  /**
+   * `outgoing`: the viewer asked, and waits; an ignored request reads the same.
+   * A request the viewer ignored themselves reads `none`.
+   */
+  connection: "none" | "outgoing" | "incoming" | "connected";
+  /** What the two share. */
+  context?: SharedContext;
+};
+
+/**
+ * `GET /users?q=`: the viewer's crew first, then the people they share something
+ * with, then the others. One page: `hasMore` asks for a more precise name.
+ */
+export type MemberSearchResponse = {
+  items: MemberSearchResult[];
   pagination: { page: number; limit: number; hasMore: boolean };
 };
 
