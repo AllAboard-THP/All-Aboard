@@ -10,6 +10,7 @@ export type RegistrationChallengeMetadata = {
   fullName?: string;
   email?: string;
   acceptCgu?: boolean;
+  searchable?: boolean;
   webauthnUserId: string;
 };
 

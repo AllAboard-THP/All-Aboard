@@ -184,7 +184,7 @@ export async function markConnectionAnswersSeen(
     .where(unseenBy(viewerId));
 }
 
-const memberColumns = {
+export const memberColumns = {
   id: users.id,
   fullName: users.fullName,
   email: users.email,
@@ -192,7 +192,7 @@ const memberColumns = {
   headline: users.headline,
 };
 
-function toMember(
+export function toMember(
   row: Pick<typeof users.$inferSelect, keyof typeof memberColumns>,
 ): ConnectionMember {
   return {

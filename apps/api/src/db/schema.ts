@@ -69,6 +69,11 @@ export const users = pgTable("users", {
   connectionsVisibility: connectionsVisibilityEnum("connections_visibility")
     .notNull()
     .default("only_me"),
+  /**
+   * Whether other members find them by name (member-search.md). Null: never
+   * asked, and not found.
+   */
+  searchable: boolean("searchable"),
   /** Tags domaine / stack pour filtrage réponses mentor (MOC étape 8). */
   certificationTags: text("certification_tags").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true })

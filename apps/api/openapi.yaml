@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.58.0
+  version: 0.59.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -780,6 +780,58 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /users:
+    get:
+      operationId: searchMembers
+      tags: [users]
+      summary: Find a member by name
+      description: >
+        Each word starts a word of the name, in any order. Accents, capitals,
+        hyphens and apostrophes do not count. The viewer's crew comes first,
+        then the people they share something with, then the others, by name;
+        never by number of +1s. Only the members who agreed to appear
+        (`searchable`), and the viewer's crew. A hidden, blocked or unknown
+        name gives the same empty answer. 24 results and no second page.
+        Spec: Docs/product/member-search.md (slice 1).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Two letters or digits at least; 100 characters are read
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The members found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberSearchResponse"
+        "400":
+          description: "`search_too_short`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: "`user_not_found`: the account of the session is gone"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "`rate_limited`: 30 searches a minute, 200 in 24 hours"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
   /users/{id}:
     get:
       operationId: getUserById
@@ -1286,6 +1338,18 @@ paths:
       summary: Accepter les CGU (timestamp)
       security:
         - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                searchable:
+                  type: boolean
+                  description: >
+                    `true` when the form said that members can find them by
+                    name. An answer already given stays.
       responses:
         "200":
           description: CGU acceptées
@@ -1293,6 +1357,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AcceptLegalResponse"
+        "400":
+          description: "`invalid_body`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Non authentifié
           content:
@@ -8362,6 +8432,11 @@ components:
         acceptCgu:
           type: boolean
           const: true
+        searchable:
+          type: boolean
+          description: >
+            `true` when the form said that members can find them by name. Left
+            out: the app asks later, and they are not found until they answer
 
     PasskeyRegisterOptionsResponse:
       type: object
@@ -8728,6 +8803,11 @@ components:
           $ref: "#/components/schemas/ContactPolicy"
         connectionsVisibility:
           $ref: "#/components/schemas/ConnectionsVisibility"
+        searchable:
+          type: [boolean, "null"]
+          description: >
+            Whether other members find them by name. Null: not asked yet, and
+            not found
         certificationTags:
           type: array
           items:
@@ -8760,6 +8840,11 @@ components:
         acceptCgu:
           type: boolean
           const: true
+        searchable:
+          type: boolean
+          description: >
+            `true` when the form said that members can find them by name. Left
+            out: the app asks later, and they are not found until they answer
 
     RegisterResponse:
       type: object
@@ -8821,6 +8906,11 @@ components:
           $ref: "#/components/schemas/ContactPolicy"
         connectionsVisibility:
           $ref: "#/components/schemas/ConnectionsVisibility"
+        searchable:
+          type: [boolean, "null"]
+          description: >
+            Whether other members find them by name. Null: not asked yet, and
+            not found
         certificationTags:
           type: array
           items:
@@ -8851,6 +8941,41 @@ components:
         Who sees the member's crew. `connections`: the members of that crew, who
         only see the people who show theirs too. Private: not in the public
         profile
+
+    MemberSearchResult:
+      type: object
+      required: [member, connection]
+      properties:
+        member:
+          $ref: "#/components/schemas/ConnectionMember"
+        connection:
+          type: string
+          enum: [none, outgoing, incoming, connected]
+          description: >
+            `outgoing`: the viewer asked, even when the request was ignored. A
+            request the viewer ignored reads `none`
+        context:
+          $ref: "#/components/schemas/SharedContext"
+
+    MemberSearchResponse:
+      type: object
+      required: [items, pagination]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemberSearchResult"
+        pagination:
+          type: object
+          required: [page, limit, hasMore]
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            hasMore:
+              type: boolean
+              description: More members match. Ask for a more precise name
 
     UserConnectionsResponse:
       type: object
@@ -8900,6 +9025,9 @@ components:
           $ref: "#/components/schemas/ContactPolicy"
         connectionsVisibility:
           $ref: "#/components/schemas/ConnectionsVisibility"
+        searchable:
+          type: boolean
+          description: Whether other members find them by name
         subjectIds:
           type: array
           items:
