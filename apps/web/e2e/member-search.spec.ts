@@ -31,7 +31,7 @@ async function search(page: Page, name: string) {
 const results = (page: Page) => page.getByTestId("members-result");
 const question = (page: Page) => page.getByTestId("searchable-question");
 
-/** Docs/product/member-search.md, slice 1. */
+/** Docs/product/member-search.md. */
 test.describe("member search", () => {
   test("someone who agrees is found by name, then joins the crew", async ({ browser }) => {
     test.setTimeout(120_000);
@@ -97,5 +97,50 @@ test.describe("member search", () => {
     await expect(results(bob.page)).toContainText(carol.name);
     await bob.page.close();
     await carol.page.close();
+  });
+
+  test("a +1 is enough to be found by skill, by someone who never met them", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const zoe = await newMember(browser, "Zoé", true);
+    const bob = await newMember(browser, "Bob", true);
+    const alice = await newMember(browser, "Alice", true);
+    const api = bob.page.request;
+
+    // Zoé answers Bob's question, so he can vouch for her.
+    const asked = await api.post("/api/help-requests", { data: { title: "Requêtes N+1" } });
+    const requestId = ((await asked.json()) as { item: { id: string } }).item.id;
+    const answered = await zoe.page.request.post(`/api/help-requests/${requestId}/responses`, {
+      data: { body: "Utilise includes." },
+    });
+    expect(answered.ok()).toBeTruthy();
+
+    // Before the +1, the skill and her name together find nobody.
+    await alice.page.goto("/members");
+    await alice.page.getByRole("button", { name: /^Filtrer par compétence/ }).click();
+    await alice.page.getByRole("menuitem", { name: "Ruby on Rails" }).click();
+    await expect(alice.page).toHaveURL(/\/members\?skill=/);
+    await alice.page.getByLabel("Nom du membre à trouver").fill(zoe.name);
+    await alice.page.getByLabel("Nom du membre à trouver").press("Enter");
+    await expect(alice.page.getByTestId("members-summary")).toContainText(
+      "Aucun membre reconnu en Ruby on Rails ne correspond à ce nom.",
+    );
+
+    await bob.page.goto(`/users/${zoe.id}#certifications`);
+    await bob.page.getByTestId("certification-open").click();
+    await bob.page.getByTestId("certification-skill").selectOption({ label: "Ruby on Rails" });
+    await bob.page.getByTestId("certification-submit").click();
+    await expect(bob.page.getByTestId("certification-group")).toContainText("Ruby on Rails");
+
+    await alice.page.reload();
+    await expect(results(alice.page)).toHaveCount(1);
+    await expect(results(alice.page)).toContainText(zoe.name);
+    // Without the name: she is among those vouched for, and Bob is not.
+    await alice.page.getByLabel("Nom du membre à trouver").fill("");
+    await alice.page.getByLabel("Nom du membre à trouver").press("Enter");
+    await expect(alice.page.getByTestId("members-skill-hint")).toContainText("ce n’est pas un classement");
+    await expect(alice.page.getByTestId("members-results")).not.toContainText(bob.name);
+    await zoe.page.close();
+    await bob.page.close();
+    await alice.page.close();
   });
 });

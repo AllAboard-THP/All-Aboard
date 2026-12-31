@@ -256,7 +256,14 @@ describe("/crew", () => {
     sent?: MyConnectionsResponse<"outgoing">;
   };
   const page = (lists: Lists, pages = { page: 1, received: 1, sent: 1 }) =>
-    CrewContent({ received: list([]), crew: list([]), sent: list([]), pages, ...lists });
+    CrewContent({
+      received: list([]),
+      crew: list([]),
+      sent: list([]),
+      pages,
+      skills: [{ id: "s1", slug: "react", label: "React", active: true }],
+      ...lists,
+    });
 
   it("starts with a way to meet people", async () => {
     renderWithI18n(wrap(await page({})));
@@ -267,8 +274,8 @@ describe("/crew", () => {
     ]);
     expect(screen.queryByTestId("crew-list")).toBeNull();
     // Above it, the search for members (member-search.md).
-    expect(screen.getByRole("search")).toBeTruthy();
-    expect(empty.textContent).toContain("Cherchez quelqu’un par son nom.");
+    expect(within(screen.getByRole("search")).getByRole("button", { name: /Filtrer par compétence/ })).toBeTruthy();
+    expect(empty.textContent).toContain("Cherchez quelqu’un par son nom ou une compétence.");
     expect(calls).toEqual([]);
   });
 

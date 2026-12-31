@@ -6,7 +6,7 @@ import { Page } from "@allaboard/ui/components/page-header";
 
 import { CrewContent } from "@/components/features/crew-content";
 import { Link } from "@/i18n/navigation";
-import { fetchMyConnections } from "@/lib/api-server";
+import { fetchMyConnections, fetchSkills } from "@/lib/api-server";
 import { parseCrewSearchParams } from "@/lib/crew-search-params";
 
 export const dynamic = "force-dynamic";
@@ -41,10 +41,11 @@ export default async function CrewPage({ searchParams }: Props) {
   }
 
   const pages = parseCrewSearchParams(await searchParams);
-  const [received, crew, sent] = await Promise.all([
+  const [received, crew, sent, skills] = await Promise.all([
     fetchMyConnections(token, "incoming", pages.received),
     fetchMyConnections(token, "accepted", pages.page),
     fetchMyConnections(token, "outgoing", pages.sent),
+    fetchSkills(),
   ]);
 
   if (!received.ok || !crew.ok || !sent.ok) {
@@ -57,5 +58,13 @@ export default async function CrewPage({ searchParams }: Props) {
     );
   }
 
-  return <CrewContent received={received.data} crew={crew.data} sent={sent.data} pages={pages} />;
+  return (
+    <CrewContent
+      received={received.data}
+      crew={crew.data}
+      sent={sent.data}
+      pages={pages}
+      skills={skills.ok ? skills.data.items : []}
+    />
+  );
 }
