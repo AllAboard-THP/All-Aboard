@@ -15,8 +15,19 @@ import type {
 import { buildApp } from "../app";
 import {
   certifications,
+  experienceCertifications,
   helpRequests,
   memberConnections,
+  missionApplications,
+  missions,
+  missionSkills,
+  projectContributors,
+  projectContributorSkills,
+  projects,
+  projectSkills,
+  projectVoteContributors,
+  projectVotes,
+  projectVoteSkills,
   responses,
   skills,
   userBlocks,
@@ -28,6 +39,8 @@ import {
   MEMBER_SEARCHES_PER_MINUTE,
   nameWords,
   parseMemberSearch,
+  parseMemberSearchQuery,
+  searchMembers,
 } from "../services/member-search";
 import { ensureMigrated } from "../test/ensure-migrated.js";
 
@@ -50,6 +63,21 @@ describe("the words of a member search", () => {
     expect(parseMemberSearch("J M")).toEqual(["j", "m"]);
     expect(parseMemberSearch("zo:* | (x) & !y'")).toEqual(["zo", "x", "y"]);
     expect(parseMemberSearch("a".repeat(500))?.[0]).toHaveLength(100);
+  });
+
+  it("takes a name, a skill or both, and pages only with a skill", () => {
+    expect(parseMemberSearchQuery({ q: "zoé" })).toEqual({ words: ["zoe"], page: 1 });
+    expect(parseMemberSearchQuery({ skill: " react ", q: " " })).toEqual({ skill: "react", page: 1 });
+    expect(parseMemberSearchQuery({ skill: "react", q: "zoé", page: "2" })).toEqual({
+      words: ["zoe"], skill: "react", page: 2,
+    });
+    expect(parseMemberSearchQuery({})).toBe("search_too_short");
+    // One letter is not a name, even next to a skill.
+    expect(parseMemberSearchQuery({ skill: "react", q: "z" })).toBe("search_too_short");
+    expect(parseMemberSearchQuery({ q: "zoé", page: "2" })).toBe("invalid_query");
+    for (const page of ["0", "-1", "1.5", "two"]) {
+      expect(parseMemberSearchQuery({ skill: "react", page })).toBe("invalid_query");
+    }
   });
 });
 
@@ -300,6 +328,180 @@ describe.skipIf(!process.env.DATABASE_URL)("search for members (database)", () =
       expect([refused.statusCode, refused.json()]).toEqual([429, { error: "rate_limited" }]);
       // Each member has their own limit.
       expect((await call(await member("Zoe"), "GET", "/users?q=zz")).statusCode).toBe(200);
+    });
+  });
+
+  describe("by skill", () => {
+    type Skill = { id: string; slug: string };
+    async function skill(active = true): Promise<Skill> {
+      const [row] = await db
+        .insert(skills)
+        .values({ slug: `skill-${randomUUID()}`, label: "Figma", active })
+        .returning({ id: skills.id, slug: skills.slug });
+      return row!;
+    }
+    const REVOKED = { revokedAt: new Date() };
+    const plusOne = (to: Member, by: Member, { id }: Skill, values = {}) =>
+      db.insert(certifications).values({ recipientId: to.id, attesterId: by.id, skillId: id, ...values });
+
+    async function validatedMission(to: Member, by: Member, wants: Skill[], values = {}, proof = {}) {
+      const [mission] = await db
+        .insert(missions)
+        .values({ authorId: by.id, kind: "hackathon", title: "Open data", description: "48 hours", ...values })
+        .returning({ id: missions.id });
+      const missionId = mission!.id;
+      await db.insert(missionSkills).values(wants.map(({ id }) => ({ missionId, skillId: id })));
+      const [application] = await db
+        .insert(missionApplications)
+        .values({ missionId, applicantId: to.id, message: "Me", status: "accepted" })
+        .returning({ id: missionApplications.id });
+      await db.insert(experienceCertifications).values({
+        missionId, applicationId: application!.id, recipientId: to.id, attesterId: by.id, ...proof,
+      });
+    }
+
+    /** A project of `owner` with a +1 for this skill, `contributor` included in it or not. */
+    async function votedProject(
+      { id: skillId }: Skill, owner: Member, voter: Member, contributor?: Member, project = {}, vote = {},
+    ) {
+      const [row] = await db
+        .insert(projects)
+        .values({ ownerId: owner.id, title: "Bike map", summary: "A map", ...project })
+        .returning({ id: projects.id });
+      const projectId = row!.id;
+      await db.insert(projectSkills).values({ projectId, skillId });
+      const [given] = await db
+        .insert(projectVotes)
+        .values({ projectId, voterId: voter.id, ...vote })
+        .returning({ id: projectVotes.id });
+      await db.insert(projectVoteSkills).values({ voteId: given!.id, skillId });
+      if (!contributor) return;
+      const [member] = await db
+        .insert(projectContributors)
+        .values({ projectId, userId: contributor.id, status: "accepted" })
+        .returning({ id: projectContributors.id });
+      await db.insert(projectContributorSkills).values({ contributorId: member!.id, skillId });
+      await db.insert(projectVoteContributors).values({ voteId: given!.id, contributorId: member!.id });
+    }
+
+    const bySkill = async (viewer: Member, { slug }: Skill, more = "") => {
+      const res = await call(viewer, "GET", `/users?skill=${slug}${more}`);
+      expect(res.statusCode, res.payload).toBe(200);
+      return res.json<MemberSearchResponse>();
+    };
+    const names = async (viewer: Member, figma: Skill, more = "") =>
+      (await bySkill(viewer, figma, more)).items.map(({ member: { displayName } }) => displayName).sort();
+
+    it("finds each kind of evidence that the profile shows", async () => {
+      const [figma, other] = [await skill(), await skill()];
+      const viewer = await member("Bob");
+      const mentor = await member("Mentor");
+      await plusOne(await member("Peer"), mentor, figma);
+      await validatedMission(await member("Mission"), mentor, [other, figma]);
+      await votedProject(figma, await member("Owner"), mentor, await member("Contributor"));
+      // Several kinds at once: still one result.
+      const all = await member("All");
+      await plusOne(all, mentor, figma);
+      await validatedMission(all, mentor, [figma]);
+      await votedProject(figma, all, mentor);
+      expect(await names(viewer, figma)).toEqual(["All", "Contributor", "Mission", "Owner", "Peer"]);
+      expect(await names(viewer, other)).toEqual(["Mission"]);
+    });
+
+    it("leaves out what was withdrawn, hidden, deleted, or only claimed", async () => {
+      const [figma, other] = [await skill(), await skill()];
+      const viewer = await member("Bob");
+      const mentor = await member("Mentor");
+      await plusOne(await member("Withdrawn"), mentor, figma, REVOKED);
+      await plusOne(await member("Other skill"), mentor, other);
+      await member("Claimed", { headline: "Figma", bio: "Figma", certificationTags: ["figma"] });
+      await validatedMission(await member("Not validated any more"), mentor, [figma], {}, REVOKED);
+      await validatedMission(await member("Hidden mission"), mentor, [figma], { hiddenAt: new Date() });
+      await votedProject(figma, await member("Deleted project"), mentor, undefined, { deletedAt: new Date() });
+      await votedProject(figma, await member("Vote taken back"), mentor, undefined, {}, REVOKED);
+      expect(await bySkill(viewer, figma)).toEqual({
+        items: [],
+        pagination: { page: 1, limit: MEMBER_SEARCH_LIMIT, hasMore: false },
+      });
+    });
+
+    it("follows the same rules as a name: who appears, who comes first", async () => {
+      const figma = await skill();
+      const viewer = await member("Bob");
+      const mentor = await member("Mentor");
+      const [hidden, unasked, blocked, crew, helper] = [
+        await member("Hidden", { searchable: false }), await member("Unasked", { searchable: null }),
+        await member("Blocked"), await member("Crew", { searchable: false }), await member("Helper"),
+      ];
+      for (const one of [viewer, hidden, unasked, blocked, crew, helper]) await plusOne(one, mentor, figma);
+      for (let i = 0; i < 6; i += 1) await plusOne(await member(`Someone ${i}`), mentor, figma);
+      await db.insert(userBlocks).values({ blockerId: blocked.id, blockedId: viewer.id });
+      await connect(crew, viewer);
+      await answerQuestion(helper, viewer);
+
+      const { items } = await bySkill(viewer, figma);
+      expect(items).toHaveLength(8);
+      expect(items.slice(0, 2).map(({ member: { displayName } }) => displayName)).toEqual(["Crew", "Helper"]);
+      expect(items.slice(2).every(({ member: { displayName } }) => displayName.startsWith("Someone"))).toBe(true);
+    });
+
+    it("narrows with a name, by name order", async () => {
+      const figma = await skill();
+      const last = family();
+      const viewer = await member("Bob");
+      const mentor = await member("Mentor");
+      for (const first of ["Zed", "Ann", "Mia"]) await plusOne(await member(`${first} ${last}`), mentor, figma);
+      await member(`Leo ${last}`);
+      await plusOne(await member("Someone else"), mentor, figma);
+      const { items } = await bySkill(viewer, figma, `&q=${last}`);
+      expect(items.map(({ member: { displayName } }) => displayName)).toEqual(
+        ["Ann", "Mia", "Zed"].map((first) => `${first} ${last}`),
+      );
+    });
+
+    it("turns pages without a repeat, in an order that changes every day and never counts +1s", async () => {
+      const figma = await skill();
+      const viewer = await member("Bob");
+      const [mentor, other] = [await member("Mentor"), await member("Other")];
+      const everyone: Member[] = [];
+      for (let i = 0; i < MEMBER_SEARCH_LIMIT + 6; i += 1) {
+        everyone.push(await member(`Member ${String(i).padStart(2, "0")}`));
+      }
+      await db.insert(certifications).values(
+        everyone.map(({ id }) => ({ recipientId: id, attesterId: mentor.id, skillId: figma.id })),
+      );
+      const on = async (day: string, page: number) =>
+        searchMembers(db as never, viewer.id, { skillId: figma.id, page }, new Date(`${day}T12:00:00Z`));
+      const ids = ({ items }: MemberSearchResponse) => items.map(({ member: { id } }) => id);
+
+      const [first, second, third] = [
+        await on("2026-12-31", 1), await on("2026-12-31", 2), await on("2026-12-31", 3),
+      ];
+      expect([first, second, third].map(({ items, pagination }) => [items.length, pagination])).toEqual([
+        [MEMBER_SEARCH_LIMIT, { page: 1, limit: MEMBER_SEARCH_LIMIT, hasMore: true }],
+        [6, { page: 2, limit: MEMBER_SEARCH_LIMIT, hasMore: false }],
+        [0, { page: 3, limit: MEMBER_SEARCH_LIMIT, hasMore: false }],
+      ]);
+      expect(new Set([...ids(first), ...ids(second)])).toEqual(new Set(everyone.map(({ id }) => id)));
+
+      // A second +1 for the last one moves nobody.
+      await plusOne({ id: ids(second).at(-1)!, role: "student" }, other, figma);
+      expect(ids(await on("2026-12-31", 1))).toEqual(ids(first));
+      expect(ids(await on("2027-01-01", 1))).not.toEqual(ids(first));
+      // The same pages through the API.
+      expect((await bySkill(viewer, figma, "&page=2")).items).toHaveLength(6);
+    });
+
+    it("refuses an unknown or a retired skill, and a page without one", async () => {
+      const viewer = await member("Bob");
+      const refused = async (url: string) => {
+        const res = await call(viewer, "GET", url);
+        return `${res.statusCode} ${res.json<{ error: string }>().error}`;
+      };
+      expect(await refused(`/users?skill=${randomUUID()}`)).toBe("404 skill_not_found");
+      expect(await refused(`/users?skill=${(await skill(false)).slug}`)).toBe("404 skill_not_found");
+      expect(await refused("/users?q=zoe&page=2")).toBe("400 invalid_query");
+      expect(await refused(`/users?skill=${(await skill()).slug}&q=z`)).toBe("400 search_too_short");
     });
   });
 

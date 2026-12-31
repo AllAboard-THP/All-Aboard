@@ -7,7 +7,7 @@ import type {
 } from "@allaboard/types";
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
-import { githubAccounts, helpRequests, responses, subjects, users } from "../db/schema.js";
+import { githubAccounts, helpRequests, responses, skills, subjects, users } from "../db/schema.js";
 import { getJwtUser } from "../lib/auth-helpers.js";
 import { getGithubConfig } from "../lib/github-api.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
@@ -23,7 +23,7 @@ import {
 import {
   MEMBER_SEARCHES_PER_DAY,
   MEMBER_SEARCHES_PER_MINUTE,
-  parseMemberSearch,
+  parseMemberSearchQuery,
   searchMembers,
 } from "../services/member-search.js";
 import {
@@ -112,7 +112,7 @@ export function registerUserRoutes(
     },
   );
 
-  /** Members by name (member-search.md, slice 1). Never a list to browse. */
+  /** Members by name, by skill, or both (member-search.md). Never a list to browse. */
   app.get(
     "/users",
     { preHandler: [app.authenticate] },
@@ -124,14 +124,23 @@ export function registerUserRoutes(
       if (!viewer) {
         return reply.code(404).send({ error: "user_not_found" });
       }
-      const words = parseMemberSearch((request.query as { q?: unknown }).q);
-      if (!words) {
-        return reply.code(400).send({ error: "search_too_short" });
+      const query = parseMemberSearchQuery(request.query as Record<string, unknown>);
+      if (typeof query === "string") return reply.code(400).send({ error: query });
+      const { words, skill: slug, page } = query;
+      const [skill] =
+        slug ?
+          await db
+            .select({ id: skills.id })
+            .from(skills)
+            .where(and(eq(skills.slug, slug), eq(skills.active, true)))
+        : [];
+      if (slug && !skill) {
+        return reply.code(404).send({ error: "skill_not_found" });
       }
       if (!minuteAllowed(viewer.id) || !dayAllowed(viewer.id)) {
         return reply.code(429).send({ error: "rate_limited" });
       }
-      return searchMembers(db, viewer.id, words);
+      return searchMembers(db, viewer.id, { words, skillId: skill?.id, page });
     },
   );
 

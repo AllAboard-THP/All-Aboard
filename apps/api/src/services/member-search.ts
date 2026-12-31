@@ -1,22 +1,25 @@
 /**
- * Search for members by name (Docs/product/member-search.md, slice 1). Only the
- * people who agreed to appear, and the viewer's own crew.
+ * Search for members by name, by skill, or both (Docs/product/member-search.md).
+ * Only the people who agreed to appear, and the viewer's own crew.
  */
-import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { MemberSearchResponse, MemberSearchResult } from "@allaboard/types";
 
 import type { AppDatabase } from "../db/client.js";
 import { memberConnections, users } from "../db/schema.js";
 import { memberColumns, pairState, toMember } from "../lib/connections.js";
+import { loadVouchers } from "../lib/project-team-votes.js";
 import { loadSharedContexts } from "./message-requests.js";
 
 /** Letters and digits, all words together. */
 export const MEMBER_SEARCH_MIN = 2;
 export const MEMBER_SEARCH_MAX = 100;
-/** Results shown. There is no second page. */
+/** Results of a page. A search by name has only one. */
 export const MEMBER_SEARCH_LIMIT = 24;
-/** Matches read to put the people the viewer knows first. */
-const MATCHES_READ = 200;
+/** Matches read to put the people the viewer knows first: also the end of the pages. */
+export const MEMBER_MATCHES_READ = 200;
 export const MEMBER_SEARCHES_PER_MINUTE = 30;
 export const MEMBER_SEARCHES_PER_DAY = 200;
 
@@ -46,15 +49,73 @@ export function parseMemberSearch(raw: unknown): string[] | null {
   return [...words.join("")].length >= MEMBER_SEARCH_MIN ? words : null;
 }
 
+/**
+ * `?q=&skill=&page=`: a name, a skill or both. The error code otherwise. Pages
+ * come with a skill: a long list of names asks for a more precise one.
+ */
+export function parseMemberSearchQuery(
+  query: Record<string, unknown>,
+): { words?: string[]; skill?: string; page: number } | "search_too_short" | "invalid_query" {
+  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+  const skill = text(query.skill) || undefined;
+  const words = parseMemberSearch(query.q) ?? undefined;
+  // With a skill, no name is fine. One letter is not.
+  if (!words && (!skill || text(query.q))) return "search_too_short";
+  const page = query.page === undefined ? 1 : Number(query.page);
+  if (!Number.isInteger(page) || page < 1 || (page > 1 && !skill)) return "invalid_query";
+  return { words, skill, page };
+}
+
 const byName = new Intl.Collator("fr", { sensitivity: "base" });
+
+export type MemberSearch = {
+  /** From `parseMemberSearch`. */
+  words?: string[];
+  /** Members whose profile already shows evidence for this skill. */
+  skillId?: string;
+  page?: number;
+};
+
+/**
+ * Has evidence for the skill, as their profile shows it: a +1 from a member, a
+ * +1 on a project, or a validated mission that asked for it.
+ */
+async function vouchedFor(db: AppDatabase, skillId: string) {
+  const throughProjects = [
+    ...new Set((await loadVouchers(db, null, [skillId])).map(({ userId }) => userId)),
+  ];
+  return or(
+    sql`EXISTS (
+      SELECT 1 FROM certifications c
+      WHERE c.recipient_id = ${users.id} AND c.skill_id = ${skillId} AND c.revoked_at IS NULL
+    )`,
+    // A mission hidden by an admin no longer says what it was about.
+    sql`EXISTS (
+      SELECT 1 FROM experience_certifications e
+      JOIN mission_skills s ON s.mission_id = e.mission_id AND s.skill_id = ${skillId}
+      JOIN missions m ON m.id = e.mission_id AND m.hidden_at IS NULL
+      WHERE e.recipient_id = ${users.id} AND e.revoked_at IS NULL
+    )`,
+    throughProjects.length > 0 ? inArray(users.id, throughProjects) : undefined,
+  );
+}
+
+/**
+ * A place in the list that changes every day and is the same for everyone. By
+ * name, the same people would always come first; by +1s, it would be a ranking.
+ */
+const placeOfTheDay = (memberId: string, day: string) =>
+  createHash("md5").update(`${memberId} ${day}`).digest("hex");
 
 export async function searchMembers(
   db: AppDatabase,
   viewerId: string,
-  words: string[],
+  { words, skillId, page = 1 }: MemberSearch,
+  now = new Date(),
 ): Promise<MemberSearchResponse> {
+  const day = now.toISOString().slice(0, 10);
   // Letters and digits only: nothing to escape.
-  const query = words.map((word) => `${word}:*`).join(" & ");
+  const query = words?.map((word) => `${word}:*`).join(" & ");
   const connected = sql<boolean>`coalesce(${memberConnections.status} = 'accepted', false)`;
   const rows = await db
     .select({ member: memberColumns, connection: memberConnections })
@@ -69,7 +130,8 @@ export async function searchMembers(
     .where(
       and(
         // Not in the Drizzle schema, so that no other query loads it.
-        sql`${users}.name_search @@ to_tsquery('simple', ${query})`,
+        query ? sql`${users}.name_search @@ to_tsquery('simple', ${query})` : undefined,
+        skillId ? await vouchedFor(db, skillId) : undefined,
         ne(users.id, viewerId),
         or(eq(users.searchable, true), connected),
         sql`NOT EXISTS (
@@ -79,8 +141,13 @@ export async function searchMembers(
         )`,
       ),
     )
-    .orderBy(desc(connected), users.fullName, users.id)
-    .limit(MATCHES_READ);
+    // Past the limit, a search by skill keeps other people each day.
+    .orderBy(
+      desc(connected),
+      query ? users.fullName : sql`md5(${users.id}::text || ' ' || ${day}::text)`,
+      users.id,
+    )
+    .limit(MEMBER_MATCHES_READ);
 
   const contexts = await loadSharedContexts(db, viewerId, rows.map(({ member }) => member.id));
   const found = rows.map(({ member, connection }): MemberSearchResult => {
@@ -98,18 +165,17 @@ export async function searchMembers(
     result.connection === "connected" ? 0
     : result.context ? 1
     : 2;
-  found.sort(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      byName.compare(a.member.displayName, b.member.displayName) ||
-      a.member.id.localeCompare(b.member.id),
-  );
+  const inGroup =
+    query ?
+      (a: MemberSearchResult, b: MemberSearchResult) =>
+        byName.compare(a.member.displayName, b.member.displayName) ||
+        a.member.id.localeCompare(b.member.id)
+    : (a: MemberSearchResult, b: MemberSearchResult) =>
+        placeOfTheDay(a.member.id, day).localeCompare(placeOfTheDay(b.member.id, day));
+  found.sort((a, b) => rank(a) - rank(b) || inGroup(a, b));
+  const end = page * MEMBER_SEARCH_LIMIT;
   return {
-    items: found.slice(0, MEMBER_SEARCH_LIMIT),
-    pagination: {
-      page: 1,
-      limit: MEMBER_SEARCH_LIMIT,
-      hasMore: found.length > MEMBER_SEARCH_LIMIT,
-    },
+    items: found.slice(end - MEMBER_SEARCH_LIMIT, end),
+    pagination: { page, limit: MEMBER_SEARCH_LIMIT, hasMore: found.length > end },
   };
 }

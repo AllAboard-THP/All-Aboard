@@ -386,13 +386,13 @@ Connected members write to each other's inbox directly. Accepting also accepts a
 
 ### Member search
 
-Product: [member-search.md](../product/member-search.md) (slice 1). OpenAPI 0.59.0. The rules are in `apps/api/src/services/member-search.ts`.
+Product: [member-search.md](../product/member-search.md). OpenAPI 0.61.0. The rules are in `apps/api/src/services/member-search.ts`.
 
 | Route | Who | Notes |
 | --- | --- | --- |
-| `GET /users?q=` | Signed in | `{ items: [{ member, connection, context? }], pagination }`, 24 at most and no second page: `hasMore` asks for a more precise name. Already in order: crew, then something in common, then the others. **400** `search_too_short` (two letters), **429** `rate_limited` (30 a minute, 200 in 24 hours) |
+| `GET /users?q=&skill=&page=` | Signed in | `{ items: [{ member, connection, context? }], pagination }`. A name, a skill (its slug), or both. By name, 24 at most and no second page: `hasMore` asks for a more precise name. With a skill, pages of 24. Already in order: crew, then something in common, then the others. **400** `search_too_short` (two letters), `invalid_query` (a page without a skill); **404** `skill_not_found`; **429** `rate_limited` (30 a minute, 200 in 24 hours, each page counts) |
 
-`PATCH /users/me` takes `searchable` (boolean), read back on `GET /auth/me` only. **Null means that the member was never asked**: they are not found, and the app asks them with a banner. `POST /auth/register`, `POST /auth/passkey/register/options` and `POST /legal/accept` take `searchable: true` from a form that says that members can find each other by name; a form that does not say it leaves the field out.
+`PATCH /users/me` takes `searchable` (boolean), read back on `GET /auth/me` only. **Null means that the member was never asked**: they are not found, and the app asks them with a banner. `POST /auth/register`, `POST /auth/passkey/register/options` and `POST /legal/accept` take `searchable: true` from a form that says that members can find each other by name, or by a skill others vouched for; a form that does not say it leaves the field out.
 
 A hidden, blocked or unknown name gives the same empty answer: show the same text for all three. The search reads the name only, never the e-mail address behind a member without a name.
 

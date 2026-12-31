@@ -7,7 +7,7 @@ import { users } from "../db/schema.js";
 import { getJwtUser } from "../lib/auth-helpers.js";
 import { loadUserFromJwtSub } from "../services/user-profile.js";
 
-/** `searchable`: the form said that members can find them by name (member-search.md). */
+/** `searchable`: the form said that members can find them by name or skill (member-search.md). */
 const acceptLegalBodySchema = z.object({ searchable: z.boolean().optional() }).nullish();
 
 export function registerLegalRoutes(

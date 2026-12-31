@@ -309,7 +309,7 @@ export type UserProfile = {
   notifyOnMission?: boolean;
   contactPolicy?: ContactPolicy;
   connectionsVisibility?: ConnectionsVisibility;
-  /** Other members find them by name (member-search.md). Null: not asked yet, not found. */
+  /** Other members find them by name or skill (member-search.md). Null: not asked yet, not found. */
   searchable?: boolean | null;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
@@ -362,7 +362,7 @@ export type RegisterBody = {
   educationLevel?: string;
   headline?: string;
   acceptCgu: true;
-  /** `true` when the form said that members can find them by name. Left out: asked later. */
+  /** `true` when the form said that members can find them by name or skill. Left out: asked later. */
   searchable?: boolean;
 };
 
@@ -631,7 +631,7 @@ export type AuthMeResponse = {
   notifyOnMission?: boolean;
   contactPolicy?: ContactPolicy;
   connectionsVisibility?: ConnectionsVisibility;
-  /** Other members find them by name (member-search.md). Null: not asked yet, not found. */
+  /** Other members find them by name or skill (member-search.md). Null: not asked yet, not found. */
   searchable?: boolean | null;
   certificationTags?: string[];
   competenceSubjects?: SubjectSummary[];
@@ -1288,7 +1288,7 @@ export type UserConnectionsResponse = {
   pagination: { page: number; limit: number; hasMore: boolean };
 };
 
-/** A member found by name. */
+/** A member found by name or by skill. */
 export type MemberSearchResult = {
   member: ConnectionMember;
   /**
@@ -1301,8 +1301,9 @@ export type MemberSearchResult = {
 };
 
 /**
- * `GET /users?q=`: the viewer's crew first, then the people they share something
- * with, then the others. One page: `hasMore` asks for a more precise name.
+ * `GET /users?q=&skill=&page=`: the viewer's crew first, then the people they
+ * share something with, then the others. Without a skill there is one page, and
+ * `hasMore` asks for a more precise name.
  */
 export type MemberSearchResponse = {
   items: MemberSearchResult[];
