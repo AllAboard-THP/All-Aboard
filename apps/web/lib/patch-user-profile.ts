@@ -1,9 +1,11 @@
 import type {
+  AcceptLegalBody,
   PublicUserResponse,
   UpdateUserMeBody,
 } from "@allaboard/types";
 
 export type PatchUserProfileInput = UpdateUserMeBody & {
+  /** After a Google sign-in. That form says that members can find each other by name. */
   acceptLegal?: boolean;
 };
 
@@ -30,6 +32,8 @@ export async function patchUserProfile(
     const legalRes = await fetch("/api/legal/accept", {
       method: "POST",
       credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ searchable: true } satisfies AcceptLegalBody),
     });
     if (!legalRes.ok) {
       return { ok: false, code: "cgu_accept_failed" };

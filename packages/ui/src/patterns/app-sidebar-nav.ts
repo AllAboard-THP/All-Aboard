@@ -150,6 +150,11 @@ export function isAppSidebarItemActive(pathname: string | null, href: string): b
     );
   }
 
+  if (href === "/crew") {
+    // The search for members opens from the crew.
+    return ["/crew", "/members"].some((page) => path === page || path.startsWith(`${page}/`));
+  }
+
   if (href === "/explore") {
     return (
       path === "/explore" ||

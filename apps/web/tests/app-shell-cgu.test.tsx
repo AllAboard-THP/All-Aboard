@@ -34,6 +34,10 @@ vi.mock("@/components/features/cgu-gate", () => ({
   CguGate: () => <div data-testid="cgu-gate">CGU gate</div>,
 }));
 
+vi.mock("@/components/features/searchable-question", () => ({
+  SearchableQuestion: () => <div data-testid="searchable-question">Question</div>,
+}));
+
 vi.mock("@/lib/fetch-sidebar-badges", () => ({
   fetchSidebarBadgeCounts: vi.fn().mockResolvedValue({
     messageCount: 0,
@@ -132,6 +136,26 @@ describe("AppShell CGU gate", () => {
     renderWithI18n(ui);
 
     expect(screen.queryByTestId("cgu-gate")).toBeNull();
+  });
+
+  it("asks about the member search once the terms are accepted, and only when never answered", async () => {
+    const asks = async (me: { cguAcceptedAt?: string; searchable?: boolean | null }) => {
+      vi.mocked(fetchAuthMe).mockResolvedValue({
+        ok: true,
+        data: { userId: "user-1", role: "student", ...me },
+      });
+      renderWithI18n(await AppShell({ children: <p>Contenu page</p> }));
+      const shown = screen.queryByTestId("searchable-question") !== null;
+      cleanup();
+      return shown;
+    };
+    const cguAcceptedAt = "2026-06-15T12:00:00.000Z";
+    expect(await asks({ cguAcceptedAt, searchable: null })).toBe(true);
+    expect(await asks({ searchable: null })).toBe(false);
+    expect(await asks({ cguAcceptedAt, searchable: false })).toBe(false);
+    expect(await asks({ cguAcceptedAt, searchable: true })).toBe(false);
+    // An older API says nothing.
+    expect(await asks({ cguAcceptedAt })).toBe(false);
   });
 
   it("does not render CguGate when user is not authenticated", async () => {

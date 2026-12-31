@@ -217,6 +217,41 @@ describe("who can contact me first", () => {
     ]);
   });
 
+  it("saves whether others find the member, and leaves the question open until they choose", async () => {
+    show(<PrivacyForm initial={{ contactPolicy: "nobody", searchable: null }} />);
+    const search = () => screen.getByLabelText<HTMLInputElement>("Apparaître dans la recherche de membres");
+    expect(search().checked).toBe(false);
+    expect(save().disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("Tout le monde"));
+    fireEvent.click(save());
+    await screen.findByText("Choix enregistrés.");
+    // Saving something else is not an answer.
+    expect(calls.at(-1)?.body).toEqual({ contactPolicy: "everyone" });
+    expect(refresh).not.toHaveBeenCalled();
+
+    fireEvent.click(search());
+    fireEvent.click(save());
+    await screen.findByText("Choix enregistrés.");
+    expect(calls.at(-1)?.body).toEqual({ contactPolicy: "everyone", searchable: true });
+    // The question above the page goes away.
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows the answer given above the page", () => {
+    const form = (searchable: boolean | null) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <PrivacyForm initial={{ contactPolicy: "nobody", searchable }} />
+      </QueryClientProvider>
+    );
+    const { rerender } = renderWithI18n(form(null));
+    fireEvent.click(screen.getByLabelText("Tout le monde"));
+    rerender(form(true));
+    expect(screen.getByTestId<HTMLInputElement>("searchable").checked).toBe(true);
+    // The other question keeps its new answer, still to save.
+    expect(screen.getByLabelText<HTMLInputElement>("Tout le monde").checked).toBe(true);
+    expect(save().disabled).toBe(false);
+  });
+
   it("reads the setting from the API, and nothing it does not know", () => {
     const me = { userId: "u1", role: "student" };
     expect(parseAuthMeResponse({ ...me, contactPolicy: "nobody" }).contactPolicy).toBe("nobody");
@@ -226,6 +261,9 @@ describe("who can contact me first", () => {
       parseAuthMeResponse({ ...me, connectionsVisibility }).connectionsVisibility;
     expect(crew("connections")).toBe("connections");
     expect(crew("everyone")).toBeUndefined();
+    expect(parseAuthMeResponse({ ...me, searchable: null }).searchable).toBeNull();
+    expect(parseAuthMeResponse({ ...me, searchable: false }).searchable).toBe(false);
+    expect(parseAuthMeResponse(me)).not.toHaveProperty("searchable");
   });
 });
 

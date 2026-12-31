@@ -105,6 +105,7 @@ export async function ProfileContent({
               initial={{
                 contactPolicy: profile.contactPolicy,
                 connectionsVisibility: profile.connectionsVisibility,
+                searchable: profile.searchable,
               }}
             />
           </CardContent>

@@ -266,6 +266,9 @@ describe("/crew", () => {
       "/help/new",
     ]);
     expect(screen.queryByTestId("crew-list")).toBeNull();
+    // Above it, the search for members (member-search.md).
+    expect(screen.getByRole("search")).toBeTruthy();
+    expect(empty.textContent).toContain("Cherchez quelqu’un par son nom.");
     expect(calls).toEqual([]);
   });
 
