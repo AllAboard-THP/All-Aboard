@@ -11,7 +11,7 @@ import {
 } from "@allaboard/ui/patterns/legacy-auth-patterns";
 import { useLegacyLabels } from "@allaboard/ui/i18n/storybook-locale";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { AuthPageShell } from "@/components/features/auth-page-shell";
 import { useRouter } from "@/i18n/navigation";
@@ -21,6 +21,7 @@ import { submitProfileCompletion } from "@/lib/submit-profile-completion";
 
 function OAuthOnboardingBody() {
   const labels = useLegacyLabels();
+  const t = useTranslations("auth");
   const router = useRouter();
   const locale = useLocale() as AppLocale;
   const [profile, setProfile] = useState<AuthMeResponse | null>(null);
@@ -94,6 +95,7 @@ function OAuthOnboardingBody() {
         initialEducationLevel={profile?.educationLevel ?? ""}
         initialHeadline={profile?.headline ?? ""}
         submitting={submitting}
+        notice={t("searchNotice")}
         errorMessage={errorMessage}
         onSubmit={handleSubmit}
         onCguClick={() => openLegalCgu(locale)}

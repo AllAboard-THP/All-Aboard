@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../components/button";
 import { Checkbox } from "../components/checkbox";
 import { LegalCguButton } from "../components/legal-cgu-button";
@@ -289,6 +289,7 @@ export function OAuthOnboardingForm({
   onAvatarUpload,
   onAvatarRemove,
   submitting = false,
+  notice,
   errorMessage,
   onSubmit,
   onCguClick,
@@ -316,6 +317,8 @@ export function OAuthOnboardingForm({
   onAvatarUpload?: (file: Blob) => void | Promise<void>;
   onAvatarRemove?: () => void | Promise<void>;
   submitting?: boolean;
+  /** What the member should know before they submit, above the button. */
+  notice?: ReactNode;
   errorMessage?: string | null;
   onSubmit: (input: OAuthOnboardingSubmitInput) => void | Promise<void>;
   onCguClick?: () => void;
@@ -461,6 +464,9 @@ export function OAuthOnboardingForm({
               />
             </label>
           </div>
+        ) : null}
+        {notice ? (
+          <p className="m-0 text-sm leading-relaxed text-muted-foreground">{notice}</p>
         ) : null}
         {errorMessage ? (
           <p className="text-sm text-destructive">{errorMessage}</p>

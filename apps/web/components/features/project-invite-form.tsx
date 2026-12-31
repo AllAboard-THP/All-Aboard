@@ -71,7 +71,10 @@ export function ProjectInviteForm({
         </>
       : null}
       <p className="m-0 max-w-[38rem] text-sm leading-relaxed text-muted-foreground">
-        {candidates.length > 0 ? t("pickHint") : t("noCandidate")}
+        {candidates.length > 0 ? t("pickHint") : t("noCandidate")}{" "}
+        <Link href="/members" className="link">
+          {t("findMember")}
+        </Link>
       </p>
       {invited ?
         <p

@@ -2,12 +2,13 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { ConnectionsVisibility, ContactPolicy } from "@allaboard/types";
 import { Button } from "@allaboard/ui/components/button";
 import { NativeCheck } from "@allaboard/ui/components/native-check";
 
+import { useRouter } from "@/i18n/navigation";
 import { patchUserProfile } from "@/lib/patch-user-profile";
 
 const POLICIES = ["everyone", "shared_context", "nobody"] as const satisfies readonly ContactPolicy[];
@@ -17,6 +18,8 @@ type Choices = {
   contactPolicy: ContactPolicy;
   /** Missing for a moment when the API is older than the site: not shown, not sent. */
   connectionsVisibility?: ConnectionsVisibility;
+  /** Null: never asked, and not found. Sent only once the member chose. */
+  searchable?: boolean | null;
 };
 
 /** One question with a few answers, and what they mean. */
@@ -68,20 +71,35 @@ function Choice<T extends string>({
   );
 }
 
-/** Who can contact the member first, and who sees their crew (connections.md, slices 2 and 4). */
+/**
+ * Who can contact the member first, who sees their crew (connections.md, slices 2
+ * and 4), and whether others find them by name (member-search.md).
+ */
 export function PrivacyForm({ initial }: { initial: Choices }) {
   const t = useTranslations("profile.privacy");
   const tErrors = useTranslations("errors");
   const [choices, setChoices] = useState<Choices>(initial);
   const [saved, setSaved] = useState<Choices>(initial);
+  const router = useRouter();
   const mutation = useMutation({
     mutationFn: async (next: Choices) => {
-      const result = await patchUserProfile(next);
+      const result = await patchUserProfile({ ...next, searchable: next.searchable ?? undefined });
       if (!result.ok) throw new Error(result.code);
       return next;
     },
-    onSuccess: setSaved,
+    onSuccess: (next) => {
+      setSaved(next);
+      // Answered here: the question above the page goes away.
+      if (saved.searchable === null && next.searchable !== null) router.refresh();
+    },
   });
+
+  // Answered above the page while the form is open.
+  const { searchable } = initial;
+  useEffect(() => {
+    setChoices((current) => ({ ...current, searchable }));
+    setSaved((current) => ({ ...current, searchable }));
+  }, [searchable]);
 
   function choose(change: Partial<Choices>) {
     setChoices((current) => ({ ...current, ...change }));
@@ -90,7 +108,8 @@ export function PrivacyForm({ initial }: { initial: Choices }) {
 
   const changed =
     choices.contactPolicy !== saved.contactPolicy ||
-    choices.connectionsVisibility !== saved.connectionsVisibility;
+    choices.connectionsVisibility !== saved.connectionsVisibility ||
+    choices.searchable !== saved.searchable;
 
   return (
     <form
@@ -122,6 +141,23 @@ export function PrivacyForm({ initial }: { initial: Choices }) {
           value={choices.connectionsVisibility}
           onChange={(connectionsVisibility) => choose({ connectionsVisibility })}
         />
+      : null}
+      {choices.searchable !== undefined ?
+        <fieldset className="m-0 grid gap-3 border-0 p-0" aria-describedby="searchable-hint">
+          <legend className="mb-3 p-0 text-sm font-[600]">{t("searchLegend")}</legend>
+          <label className="flex w-fit cursor-pointer items-start gap-2.5 text-sm">
+            <NativeCheck
+              checked={choices.searchable === true}
+              className="mt-0.5"
+              data-testid="searchable"
+              onChange={(event) => choose({ searchable: event.target.checked })}
+            />
+            <span>{t("searchable")}</span>
+          </label>
+          <p id="searchable-hint" className="m-0 max-w-[38rem] text-sm text-muted-foreground">
+            {t("searchHint")}
+          </p>
+        </fieldset>
       : null}
       {mutation.isError ?
         <p className="m-0 text-sm text-destructive" role="alert">

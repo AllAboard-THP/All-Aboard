@@ -201,7 +201,9 @@ describe("BFF Phase 3 auth & profiles", () => {
         ),
       );
 
-      const res = await legalAcceptPost();
+      const accept = (body?: string) =>
+        legalAcceptPost(new Request("http://web.test/api/legal/accept", { method: "POST", body }));
+      const res = await accept();
       expect(res.status).toBe(200);
       expect(fetchMock).toHaveBeenCalledWith(
         "http://api.test:4000/legal/accept",
@@ -212,6 +214,17 @@ describe("BFF Phase 3 auth & profiles", () => {
       );
       const body = (await res.json()) as { cguAcceptedAt: string };
       expect(body.cguAcceptedAt).toBe("2026-06-04T12:00:00.000Z");
+
+      // What the form said goes with it (member-search.md).
+      fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+      await accept('{"searchable":true}');
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        "http://api.test:4000/legal/accept",
+        expect.objectContaining({
+          headers: { authorization: "Bearer jwt-bob", "content-type": "application/json" },
+          body: '{"searchable":true}',
+        }),
+      );
     });
   });
 

@@ -23,6 +23,7 @@ import { CrewLive, CrewUnseen } from "@/components/features/crew-live";
 import { CrewMemberRow } from "@/components/features/crew-member-row";
 import { ConnectionNote, connectionContextText } from "@/components/features/member-connection";
 import { MemberMenu } from "@/components/features/member-contact";
+import { MemberSearchForm } from "@/components/features/member-search-form";
 import { PagePagination } from "@/components/features/page-pagination";
 import { StartConversationButton } from "@/components/features/start-conversation-button";
 import { Link } from "@/i18n/navigation";
@@ -136,7 +137,10 @@ export async function CrewContent({ received, crew, sent, pages }: Props) {
   return (
     <Page>
       <CrewLive unseen={crew.items.some((item) => item.unseen)} />
-      <PageHeader title={t("title")} titleTestId="crew-title" description={t("description")} />
+      <div className="grid gap-5">
+        <PageHeader title={t("title")} titleTestId="crew-title" description={t("description")} />
+        <MemberSearchForm />
+      </div>
 
       {showReceived ?
         <Panel title={t("receivedTitle")} data-testid="crew-received-list">
