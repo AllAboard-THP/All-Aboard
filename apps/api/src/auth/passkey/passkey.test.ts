@@ -22,6 +22,7 @@ vi.mock("@simplewebauthn/server", () => ({
 }));
 
 import pg from "pg";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { buildApp } from "../../app";
 import { ensureMigrated } from "../../test/ensure-migrated.js";
@@ -114,7 +115,7 @@ describe.skipIf(!process.env.DATABASE_URL)("passkey auth", () => {
     const optionsRes = await app.inject({
       method: "POST",
       url: "/auth/passkey/register/options",
-      payload: { fullName: "Verify User", email, acceptCgu: true },
+      payload: { fullName: "Verify User", email, acceptCgu: true, searchable: true },
     });
     expect(optionsRes.statusCode).toBe(200);
 
@@ -162,6 +163,9 @@ describe.skipIf(!process.env.DATABASE_URL)("passkey auth", () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     );
     expect(verifyRes.headers["set-cookie"]).toBeDefined();
+    // The form said that members can find them by name (member-search.md).
+    const [created] = await drizzle(pool).select().from(users).where(eq(users.id, body.userId));
+    expect(created!.searchable).toBe(true);
   });
 
   it("POST /auth/passkey/login/verify issues JWT for existing credential", async () => {
