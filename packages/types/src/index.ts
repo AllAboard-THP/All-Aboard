@@ -69,6 +69,12 @@ export type FeedWidgets = {
 /** What `GET /feed` lists. `requests` when absent; `subject` and `tag` give requests only. */
 export type FeedType = "all" | "requests" | "projects";
 
+/**
+ * `GET /feed?state=`: the requests a helper, or someone looking for a solution,
+ * wants to see (help-requests.md). `unanswered` and `urgent` are open.
+ */
+export type FeedState = "open" | "unanswered" | "urgent" | "resolved";
+
 /** The line of a project in the feed (projects.md, slice 18): its latest news. */
 export type FeedProject = {
   project: Pick<

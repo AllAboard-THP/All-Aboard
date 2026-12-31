@@ -17,6 +17,9 @@ const subjects = [
   { id: "s2", slug: "rails", name: "Rails" },
 ] as never[];
 
+const types = () => screen.getByRole("navigation", { name: "Choisir ce que montre le feed" });
+const states = () => screen.queryByRole("navigation", { name: "Filtrer les demandes par état" });
+
 describe("FeedFilters", () => {
   afterEach(() => {
     cleanup();
@@ -57,7 +60,7 @@ describe("FeedFilters", () => {
 
   it("chooses between everything, requests and projects, and keeps the search", () => {
     renderWithI18n(<FeedFilters subjects={subjects} params={{ page: 2, limit: 15, q: "map" }} />);
-    const links = within(screen.getByRole("navigation")).getAllByRole("link");
+    const links = within(types()).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Tout", "/feed?q=map"],
       ["Demandes", "/feed?type=requests&q=map"],
@@ -73,7 +76,7 @@ describe("FeedFilters", () => {
         params={{ page: 1, limit: 15, subject: "rails", tag: "async" }}
       />,
     );
-    const links = within(screen.getByRole("navigation")).getAllByRole("link");
+    const links = within(types()).getAllByRole("link");
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Demandes", "/feed?subject=rails&tag=async"],
       ["Projets", "/feed?type=projects"],
@@ -86,5 +89,47 @@ describe("FeedFilters", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /Filtrer par matière/ }));
     expect(screen.getAllByRole("menuitem")[1]!.getAttribute("href")).toBe("/feed?subject=react");
+  });
+
+  it("filters requests by state, and stays among them when it is taken off", () => {
+    renderWithI18n(<FeedFilters subjects={subjects} params={{ page: 2, limit: 15, q: "hook" }} />);
+    const links = () => within(states()!).getAllByRole("link");
+    const seen = () => links().map((link) => [link.textContent, link.getAttribute("href")]);
+    expect(seen()).toEqual([
+      ["Toutes", "/feed?q=hook"],
+      ["Ouvertes", "/feed?state=open&q=hook"],
+      ["Sans réponse", "/feed?state=unanswered&q=hook"],
+      ["Urgentes", "/feed?state=urgent&q=hook"],
+      ["Résolues", "/feed?state=resolved&q=hook"],
+    ]);
+    expect(links().map((link) => link.getAttribute("aria-current"))).toEqual(["page", null, null, null, null]);
+    cleanup();
+
+    renderWithI18n(
+      <FeedFilters subjects={subjects} params={{ page: 1, limit: 15, state: "unanswered" }} />,
+    );
+    expect(links().map((link) => link.getAttribute("aria-current"))).toEqual([null, null, "page", null, null]);
+    expect(seen()[0]).toEqual(["Toutes", "/feed?type=requests"]);
+    // "Tout" and "Projets" let go of the state.
+    expect(
+      within(types()).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Tout", "/feed"],
+      ["Demandes", "/feed?state=unanswered"],
+      ["Projets", "/feed?type=projects"],
+    ]);
+    expect(screen.getByRole("button", { name: "Effacer les filtres" })).toBeTruthy();
+  });
+
+  it("combines a state with a subject, and has none for projects", () => {
+    renderWithI18n(
+      <FeedFilters subjects={subjects} params={{ page: 1, limit: 15, subject: "rails", state: "urgent" }} />,
+    );
+    const links = within(states()!).getAllByRole("link");
+    expect(links[0]!.getAttribute("href")).toBe("/feed?subject=rails");
+    expect(links[4]!.getAttribute("href")).toBe("/feed?subject=rails&state=resolved");
+    cleanup();
+    renderWithI18n(<FeedFilters subjects={subjects} params={{ page: 1, limit: 15, type: "projects" }} />);
+    expect(states()).toBeNull();
   });
 });

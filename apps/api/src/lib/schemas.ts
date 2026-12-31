@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FeedType } from "@allaboard/types";
+import type { FeedState, FeedType } from "@allaboard/types";
 import {
   AVATAR_MAX_BASE64_LENGTH,
   AVATAR_MIME_TYPES,
@@ -60,9 +60,13 @@ export type FeedQueryParams = {
   offset: number;
   subjectSlug?: string;
   tag?: string;
+  /** Belongs to requests, as a subject and a tag. */
+  state?: FeedState;
   q?: string;
   includeWidgets: boolean;
 };
+
+const FEED_STATES: readonly FeedState[] = ["open", "unanswered", "urgent", "resolved"];
 
 export const updateUserMeBodySchema = z
   .object({
@@ -234,7 +238,8 @@ export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams 
     typeof value === "string" && value.trim() ? value.trim() : undefined;
   const subjectSlug = text(query.subject)?.toLowerCase();
   const tag = text(query.tag)?.toLowerCase();
-  const mixed = !subjectSlug && !tag && (query.type === "all" || query.type === "projects");
+  const state = FEED_STATES.find((one) => one === text(query.state)?.toLowerCase());
+  const mixed = !subjectSlug && !tag && !state && (query.type === "all" || query.type === "projects");
   const includeWidgets =
     includeRaw === "widgets" || includeRaw.split(",").includes("widgets");
 
@@ -245,6 +250,7 @@ export function parseFeedQuery(query: Record<string, unknown>): FeedQueryParams 
     type: mixed ? (query.type as FeedType) : "requests",
     subjectSlug,
     tag,
+    ...(state ? { state } : {}),
     q: text(query.q),
     includeWidgets,
   };

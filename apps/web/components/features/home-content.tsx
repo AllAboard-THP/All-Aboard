@@ -19,7 +19,7 @@ import { UnansweredWidget } from "@/components/features/unanswered-widget";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
 import { feedEntries } from "@/lib/feed-entries";
-import type { FeedPageParams } from "@/lib/feed-search-params";
+import { feedHref, listsRequestsOnly, type FeedPageParams } from "@/lib/feed-search-params";
 import { getPostCardLabels } from "@/lib/post-card-labels";
 
 type Props = {
@@ -39,13 +39,23 @@ export async function HomeContent({
   const tNav = await getTranslations("nav");
   const locale = (await getLocale()) as AppLocale;
   const entries = feed ? feedEntries(feed) : [];
-  // A subject and a tag leave requests only.
-  const listed = params.subject || params.tag ? "requests" : (params.type ?? "all");
+  const listed = listsRequestsOnly(params) ? "requests" : (params.type ?? "all");
   // The aside is for what the first screen of the list does not show.
   const firstRows = new Set(
     entries.slice(0, 4).map((entry) => (entry.kind === "request" ? entry.request.id : null)),
   );
-  const unanswered = (feed?.widgets?.unanswered ?? []).filter((item) => !firstRows.has(item.id));
+  // Nor for what the list already holds.
+  const unanswered =
+    params.state === "unanswered" ? []
+    : (feed?.widgets?.unanswered ?? []).filter((item) => !firstRows.has(item.id));
+  const { state } = params;
+  const empty =
+    params.q ? { title: t("emptySearchTitle") }
+    : state && (params.subject || params.tag) ? { title: t("emptyFiltersTitle") }
+    : state ? { title: t(`emptyState.${state}`) }
+    : listed === "projects" ?
+      { title: t("emptyProjectsTitle"), description: t("emptyProjectsDescription") }
+    : { title: t("emptyTitle"), description: t("emptyDescription") };
 
   const postCardLabels = await getPostCardLabels(locale);
 
@@ -76,19 +86,15 @@ export async function HomeContent({
           {!feedError && feed && entries.length === 0 ? (
             <EmptyState
               data-testid="feed-empty"
-              title={
-                params.q ? t("emptySearchTitle")
-                : listed === "projects" ? t("emptyProjectsTitle")
-                : t("emptyTitle")
-              }
-              description={
-                params.q ? undefined
-                : listed === "projects" ? t("emptyProjectsDescription")
-                : t("emptyDescription")
-              }
+              title={empty.title}
+              description={empty.description}
               action={
                 <Button variant="outline" asChild>
-                  {listed === "projects" ?
+                  {state ?
+                    <Link href={feedHref({ type: "requests", page: 1, limit: params.limit })}>
+                      {t("showAllRequests")}
+                    </Link>
+                  : listed === "projects" ?
                     <Link href="/projects/new">{t("addProjectCta")}</Link>
                   : <Link href="/help/new">{t("publishCta")}</Link>}
                 </Button>
