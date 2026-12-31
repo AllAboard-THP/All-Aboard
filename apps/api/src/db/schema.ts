@@ -70,7 +70,7 @@ export const users = pgTable("users", {
     .notNull()
     .default("only_me"),
   /**
-   * Whether other members find them by name (member-search.md). Null: never
+   * Whether other members find them, by name or skill (member-search.md). Null: never
    * asked, and not found.
    */
   searchable: boolean("searchable"),
