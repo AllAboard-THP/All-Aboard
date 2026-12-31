@@ -1,6 +1,6 @@
 # Help requests — finding them, the reply that helped, and notifications
 
-**Status:** product decisions, 2026-12-30 and 2026-12-31. **Built:** [the filters of the feed](#finding-a-request-to-answer), [the reply that helped](#the-reply-that-helped), and notifications (replies, and replies that helped).  
+**Status:** product decisions, 2026-12-30 and 2026-12-31. **Built:** [the filters of the feed](#finding-a-request-to-answer), [the requests for a member](#you-can-help-here), [the reply that helped](#the-reply-that-helped), and notifications (replies, and replies that helped).  
 **Builds on:** the web push of the chat ([messaging-essentials.md](messaging-essentials.md), section 3.3) and of missions ([missions.md](missions.md#slice-6--push-notifications-built)). Same browsers, same keys, nothing new to configure.
 
 The journey itself (publish, reply, resolve) is in [user-journeys.md](user-journeys.md). This page covers what the author says about the replies, and what tells people that something happened.
@@ -29,6 +29,35 @@ The feed shows every request to everyone, newest first. A helper wants the ones 
 - It combines with the subject, the tag and the search. The order does not change.
 - **The search reads the tags too**, as its field says ("Title, tag or content"). `%` and `_` are searched as they are written.
 - The "Unanswered" panel beside the feed leads to the whole list, and goes away once that list is shown.
+
+---
+
+## You can help here
+
+The filters still leave a helper to look for what they know. The app already has a good idea of it, so it suggests the open requests that match.
+
+**What it starts from.** Nothing to declare, and no new setting:
+
+- the skills with a **+1** that was not withdrawn;
+- the skills of **their projects**, and the ones they worked with as a co-contributor;
+- the skills they **follow for missions**;
+- the **subjects of a mentor**.
+
+**What matches.** A request carries free tags and a subject, not skills of the catalogue:
+
+- a tag that is the skill ("react", "Ruby on Rails"), or that holds one of its words ("rails", "sql-injection" for SQL);
+- a subject whose name shares a word with the skill ("Rails" for Ruby on Rails, "Git & GitHub" for Git), or a subject the mentor chose. A tag that names that subject counts too.
+
+**What is left out:** one's own requests, those already answered by the member, resolved, hidden or deleted ones, those older than 90 days, and those of someone blocked, either way.
+
+**The order:** requests without a reply first, then urgent ones, then the newest.
+
+- **"For you"** in the filters of the feed (`/feed?state=for_you`), for a member who is signed in: the whole list, with what it is based on. A subject, a tag or a search leaves it.
+- **"You can help here"** beside the feed: three at most, without what the first screen of the list already shows. No panel when nothing matches.
+- Each one says why: "Among your skills: React".
+- When nothing is known about someone, the page says where skills come from, and leads to missions and projects.
+- **In the request form**, the skills of the catalogue are one click away from the tags. They lead the request to the people who have them. Free tags stay possible.
+- It is private: nobody sees what is suggested to someone else. It is not a score, and no one is told that a request was suggested to them.
 
 ---
 
@@ -80,6 +109,8 @@ Browsers keep their version of `public/sw.js` for a while. The version before th
 
 ## Not in this lot
 
+- A notification when a new request matches someone's skills. To decide once the suggestions have been used: a push nobody asked for teaches people to turn them off.
+- A setting to add or hide a skill in the suggestions.
 - Telling the other people of the discussion, for example the helper when the author answers them.
 - Several replies that helped on one request.
 - E-mails. The app cannot send any.

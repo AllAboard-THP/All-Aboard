@@ -1,4 +1,4 @@
-import type { FeedResponse, Subject } from "@allaboard/types";
+import type { FeedResponse, HelpSuggestionsResponse, Subject } from "@allaboard/types";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import {
@@ -15,6 +15,8 @@ import { FeedFilters } from "@/components/features/feed-filters";
 import { FeedPagination } from "@/components/features/feed-pagination";
 import { FeedProjectCard } from "@/components/features/feed-project-card";
 import { PostCard } from "@/components/features/post-card";
+import { HelpSuggestionsList } from "@/components/features/help-suggestions-list";
+import { HelpSuggestionsPanel } from "@/components/features/help-suggestions-panel";
 import { UnansweredWidget } from "@/components/features/unanswered-widget";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
@@ -25,13 +27,23 @@ import { getPostCardLabels } from "@/lib/post-card-labels";
 type Props = {
   feed: FeedResponse | null;
   feedError: string | null;
+  /** For a member: the whole list with `for_you`, else a few for the panel. */
+  suggestions?: HelpSuggestionsResponse | null;
+  signedIn?: boolean;
   subjects: Subject[];
   params: FeedPageParams;
 };
 
+/** Beside the list: three at most, without what its first screen already shows. */
+function suggested(suggestions: HelpSuggestionsResponse | null, shown: ReadonlySet<string | null>) {
+  return (suggestions?.items ?? []).filter(({ request }) => !shown.has(request.id)).slice(0, 3);
+}
+
 export async function HomeContent({
   feed,
   feedError,
+  suggestions = null,
+  signedIn = false,
   subjects,
   params,
 }: Props) {
@@ -49,8 +61,11 @@ export async function HomeContent({
     params.state === "unanswered" ? []
     : (feed?.widgets?.unanswered ?? []).filter((item) => !firstRows.has(item.id));
   const { state } = params;
+  const forYou = state === "for_you";
+  const helpHere = forYou ? [] : suggested(suggestions, firstRows);
   const empty =
     params.q ? { title: t("emptySearchTitle") }
+    : state === "for_you" ? { title: "" }
     : state && (params.subject || params.tag) ? { title: t("emptyFiltersTitle") }
     : state ? { title: t(`emptyState.${state}`) }
     : listed === "projects" ?
@@ -72,7 +87,7 @@ export async function HomeContent({
         }
       />
 
-      <FeedFilters subjects={subjects} params={params} />
+      <FeedFilters subjects={subjects} params={params} signedIn={signedIn} />
 
       <PageColumns>
         <section aria-label={t("mixedAria")} className="min-w-0">
@@ -121,6 +136,15 @@ export async function HomeContent({
             </Rows>
           ) : null}
 
+          {!feedError && forYou ? (
+            <HelpSuggestionsList
+              suggestions={suggestions}
+              signedIn={signedIn}
+              params={params}
+              labels={postCardLabels}
+            />
+          ) : null}
+
           {!feedError && feed?.pagination ? (
             <FeedPagination
               params={params}
@@ -132,8 +156,16 @@ export async function HomeContent({
           ) : null}
         </section>
 
-        {!feedError && unanswered.length > 0 ? (
-          <UnansweredWidget items={unanswered} labels={postCardLabels} />
+        {!feedError && (helpHere.length > 0 || unanswered.length > 0) ? (
+          <aside aria-label={t("asideAria")} className="flex flex-col gap-6">
+            {helpHere.length > 0 ? (
+              <HelpSuggestionsPanel items={helpHere} labels={postCardLabels} />
+            ) : null}
+            <UnansweredWidget
+              items={unanswered.filter((item) => !helpHere.some(({ request }) => request.id === item.id))}
+              labels={postCardLabels}
+            />
+          </aside>
         ) : null}
       </PageColumns>
     </Page>

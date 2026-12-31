@@ -31,6 +31,8 @@ export type PostCardLabels = {
 type Props = {
   item: HelpRequest;
   labels: PostCardLabels;
+  /** One more line under the question, for example why it is suggested. */
+  note?: string;
   /** Shorter layout for sidebar widgets. */
   compact?: boolean;
   /** Like / bookmark controls (feed, detail, personal lists). */
@@ -46,6 +48,7 @@ type Props = {
 export function PostCard({
   item,
   labels,
+  note,
   compact = false,
   showSocialActions = false,
   socialLoginReturnPath,
@@ -133,6 +136,11 @@ export function PostCard({
         <Link href={`/requests/${item.id}`}>{typesetTitle(item.title)}</Link>
       </RowTitle>
       {bodyPreview ? <RowText>{bodyPreview}</RowText> : null}
+      {note ? (
+        <RowMeta className="mt-1.5 text-copy" data-testid="post-card-note">
+          {note}
+        </RowMeta>
+      ) : null}
     </Row>
   );
 }

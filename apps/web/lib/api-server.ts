@@ -25,6 +25,7 @@ import type {
   FeedResponse,
   HelpRequest,
   HelpRequestDetailResponse,
+  HelpSuggestionsResponse,
   MarkConversationReadResponse,
   MentorDashboardResponse,
   MentorFeedItem,
@@ -1760,6 +1761,18 @@ async function fetchTypedJson<T>(
     const message = e instanceof Error ? e.message : "Network error";
     return { ok: false, error: message };
   }
+}
+
+/** Open requests that match the member (`GET /me/help-suggestions`). */
+export function fetchHelpSuggestions(
+  accessToken: string,
+  { page, limit }: { page: number; limit: number },
+): Promise<FetchJsonResult<HelpSuggestionsResponse>> {
+  return fetchTypedJson<HelpSuggestionsResponse>(
+    `${getApiBaseUrl()}/me/help-suggestions?page=${page}&limit=${limit}`,
+    bearer(accessToken),
+    "Help suggestions",
+  );
 }
 
 /** Active skill catalogue (`GET /skills`). */

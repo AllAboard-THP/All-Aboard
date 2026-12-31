@@ -399,6 +399,7 @@
     "stateAria": "Filtrer les demandes par état",
     "state": {
       "all": "Toutes",
+      "for_you": "Pour vous",
       "open": "Ouvertes",
       "unanswered": "Sans réponse",
       "urgent": "Urgentes",
@@ -413,6 +414,22 @@
     },
     "showAllRequests": "Voir toutes les demandes",
     "unansweredAll": "Tout voir",
+    "asideAria": "Demandes à qui répondre",
+    "suggestions": {
+      "title": "Vous pouvez aider ici",
+      "description": "Des demandes proches de ce que vous savez faire.",
+      "all": "Tout voir",
+      "why": "Dans vos compétences : {topics}",
+      "basis": "D’après {topics}. Ces compétences viennent des +1 reçus, de vos projets, de celles que vous suivez pour les missions et de vos matières de mentor.",
+      "emptyTitle": "Aucune demande ne correspond à vos compétences pour l’instant",
+      "seeUnanswered": "Voir les demandes sans réponse",
+      "unknownTitle": "Vos compétences ne sont pas encore connues",
+      "unknownDescription": "Elles viennent des +1 reçus, de vos projets et de celles que vous suivez pour les missions. Rien à déclarer ici.",
+      "followSkills": "Suivre des compétences",
+      "addProject": "Ajouter un projet",
+      "signInTitle": "Connectez-vous pour voir les demandes proches de vos compétences",
+      "signIn": "Se connecter"
+    },
     "typeAria": "Choisir ce que montre le feed",
     "type": {
       "all": "Tout",
@@ -467,6 +484,7 @@
     "urgent": "Demande urgente",
     "educationLevelPlaceholder": "Ex. : BTS SIO",
     "suggestTags": "Suggérer des tags",
+    "skillTagsHint": "Une compétence du catalogue mène votre demande aux personnes qui la maîtrisent.",
     "duplicate": "Une demande porte déjà ce titre.",
     "viewExisting": "Voir la demande existante",
     "submit": "Publier",

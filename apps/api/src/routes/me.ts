@@ -1,5 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import type { MeBadgesResponse, MyHelpRequestsResponse } from "@allaboard/types";
+import type {
+  HelpSuggestionsResponse,
+  MeBadgesResponse,
+  MyHelpRequestsResponse,
+} from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import {
   getJwtUser,
@@ -10,6 +14,14 @@ import {
   fetchBookmarkedHelpRequests,
   fetchHelpRequestsForAuthor,
 } from "../lib/help-request-query.js";
+import {
+  fetchHelpSuggestions,
+  helperTopics,
+  loadHelper,
+  matchingTopics,
+} from "../lib/help-suggestions.js";
+import { rowToHelpRequest } from "../lib/mappers.js";
+import { loadRequestProjects } from "../lib/project-help.js";
 import { countUnseenAnswers, countWaitingApplications } from "../lib/project-spots.js";
 import {
   countMissionApplicationsToAnswer,
@@ -22,6 +34,8 @@ import { countConnectionAnswers, countConnectionRequests } from "../lib/connecti
 import { countInvitations } from "../lib/project-team.js";
 import { countUnreadMessagesForUser } from "../services/conversations.js";
 import { countMessageRequests } from "../services/message-requests.js";
+import { parseHelpSuggestionsQuery } from "../lib/schemas.js";
+import { authorProfileFor, loadAuthorProfiles } from "../services/user-profile.js";
 
 export function registerMeRoutes(
   app: FastifyInstance,
@@ -48,6 +62,46 @@ export function registerMeRoutes(
         authUser.id,
       );
       return { items };
+    },
+  );
+
+  app.get(
+    "/me/help-suggestions",
+    { preHandler: [app.authenticate] },
+    async (request, reply): Promise<HelpSuggestionsResponse | void> => {
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const jwtUser = getJwtUser(request);
+      const authUser = await resolveAuthenticatedUser(db, jwtUser.sub, jwtUser.role);
+      if (!authUser) {
+        return reply.code(401).send({ error: "unauthorized" });
+      }
+      const { page, limit, offset } = parseHelpSuggestionsQuery(
+        request.query as Record<string, unknown>,
+      );
+      const helper = await loadHelper(db, authUser.id);
+      const { rows, total } = await fetchHelpSuggestions(db, authUser.id, helper, {
+        limit,
+        offset,
+      });
+      const [authors, requestProjects] = await Promise.all([
+        loadAuthorProfiles(db, rows.map(({ helpRequest }) => helpRequest.authorId)),
+        loadRequestProjects(db, rows.map(({ helpRequest }) => helpRequest.projectId)),
+      ]);
+      return {
+        items: rows.map(({ helpRequest, subject }) => ({
+          request: rowToHelpRequest(
+            helpRequest,
+            subject,
+            authorProfileFor(authors, helpRequest.authorId),
+            requestProjects.get(helpRequest.projectId ?? ""),
+          ),
+          topics: matchingTopics(helpRequest, helper),
+        })),
+        pagination: { page, limit, total },
+        topics: helperTopics(helper),
+      };
     },
   );
 

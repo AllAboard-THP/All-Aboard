@@ -10,6 +10,8 @@ import { NativeCheck } from "@allaboard/ui/components/native-check";
 import { NativeSelect } from "@allaboard/ui/components/native-select";
 import { Textarea } from "@allaboard/ui/components/textarea";
 
+import { SkillTags } from "@/components/features/skill-tags";
+
 export type HelpRequestFormValues = {
   title: string;
   body: string;
@@ -164,6 +166,11 @@ export function HelpRequestFormFields({
             ) : null}
           </div>
         </div>
+
+        <SkillTags
+          tags={parseTagsRaw(values.tagsRaw)}
+          onChange={(tags) => onChange({ tagsRaw: tagsToRaw(tags) })}
+        />
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="grid gap-2">

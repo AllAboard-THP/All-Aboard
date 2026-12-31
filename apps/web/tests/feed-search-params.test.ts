@@ -126,4 +126,10 @@ describe("feedHref", () => {
     expect(parseFeedPageSearchParams({ state: "closed", type: "projects" })).toMatchObject({ type: "projects" });
     expect(parseFeedPageSearchParams({ state: ["open"] })).not.toHaveProperty("state");
   });
+
+  it("keeps nothing beside the suggestions", () => {
+    expect(
+      parseFeedPageSearchParams({ state: "for_you", subject: "rails", tag: "x", q: "y", type: "projects", page: "2" }),
+    ).toEqual({ state: "for_you", page: 2, limit: FEED_DEFAULT_LIMIT });
+  });
 });

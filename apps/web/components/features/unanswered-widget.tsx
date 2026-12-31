@@ -22,7 +22,7 @@ export async function UnansweredWidget({ items, labels }: Props) {
   }
 
   return (
-    <aside aria-label={t("unansweredAria")} data-testid="feed-unanswered-widget">
+    <div data-testid="feed-unanswered-widget">
       <Panel
         className="[--gutter:1.25rem]"
         title={t("unansweredTitle")}
@@ -44,6 +44,6 @@ export async function UnansweredWidget({ items, labels }: Props) {
           ))}
         </Rows>
       </Panel>
-    </aside>
+    </div>
   );
 }

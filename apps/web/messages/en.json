@@ -399,6 +399,7 @@
     "stateAria": "Filter requests by state",
     "state": {
       "all": "All",
+      "for_you": "For you",
       "open": "Open",
       "unanswered": "Unanswered",
       "urgent": "Urgent",
@@ -413,6 +414,22 @@
     },
     "showAllRequests": "See all requests",
     "unansweredAll": "See all",
+    "asideAria": "Requests to answer",
+    "suggestions": {
+      "title": "You can help here",
+      "description": "Requests close to what you know.",
+      "all": "See all",
+      "why": "Among your skills: {topics}",
+      "basis": "Based on {topics}. These skills come from the +1s you received, your projects, the ones you follow for missions, and your subjects as a mentor.",
+      "emptyTitle": "No request matches your skills for now",
+      "seeUnanswered": "See unanswered requests",
+      "unknownTitle": "Your skills are not known yet",
+      "unknownDescription": "They come from the +1s you receive, your projects, and the ones you follow for missions. There is nothing to declare here.",
+      "followSkills": "Follow skills",
+      "addProject": "Add a project",
+      "signInTitle": "Sign in to see the requests close to your skills",
+      "signIn": "Sign in"
+    },
     "typeAria": "Choose what the feed shows",
     "type": {
       "all": "All",
@@ -467,6 +484,7 @@
     "urgent": "Urgent request",
     "educationLevelPlaceholder": "E.g. bootcamp",
     "suggestTags": "Suggest tags",
+    "skillTagsHint": "A skill of the catalogue leads your request to the people who have it.",
     "duplicate": "A request already has this title.",
     "viewExisting": "View existing request",
     "submit": "Publish",
