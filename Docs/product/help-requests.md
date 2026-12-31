@@ -1,6 +1,6 @@
-# Help requests — the reply that helped, and notifications
+# Help requests — finding them, the reply that helped, and notifications
 
-**Status:** product decisions, 2026-12-30 and 2026-12-31. **Built:** [the reply that helped](#the-reply-that-helped), and notifications (replies, and replies that helped).  
+**Status:** product decisions, 2026-12-30 and 2026-12-31. **Built:** [the filters of the feed](#finding-a-request-to-answer), [the reply that helped](#the-reply-that-helped), and notifications (replies, and replies that helped).  
 **Builds on:** the web push of the chat ([messaging-essentials.md](messaging-essentials.md), section 3.3) and of missions ([missions.md](missions.md#slice-6--push-notifications-built)). Same browsers, same keys, nothing new to configure.
 
 The journey itself (publish, reply, resolve) is in [user-journeys.md](user-journeys.md). This page covers what the author says about the replies, and what tells people that something happened.
@@ -10,6 +10,25 @@ The journey itself (publish, reply, resolve) is in [user-journeys.md](user-journ
 ## Why
 
 Someone who asks a question does not know that it was answered, unless they open the app and look. The sooner they come back, the sooner they say whether it helped, and the sooner the helper can get a +1.
+
+---
+
+## Finding a request to answer
+
+The feed shows every request to everyone, newest first. A helper wants the ones that wait for them; someone with a problem wants the ones that were solved.
+
+| Filter | Address | Keeps |
+| --- | --- | --- |
+| All | `/feed`, `/feed?type=requests` | Everything |
+| Open | `/feed?state=open` | Requests that are not resolved |
+| Unanswered | `/feed?state=unanswered` | Open, without any reply |
+| Urgent | `/feed?state=urgent` | Open and marked urgent. A solved request is no longer urgent |
+| Resolved | `/feed?state=resolved` | Solved, often with [the reply that helped](#the-reply-that-helped) |
+
+- A second row under "All / Requests / Projects". A state belongs to requests, like a subject or a tag: choosing one leaves the projects out, and the row goes away for "Projects".
+- It combines with the subject, the tag and the search. The order does not change.
+- **The search reads the tags too**, as its field says ("Title, tag or content"). `%` and `_` are searched as they are written.
+- The "Unanswered" panel beside the feed leads to the whole list, and goes away once that list is shown.
 
 ---
 

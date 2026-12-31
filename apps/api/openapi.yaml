@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.58.0
+  version: 0.59.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -91,7 +91,7 @@ paths:
             type: string
             enum: [all, requests, projects]
             default: requests
-          description: "Ce que liste le fil. Avec `subject` ou `tag`, toujours les demandes seules"
+          description: "Ce que liste le fil. Avec `subject`, `tag` ou `state`, toujours les demandes seules"
         - name: subject
           in: query
           schema:
@@ -102,11 +102,19 @@ paths:
           schema:
             type: string
           description: Filtre tag (normalisé lowercase)
+        - name: state
+          in: query
+          schema:
+            type: string
+            enum: [open, unanswered, urgent, resolved]
+          description: >
+            État des demandes. `unanswered` et `urgent` ne gardent que les demandes ouvertes.
+            Avec `state`, toujours les demandes seules. Une autre valeur est ignorée.
         - name: q
           in: query
           schema:
             type: string
-          description: Recherche titre/corps (ILIKE). Pour les projets, titre et résumé
+          description: Recherche titre, corps et tags. Pour les projets, titre et résumé
         - name: page
           in: query
           schema:

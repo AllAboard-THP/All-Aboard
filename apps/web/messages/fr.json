@@ -396,6 +396,23 @@
     "unansweredDescription": "Demandes ouvertes qui attendent une première réponse.",
     "subject": "Matière",
     "mixedAria": "Demandes d’aide et projets",
+    "stateAria": "Filtrer les demandes par état",
+    "state": {
+      "all": "Toutes",
+      "open": "Ouvertes",
+      "unanswered": "Sans réponse",
+      "urgent": "Urgentes",
+      "resolved": "Résolues"
+    },
+    "emptyFiltersTitle": "Aucune demande ne correspond à ces filtres",
+    "emptyState": {
+      "open": "Aucune demande ouverte",
+      "unanswered": "Toutes les demandes ouvertes ont une réponse",
+      "urgent": "Aucune demande urgente",
+      "resolved": "Aucune demande résolue pour l’instant"
+    },
+    "showAllRequests": "Voir toutes les demandes",
+    "unansweredAll": "Tout voir",
     "typeAria": "Choisir ce que montre le feed",
     "type": {
       "all": "Tout",

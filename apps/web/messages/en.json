@@ -396,6 +396,23 @@
     "unansweredDescription": "Open requests waiting for a first reply.",
     "subject": "Subject",
     "mixedAria": "Help requests and projects",
+    "stateAria": "Filter requests by state",
+    "state": {
+      "all": "All",
+      "open": "Open",
+      "unanswered": "Unanswered",
+      "urgent": "Urgent",
+      "resolved": "Resolved"
+    },
+    "emptyFiltersTitle": "No request matches these filters",
+    "emptyState": {
+      "open": "No open request",
+      "unanswered": "Every open request has a reply",
+      "urgent": "No urgent request",
+      "resolved": "No resolved request yet"
+    },
+    "showAllRequests": "See all requests",
+    "unansweredAll": "See all",
     "typeAria": "Choose what the feed shows",
     "type": {
       "all": "All",

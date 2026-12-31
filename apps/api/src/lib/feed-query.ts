@@ -10,6 +10,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import type { FeedState } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import { helpRequests, subjects } from "../db/schema.js";
 import type { FeedQueryParams } from "./schemas.js";
@@ -26,8 +27,23 @@ export const openRequests = and(
   eq(helpRequests.status, "open"),
 )!;
 
+/** What each filter of the feed keeps. A solved request is no longer urgent. */
+const FEED_STATE_CONDITIONS: Record<FeedState, SQL> = {
+  open: openRequests,
+  unanswered: and(openRequests, eq(helpRequests.responsesCount, 0))!,
+  urgent: and(openRequests, eq(helpRequests.urgent, true))!,
+  resolved: eq(helpRequests.status, "resolved"),
+};
+
+/** The text as it is written: `%`, `_` and `\\` find themselves. */
+export function contains(text: string): string {
+  return `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
 export function buildFeedConditions(params: FeedQueryParams): SQL | undefined {
   const conditions: SQL[] = [feedPublicVisibility];
+
+  if (params.state) conditions.push(FEED_STATE_CONDITIONS[params.state]);
 
   if (params.tag) {
     conditions.push(
@@ -39,11 +55,14 @@ export function buildFeedConditions(params: FeedQueryParams): SQL | undefined {
   }
 
   if (params.q) {
-    const pattern = `%${params.q}%`;
+    const pattern = contains(params.q);
+    // A tag is often searched as it is shown: "#react".
+    const tagPattern = contains(params.q.replace(/^#/, ""));
     conditions.push(
       or(
         ilike(helpRequests.title, pattern),
         ilike(helpRequests.body, pattern),
+        sql`EXISTS (SELECT 1 FROM unnest(${helpRequests.tags}) AS t WHERE t ILIKE ${tagPattern})`,
       )!,
     );
   }
@@ -112,12 +131,7 @@ export async function fetchUnansweredRows(db: AppDatabase, limit = 5) {
     })
     .from(helpRequests)
     .leftJoin(subjects, eq(helpRequests.subjectId, subjects.id))
-    .where(
-      and(
-        openRequests,
-        eq(helpRequests.responsesCount, 0),
-      ),
-    )
+    .where(FEED_STATE_CONDITIONS.unanswered)
     .orderBy(desc(helpRequests.createdAt))
     .limit(limit);
 }

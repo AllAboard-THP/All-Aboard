@@ -11,7 +11,9 @@ import { SearchField } from "@allaboard/ui/components/search-field";
 import { FilterMenu } from "@/components/features/filter-menu";
 import { Link, useRouter } from "@/i18n/navigation";
 import {
+  FEED_STATES,
   feedHref,
+  listsRequestsOnly,
   type FeedPageParams,
 } from "@/lib/feed-search-params";
 
@@ -55,13 +57,13 @@ export function FeedFilters({ subjects, params }: Props) {
     });
   }
 
-  const hasActiveFilters = Boolean(params.subject || params.tag || params.q);
+  const requestsOnly = listsRequestsOnly(params);
+  const hasActiveFilters = requestsOnly || Boolean(params.q);
   // A subject and a tag belong to requests: "All" would list the same, and
   // "Projects" lets go of them.
-  const requestsOnly = Boolean(params.subject || params.tag);
   const current = requestsOnly ? "requests" : (params.type ?? "all");
   const types = (["all", "requests", "projects"] as const).filter(
-    (type) => type !== "all" || !requestsOnly,
+    (type) => type !== "all" || !(params.subject || params.tag),
   );
   const typeHref = (type: (typeof types)[number]) =>
     type === "requests" && requestsOnly ? feedHref({ ...params, page: 1 })
@@ -70,8 +72,25 @@ export function FeedFilters({ subjects, params }: Props) {
         page: 1,
         subject: undefined,
         tag: undefined,
+        state: undefined,
         type: type === "all" ? undefined : type,
       });
+  // Leaving a state stays among the requests.
+  const states = [
+    {
+      key: "all" as const,
+      href: feedHref({
+        ...params,
+        page: 1,
+        state: undefined,
+        type: params.state && !(params.subject || params.tag) ? "requests" : params.type,
+      }),
+    },
+    ...FEED_STATES.map((state) => ({
+      key: state,
+      href: feedHref({ ...params, page: 1, type: undefined, state }),
+    })),
+  ];
   const subjectOptions = [
     {
       key: "all",
@@ -132,6 +151,22 @@ export function FeedFilters({ subjects, params }: Props) {
           </Button>
         ))}
       </ChoiceRow>
+
+      {current === "projects" ? null : (
+        <ChoiceRow as="nav" aria-label={t("stateAria")} className="gap-x-5">
+          {states.map(({ key, href }) => (
+            <Button key={key} size="sm" variant="choiceText" asChild>
+              <Link
+                href={href}
+                aria-current={key === (params.state ?? "all") ? "page" : undefined}
+                data-testid={`feed-state-${key}`}
+              >
+                {t(`state.${key}`)}
+              </Link>
+            </Button>
+          ))}
+        </ChoiceRow>
+      )}
 
       {params.tag ? (
         <p className="m-0 text-sm text-muted-foreground">
