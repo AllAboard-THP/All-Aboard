@@ -67,6 +67,8 @@ type FieldsProps = {
   onSuggestTags?: () => void;
   suggestTagsError?: string | null;
   titlePlaceholder?: string;
+  /** Under the title: what it brings up while it is typed. */
+  afterTitle?: React.ReactNode;
 };
 
 export function HelpRequestFormFields({
@@ -78,6 +80,7 @@ export function HelpRequestFormFields({
   onSuggestTags,
   suggestTagsError,
   titlePlaceholder,
+  afterTitle,
 }: FieldsProps) {
   const t = useTranslations("helpForm");
   const tCommon = useTranslations("common");
@@ -96,6 +99,7 @@ export function HelpRequestFormFields({
           onChange={(e) => onChange({ title: e.target.value })}
           placeholder={titlePlaceholder}
         />
+        {afterTitle}
       </div>
 
       <div className="grid gap-2">

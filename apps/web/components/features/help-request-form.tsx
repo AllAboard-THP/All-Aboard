@@ -17,6 +17,7 @@ import {
   tagsToRaw,
   type HelpRequestFormValues,
 } from "@/components/features/help-request-form-fields";
+import { SimilarRequests } from "@/components/features/similar-requests";
 import {
   buildRubberduckRedirectUrl,
   fetchRubberduckRedirectUrl,
@@ -205,7 +206,7 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
   const loginHref = `/login?returnTo=${encodeURIComponent(returnTo)}`;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {!authQuery.data && !authQuery.isPending ? (
         <Alert data-testid="help-form-login-required">
           <AlertTitle>{t("loginRequiredTitle")}</AlertTitle>
@@ -250,6 +251,7 @@ export function HelpRequestForm({ project, returnTo = "/help/new" }: Props = {})
         onSuggestTags={() => suggestTagsMutation.mutate()}
         suggestTagsError={suggestTagsError}
         titlePlaceholder={linkedProject ? t("projectTitlePlaceholder") : t("titlePlaceholder")}
+        afterTitle={<SimilarRequests title={values.title} />}
       />
       {errorMessage ? (
         <p className="m-0 text-sm text-destructive">{errorMessage}</p>

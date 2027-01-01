@@ -4,6 +4,7 @@ import type {
   CreateHelpRequestResponse,
   CreateResponseResponse,
   HelpRequestDetailResponse,
+  SimilarHelpRequestsResponse,
   UpdateHelpRequestResponse,
   UpdateResponseResponse,
 } from "@allaboard/types";
@@ -31,6 +32,7 @@ import {
 } from "../services/profanity.js";
 import { notifyReply } from "../services/help-request-push.js";
 import { loadHelpRequestRow } from "../lib/help-request-query.js";
+import { findSimilarRequests, SIMILAR_TITLE_MAX } from "../lib/similar-requests.js";
 import { rowToHelpRequest, rowToResponse } from "../lib/mappers.js";
 import { loadRequestProjects } from "../lib/project-help.js";
 import { isProjectContributor } from "../lib/project-team.js";
@@ -91,6 +93,21 @@ export function registerHelpRequestRoutes(
   evaluateRouting: EvaluateRoutingFn,
   evaluateModeration: EvaluateModerationFn,
 ) {
+  // Public, as the requests themselves: the form can be filled in before signing in.
+  app.get(
+    "/help-requests/similar",
+    async (request, reply): Promise<SimilarHelpRequestsResponse | void> => {
+      if (!db) {
+        return reply.code(503).send({ error: "database_unavailable" });
+      }
+      const { title } = request.query as { title?: unknown };
+      if (typeof title !== "string" || title.length > SIMILAR_TITLE_MAX) {
+        return reply.code(400).send({ error: "invalid_query" });
+      }
+      return { items: await findSimilarRequests(db, title) };
+    },
+  );
+
   app.get(
     "/help-requests/:id",
     async (request, reply): Promise<HelpRequestDetailResponse | void> => {

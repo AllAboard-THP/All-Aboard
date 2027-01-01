@@ -37,6 +37,7 @@ beforeEach(() => {
           : new Response(null, { status: 401 });
       }
       if (url === "/api/subjects") return Response.json({ items: [] });
+      if (url.startsWith("/api/help-requests/similar")) return Response.json({ items: [] });
       if (url === "/api/rubberduck/redirect") return Response.json({ url: rubberduckUrl });
       posted.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       if (duplicateOf) {

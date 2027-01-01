@@ -173,6 +173,12 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **200**: toggle — `ToggleLikeResponse` / `ToggleBookmarkResponse` (`liked`/`bookmarked`, counters).
 - See [phase2](../tasks/api-rails-parity-phase2/README.md).
 
+### `GET /help-requests/similar?title=`
+
+- Public. **200**: `SimilarHelpRequestsResponse` — `{ items: { id, title, status, responsesCount, createdAt, helpful? }[] }`, three at most, solutions first. `helpful` is the reply that helped: `{ excerpt, hasCode, authorName? }`, left out when moderation holds it. **400** `invalid_query` without a title, or above 500 characters.
+- The form of a new request calls it while the title is typed. Empty is the usual answer. Rules: [help-requests.md](../product/help-requests.md#already-asked). OpenAPI 0.62.0.
+- It reads `help_requests.similar_vector`, a column that Postgres fills by itself (migration `0062`).
+
 ### `GET /me/help-suggestions`
 
 - **Auth:** JWT. `page`, `limit` (15 by default, 50 at most).
@@ -477,6 +483,7 @@ The browser calls **Web**; Route Handlers proxy to `API_URL` (server-side).
 |-----------|--------------|--------|
 | `GET /api/feed` | `GET /feed` | **502** when upstream or JSON is invalid |
 | `GET /api/help-requests/:id` | `GET /help-requests/:id` | **404** propagates; **502** when upstream is invalid |
+| `GET /api/help-requests/similar` | `GET /help-requests/similar` | The title is passed on. The form shows nothing on an error |
 | `GET /api/mentor/feed` | `GET /mentor/feed` | **502** when upstream or JSON is invalid |
 | `GET /api/auth/me` | `GET /auth/me` | **401** `{ "error": "missing_token" }` when cookie is missing |
 | `POST /api/auth/login` | `POST /auth/login` | Forwards upstream `Set-Cookie` |

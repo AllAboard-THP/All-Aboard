@@ -496,7 +496,15 @@
     "forProject": "Pour ton projet : <strong>{title}</strong>",
     "removeProject": "Retirer",
     "projectTitlePlaceholder": "Ex. : Relecture de ma page de connexion",
-    "titlePlaceholder": "Ex. : Mon filtre renvoie une erreur au premier affichage"
+    "titlePlaceholder": "Ex. : Mon filtre renvoie une erreur au premier affichage",
+    "similar": {
+      "title": "{count, plural, one {Une demande proche a déjà été posée} other {# demandes proches ont déjà été posées}}",
+      "hint": "La réponse s’y trouve peut-être. Sinon, publiez la vôtre.",
+      "helpedBy": "La réponse de {name} a aidé",
+      "helped": "Une réponse a aidé",
+      "withCode": "Avec du code",
+      "newTab": "(nouvel onglet)"
+    }
   },
   "helpRequest": {
     "eyebrow": "Demande d’aide",
