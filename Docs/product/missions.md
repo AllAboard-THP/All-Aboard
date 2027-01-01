@@ -9,7 +9,7 @@ This page is the product source of truth for missions. It turns the "Experience 
 
 ## Why
 
-Skill certifications say "they know this tool". Missions add "they did this work". A mentor posts a mission, picks applicants, and validates the work at the end. Each validated participant gets an **experience** certification on their profile.
+Skill certifications say "they know this tool". Missions add "they did this work". A mentor (or an admin) posts a mission, picks applicants, and validates the work at the end. Each validated participant gets an **experience** certification on their profile.
 
 With both types, the profile reads like a CV: skills and professional experience. Each line is attested by a named peer and published on Intuition, so the CV is public and hard to falsify quietly.
 
@@ -25,7 +25,7 @@ With both types, the profile reads like a CV: skills and professional experience
 | 4 | What goes on-chain? | **Only the mission's URL**, no title in clear (revised 2026-11-24, first answer was "with the title") |
 | 5 | Pay for freelance missions | **Free-text, informative field.** No payment in the app |
 | 6 | Moderation of title and description | **Yes**, same pipeline as other user content (denylist + Claude moderation) |
-| — | Who can post a mission? | **Mentor accounts only**, for now |
+| — | Who can post a mission? | **Mentor and admin accounts**, for now (revised 2027-01-01, first answer was "mentor accounts only"). Everyone else reads why on `/missions` and `/dashboard/missions` |
 | — | Who can apply? | **Any signed-in user**, except the mission's author |
 | 7 | Cancelled mission | Accepted participants **with a deliverable link** can still be validated |
 | 8 | Deliverable link required to validate? | **No, optional.** Shown on the profile when present |
@@ -65,7 +65,7 @@ The list of types is an enum, so a new one means a migration. The page and the f
 | Column | Notes |
 | --- | --- |
 | `id` | uuid |
-| `author_id` | Must be a mentor when the mission is created |
+| `author_id` | Must be a mentor or an admin when the mission is created |
 | `kind` | `personal_project` \| `freelance` \| `hackathon` |
 | `title`, `description` | Moderated. Off-chain, editable at any time |
 | `github_repo_url` | Nullable. `https://github.com/<owner>/<repo>` only, checked by format |
@@ -151,7 +151,7 @@ First slice: a repository URL on the mission and a deliverable URL on each appli
 
 - Payment, escrow or invoicing. The pay field is text.
 - Teams inside a hackathon. Participants are individuals.
-- Posting missions without the mentor role.
+- Posting missions without the mentor or admin role.
 - Withdrawing an experience certification on-chain. Revocation stays in Postgres, as for skills (ADR 0009 §5).
 - GitHub API checks.
 
@@ -388,7 +388,7 @@ One PR each, in this order. Each one is useful alone.
 - Organisation accounts, response time and rate, a reason with a refusal (next lot).
 - A validation that names skills, inviting members, a list of past participants, copying a mission (later lot).
 - Hackathon teams, jury and gallery.
-- Reporting a mission. Only mentors post, and an admin gives that role. To build before organisations can post.
+- Reporting a mission. Only mentors and admins post, and an admin gives both roles. To build before organisations can post.
 - A deadline for applications apart from the end date.
 - Pay as a structured field. Free text stays (decision 5).
 - Sorting or suggesting applicants.

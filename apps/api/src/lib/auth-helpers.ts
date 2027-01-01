@@ -105,3 +105,8 @@ export function getJwtUser(request: { user: unknown }): JwtUser {
 export function isAdminRole(role: UserRole): boolean {
   return role === "admin";
 }
+
+/** Who posts missions (Docs/product/missions.md). The web has the same rule in `lib/mission-roles.ts`. */
+export function canPostMissions(role: UserRole): boolean {
+  return role === "mentor" || role === "admin";
+}

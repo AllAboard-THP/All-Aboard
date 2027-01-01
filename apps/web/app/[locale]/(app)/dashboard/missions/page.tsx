@@ -9,6 +9,7 @@ import {
   fetchMyMissionInvitations,
   fetchMyMissions,
 } from "@/lib/api-server";
+import { canPostMissions } from "@/lib/mission-roles";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export default async function DashboardMissionsPage() {
       answers={authored.ok ? authored.data.answers : undefined}
       applications={applications.ok ? applications.data.items : null}
       invitations={invitations.ok ? invitations.data.items : []}
-      canPost={me.ok && me.data.role === "mentor"}
+      canPost={me.ok ? canPostMissions(me.data.role) : null}
     />
   );
 }

@@ -86,7 +86,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
     let skillId: string;
     const run = randomUUID().slice(0, 8);
 
-    async function createUser(name: string, role: "student" | "mentor" = "student") {
+    async function createUser(name: string, role: "student" | "mentor" | "admin" = "student") {
       const email = `mission-${name}-${run}@test.local`;
       await seedUsers(db, [
         { email, role, password: seedPassword, fullName: `${name} ${run}` },
@@ -175,7 +175,7 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       await pool.end();
     });
 
-    it("only mentors post missions, and the list filters by type and skill", async () => {
+    it("only mentors and admins post missions, and the list filters by type and skill", async () => {
       const mentor = await createUser("mentor", "mentor");
       const student = await createUser("student");
 
@@ -207,6 +207,16 @@ describe.skipIf(!process.env.DATABASE_URL || !seedPassword)(
       ).not.toContain(mission.id);
 
       expect((await call(null, "GET", "/missions")).statusCode).toBe(401);
+    });
+
+    it("lets an admin post a mission and answer its applicants", async () => {
+      const admin = await createUser("admin", "admin");
+      const student = await createUser("applicant");
+      const mission = await createMission(admin);
+      expect(mission.author.id).toBe(admin.id);
+      const application = await apply(student, mission.id);
+      const decided = await decide(admin, mission.id, application.id, "accepted");
+      expect(decided.statusCode).toBe(200);
     });
 
     it("rejects a bad GitHub URL and flagged content", async () => {

@@ -345,8 +345,10 @@ describe.skipIf(!process.env.DATABASE_URL)("missions: alerts by skill (database)
       expect(await world.ok(reach(author, []))).toEqual({});
     });
 
-    it("is for mentors, and for real skills", async () => {
+    it("is for mentors and admins, and for real skills", async () => {
       await world.refused(reach(alice, [react.id]), 403, "mentor_only");
+      const admin = await world.user("admin", "admin");
+      expect(await world.ok(reach(admin, [react.id]))).toEqual({});
       await world.refused(reach(author, ["react"]), 400, "invalid_query");
       await world.refused(
         reach(author, Array.from({ length: 11 }, () => randomUUID())),

@@ -23,7 +23,8 @@ type Props = {
   items: Mission[];
   error: string | null;
   params: MissionsPageParams;
-  canPost: boolean;
+  /** Null when the role could not be loaded: no button, and no reason given. */
+  canPost: boolean | null;
   skills: Skill[];
   /** What waits for the viewer on their board. */
   waiting: number;
@@ -75,7 +76,17 @@ export async function MissionsListContent({
       <NewMissions ids={items.filter((item) => item.isNew).map((item) => item.id)} count={newCount}>
         <PageHeader
           title={t("title")}
-          description={t("description")}
+          description={
+            <>
+              {t("description")}
+              {canPost === false ?
+                <>
+                  {" "}
+                  <span data-testid="missions-who-can-post">{t("whoCanPost")}</span>
+                </>
+              : null}
+            </>
+          }
           actions={
             <>
               <Button variant="outline" asChild>
