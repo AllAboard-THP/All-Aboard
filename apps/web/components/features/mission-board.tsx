@@ -666,7 +666,8 @@ type Props = {
   applications: MyMissionApplicationsResponse["items"] | null;
   /** The ones the viewer can still accept (slice 11). */
   invitations?: MyMissionInvitationsResponse["items"];
-  canPost: boolean;
+  /** Null when the role could not be loaded: no button, and no reason given. */
+  canPost: boolean | null;
 };
 
 /**
@@ -702,6 +703,11 @@ export function MissionBoard({
           // Not among the actions: a third one breaks the title in two.
           <>
             {t("description")}{" "}
+            {canPost === false ?
+              <>
+                <span data-testid="missions-who-can-post">{tMissions("whoCanPost")}</span>{" "}
+              </>
+            : null}
             <span className="inline-flex align-middle">
               <PushToggle />
             </span>
@@ -767,7 +773,7 @@ export function MissionBoard({
                 key={entry.mission.id}
                 mission={entry.mission}
                 applications={entry.applications}
-                canPost={canPost}
+                canPost={canPost === true}
               />
             ))
           }

@@ -1,6 +1,6 @@
 # Help requests — finding them, the reply that helped, and notifications
 
-**Status:** product decisions, 2026-12-30 and 2026-12-31. **Built:** [the filters of the feed](#finding-a-request-to-answer), [the requests for a member](#you-can-help-here), [the reply that helped](#the-reply-that-helped), and notifications (replies, and replies that helped).  
+**Status:** product decisions, 2026-12-30 to 2027-01-01. **Built:** [the filters of the feed](#finding-a-request-to-answer), [the requests for a member](#you-can-help-here), [the requests already asked](#already-asked), [the reply that helped](#the-reply-that-helped), and notifications (replies, and replies that helped).  
 **Builds on:** the web push of the chat ([messaging-essentials.md](messaging-essentials.md), section 3.3) and of missions ([missions.md](missions.md#slice-6--push-notifications-built)). Same browsers, same keys, nothing new to configure.
 
 The journey itself (publish, reply, resolve) is in [user-journeys.md](user-journeys.md). This page covers what the author says about the replies, and what tells people that something happened.
@@ -58,6 +58,40 @@ The filters still leave a helper to look for what they know. The app already has
 - When nothing is known about someone, the page says where skills come from, and leads to missions and projects.
 - **In the request form**, the skills of the catalogue are one click away from the tags. They lead the request to the people who have them. Free tags stay possible.
 - It is private: nobody sees what is suggested to someone else. It is not a score, and no one is told that a request was suggested to them.
+
+---
+
+## Already asked
+
+A solved request only helps the people who find it. Someone with a problem goes straight to the form, and waits for an answer that is already there.
+
+**While the title is being typed**, the form shows under it the requests that look like it: three at most, as soon as the typing pauses.
+
+- **Solutions first**: those with [a reply that helped](#the-reply-that-helped), then the other solved ones, then the closest.
+- Each one gives its state and, when a reply helped, its first lines and who wrote it. That is often enough to know whether to open it.
+- It opens in a **new tab**: what is already written in the form stays.
+- **It informs, and never stands in the way.** No question, no box to tick, nothing to close. Two problems that look alike may not have the same answer, and a beginner should not have to prove that theirs is new. Nothing waits for the list, and it shows nothing when it fails.
+- Only the exact same title is still refused, as before, with a link to the request that has it.
+- It works before signing in, as the requests are public. The app does not store what is typed.
+
+**What "look like it" means.** The title is compared with the words of the other requests, without accents and whatever their ending ("requêtes" finds "requête"):
+
+- a word counts in full in a title, a little less as a tag, and less again in the description. Words that any question can hold do not count ("problème", "marche pas", "comment");
+- a request shows when it shares at least two words, for nearly half of the title. One is not enough: "react" alone would bring up half of the site;
+- **one of these words names a subject**: a skill, a school subject, a tag that any request carries, or a word that the request has in its title and again in its description. "WordPress shows a blank page" and "React shows a blank page" share a sentence, not a problem.
+
+Measured on the demo requests, 2027-01-01:
+
+| What was typed | Result |
+| --- | --- |
+| 25 titles written another way | 25 find theirs, first |
+| The same, when that request has no tag | 21 find theirs |
+| 23 titles about something else | None finds anything |
+| 47 sentences typed again about another subject | 4 bring up a request that has nothing to do with it |
+
+It compares words and not meanings: "my page is slow" does not find "performance problem". A tag helps a request to be found here too. Hidden and deleted requests never show, and neither does a reply held by moderation.
+
+It is in the form for a new request only, not when editing one.
 
 ---
 

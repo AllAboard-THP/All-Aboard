@@ -5,6 +5,7 @@ import { redirect } from "@/i18n/navigation";
 import { getLocale } from "next-intl/server";
 import { fetchAuthMe, fetchMissionAlerts, fetchMissions, fetchSkills } from "@/lib/api-server";
 import { fetchSidebarBadgeCounts } from "@/lib/fetch-sidebar-badges";
+import { canPostMissions } from "@/lib/mission-roles";
 import {
   buildMissionsQuery,
   parseMissionsSearchParams,
@@ -41,7 +42,7 @@ export default async function MissionsPage({ searchParams }: Props) {
       waiting={badges.missionCount - badges.missionAlertCount}
       alerts={alerts.ok ? alerts.data.items.map((skill) => skill.id) : null}
       newCount={badges.missionAlertCount}
-      canPost={me.ok && me.data.role === "mentor"}
+      canPost={me.ok ? canPostMissions(me.data.role) : null}
     />
   );
 }

@@ -4,14 +4,15 @@ import { getLocale } from "next-intl/server";
 import { MissionFormPage } from "@/components/features/mission-form-page";
 import { redirect } from "@/i18n/navigation";
 import { fetchAuthMe, fetchMission, fetchSkills } from "@/lib/api-server";
+import { canPostMissions } from "@/lib/mission-roles";
 
 export const dynamic = "force-dynamic";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * Mentors only: anyone else goes back to the list. `?from=<id>` fills the form
- * with one of their own missions (missions.md, slice 11).
+ * Mentors and admins only: anyone else goes back to the list, which says why.
+ * `?from=<id>` fills the form with one of their own missions (missions.md, slice 11).
  */
 export default async function NewMissionPage({ searchParams }: Props) {
   const { from } = await searchParams;
@@ -25,7 +26,7 @@ export default async function NewMissionPage({ searchParams }: Props) {
     fetchSkills(),
     typeof from === "string" ? fetchMission(from, token!) : null,
   ]);
-  if (!me.ok || me.data.role !== "mentor") {
+  if (!me.ok || !canPostMissions(me.data.role)) {
     redirect({ href: "/missions", locale });
   }
   const mission = source?.ok ? source.data.item : null;

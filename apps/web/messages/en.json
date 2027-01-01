@@ -124,7 +124,7 @@
     "applicationNotAccepted": "The application must be accepted first.",
     "applicationNotFound": "Application not found.",
     "applicationWithdrawn": "This application was withdrawn.",
-    "mentorOnly": "Only mentors can post a mission.",
+    "mentorOnly": "Only mentors and admins can post a mission.",
     "missionCancelled": "Cancelled mission: only delivered work (with a link) can be validated.",
     "missionCityRequired": "Say in which city the mission takes place.",
     "missionDeadlineAfterEnd": "The application deadline cannot be later than the end of the mission.",
@@ -496,7 +496,15 @@
     "forProject": "For your project: <strong>{title}</strong>",
     "removeProject": "Remove",
     "projectTitlePlaceholder": "E.g. Review of my login page",
-    "titlePlaceholder": "E.g. My filter throws an error on first render"
+    "titlePlaceholder": "E.g. My filter throws an error on first render",
+    "similar": {
+      "title": "{count, plural, one {A similar request was already asked} other {# similar requests were already asked}}",
+      "hint": "The answer may already be there. If not, publish yours.",
+      "helpedBy": "{name}’s reply helped",
+      "helped": "A reply helped",
+      "withCode": "With code",
+      "newTab": "(new tab)"
+    }
   },
   "helpRequest": {
     "eyebrow": "Help request",
@@ -1470,6 +1478,7 @@
     "description": "Personal projects, freelance jobs, hackathons: posted by mentors, open to the whole community. Each validated mission becomes an experience certification on your profile.",
     "dashboardLink": "My missions board",
     "newCta": "Post a mission",
+    "whoCanPost": "Only mentors and admins can post a mission. An admin gives the mentor role.",
     "filtersAria": "Filter missions",
     "filterAll": "All",
     "showCompleted": "Show completed missions",

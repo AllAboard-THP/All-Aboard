@@ -173,6 +173,12 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **200**: toggle — `ToggleLikeResponse` / `ToggleBookmarkResponse` (`liked`/`bookmarked`, counters).
 - See [phase2](../tasks/api-rails-parity-phase2/README.md).
 
+### `GET /help-requests/similar?title=`
+
+- Public. **200**: `SimilarHelpRequestsResponse` — `{ items: { id, title, status, responsesCount, createdAt, helpful? }[] }`, three at most, solutions first. `helpful` is the reply that helped: `{ excerpt, hasCode, authorName? }`, left out when moderation holds it. **400** `invalid_query` without a title, or above 500 characters.
+- The form of a new request calls it while the title is typed. Empty is the usual answer. Rules: [help-requests.md](../product/help-requests.md#already-asked). OpenAPI 0.62.0.
+- It reads `help_requests.similar_vector`, a column that Postgres fills by itself (migration `0062`).
+
 ### `GET /me/help-suggestions`
 
 - **Auth:** JWT. `page`, `limit` (15 by default, 50 at most).
@@ -205,7 +211,7 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 | --- | --- | --- |
 | `GET /missions?kind=&status=&skill=&where=` | Signed in | Default status `open` + `in_progress`, without those past their last day; `status=completed` includes them; `status=all` hides only `cancelled`; `skill` = slug or id; `where=remote` keeps fully remote ones. Hidden missions are never listed |
 | `GET /missions/:id` | Public | With a session, `viewerApplication`, and `viewerProofs` for a member who can apply (what the author will see); an invalid token is ignored. `applicationCount` for the author only, here and in the lists. Includes `applicationsOpen` and `applicationsClosedReason?` (`started`, `closed`, `full`, `ended`, `deadline`), and `workMode?`, `city?`, `workload?`, `applyBy?`, absent on older missions. Hidden: **404**, except for its author and admins, who read `hidden: true` |
-| `POST /missions` | Mentor | **400** `city_required` (`workMode` `on_site` or `hybrid` without `city`), `deadline_after_end` (`applyBy` after `endsAt`), also on `PATCH`; **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
+| `POST /missions` | Mentor or admin | **400** `city_required` (`workMode` `on_site` or `hybrid` without `city`), `deadline_after_end` (`applyBy` after `endsAt`), also on `PATCH`; **403** `mentor_only`; **422** `content_rejected`; **429** after 10 per day |
 | `PATCH /missions/:id` | Author | **409** `mission_closed`, `places_below_accepted`; `status` closes or cancels, for good, and tells the pending applicants and the participants without a validation |
 | `DELETE /missions/:id` | Author | **409** `mission_has_certifications` once a validation exists, `mission_has_participants` while someone is accepted: cancel it instead |
 | `POST /missions/:id/applications` | Anyone but the author | **409** `mission_not_open`, `mission_full`, `mission_ended`, `mission_deadline_passed`, `already_applied`, `invitation_pending` (they are invited: join instead); **403** `blocked`; a withdrawn application can be sent again |
@@ -227,7 +233,7 @@ Product: [missions.md](../product/missions.md). Decisions: [ADR 0010](../adr/001
 | `GET /me/mission-alerts` | Signed in | Skills the viewer wants to hear about, theirs only: `{ items: Skill[] }` |
 | `PUT` / `DELETE /me/mission-alerts/:skillId` | Signed in | On, off. **204**, also the second time; **404** `skill_not_found` |
 | `POST /me/mission-alerts/seen` | Signed in | The list was opened: nothing is new any more. **204** |
-| `GET /missions/alert-reach?skillIds=a,b` | Mentor | `{ members? }`: members with an alert on one of these skills, each one once, left out below 5. **400** `invalid_query` over 10 ids; **403** `mentor_only` |
+| `GET /missions/alert-reach?skillIds=a,b` | Mentor or admin | `{ members? }`: members with an alert on one of these skills, each one once, left out below 5. **400** `invalid_query` over 10 ids; **403** `mentor_only` |
 | `GET /users/:id/experiences` | Public | Profile "Experience" card, with `proof` once published. A hidden mission has only `kind` and `hidden: true` |
 | `PUT`, `DELETE /admin/missions/:id/hidden` | Admin | Hide a mission, show it again. **204**; **404** `mission_not_found` |
 
@@ -477,6 +483,7 @@ The browser calls **Web**; Route Handlers proxy to `API_URL` (server-side).
 |-----------|--------------|--------|
 | `GET /api/feed` | `GET /feed` | **502** when upstream or JSON is invalid |
 | `GET /api/help-requests/:id` | `GET /help-requests/:id` | **404** propagates; **502** when upstream is invalid |
+| `GET /api/help-requests/similar` | `GET /help-requests/similar` | The title is passed on. The form shows nothing on an error |
 | `GET /api/mentor/feed` | `GET /mentor/feed` | **502** when upstream or JSON is invalid |
 | `GET /api/auth/me` | `GET /auth/me` | **401** `{ "error": "missing_token" }` when cookie is missing |
 | `POST /api/auth/login` | `POST /auth/login` | Forwards upstream `Set-Cookie` |
