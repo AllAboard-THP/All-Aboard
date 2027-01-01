@@ -10,7 +10,7 @@ Implements the product spec [missions.md](../product/missions.md). Extends [ADR 
 
 Skill +1s are live on dev and published on Intuition testnet (ADR 0009, [#172](../tasks/172-skill-certifications/README.md), [#180](../tasks/180-certifications-publish/README.md)). The product now adds missions: a mentor posts a mission, accepts applicants, and validates each participant's work. Each validation is an **experience** certification on the participant's profile.
 
-Product decisions already taken (2026-11-24, [missions.md](../product/missions.md#decisions-2026-11-24)): mentors only post, several participants per mission, validation per participant, only the mission URL on-chain, moderation of mission content.
+Product decisions already taken (2026-11-24, [missions.md](../product/missions.md#decisions-2026-11-24)): mentors only post (admins too since 2027-01-01), several participants per mission, validation per participant, only the mission URL on-chain, moderation of mission content.
 
 ADR 0009 left three points open for this type, settled below: the table, the mission atom, and the rules around validation.
 

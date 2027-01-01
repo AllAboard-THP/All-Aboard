@@ -4,7 +4,7 @@ import type { MissionAlertReachResponse, MissionAlertsResponse } from "@allaboar
 
 import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
-import { getJwtUser, resolveAuthenticatedUser } from "../lib/auth-helpers.js";
+import { canPostMissions, getJwtUser, resolveAuthenticatedUser } from "../lib/auth-helpers.js";
 import {
   loadMissionAlerts,
   markMissionAlertsSeen,
@@ -74,7 +74,7 @@ export function registerMissionAlertRoutes(app: FastifyInstance, db: AppDatabase
     async (request, reply): Promise<MissionAlertReachResponse | void> => {
       const viewer = await viewerOrReply(request, reply);
       if (!viewer) return;
-      if (viewer.role !== "mentor") return reply.code(403).send({ error: "mentor_only" });
+      if (!canPostMissions(viewer.role)) return reply.code(403).send({ error: "mentor_only" });
       const { skillIds: raw } = request.query as { skillIds?: unknown };
       const skillIds = typeof raw === "string" && raw ? [...new Set(raw.split(","))] : [];
       if (skillIds.length > SKILLS_MAX || !skillIds.every(isUuid)) {

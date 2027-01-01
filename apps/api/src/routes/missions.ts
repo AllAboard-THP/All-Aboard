@@ -1,5 +1,5 @@
 /**
- * Missions (#193, ADR 0010): mentors post, anyone applies, the author accepts
+ * Missions (#193, ADR 0010): mentors and admins post, anyone applies, the author accepts
  * and validates each participant. A validation is an experience certification,
  * published on Intuition through the `experience.attested` outbox event.
  */
@@ -43,6 +43,7 @@ import {
   users,
 } from "../db/schema.js";
 import {
+  canPostMissions,
   getJwtUser,
   resolveAuthenticatedUser,
   type AuthenticatedUser,
@@ -390,7 +391,7 @@ export function registerMissionRoutes(
     async (request, reply): Promise<MissionResponse | void> => {
       const viewer = await viewerOrReply(request, reply);
       if (!viewer) return;
-      if (viewer.role !== "mentor") {
+      if (!canPostMissions(viewer.role)) {
         return reply.code(403).send({ error: "mentor_only" });
       }
       const parsed = createMissionBodySchema.safeParse(request.body);

@@ -136,7 +136,7 @@ export async function markMissionAlertsSeen(): Promise<void> {
   }
 }
 
-/** Mentor: how many members a mission with these skills would reach. */
+/** Mentor or admin: how many members a mission with these skills would reach. */
 export async function fetchMissionAlertReach(
   skillIds: string[],
 ): Promise<MissionAlertReachResponse> {
