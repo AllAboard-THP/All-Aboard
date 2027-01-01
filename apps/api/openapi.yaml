@@ -1839,7 +1839,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: Demande absente
+          description: Demande absente, supprimée ou masquée par la modération
           content:
             application/json:
               schema:
