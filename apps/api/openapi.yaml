@@ -12,7 +12,7 @@ info:
 
     Any route can answer 500 `{ "error": "internal_error" }` on an unexpected error; the details stay in
     the server log. An id in the path that is not a UUID answers 404, like an unknown one.
-  version: 0.61.0
+  version: 0.62.0
   contact:
     name: All-Aboard THP
     url: https://github.com/AllAboard-THP/All-Aboard
@@ -1492,6 +1492,41 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: Non authentifié
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /help-requests/similar:
+    get:
+      operationId: getSimilarHelpRequests
+      tags: [help-requests]
+      summary: Demandes proches d'un titre en cours de saisie (public)
+      description: >
+        Trois au plus. D'abord celles dont une réponse a aidé l'auteur, puis les résolues, puis les plus proches.
+        Les mots trop courants (« problème », « comment ») ne comptent pas ; il faut au moins deux mots en commun, dont un qui nomme un sujet (compétence, matière, tag).
+      parameters:
+        - name: title
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 500
+      responses:
+        "200":
+          description: Demandes proches, liste vide s'il n'y en a pas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimilarHelpRequestsResponse"
+        "400":
+          description: "`invalid_query` (titre absent ou trop long)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Base de données indisponible
           content:
             application/json:
               schema:
@@ -7883,6 +7918,42 @@ components:
           type: boolean
           const: true
           description: L'auteur de la demande dit que cette réponse l'a aidé. Une seule par demande.
+
+    SimilarHelpRequestsResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            required: [id, title, status, responsesCount, createdAt]
+            properties:
+              id:
+                type: string
+                format: uuid
+              title:
+                type: string
+              status:
+                type: string
+                enum: [open, resolved]
+              responsesCount:
+                type: integer
+              createdAt:
+                type: string
+                format: date-time
+              helpful:
+                type: object
+                required: [excerpt, hasCode]
+                description: La réponse qui a aidé l'auteur
+                properties:
+                  excerpt:
+                    type: string
+                  hasCode:
+                    type: boolean
+                  authorName:
+                    type: string
 
     HelpSuggestionsResponse:
       type: object

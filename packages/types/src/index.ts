@@ -75,6 +75,21 @@ export type FeedType = "all" | "requests" | "projects";
  */
 export type FeedState = "open" | "unanswered" | "urgent" | "resolved";
 
+/** A request close to a title being typed. `helpful`: the reply that helped its author. */
+export type SimilarHelpRequest = {
+  id: string;
+  title: string;
+  status: HelpRequestStatus;
+  responsesCount: number;
+  createdAt: string;
+  helpful?: { excerpt: string; hasCode: boolean; authorName?: string };
+};
+
+/** `GET /help-requests/similar?title=`: three at most, solved ones first. */
+export type SimilarHelpRequestsResponse = {
+  items: SimilarHelpRequest[];
+};
+
 /** A request the member can help with, and why: their skills and subjects it matches. */
 export type HelpSuggestion = {
   request: HelpRequest;

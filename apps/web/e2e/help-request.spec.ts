@@ -85,6 +85,51 @@ test.describe("parcours création demande", () => {
   });
 });
 
+test.describe("demandes similaires", () => {
+  test("le titre en montre une déjà résolue, sans rien bloquer", async ({ page, context }) => {
+    // Two words that no other request holds. The tag makes the first one a subject.
+    const subject = `zorglub${Date.now()}`;
+    const words = `${subject} bulgroz${Date.now()}`;
+    await loginAsBob(page);
+    const createRes = await page.request.post("/api/help-requests", {
+      data: { title: `Pourquoi ${words} tourne en boucle`, tags: [subject] },
+    });
+    expect(createRes.ok()).toBeTruthy();
+    const requestId = ((await createRes.json()) as { item: { id: string } }).item.id;
+    await loginAs(page, "alice@dev.local");
+    await postReply(page, requestId, "Videz le cache, puis relancez.");
+    await loginAsBob(page);
+    const detail = await page.request.get(`/api/help-requests/${requestId}`);
+    const { responses } = (await detail.json()) as { responses: { id: string }[] };
+    const helpful = await page.request.put(`/api/help-requests/${requestId}/helpful-response`, {
+      data: { responseId: responses[0]!.id },
+    });
+    expect(helpful.ok()).toBeTruthy();
+
+    await page.goto("/help/new");
+    await expect(page.getByRole("button", { name: "Publier" })).toBeVisible({ timeout: 15_000 });
+    const title = `Mon ${words} ne marche plus depuis hier`;
+    await page.getByLabel("Titre de la demande").fill(title);
+    const similar = page.getByTestId("similar-request");
+    await expect(similar).toHaveCount(1, { timeout: 15_000 });
+    await expect(similar).toContainText("Résolue");
+    await expect(similar).toContainText("Videz le cache, puis relancez.");
+    await expect(similar).toContainText("La réponse de Alice Mentor a aidé");
+
+    // It opens beside the form, which keeps what was typed.
+    const opened = context.waitForEvent("page");
+    await similar.getByRole("link").click();
+    const tab = await opened;
+    await expect(tab).toHaveURL(new RegExp(`/requests/${requestId}$`), { timeout: 30_000 });
+    await tab.close();
+    await expect(page.getByLabel("Titre de la demande")).toHaveValue(title);
+
+    await page.getByRole("button", { name: "Publier" }).click();
+    await expect(page).toHaveURL(/\/requests\/[0-9a-f-]+/, { timeout: 30_000 });
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  });
+});
+
 test.describe("code dans une réponse", () => {
   test("l'auteur ajoute, modifie puis retire le code de sa réponse", async ({ page }) => {
     await createHelpRequest(page, e2eTitle("code"));
