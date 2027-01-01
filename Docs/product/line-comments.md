@@ -1,6 +1,6 @@
 # Comments on lines of code
 
-**Status:** proposal, 2027-01-01. **Nothing is built.** The [decisions](#decisions-to-validate) wait for a yes before the first slice.  
+**Status:** product decisions, 2027-01-01. **Nothing is built.** One thing to look at first: [the code that members really send](#to-check-before-slice-1).  
 **Builds on:** the replies of a help request ([help-requests.md](help-requests.md)).
 
 ---
@@ -29,9 +29,9 @@ The discussion stays one list, and the only place where everything can be read. 
 
 ---
 
-## Decisions to validate
+## Decisions (2027-01-01)
 
-| # | Question | Proposal | Otherwise |
+| # | Question | Decision | What was set aside |
 | --- | --- | --- | --- |
 | 1 | Is a comment a reply? | **Yes**, a reply attached to lines | A separate object, as the [video annotations](video-annotations.md): its own threads, moderation, notifications and "helped" to build again |
 | 2 | What happens to a comment when its lines change? | **It stays in the discussion, marked "On lines changed since". The old lines are not kept** | Keep the old lines with the comment. Clearer for later readers, but what an author removes, such as a password, stays public |
