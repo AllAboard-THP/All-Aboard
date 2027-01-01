@@ -147,4 +147,5 @@ Browsers keep their version of `public/sw.js` for a while. The version before th
 - A setting to add or hide a skill in the suggestions.
 - Telling the other people of the discussion, for example the helper when the author answers them.
 - Several replies that helped on one request.
+- A comment on a line of the code. Decided in [line-comments.md](line-comments.md), not built.
 - E-mails. The app cannot send any.
