@@ -171,6 +171,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 
 - **Auth:** JWT.
 - **200**: toggle — `ToggleLikeResponse` / `ToggleBookmarkResponse` (`liked`/`bookmarked`, counters).
+- **404** `not_found`: unknown, deleted or held by moderation, for everyone.
 - See [phase2](../tasks/api-rails-parity-phase2/README.md).
 
 ### `GET /help-requests/similar?title=`
@@ -187,7 +188,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 ### `GET /me/help-requests` · `GET /me/bookmarks`
 
 - **Auth:** JWT (`sub` = user email).
-- **200**: `{ "items": HelpRequest[] }`.
+- **200**: `{ "items": HelpRequest[] }`. The bookmarks leave out requests that are deleted or held by moderation.
 
 ### `PATCH` / `DELETE /help-requests/:id/responses/:responseId`
 
