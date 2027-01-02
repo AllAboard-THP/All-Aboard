@@ -30,7 +30,7 @@ export async function enqueueHelpRequestCreated(
  * one event, opened again each time what the summary quotes has changed.
  */
 export async function enqueueHelpRequestSummary(
-  db: AppDatabase,
+  db: Pick<AppDatabase, "insert">,
   helpRequestId: string,
 ): Promise<void> {
   // `ask` tells the worker that it was asked again while it was writing.

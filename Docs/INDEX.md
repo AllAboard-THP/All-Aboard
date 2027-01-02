@@ -34,6 +34,7 @@ One **canonical source** per topic. Task backlog and priorities: [GitHub Project
 | Chat audio/video storage (S3 / MinIO) | [deployment/message-media-storage.md](deployment/message-media-storage.md) | [ADR 0008](adr/0008-message-media-object-storage.md) |
 | Dokploy instance facts (domains, internal URLs) | [deployment/dokploy-instance.md](deployment/dokploy-instance.md) | Runbooks |
 | Dokploy dev runbook (Phase 2) | [deployment/runbooks/dev-phase2.md](deployment/runbooks/dev-phase2.md) | Integration guide |
+| Delete a member (runbook) | [deployment/runbooks/delete-member.md](deployment/runbooks/delete-member.md) | `apps/api/src/services/delete-member.ts` |
 | Dokploy staging runbook | [deployment/runbooks/staging-phase2.md](deployment/runbooks/staging-phase2.md) | [staging checklist](deployment/staging-promotion-checklist.md) |
 | Dev → staging promotion | [deployment/staging-promotion-checklist.md](deployment/staging-promotion-checklist.md) | [#31](https://github.com/AllAboard-THP/All-Aboard/issues/31) |
 | JWT / BFF / MVP login | [adr/0001-authentication-strategy.md](adr/0001-authentication-strategy.md) | README, env matrix |
