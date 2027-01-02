@@ -142,18 +142,18 @@ async function leftovers(tx: Tx, id: string): Promise<string[]> {
         where c.table_schema = 'public' and t.table_type = 'BASE TABLE'
           and c.data_type in ('uuid', 'text', 'character varying', 'jsonb')`,
   );
-  const found: string[] = [];
-  for (const { table, column, type } of columns) {
+  const checks = columns.map(({ table, column, type }) => {
     const value = sql.identifier(column);
     const names =
       type === "uuid" ? sql`${value} = ${id}`
       : type === "jsonb" ? sql`strpos(${value}::text, ${id}) > 0`
       : column.endsWith("_key") ? sql`strpos(${value}, ${id}) > 0`
       : sql`${value} = ${id}`;
-    const [hit] = await rows(tx, sql`select 1 from ${sql.identifier(table)} where ${names} limit 1`);
-    if (hit) found.push(`${table}.${column}`);
-  }
-  return found;
+    return sql`select ${`${table}.${column}`}::text as name
+               where exists (select 1 from ${sql.identifier(table)} where ${names})`;
+  });
+  const found = await rows<{ name: string }>(tx, sql.join(checks, sql` union all `));
+  return found.map((row) => row.name);
 }
 
 /**

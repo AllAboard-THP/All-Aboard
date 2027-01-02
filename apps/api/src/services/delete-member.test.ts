@@ -5,7 +5,7 @@ import path from "node:path";
 import { eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as t from "../db/schema.js";
 import { HELP_REQUEST_SUMMARY_REQUESTED } from "../intuition/outbox.js";
@@ -261,7 +261,7 @@ describe.skipIf(!process.env.DATABASE_URL)("deleteMember", () => {
       .values({ userId: zoe.id, githubId: Math.floor(Math.random() * 1e12), login: trace });
 
     return {
-      zoe, bob, lea, subject, bobs, kept, others, handled, bobsMission, bobsProject, herProject,
+      zoe, bob, lea, subject, skill, bobs, kept, others, handled, bobsMission, bobsProject, herProject,
       keptPlusOne, signatures, cover, reportedCover, withBob,
     };
   }
@@ -277,6 +277,17 @@ describe.skipIf(!process.env.DATABASE_URL)("deleteMember", () => {
       avatars: { delete: note("avatar") },
       covers: { delete: note("cover") },
     };
+  });
+
+  /** Other files read the same outbox and the same reports: leave them nothing. */
+  afterEach(async () => {
+    const people = [world.zoe.id, world.bob.id, world.lea.id];
+    await db.update(t.users).set({ role: "student" }).where(inArray(t.users.id, people));
+    for (const id of people) {
+      if (await findMemberId(db, id)) await deleteMember(db, id, { dryRun: false, storages });
+    }
+    await db.delete(t.subjects).where(eq(t.subjects.id, world.subject.id));
+    await db.delete(t.skills).where(eq(t.skills.id, world.skill.id));
   });
 
   /** Every column of the database that holds the name, the address or the id of the member. */
