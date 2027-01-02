@@ -228,6 +228,62 @@ describe("MissionBoard, the author's side", () => {
     expect(screen.getByRole("button", { name: "Accepter" })).toBeTruthy();
   });
 
+  describe("when every place is taken", () => {
+    const waiting: MissionApplication = {
+      ...application,
+      id: "a2",
+      applicant: { id: "bob", displayName: "Bob" },
+      status: "pending",
+    };
+    const note = () => screen.queryByTestId("mission-full-note");
+    const accept = () => screen.queryAllByRole("button", { name: "Accepter" });
+
+    it.each(["pending", "rejected"] as const)(
+      "says how to accept someone %s, instead of a button that would be refused",
+      (status) => {
+        renderBoard({ places: 1 }, [application, { ...waiting, status }]);
+        expect(accept()).toHaveLength(0);
+        expect(plain(note())).toBe(
+          "Toutes les places sont prises. Pour accepter quelqu’un d’autre, ajoute une place.",
+        );
+        expect(screen.getByRole("link", { name: "ajoute une place" }).getAttribute("href")).toBe(
+          "/missions/m1/edit",
+        );
+        // The author can still answer, and talk to them.
+        if (status === "pending") {
+          expect(screen.getAllByRole("button", { name: "Ne pas retenir" })).toHaveLength(2);
+        }
+        expect(screen.getByRole("button", { name: "Écrire à Bob" })).toBeTruthy();
+      },
+    );
+
+    it("says it once, whatever the number of applicants", () => {
+      renderBoard({ places: 1 }, [application, waiting, { ...waiting, id: "a3" }]);
+      expect(screen.getAllByTestId("mission-full-note")).toHaveLength(1);
+    });
+
+    it("offers to accept again as soon as there is a place", () => {
+      renderBoard({ places: 2 }, [application, waiting]);
+      expect(accept()).toHaveLength(1);
+      expect(note()).toBeNull();
+    });
+
+    it("stays quiet when nobody is left to accept, or when the mission is over", () => {
+      renderBoard({ places: 1 });
+      expect(note()).toBeNull();
+      cleanup();
+      renderBoard({ places: 1, status: "completed" }, [application, waiting]);
+      expect(note()).toBeNull();
+      expect(accept()).toHaveLength(0);
+    });
+
+    it("does not ask to choose participants once they are chosen", () => {
+      renderBoard({ places: 1, applicationsClosedReason: "deadline" }, [application, waiting]);
+      expect(screen.queryByTestId("mission-deadline-note")).toBeNull();
+      expect(note()).toBeTruthy();
+    });
+  });
+
   it("suspends decisions on a hidden mission", () => {
     renderBoard({ hidden: true, applicationsOpen: false }, [
       application,
