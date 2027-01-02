@@ -1,11 +1,12 @@
 /**
  * Erases a member, their content and their files (Docs/deployment/runbooks/delete-member.md).
  *
- *   node dist/scripts/delete-member.js <id, profile address or email>   # says what would go
- *   node dist/scripts/delete-member.js <id> --delete                    # erases, for good
+ *   node /app/apps/api/dist/scripts/delete-member.js <id, profile address or email>  # says what would go
+ *   node /app/apps/api/dist/scripts/delete-member.js <id> --delete                   # erases, for good
  *
- * In the API container: it needs `DATABASE_URL`, and the same `MESSAGE_MEDIA_STORAGE`
- * and `S3_*` variables as the API to find the files.
+ * In the API container, with the full path: the terminal of Dokploy opens in `/`. It
+ * needs `DATABASE_URL`, and the same `MESSAGE_MEDIA_STORAGE` and `S3_*` variables as
+ * the API to find the files.
  */
 import { createDb, createPool } from "../db/client.js";
 import { verifyMessageMediaStorageAccess } from "../lib/media-storage/index.js";
@@ -67,7 +68,8 @@ async function main(): Promise<void> {
     if (!erase) {
       console.log(
         "\nNothing was deleted. To erase for good:\n" +
-          `  node dist/scripts/delete-member.js ${member.id} --delete`,
+          // The path it was started with: the right one wherever the terminal is.
+          `  node ${process.argv[1]} ${member.id} --delete`,
       );
     }
   } finally {
