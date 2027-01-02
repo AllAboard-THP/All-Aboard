@@ -144,6 +144,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **Body:** `CreateResponseBody` — `{ "body": string }` (1–10,000 characters).
 - **201**: `CreateResponseResponse` — `{ "item": Response }`.
 - **400** / **401** / **404** / **503**: see table above.
+- **404** `not_found` too when the request is deleted or held by moderation, for everyone.
 
 ### `GET /mentor/feed`
 

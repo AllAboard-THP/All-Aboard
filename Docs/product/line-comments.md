@@ -148,7 +148,7 @@ The next free migration number is taken when it is built.
 
 **The comparison** ignores line endings and spaces at the end of a line. It sets aside the identical start and end, then looks for the longest list of lines kept in order. A code can hold 50,000 characters, so the part to compare has a limit: above 2,000 lines, its comments are marked as changed.
 
-**To fix on the way:** `POST /help-requests/:id/responses` only checks that the request exists. It accepts a reply on a request that is deleted or held by moderation. Comments need the right check, and so do replies.
+**Who can comment** is checked with the rule of replies: nobody on a request that is deleted or held by moderation.
 
 ---
 
@@ -156,7 +156,7 @@ The next free migration number is taken when it is built.
 
 | # | Content | Done when |
 | --- | --- | --- |
-| 1 | **API**: columns, `lines` in and out, comments that follow the code, the check above | Each line of the [table of changes](#when-the-code-changes) has its test, and so does a comment sent while the code is edited |
+| 1 | **API**: columns, `lines` in and out, comments that follow the code | Each line of the [table of changes](#when-the-code-changes) has its test, and so does a comment sent while the code is edited |
 | 2 | **Site**: line numbers, choosing lines, comments on the code and in the discussion, the sentence of the edit form | A helper comments on two lines and the author says that it helped, with a mouse, with a keyboard, and at 320 px |
 | 3 | **Code of a reply**, once the first two have been used | Same journey, on the code of a reply |
 
