@@ -27,7 +27,9 @@ import { setPushSenderForTests } from "../services/push";
 import { openMissionWorld, type MissionWorld, type User } from "../test/missions-harness";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
+/** One instant for all: two dates read a millisecond apart would round up to one more day. */
+const NOW = Date.now();
+const daysAgo = (days: number) => new Date(NOW - days * DAY_MS);
 
 describe.skipIf(!process.env.DATABASE_URL)("missions: the author's record (database)", () => {
   let world: MissionWorld;
