@@ -36,6 +36,7 @@ One **canonical source** per topic. Task backlog and priorities: [GitHub Project
 | Dokploy dev runbook (Phase 2) | [deployment/runbooks/dev-phase2.md](deployment/runbooks/dev-phase2.md) | Integration guide |
 | Delete a member (runbook) | [deployment/runbooks/delete-member.md](deployment/runbooks/delete-member.md) | `apps/api/src/services/delete-member.ts` |
 | Dokploy staging runbook | [deployment/runbooks/staging-phase2.md](deployment/runbooks/staging-phase2.md) | [staging checklist](deployment/staging-promotion-checklist.md) |
+| First promotion to production | [deployment/production-checklist.md](deployment/production-checklist.md) | [staging checklist](deployment/staging-promotion-checklist.md) |
 | Dev → staging promotion | [deployment/staging-promotion-checklist.md](deployment/staging-promotion-checklist.md) | [#31](https://github.com/AllAboard-THP/All-Aboard/issues/31) |
 | JWT / BFF / MVP login | [adr/0001-authentication-strategy.md](adr/0001-authentication-strategy.md) | README, env matrix |
 | Production users (argon2 hash) | [adr/0003-authentication-users-production.md](adr/0003-authentication-users-production.md) | Staging checklist |

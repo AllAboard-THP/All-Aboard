@@ -69,7 +69,7 @@ R2 speaks the S3 API, so no code change is needed. Account ID: `ff2e13bece310944
 
 ### 1. Buckets (Cloudflare dashboard → R2)
 
-One bucket per environment, so a dev key can never read production media. Dev and staging are configured now. Production gets its bucket when `main` is promoted (see the [promotion checklist](staging-promotion-checklist.md)):
+One bucket per environment, so a dev key can never read production media. Dev and staging are configured now. Production gets its bucket when `main` is promoted (see the [production checklist](production-checklist.md)):
 
 | Environment | Bucket |
 | --- | --- |
