@@ -24,7 +24,7 @@ Le **header / footer de la landing** (`landing-shell-chrome`, brand agrandi) et 
 |----------|-------------------|---------|-------------------------|
 | Pages produit connectées | `AppShell` | **Oui** (auto) | `app/[locale]/(app)/…` via `(app)/layout.tsx` |
 | Landing `/` | `LandingPageShell` | **Non** | `app/[locale]/(public)/page.tsx` |
-| Auth publique | `AuthPageShell` (`LandingPageShell` + `AuthLayout`) | **Non** | `(public)/login`, `register`, `forgot-password`, `onboarding` |
+| Auth publique | `AuthPageShell` (`LandingPageShell` + `AuthLayout`) | **Non** | `(public)/login`, `register`, `onboarding` |
 | Pages légales | contenu public | **Non** | `(public)/legal/*` (CGU, privacy, mentions) |
 | Dashboard étudiant | `AppShell` + contenu | **Oui** (shell global) | `(app)/dashboard/demo` — `StudentDashboardScreen variant="content"` |
 | Storybook / patterns | `AppChrome`, `StudentDashboardScreen` standalone | selon story | pas de markup sidebar ad hoc |
@@ -33,7 +33,7 @@ Le **header / footer de la landing** (`landing-shell-chrome`, brand agrandi) et 
 
 - `/` (landing)
 - `/legal/*` (CGU, confidentialité, mentions)
-- `/register`, `/forgot-password`, `/onboarding`
+- `/register`, `/onboarding`
 
 **Composant canonique** : `AppSidebar` (`packages/ui/src/patterns/app-sidebar.tsx`) via `AppShellSidebar` (`apps/web/components/features/app-shell-sidebar.tsx`).
 

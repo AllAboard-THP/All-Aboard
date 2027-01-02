@@ -48,7 +48,7 @@ Items still to harmonize **on the instance** (not in this matrix): Agent/Indexer
 | `NODE_ENV` | `production` | x | x | x | x | Yes |
 | `LOG_LEVEL` | `info` | x | x | x | x | Yes |
 | `PORT` | `3000` | x | x | x | x | Yes |
-| `APP_ENV` | `staging` | x | x | x | x | Yes |
+| `APP_ENV` | `dev`, `staging` or `production` | x | x | x | x | Yes. On the API, password sign-in and sign-up are open only with `dev`, `development`, `staging` or `test`: any other name, or none, closes them in a production build |
 | `SENTRY_DSN` | `https://...` | x | x | x | x | Recommended |
 
 ### Data / cache variables

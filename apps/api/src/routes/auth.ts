@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type {
   AuthMeResponse,
   LoginResponse,
@@ -10,6 +10,7 @@ import {
   authenticateWithDatabase,
   authenticateWithMvpFallback,
   isMvpPasswordFallbackEnabled,
+  isPasswordAuthEnabled,
   loginBodySchema,
   resolveLoginEmail,
 } from "../auth/login.js";
@@ -23,11 +24,17 @@ import {
   loadUserFromJwtSub,
 } from "../services/user-profile.js";
 
+async function requirePasswordAuth(_request: FastifyRequest, reply: FastifyReply) {
+  if (!isPasswordAuthEnabled()) {
+    return reply.code(403).send({ error: "password_auth_disabled" });
+  }
+}
+
 export function registerAuthRoutes(
   app: FastifyInstance,
   db: AppDatabase | null,
 ) {
-  app.post("/auth/login", async (request, reply) => {
+  app.post("/auth/login", { preHandler: requirePasswordAuth }, async (request, reply) => {
     const parsed = loginBodySchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({ error: "invalid_body" });
@@ -68,7 +75,7 @@ export function registerAuthRoutes(
     } satisfies LoginResponse;
   });
 
-  app.post("/auth/register", async (request, reply) => {
+  app.post("/auth/register", { preHandler: requirePasswordAuth }, async (request, reply) => {
     if (!db) {
       return reply.code(503).send({ error: "database_unavailable" });
     }

@@ -1,5 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { GoogleAccountResponse, GoogleLinkResult } from "@allaboard/types";
+import type {
+  GoogleAccountResponse,
+  GoogleConfigResponse,
+  GoogleLinkResult,
+} from "@allaboard/types";
 import type { AppDatabase } from "../../db/client.js";
 import { getJwtUser, resolveAuthenticatedUser } from "../../lib/auth-helpers.js";
 import { issueAuthToken } from "../session.js";
@@ -50,6 +54,12 @@ export function registerGoogleOAuthRoutes(
   app: FastifyInstance,
   db: AppDatabase | null,
 ) {
+  // Public: the sign-up page shows its Google button only when this says so.
+  app.get(
+    "/auth/google/config",
+    async (): Promise<GoogleConfigResponse> => ({ configured: isGoogleOAuthConfigured() }),
+  );
+
   app.get("/auth/google", async (_request, reply) => {
     const config = getGoogleOAuthConfig();
     if (!config) {

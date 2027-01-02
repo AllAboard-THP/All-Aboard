@@ -23,6 +23,7 @@ import type {
   DenylistPattern,
   FeedProject,
   FeedResponse,
+  GoogleConfigResponse,
   HelpRequest,
   HelpRequestDetailResponse,
   HelpSuggestionsResponse,
@@ -1992,6 +1993,19 @@ export async function fetchProject(
     "Project",
   );
   return mapData(result, (data) => ({ ...data, item: withProjectDefaults(data.item) }));
+}
+
+/**
+ * Whether the sign-up page can offer Google (`GET /auth/google/config`). No
+ * answer means no: the button would lead to an error page.
+ */
+export async function isGoogleSignInEnabled(): Promise<boolean> {
+  const result = await fetchTypedJson<GoogleConfigResponse>(
+    `${getApiBaseUrl()}/auth/google/config`,
+    { cache: "no-store" },
+    "Google config",
+  );
+  return result.ok && result.data.configured === true;
 }
 
 /** Whether the project form can offer the AI help (`GET /projects/suggestions`, slice 20). */

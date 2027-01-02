@@ -70,9 +70,9 @@ Without these variables, `GET /auth/google` responds `503 oauth_not_configured`.
 
 - Migration `0015_oauth_accounts.sql` (replaces `0012_oauth_accounts.sql`, which was missing from the Drizzle journal and never applied).
 - Migration `0048_user_email_verified.sql`: adds `users.email_verified_at`, set for accounts already linked to a Google account with the same address.
-- API routes: `GET /auth/google`, `GET /auth/google/callback`, `GET /me/google`, `GET /me/google/connect`. The first two had been missing from `app.ts` since a merge of 2026-06-17 (`e52c7e3`), and answered 404 until 2026-12-29.
+- API routes: `GET /auth/google/config`, `GET /auth/google`, `GET /auth/google/callback`, `GET /me/google`, `GET /me/google/connect`. `/auth/google` and its callback had been missing from `app.ts` since a merge of 2026-06-17 (`e52c7e3`), and answered 404 until 2026-12-29.
 - BFF routes: `GET /api/auth/google`, `GET /api/auth/google/callback`, `GET /api/me/google`, `GET /api/me/google/connect`.
-- UI: Google button on the sign-up page; `/onboarding` page for new OAuth accounts; Google section on `/profile`; message on `/login` when the link is refused.
+- UI: Google button on the sign-up page, hidden until `GET /auth/google/config` says that the keys are set; `/onboarding` page for new OAuth accounts; Google section on `/profile`; message on `/login` when the link is refused.
 
 ## Links
 
