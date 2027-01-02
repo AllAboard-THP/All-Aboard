@@ -16,11 +16,14 @@ import { openLegalCgu } from "@/lib/open-legal-cgu";
 
 type Props = {
   returnTo?: string;
+  /** False until the server has Google keys: the button would lead to an error. */
+  googleEnabled?: boolean;
 };
 
 /** Dedicated register page: chrome header + passkey signup (ADR 0006, no password). */
 export function LandingRegisterPage({
   returnTo = DEFAULT_POST_LOGIN_PATH,
+  googleEnabled = false,
 }: Props) {
   const locale = useLocale() as AppLocale;
   const labels = useLegacyLabels();
@@ -40,19 +43,23 @@ export function LandingRegisterPage({
     >
       <Card className="surface-card--raised" data-testid="register-page-card">
         <CardContent className="grid gap-4">
-          <GoogleSignInButton
-            label={labels.auth.continueWithGoogle}
-            onClick={() => {
-              window.location.href = "/api/auth/google";
-            }}
-          />
-          <div className="flex w-full items-center gap-3">
-            <Separator className="flex-1" />
-            <span className="text-meta text-muted-foreground">
-              {labels.auth.orContinueWithEmail}
-            </span>
-            <Separator className="flex-1" />
-          </div>
+          {googleEnabled ? (
+            <>
+              <GoogleSignInButton
+                label={labels.auth.continueWithGoogle}
+                onClick={() => {
+                  window.location.href = "/api/auth/google";
+                }}
+              />
+              <div className="flex w-full items-center gap-3">
+                <Separator className="flex-1" />
+                <span className="text-meta text-muted-foreground">
+                  {labels.auth.orContinueWithEmail}
+                </span>
+                <Separator className="flex-1" />
+              </div>
+            </>
+          ) : null}
           <PasskeyRegisterForm
             returnTo={returnTo}
             onCguClick={() => openLegalCgu(locale)}

@@ -122,6 +122,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **Role changes apply at once:** on every authenticated request, the API reads the role from `users` and ignores the token's `role` claim. A promotion or a demotion needs no new login.
 - **400**: `{ "error": "invalid_body" }`
 - **401**: `{ "error": "invalid_credentials" }`
+- **403**: `{ "error": "password_auth_disabled" }` in production, here and on `POST /auth/register`: members use a passkey or Google ([ADR 0006](../adr/0006-authentication-passkeys.md)). `APP_ENV` decides ([variables](../deployment/environment-variables.md#common-variables-all-node-services)).
 - **503**: `{ "error": "login_not_configured" }`
 
 ### `GET /auth/me`
@@ -490,6 +491,7 @@ The browser calls **Web**; Route Handlers proxy to `API_URL` (server-side).
 | `GET /api/auth/me` | `GET /auth/me` | **401** `{ "error": "missing_token" }` when cookie is missing |
 | `POST /api/auth/login` | `POST /auth/login` | Forwards upstream `Set-Cookie` |
 | `GET /api/me/google`, `GET /api/me/google/connect` | `GET /me/google`, `GET /me/google/connect` | Connect Google from the profile. Back on `/profile?google=linked`, `denied`, `already_linked` or `failed` ([ADR 0007](../adr/0007-oauth-google-sso.md#linking-to-an-existing-account)) |
+| none, read by the sign-up page on the server | `GET /auth/google/config` | Public, `{ "configured": boolean }`. The Google button shows only on `true`; no answer hides it |
 | `GET /api/auth/google` | `GET /auth/google` | Leaves for Google. Relays the cookie `google_oauth`, which binds the sign-in to this browser ([ADR 0007](../adr/0007-oauth-google-sso.md), decision 3) |
 | `GET /api/auth/google/callback` | `GET /auth/google/callback` | Forwards the cookie `google_oauth`, which a sign-in needs, and the session, which connecting from the profile needs |
 | `POST /api/help-requests` | `POST /help-requests` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
