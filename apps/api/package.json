@@ -12,6 +12,7 @@
     "db:generate": "drizzle-kit generate",
     "migrate:message-media-s3": "tsx src/scripts/migrate-message-media-to-s3.ts",
     "media:gc": "tsx src/scripts/media-gc.ts",
+    "member:delete": "tsx src/scripts/delete-member.ts",
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
