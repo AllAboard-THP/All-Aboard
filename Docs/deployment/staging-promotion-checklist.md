@@ -59,4 +59,4 @@ Setup: [environment-variables.md](environment-variables.md#github). Without it, 
 
 - [ ] staging: an OAuth app of its own, with `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `OAUTH_GITHUB_CALLBACK_URL=https://staging.allaboard.fr/api/me/github/callback` and `WEB_APP_URL=https://staging.allaboard.fr` on the API; deploy log shows `github: repository checks on`
 
-**Before promoting to production (`main`) — blocking:** set `AVATAR_PUBLIC_BASE_URL=https://api.allaboard.fr/uploads/avatars`, create `allaboard-media-prod` (EU) and its token, set the variables on the production API before the merge, then run the same checks on `allaboard.fr`. Without it, production chat media lives on the container disk and is lost on every redeploy.
+**Before promoting to production (`main`):** [production-checklist.md](production-checklist.md).
