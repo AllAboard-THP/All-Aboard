@@ -15,7 +15,7 @@ import {
   LANDING_HEADER_OFFSET_CLASS,
   LANDING_SHELL_FOOTER_CLASS,
 } from "./landing-layout";
-import { AppFooter, type LegacyLegalLinkKey } from "./legacy-ui";
+import { AppFooter } from "./legacy-ui";
 import {
   LandingPublicHeader,
   type LandingPublicHeaderProps,
@@ -30,7 +30,6 @@ export type LandingPageShellProps = {
   background?: LandingPageShellBackground;
   className?: string;
   footerClassName?: string;
-  onLegalLinkClick?: (key: LegacyLegalLinkKey) => void;
 } & Pick<
   LandingPublicHeaderProps,
   "activeAction" | "onSignInClick" | "onSignUpClick" | "onLogoClick"
@@ -46,7 +45,6 @@ export function LandingPageShell({
   onSignInClick,
   onSignUpClick,
   onLogoClick,
-  onLegalLinkClick,
 }: LandingPageShellProps) {
   return (
     <div
@@ -86,7 +84,6 @@ export function LandingPageShell({
           LANDING_SHELL_FOOTER_CLASS,
           footerClassName,
         )}
-        onLegalLinkClick={onLegalLinkClick}
       />
     </div>
   );

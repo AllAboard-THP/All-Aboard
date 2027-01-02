@@ -9,6 +9,24 @@ import {
   type LegalPageContent,
   type LegalSection,
 } from "./fixtures/legacy-legal-content";
+import { LEGAL_LINK_CLASS, useLocalePath } from "./legal-links";
+
+/** Email and web addresses of the text, as links. */
+function TextWithLinks({ text }: { text: string }) {
+  return text.split(/(https:\/\/\S+|[\w.]+@[\w.]+\w)/).map((part, i) =>
+    i % 2 === 0 ? (
+      part
+    ) : (
+      <a
+        key={part}
+        href={part.startsWith("https:") ? part : `mailto:${part}`}
+        className="link break-words"
+      >
+        {part}
+      </a>
+    ),
+  );
+}
 
 function LegalSectionBlock({ section }: { section: LegalSection }) {
   return (
@@ -16,13 +34,15 @@ function LegalSectionBlock({ section }: { section: LegalSection }) {
       <h2 className="text-heading m-0 text-foreground">{section.title}</h2>
       {section.paragraphs.map((paragraph) => (
         <p key={paragraph} className="m-0 leading-relaxed text-copy">
-          {paragraph}
+          <TextWithLinks text={paragraph} />
         </p>
       ))}
       {section.listItems ? (
         <ul className="m-0 list-disc space-y-2 pl-5 leading-relaxed text-copy marker:text-arrival-soft">
           {section.listItems.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>
+              <TextWithLinks text={item} />
+            </li>
           ))}
         </ul>
       ) : null}
@@ -39,6 +59,8 @@ export function LegalPageLayout({
   labels?: LegacyLabels;
   className?: string;
 }) {
+  const localePath = useLocalePath();
+
   return (
     <article
       data-slot="legal"
@@ -61,17 +83,17 @@ export function LegalPageLayout({
       </div>
 
       <footer className="flex flex-wrap gap-4 border-t border-border pt-6 text-sm text-muted-foreground">
-        <button type="button" className="cursor-pointer transition-colors duration-300 hover:text-primary">
+        <a href={localePath("/")} className={LEGAL_LINK_CLASS}>
           {labels.legal.back}
-        </button>
+        </a>
         <span aria-hidden>·</span>
-        <button type="button" className="cursor-pointer transition-colors duration-300 hover:text-primary">
+        <a href={localePath("/legal/privacy")} className={LEGAL_LINK_CLASS}>
           {labels.legal.privacyLink}
-        </button>
+        </a>
         <span aria-hidden>·</span>
-        <button type="button" className="cursor-pointer transition-colors duration-300 hover:text-primary">
+        <a href={localePath("/legal/mentions")} className={LEGAL_LINK_CLASS}>
           {labels.legal.legalLink}
-        </button>
+        </a>
       </footer>
     </article>
   );
