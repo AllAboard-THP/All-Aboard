@@ -92,7 +92,7 @@ The list of types is an enum, so a new one means a migration. The page and the f
 **Rules**
 
 - Only an `accepted` application can be validated.
-- Accepting is refused when the accepted count already equals `places`.
+- Accepting is refused when the accepted count already equals `places`. The board then shows no "Accept", and one line for the mission: every place is taken, add one to accept someone else.
 - Validating someone moves the mission to `in_progress` if it was `open`. The mentor closes the mission (`completed`) by hand. Closing does not validate anyone.
 - A mentor who loses the mentor role keeps their missions and can still validate them. They cannot create new ones.
 

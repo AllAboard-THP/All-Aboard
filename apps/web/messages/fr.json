@@ -1660,6 +1660,7 @@
       "copy": "Copier cette mission",
       "joinedByInvitation": "A rejoint sur invitation.",
       "invitationsTitle": "Invitations",
+      "fullNote": "Toutes les places sont prises. Pour accepter quelqu’un d’autre, <edit>ajoute une place</edit>.",
       "deadlineNote": "Les candidatures sont closes. Choisis tes participants, puis démarre la mission.",
       "endedNote": "La date de fin est passée. Valide le travail rendu, puis marque la mission comme terminée."
     },
