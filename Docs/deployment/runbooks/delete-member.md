@@ -12,10 +12,10 @@ For a member who asks for it, or an account without a sign-in for 2 years. The p
 
 ## 2. Look at what would go
 
-In Dokploy, open the terminal of the **API** application of the environment. Not the logs, nor a schedule: they would keep the name.
+In Dokploy, open the terminal of the **API** application of the environment. Not the logs, nor a schedule: they would keep the name. It opens in `/`, so give the full path.
 
 ```bash
-node dist/scripts/delete-member.js person@example.com
+node /app/apps/api/dist/scripts/delete-member.js person@example.com
 ```
 
 It takes an email, an id or the address of a profile, and **deletes nothing**. It lists their content, then what other people lose with it, and gives the command of step 3. Read above all:
@@ -31,7 +31,7 @@ If that is too much for the others, talk to the member first: a project or a mis
 ## 3. Delete
 
 ```bash
-node dist/scripts/delete-member.js <id> --delete
+node /app/apps/api/dist/scripts/delete-member.js <id> --delete
 ```
 
 It takes the id only, as step 2 shows it. All or nothing: on any error, nothing is deleted, and the same command can run again.
@@ -40,12 +40,14 @@ It takes the id only, as step 2 shows it. All or nothing: on any error, nothing 
 | --- | --- |
 | `This member is an admin` | Take the role away in Admin > Users, then start again |
 | `Nothing was deleted: <table>.<column> would still name this member` | A table was added without this command knowing it. Add it to `services/delete-member.ts`, with its test |
+| `Cannot find module` | Either the path is not the full one, or this is the terminal of the Web application |
 | An S3 error | The storage did not answer. Nothing was deleted in the database; run it again |
 
 ## 4. Afterwards
 
 - Run step 2 again: it must say `No member matches`.
-- Their session is dead at once. A page already open, or the feed, may show them for a few more minutes. A browser that has seen their photo may keep it for a day.
+- **Reload the Web application in Dokploy.** The site keeps the feed, requests, resources and subjects in its container. Without a reload, the first visit to each of these pages can still show the member, even hours later; only the next one is right (seen on dev, 2027-01-02).
+- Their session is dead at once. A browser that has seen their photo may keep it for a day.
 - A summary that quoted them is written again within seconds, when `AI_SUMMARY_ENABLED` is on. Otherwise it is gone.
 - Backups keep them until they expire, 30 days at most.
 - **Dev and staging**: the demo accounts come back at the next start of the API.

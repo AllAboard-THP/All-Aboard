@@ -197,8 +197,8 @@ Rule ([messaging-essentials.md](../product/messaging-essentials.md), decision 3)
 pnpm --filter api media:gc --dry-run
 
 # In the API container (Dokploy → API → Schedules, or a one-off terminal)
-node dist/scripts/media-gc.js --dry-run
-node dist/scripts/media-gc.js
+node /app/apps/api/dist/scripts/media-gc.js --dry-run
+node /app/apps/api/dist/scripts/media-gc.js
 ```
 
 It prints a JSON summary (`scanned`, `referenced`, `tooRecent`, `orphanCount`, the first 50 `orphans`, `deleted`, `failed`) and exits with code 1 if a delete failed.
@@ -209,7 +209,7 @@ It prints a JSON summary (`scanned`, `referenced`, `tooRecent`, `orphanCount`, t
 | --- | --- |
 | Schedule type | Application (runs in the API container, with its variables) |
 | Cron | `30 3 * * *` (daily, 03:30) |
-| Command | `node dist/scripts/media-gc.js` |
+| Command | `node /app/apps/api/dist/scripts/media-gc.js` |
 
 Run it once with `--dry-run` first and read the summary before scheduling it.
 
@@ -232,7 +232,7 @@ pnpm --filter api migrate:message-media-s3
 From the running API image (sources are not in the image; compiled output is), working directory `/app/apps/api`:
 
 ```bash
-node dist/scripts/migrate-message-media-to-s3.js
+node /app/apps/api/dist/scripts/migrate-message-media-to-s3.js
 ```
 
 The container already has `DATABASE_URL` and, once you add them, the `S3_*` variables. Point `MESSAGE_MEDIA_STORAGE_DIR` at the directory that still holds the files.
