@@ -14,6 +14,7 @@ import {
   APP_CHROME_HEADER_SIDEBAR_GRID_CLASS,
   APP_STAGE_CLASS,
 } from "@allaboard/ui/patterns/landing-layout";
+import { LegalLinks } from "@allaboard/ui/patterns/legal-links";
 import { AppSidebarMobileTrigger } from "@allaboard/ui/patterns/app-sidebar";
 import { AppSidebarProvider, useAppSidebar } from "@allaboard/ui/patterns/app-sidebar-provider";
 import {
@@ -148,6 +149,7 @@ function AppShellLayoutInner({
             <span className="gradient-text font-semibold">{brandName}</span>
             <span>© {year}</span>
           </div>
+          <LegalLinks />
         </AppChromeFooterRow>
       </AppChromeFooter>
     </div>

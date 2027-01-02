@@ -48,6 +48,7 @@ import {
   legacySubjects,
   type LegacySubject,
 } from "./fixtures/legacy-subjects";
+import { LegalLinks } from "./legal-links";
 import { legacyDemoToast } from "./legacy-story-feedback";
 
 export type { LegacyLabels, LegacyNavLink } from "../i18n/legacy-labels";
@@ -319,35 +320,19 @@ export function SubjectCardGrid({
   );
 }
 
-/** Canonical legal routes for a future apps/web port (`/legal/cgu`, etc.). */
-export type LegacyLegalLinkKey = "cgu" | "privacy" | "legal";
-
-const LEGAL_LINK_HREFS: Record<LegacyLegalLinkKey, string> = {
-  cgu: "/legal/cgu",
-  privacy: "/legal/privacy",
-  legal: "/legal/mentions",
-};
-
 export function AppFooter({
   labels = legacyLabelsFr,
   className,
   edgeToEdge = true,
   edgePaddingClassName = LANDING_EDGE_PADDING_CLASS,
-  onLegalLinkClick,
 }: {
   labels?: LegacyLabels;
   className?: string;
   /** Full-width row with landing edge padding (default, matches landing shell). */
   edgeToEdge?: boolean;
   edgePaddingClassName?: string;
-  onLegalLinkClick?: (key: LegacyLegalLinkKey) => void;
 }) {
   const year = new Date().getFullYear();
-  const links: { key: LegacyLegalLinkKey; label: string }[] = [
-    { key: "cgu", label: labels.footer.cgu },
-    { key: "privacy", label: labels.footer.privacy },
-    { key: "legal", label: labels.footer.legal },
-  ];
 
   return (
     <footer className={className}>
@@ -366,26 +351,7 @@ export function AppFooter({
           <span className="gradient-text font-semibold">{labels.brandName}</span>
           <span>{labels.footer.rights(year)}</span>
         </div>
-        <nav
-          aria-label="Legal"
-          className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground"
-        >
-          {links.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              className="cursor-pointer transition-colors duration-300 hover:text-primary"
-              title={LEGAL_LINK_HREFS[key]}
-              onClick={() =>
-                onLegalLinkClick
-                  ? onLegalLinkClick(key)
-                  : legacyDemoToast(label)
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+        <LegalLinks />
       </div>
     </footer>
   );

@@ -12,6 +12,7 @@
 The landing **header / footer** (`landing-shell-chrome`, enlarged brand) and the `AppAbstractBackground` stage are **canonical** for the entire MVP:
 
 - **Existing:** feed, explore, mentor, landing auth, demo dashboard, Storybook patterns.
+- **Legal links:** both footers show `LegalLinks` (`packages/ui/src/patterns/legal-links.tsx`): terms, privacy, legal notice, in the language of the page. French law wants the privacy policy reachable from every page.
 - **Future:** every new page **must** inherit from a parent shell — **never** hand-copied header/footer.
 
 | Page type | Shell | Application |
