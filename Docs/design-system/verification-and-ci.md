@@ -39,8 +39,10 @@ Do not use `--no-verify` without explicit agreement.
 
 | Job | Trigger | Steps |
 |-----|---------|-------|
-| **`verify`** | Always | install → lint → typecheck → `db:migrate` (api) → test → build |
-| **`changes`** | Always | `dorny/paths-filter@v3` — detects DS/SB diff |
+| **`verify`** | Always | install → lint → typecheck → build |
+| **`test`** | Always, next to `verify` | install → `db:migrate` (api) → test, with a Postgres service |
+| **`changes`** | Always | `dorny/paths-filter@v3` — detects DS/SB, e2e and agent diffs |
+| **`e2e`** | If filter `e2e == true` | install → `db:migrate` (api) → web build → Playwright on that build ([details](../guides/web-api-integration.md#e2e-playwright-35)) |
 | **`storybook`** | If filter `storybook == true` | install → `pnpm build:storybook` → 7d artefact |
 
 **Paths triggering `storybook` job:**

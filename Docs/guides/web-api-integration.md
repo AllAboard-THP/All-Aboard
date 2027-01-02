@@ -570,10 +570,13 @@ Scenarios: [apps/web/e2e/](../apps/web/e2e/) — feed, help-request, admin, land
 | Command | Context |
 |---------|---------|
 | `pnpm test:e2e` | Local: Postgres required (`DATABASE_URL`, see [scripts/e2e-playwright.sh](../scripts/e2e-playwright.sh)) |
+| `E2E_WEB=production pnpm test:e2e` | Same, on a production build, as the CI does |
 | `pnpm --filter web run test:e2e` | Same, without migration wrapper |
 | `PLAYWRIGHT_SKIP_WEBSERVER=1 pnpm --filter web run test:e2e` | Stack already running (`pnpm dev:local`) |
 
 **CI:** job `e2e` in [.github/workflows/ci.yml](../.github/workflows/ci.yml) (paths-filter `apps/web`, Postgres service, `MVP_LOGIN_PASSWORD=ci-test-login-password`).
+
+**Dev server or production build:** locally, the web app runs on `next dev`, which compiles each page on its first visit. The CI sets `E2E_WEB=production`: it builds the web app once, then [scripts/e2e-serve.sh](../../scripts/e2e-serve.sh) serves the standalone output, as the Docker image does. The API runs from source in both cases. Use `E2E_WEB=production` to reproduce a CI failure.
 
 ---
 

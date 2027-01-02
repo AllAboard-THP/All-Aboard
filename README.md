@@ -72,7 +72,9 @@ Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) sur PR et pushes (
 
 | Job | Rôle |
 |-----|------|
-| **`verify`** | `lint`, `typecheck`, migrations API (Postgres service), `test`, `build` — **hors** `apps/thp-final` |
+| **`verify`** | `lint`, `typecheck`, `build` — **hors** `apps/thp-final` |
+| **`test`** | migrations API (Postgres service), `test` — en parallèle de `verify` |
+| **`changes`** + **`e2e`** | Playwright sur un build de production, **uniquement** si le diff touche `apps/web`, `apps/api`, `packages/types`, les scripts e2e, le lockfile ou `ci.yml` |
 | **`changes`** + **`storybook`** | `build:storybook` **uniquement** si le diff touche le design system (`packages/ui`, `apps/storybook`, lockfile, turbo, `ci.yml`) |
 
 Détail hooks, gates et chemins : [Docs/design-system/verification-and-ci.md](Docs/design-system/verification-and-ci.md).
