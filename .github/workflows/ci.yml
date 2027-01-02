@@ -48,6 +48,7 @@ jobs:
               - 'apps/api/**'
               - 'packages/types/**'
               - 'scripts/e2e-playwright.sh'
+              - 'scripts/e2e-serve.sh'
               - 'pnpm-lock.yaml'
               - '.github/workflows/ci.yml'
             agent:
@@ -59,9 +60,38 @@ jobs:
               - 'turbo.json'
               - '.github/workflows/ci.yml'
 
+  # `verify` and `test` run side by side: neither needs the result of the other.
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Build
+        run: pnpm build
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -97,20 +127,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm lint
-
-      - name: Typecheck
-        run: pnpm typecheck
-
       - name: API database migrations
         run: pnpm --filter api run db:migrate
 
       - name: Test
         run: pnpm test
-
-      - name: Build
-        run: pnpm build
 
   e2e:
     needs: changes
@@ -133,6 +154,8 @@ jobs:
           --health-retries 10
     env:
       CI: true
+      # Tests run on the production build: `next dev` compiled each page during the tests.
+      E2E_WEB: production
       DATABASE_URL: postgresql://allaboard:allaboard@127.0.0.1:5432/allaboard_test
       JWT_SECRET: ci-test-jwt-secret-min-32-chars-long!!
       MVP_LOGIN_PASSWORD: ci-test-login-password
@@ -158,6 +181,9 @@ jobs:
 
       - name: Install Playwright Chromium
         run: pnpm --filter web exec playwright install chromium --with-deps
+
+      - name: Build web and API dependencies
+        run: pnpm exec turbo run build --filter=web --filter='api^...'
 
       - name: Playwright e2e
         run: pnpm --filter web run test:e2e
