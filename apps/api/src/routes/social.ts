@@ -8,7 +8,7 @@ import { isUuid } from "../auth/passkey/config.js";
 import type { AppDatabase } from "../db/client.js";
 import { bookmarks, helpRequests, likes } from "../db/schema.js";
 import { getJwtUser, resolveAuthenticatedUser } from "../lib/auth-helpers.js";
-import { helpRequestExists, loadHelpRequestRow } from "../lib/help-request-query.js";
+import { isHelpRequestVisible, loadHelpRequestRow } from "../lib/help-request-query.js";
 import { rowToHelpRequest } from "../lib/mappers.js";
 
 async function toggleLike(
@@ -114,7 +114,7 @@ export function registerSocialRoutes(
         return reply.code(503).send({ error: "database_unavailable" });
       }
       const { id } = request.params as { id: string };
-      if (!isUuid(id) || !(await helpRequestExists(db, id))) {
+      if (!isUuid(id) || !(await isHelpRequestVisible(db, id))) {
         return reply.code(404).send({ error: "not_found" });
       }
       const jwtUser = getJwtUser(request);
@@ -143,7 +143,7 @@ export function registerSocialRoutes(
         return reply.code(503).send({ error: "database_unavailable" });
       }
       const { id } = request.params as { id: string };
-      if (!isUuid(id) || !(await helpRequestExists(db, id))) {
+      if (!isUuid(id) || !(await isHelpRequestVisible(db, id))) {
         return reply.code(404).send({ error: "not_found" });
       }
       const jwtUser = getJwtUser(request);

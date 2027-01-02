@@ -142,6 +142,16 @@ Browsers keep their version of `public/sw.js` for a while. The version before th
 
 ---
 
+## A request that is deleted or held by moderation
+
+Members no longer read it, neither its text nor its title, whatever the way in: its page, the feed, the bookmarks, a like, or a conversation started from it. The author of a request may delete it because of what it holds, a password for example.
+
+- It takes no like and no bookmark. Those it already had are kept, for the day moderation lets it go.
+- The API still gives it to its author and to the admins. The site shows its page to nobody; admins read what is held in the moderation queue.
+- A conversation started before keeps the title it was given: both people could read it then.
+
+---
+
 ## Not in this lot
 
 - A notification when a new request matches someone's skills. To decide once the suggestions have been used: a push nobody asked for teaches people to turn them off.
