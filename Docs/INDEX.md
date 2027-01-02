@@ -34,6 +34,7 @@ One **canonical source** per topic. Task backlog and priorities: [GitHub Project
 | Chat audio/video storage (S3 / MinIO) | [deployment/message-media-storage.md](deployment/message-media-storage.md) | [ADR 0008](adr/0008-message-media-object-storage.md) |
 | Dokploy instance facts (domains, internal URLs) | [deployment/dokploy-instance.md](deployment/dokploy-instance.md) | Runbooks |
 | Dokploy dev runbook (Phase 2) | [deployment/runbooks/dev-phase2.md](deployment/runbooks/dev-phase2.md) | Integration guide |
+| Delete a member (runbook) | [deployment/runbooks/delete-member.md](deployment/runbooks/delete-member.md) | `apps/api/src/services/delete-member.ts` |
 | Dokploy staging runbook | [deployment/runbooks/staging-phase2.md](deployment/runbooks/staging-phase2.md) | [staging checklist](deployment/staging-promotion-checklist.md) |
 | Dev → staging promotion | [deployment/staging-promotion-checklist.md](deployment/staging-promotion-checklist.md) | [#31](https://github.com/AllAboard-THP/All-Aboard/issues/31) |
 | JWT / BFF / MVP login | [adr/0001-authentication-strategy.md](adr/0001-authentication-strategy.md) | README, env matrix |
@@ -55,6 +56,7 @@ One **canonical source** per topic. Task backlog and priorities: [GitHub Project
 | Quality check of the AI help for the project form | [product/projects-ai-help-quality.md](product/projects-ai-help-quality.md) | [projects.md](product/projects.md) |
 | Ideas to enrich member projects (brainstorm, not decided) | [product/projects-ideas.md](product/projects-ideas.md) | [projects.md](product/projects.md) |
 | Screen recordings and video annotations (chat) | [product/video-annotations.md](product/video-annotations.md) | ADR 0008, [message-media-storage.md](deployment/message-media-storage.md) |
+| Help requests: finding them, the reply that helped, comments on lines of code (not built) | [product/help-requests.md](product/help-requests.md) | [line-comments.md](product/line-comments.md) |
 | Chat essentials: deletion, retention, reports, blocks, edit, reactions, search, push | [product/messaging-essentials.md](product/messaging-essentials.md) | [video-annotations.md](product/video-annotations.md), [message-media-storage.md](deployment/message-media-storage.md) |
 | Connections between members: message requests, crew, blocking | [product/connections.md](product/connections.md) | [messaging-essentials.md](product/messaging-essentials.md) |
 | Rails → Fastify API parity | [tasks/api-rails-parity/](tasks/api-rails-parity/README.md) | Phases [1](tasks/api-rails-parity-phase1/README.md)–[7](tasks/api-rails-parity-phase7/README.md) |

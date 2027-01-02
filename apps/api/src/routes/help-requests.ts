@@ -580,7 +580,14 @@ export function registerHelpRequestRoutes(
       const helpRows = await db
         .select({ id: helpRequests.id })
         .from(helpRequests)
-        .where(eq(helpRequests.id, id))
+        .where(
+          and(
+            eq(helpRequests.id, id),
+            // Nobody sees these on the site: nothing to reply to.
+            isNull(helpRequests.deletedAt),
+            eq(helpRequests.flaggedForModeration, false),
+          ),
+        )
         .limit(1);
       if (helpRows.length === 0) {
         return reply.code(404).send({ error: "not_found" });

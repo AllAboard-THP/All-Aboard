@@ -121,6 +121,7 @@ It is in the form for a new request only, not when editing one.
 
 - **Never the text of the reply**, nor its code: lock screens show notifications.
 - **A reply becomes visible** when it is posted, or later if moderation held it back: when an admin approves it, or when its author edits what was held. The author of the request is never told about a reply they cannot read.
+- **Nobody can reply to a request that is deleted or held by moderation**, its author and the admins included. It opens to replies again once moderation lets it go.
 - Nothing for their own replies, nor for a request that is deleted or under moderation.
 - Nothing when either one blocked the other.
 - **At most one push every 15 minutes per person who replies, on the same request.** Two people who answer one after the other are both announced: each one may have the solution. Someone who sends three replies in a row is announced once.
@@ -141,10 +142,21 @@ Browsers keep their version of `public/sw.js` for a while. The version before th
 
 ---
 
+## A request that is deleted or held by moderation
+
+Members no longer read it, neither its text nor its title, whatever the way in: its page, the feed, the bookmarks, a like, or a conversation started from it. The author of a request may delete it because of what it holds, a password for example.
+
+- It takes no like and no bookmark. Those it already had are kept, for the day moderation lets it go.
+- The API still gives it to its author and to the admins. The site shows its page to nobody; admins read what is held in the moderation queue.
+- A conversation started before keeps the title it was given: both people could read it then.
+
+---
+
 ## Not in this lot
 
 - A notification when a new request matches someone's skills. To decide once the suggestions have been used: a push nobody asked for teaches people to turn them off.
 - A setting to add or hide a skill in the suggestions.
 - Telling the other people of the discussion, for example the helper when the author answers them.
 - Several replies that helped on one request.
+- A comment on a line of the code. Decided in [line-comments.md](line-comments.md), not built.
 - E-mails. The app cannot send any.

@@ -616,6 +616,11 @@ export type LogoutResponse = {
  */
 export type OAuthAuthError = "oauth_failed" | "google_account_exists";
 
+/** `GET /auth/google/config`: public, read before offering "Continue with Google". */
+export type GoogleConfigResponse = {
+  configured: boolean;
+};
+
 /** `GET /me/google`: the Google account that signs in to this account. */
 export type GoogleAccountResponse = {
   configured: boolean;

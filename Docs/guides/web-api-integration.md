@@ -122,6 +122,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **Role changes apply at once:** on every authenticated request, the API reads the role from `users` and ignores the token's `role` claim. A promotion or a demotion needs no new login.
 - **400**: `{ "error": "invalid_body" }`
 - **401**: `{ "error": "invalid_credentials" }`
+- **403**: `{ "error": "password_auth_disabled" }` in production, here and on `POST /auth/register`: members use a passkey or Google ([ADR 0006](../adr/0006-authentication-passkeys.md)). `APP_ENV` decides ([variables](../deployment/environment-variables.md#common-variables-all-node-services)).
 - **503**: `{ "error": "login_not_configured" }`
 
 ### `GET /auth/me`
@@ -143,6 +144,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 - **Body:** `CreateResponseBody` — `{ "body": string }` (1–10,000 characters).
 - **201**: `CreateResponseResponse` — `{ "item": Response }`.
 - **400** / **401** / **404** / **503**: see table above.
+- **404** `not_found` too when the request is deleted or held by moderation, for everyone.
 
 ### `GET /mentor/feed`
 
@@ -171,6 +173,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 
 - **Auth:** JWT.
 - **200**: toggle — `ToggleLikeResponse` / `ToggleBookmarkResponse` (`liked`/`bookmarked`, counters).
+- **404** `not_found`: unknown, deleted or held by moderation, for everyone.
 - See [phase2](../tasks/api-rails-parity-phase2/README.md).
 
 ### `GET /help-requests/similar?title=`
@@ -187,7 +190,7 @@ Detailed doc: [tasks/api-rails-parity-phase1/README.md](../tasks/api-rails-parit
 ### `GET /me/help-requests` · `GET /me/bookmarks`
 
 - **Auth:** JWT (`sub` = user email).
-- **200**: `{ "items": HelpRequest[] }`.
+- **200**: `{ "items": HelpRequest[] }`. The bookmarks leave out requests that are deleted or held by moderation.
 
 ### `PATCH` / `DELETE /help-requests/:id/responses/:responseId`
 
@@ -488,6 +491,7 @@ The browser calls **Web**; Route Handlers proxy to `API_URL` (server-side).
 | `GET /api/auth/me` | `GET /auth/me` | **401** `{ "error": "missing_token" }` when cookie is missing |
 | `POST /api/auth/login` | `POST /auth/login` | Forwards upstream `Set-Cookie` |
 | `GET /api/me/google`, `GET /api/me/google/connect` | `GET /me/google`, `GET /me/google/connect` | Connect Google from the profile. Back on `/profile?google=linked`, `denied`, `already_linked` or `failed` ([ADR 0007](../adr/0007-oauth-google-sso.md#linking-to-an-existing-account)) |
+| none, read by the sign-up page on the server | `GET /auth/google/config` | Public, `{ "configured": boolean }`. The Google button shows only on `true`; no answer hides it |
 | `GET /api/auth/google` | `GET /auth/google` | Leaves for Google. Relays the cookie `google_oauth`, which binds the sign-in to this browser ([ADR 0007](../adr/0007-oauth-google-sso.md), decision 3) |
 | `GET /api/auth/google/callback` | `GET /auth/google/callback` | Forwards the cookie `google_oauth`, which a sign-in needs, and the session, which connecting from the profile needs |
 | `POST /api/help-requests` | `POST /help-requests` | **401** `{ "error": "missing_token" }` when cookie is missing; forward Bearer |
@@ -566,10 +570,13 @@ Scenarios: [apps/web/e2e/](../apps/web/e2e/) — feed, help-request, admin, land
 | Command | Context |
 |---------|---------|
 | `pnpm test:e2e` | Local: Postgres required (`DATABASE_URL`, see [scripts/e2e-playwright.sh](../scripts/e2e-playwright.sh)) |
+| `E2E_WEB=production pnpm test:e2e` | Same, on a production build, as the CI does |
 | `pnpm --filter web run test:e2e` | Same, without migration wrapper |
 | `PLAYWRIGHT_SKIP_WEBSERVER=1 pnpm --filter web run test:e2e` | Stack already running (`pnpm dev:local`) |
 
 **CI:** job `e2e` in [.github/workflows/ci.yml](../.github/workflows/ci.yml) (paths-filter `apps/web`, Postgres service, `MVP_LOGIN_PASSWORD=ci-test-login-password`).
+
+**Dev server or production build:** locally, the web app runs on `next dev`, which compiles each page on its first visit. The CI sets `E2E_WEB=production`: it builds the web app once, then [scripts/e2e-serve.sh](../../scripts/e2e-serve.sh) serves the standalone output, as the Docker image does. The API runs from source in both cases. Use `E2E_WEB=production` to reproduce a CI failure.
 
 ---
 

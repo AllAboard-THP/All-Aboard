@@ -95,7 +95,8 @@ Variables d’environnement (API) :
 
 | Environnement | Auth |
 |---------------|------|
-| **production / staging** | Passkey uniquement |
+| **production** | Passkey, ou Google s’il est configuré. `POST /auth/login` et `POST /auth/register` répondent `403 password_auth_disabled` depuis le 2027-01-02 |
+| **staging** | Passkey dans l’interface. L’API accepte le mot de passe des comptes de démo |
 | **dev / CI** | Passkey + fallback `POST /auth/login` password si `DEV_SEED_PASSWORD` / `MVP_LOGIN_PASSWORD` (e2e Playwright jusqu’à virtual authenticator) |
 
 Seed `bob@dev.local` / `alice@dev.local` : conservé pour tests **jusqu’à** e2e passkey ; puis password seed retiré.

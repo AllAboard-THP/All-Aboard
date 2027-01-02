@@ -76,7 +76,9 @@ Exception: read-only questions, or when the human explicitly names the branch to
 
 PRs and pushes on the main branch trigger the GitHub Actions workflow that re-runs the checks in a clean environment.
 
-- Job **`verify`**: lint, typecheck, API migrations, tests, build (excluding `apps/thp-final`).
+- Job **`verify`**: lint, typecheck, build (excluding `apps/thp-final`).
+- Job **`test`**: API migrations, then every unit and API test, on a Postgres service. Runs next to `verify`.
+- Job **`e2e`** (conditional): Playwright on a production build of the web app (`E2E_WEB=production`), if the diff touches `apps/web/**`, `apps/api/**`, `packages/types/**`, the e2e scripts, the lockfile or `.github/workflows/ci.yml`.
 - Job **`storybook`** (conditional): `pnpm build:storybook` only if the diff touches `packages/ui/**`, `apps/storybook/**`, lockfile, `turbo.json`, `package.json` or `.github/workflows/ci.yml` (`dorny/paths-filter`).
 
 ## Visual library

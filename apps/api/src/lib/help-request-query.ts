@@ -1,7 +1,8 @@
-import { and, count, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt } from "drizzle-orm";
 import type { HelpRequest } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
 import { bookmarks, helpRequests, subjects } from "../db/schema.js";
+import { feedPublicVisibility } from "./feed-query.js";
 import { rowToHelpRequest } from "./mappers.js";
 
 export async function loadHelpRequestRow(db: AppDatabase, id: string) {
@@ -68,7 +69,7 @@ export async function fetchBookmarkedHelpRequests(
     .innerJoin(helpRequests, eq(bookmarks.helpRequestId, helpRequests.id))
     .leftJoin(subjects, eq(helpRequests.subjectId, subjects.id))
     .where(
-      and(eq(bookmarks.userId, userId), isNull(helpRequests.deletedAt)),
+      and(eq(bookmarks.userId, userId), feedPublicVisibility),
     )
     .orderBy(desc(bookmarks.createdAt))
     .limit(limit);
@@ -77,14 +78,15 @@ export async function fetchBookmarkedHelpRequests(
   );
 }
 
-export async function helpRequestExists(
+/** Whether members can open it: neither deleted nor held by moderation. */
+export async function isHelpRequestVisible(
   db: AppDatabase,
   id: string,
 ): Promise<boolean> {
   const rows = await db
     .select({ id: helpRequests.id })
     .from(helpRequests)
-    .where(eq(helpRequests.id, id))
+    .where(and(eq(helpRequests.id, id), feedPublicVisibility))
     .limit(1);
   return rows.length > 0;
 }

@@ -13,9 +13,8 @@ import type {
   MessagesListResponse,
 } from "@allaboard/types";
 import type { AppDatabase } from "../db/client.js";
-import { helpRequests } from "../db/schema.js";
-import { eq } from "drizzle-orm";
 import { getJwtUser } from "../lib/auth-helpers.js";
+import { isHelpRequestVisible } from "../lib/help-request-query.js";
 import {
   createConversationBodySchema,
   createMessageBodySchema,
@@ -140,12 +139,8 @@ export function registerConversationRoutes(
 
       let topic: string | null = null;
       if (helpRequestId) {
-        const hrRows = await db
-          .select({ id: helpRequests.id })
-          .from(helpRequests)
-          .where(eq(helpRequests.id, helpRequestId))
-          .limit(1);
-        if (hrRows.length === 0) {
+        // The conversation shows its title.
+        if (!(await isHelpRequestVisible(db, helpRequestId))) {
           return reply.code(404).send({ error: "help_request_not_found" });
         }
         topic = await resolveHelpRequestTopic(db, helpRequestId);
