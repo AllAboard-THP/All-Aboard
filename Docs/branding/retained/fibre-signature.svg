@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-labelledby="name description">
+  <title id="name">AllAboard · Fibre signature</title>
+  <desc id="description">Étude pour une utilisation ultérieure. Un fil indigo et violet s’enroule sur le cylindre. Il disparaît à l’arrière et réapparaît à l’avant du maillage.</desc>
+  <defs>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#21455a"/>
+      <stop offset=".48" stop-color="#71baa9"/>
+      <stop offset="1" stop-color="#203f55"/>
+    </linearGradient>
+    <linearGradient id="fibre" x2="0" y2="1">
+      <stop stop-color="#6366f1" stop-opacity=".12"/>
+      <stop offset=".26" stop-color="#8e94ff"/>
+      <stop offset=".65" stop-color="#b39dff"/>
+      <stop offset="1" stop-color="#9256e9" stop-opacity=".16"/>
+    </linearGradient>
+    <filter id="light" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <path id="cells" d="M0 64 32 69V99L0 124V185L32 212V274L0 298
+      M64 64 32 69M32 99 64 124V185L32 212M32 274 64 298"/>
+    <g id="mesh">
+      <use href="#cells"/><use href="#cells" x="128"/><use href="#cells" x="256"/>
+      <use href="#cells" x="384"/><use href="#cells" x="512"/><use href="#cells" x="640"/>
+      <use href="#cells" x="768"/><use href="#cells" x="896"/>
+    </g>
+    <path id="turn" d="M0 64C105 64 125 298 230 298"/>
+  </defs>
+  <rect width="960" height="360" fill="#06080d"/>
+  <g fill="none" stroke-width="1.25" stroke-linejoin="round">
+    <g stroke="#343e70" opacity=".34" transform="translate(-36 362) scale(1 -1)">
+      <use href="#mesh"/><use href="#mesh" transform="translate(1024 0) scale(-1 1)"/>
+    </g>
+    <g stroke="url(#glass)">
+      <use href="#mesh"/><use href="#mesh" transform="translate(1024 0) scale(-1 1)"/>
+    </g>
+    <g stroke="url(#fibre)">
+      <use href="#turn" x="90" stroke-width="10" opacity=".55" filter="url(#light)"/>
+      <use href="#turn" x="550" stroke-width="10" opacity=".55" filter="url(#light)"/>
+      <use href="#turn" x="90" stroke-width="3"/><use href="#turn" x="550" stroke-width="3"/>
+      <use href="#turn" transform="translate(320 362) scale(1 -1)" opacity=".15"/>
+      <use href="#turn" transform="translate(780 362) scale(1 -1)" opacity=".15"/>
+    </g>
+  </g>
+</svg>
