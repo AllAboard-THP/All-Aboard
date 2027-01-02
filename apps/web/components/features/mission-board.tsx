@@ -134,6 +134,9 @@ function DeliverableLink({ href }: { href: string }) {
   );
 }
 
+/** Nobody can be accepted until someone leaves, or until the author adds a place. */
+const isFull = (mission: Mission) => mission.acceptedCount >= mission.places;
+
 /** One applicant on the author's board: decide, validate, withdraw a validation. */
 function ApplicantRow({
   mission,
@@ -164,6 +167,8 @@ function ApplicantRow({
   /** Nobody can be accepted: the mission is over, or hidden by moderation. */
   const closed =
     mission.status === "completed" || mission.status === "cancelled" || mission.hidden === true;
+  /** When the places are taken, the card says what to do instead (`fullNote`). */
+  const canAccept = !closed && !isFull(mission);
   const canValidate =
     !mission.hidden &&
     application.status === "accepted" &&
@@ -204,7 +209,7 @@ function ApplicantRow({
             >
               {/* One gap for all: the quiet ones must not shift when they wrap. */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                {application.status === "pending" && !closed ?
+                {application.status === "pending" && canAccept ?
                   <Button
                     size="sm"
                     variant="soft"
@@ -237,7 +242,7 @@ function ApplicantRow({
                     {t("reject")}
                   </Button>
                 : null}
-                {application.status === "rejected" && !closed ?
+                {application.status === "rejected" && canAccept ?
                   <Button
                     size="sm"
                     variant="outline"
@@ -371,6 +376,12 @@ function AuthoredMissionCard({
   const hasParticipant = applications.some((a) => a.status === "accepted" || a.validation);
   const copyHref = `/missions/new?from=${mission.id}`;
   const waiting = applications.filter((a) => a.status === "pending").length;
+  /** Some applicants could be accepted, if there was a place for them. */
+  const lacksPlaces =
+    !closed &&
+    !mission.hidden &&
+    isFull(mission) &&
+    applications.some((a) => a.status === "pending" || a.status === "rejected");
   /** Someone was chosen, or nobody will be: the others can be told at once. */
   const canDeclineOthers =
     waiting > 1 &&
@@ -448,8 +459,19 @@ function AuthoredMissionCard({
         <PanelNote>{tMissions("moderation.hiddenNote")}</PanelNote>
       : mission.applicationsClosedReason === "ended" ?
         <PanelNote data-testid="mission-ended-note">{t("endedNote")}</PanelNote>
-      : mission.applicationsClosedReason === "deadline" ?
+      : mission.applicationsClosedReason === "deadline" && !isFull(mission) ?
         <PanelNote data-testid="mission-deadline-note">{t("deadlineNote")}</PanelNote>
+      : null}
+      {lacksPlaces ?
+        <PanelNote data-testid="mission-full-note">
+          {t.rich("fullNote", {
+            edit: (chunks) => (
+              <Link href={`/missions/${mission.id}/edit`} className="link">
+                {chunks}
+              </Link>
+            ),
+          })}
+        </PanelNote>
       : null}
       {applications.length === 0 ?
         <PanelNote>{t("noApplicants")}</PanelNote>
@@ -479,7 +501,7 @@ function AuthoredMissionCard({
       {!closed ?
         <div className="inset-rule flex flex-wrap items-center gap-2 px-(--gutter) py-3">
           {canPost && !mission.hidden ?
-            <Button size="sm" variant="quiet" asChild>
+            <Button size="sm" variant="outline" asChild>
               <Link href={copyHref} data-testid="mission-copy">
                 {t("copy")}
               </Link>
