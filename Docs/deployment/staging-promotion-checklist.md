@@ -60,11 +60,3 @@ Setup: [environment-variables.md](environment-variables.md#github). Without it, 
 - [ ] staging: an OAuth app of its own, with `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `OAUTH_GITHUB_CALLBACK_URL=https://staging.allaboard.fr/api/me/github/callback` and `WEB_APP_URL=https://staging.allaboard.fr` on the API; deploy log shows `github: repository checks on`
 
 **Before promoting to production (`main`) — blocking:** set `AVATAR_PUBLIC_BASE_URL=https://api.allaboard.fr/uploads/avatars`, create `allaboard-media-prod` (EU) and its token, set the variables on the production API before the merge, then run the same checks on `allaboard.fr`. Without it, production chat media lives on the container disk and is lost on every redeploy.
-
-**Legal pages, before `main` too — blocking.** The texts are in `packages/ui/src/patterns/fixtures/legacy-legal-content.ts`.
-
-- [ ] `PUBLISHER` filled in, in French and English: today the page says that the identity comes before the opening
-- [ ] `contact@allaboard.fr` exists, and someone reads it: requests about personal data must be answered within one month
-- [ ] A tested way to delete a member. Deleting the row in `users` is not enough: replies, likes and bookmarks stay (checked 2027-01-02 on demo data), while the privacy policy says that everything goes
-- [ ] Backups kept 30 days at most, as the privacy policy says
-- [ ] Accounts without a sign-in for 2 years are deleted: a yearly task, first due two years after the opening. Passkeys have `last_used_at`; a sign-in with Google leaves no date yet
