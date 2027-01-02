@@ -121,6 +121,7 @@ It is in the form for a new request only, not when editing one.
 
 - **Never the text of the reply**, nor its code: lock screens show notifications.
 - **A reply becomes visible** when it is posted, or later if moderation held it back: when an admin approves it, or when its author edits what was held. The author of the request is never told about a reply they cannot read.
+- **Nobody can reply to a request that is deleted or held by moderation**, its author and the admins included. It opens to replies again once moderation lets it go.
 - Nothing for their own replies, nor for a request that is deleted or under moderation.
 - Nothing when either one blocked the other.
 - **At most one push every 15 minutes per person who replies, on the same request.** Two people who answer one after the other are both announced: each one may have the solution. Someone who sends three replies in a row is announced once.
