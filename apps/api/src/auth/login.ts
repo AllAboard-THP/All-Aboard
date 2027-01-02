@@ -30,6 +30,20 @@ export function resolveLoginEmail(body: LoginBody): string | null {
   return LEGACY_USER_EMAIL[legacy] ?? null;
 }
 
+/** Where the demo accounts, the tests and the smoke scripts sign in with a password. */
+const PASSWORD_AUTH_ENVS = new Set(["dev", "development", "staging", "test"]);
+
+/**
+ * Members use a passkey or Google (ADR 0006). In production a password opens
+ * nothing: neither a session nor a new account. A production build that does not
+ * say where it runs, or says it with an unknown name, counts as production.
+ */
+export function isPasswordAuthEnabled(): boolean {
+  const appEnv = process.env.APP_ENV?.trim().toLowerCase();
+  if (appEnv) return PASSWORD_AUTH_ENVS.has(appEnv);
+  return process.env.NODE_ENV !== "production";
+}
+
 export function isMvpPasswordFallbackEnabled(): boolean {
   const appEnv = process.env.APP_ENV?.trim().toLowerCase();
   if (appEnv === "production" || appEnv === "staging") return false;
